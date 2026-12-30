@@ -313,12 +313,20 @@ pub struct SlotSubject {
     pub href: String,
 }
 
+/// The isolate and the marks `SchoolFormat::time_range` writes.
+const MARKS: [char; 3] = ['\u{2066}', '\u{200e}', '\u{2069}'];
+
 impl GridSlot {
     pub fn range_start(&self) -> &str {
-        self.time.split_once('–').map_or(self.time.as_str(), |(start, _)| start)
+        self.parts().0
     }
     pub fn range_end(&self) -> &str {
-        self.time.split_once('–').map_or("", |(_, end)| end)
+        self.parts().1
+    }
+    /// The two times without the direction marks of the range: the grid isolates each.
+    fn parts(&self) -> (&str, &str) {
+        let (start, end) = self.time.split_once('–').unwrap_or((&self.time, ""));
+        (start.trim_matches(MARKS), end.trim_matches(MARKS))
     }
     /// 039: the block is an extra session (`data-extra`).
     pub fn is_extra(&self) -> bool {
@@ -337,6 +345,8 @@ pub enum SessionMark {
     Overlap,
     /// 039 FR-017: an extra session («حصة إضافية»), in the palette's accent.
     Extra,
+    /// 003 FR-027: the teacher has left and the session has nobody.
+    TeacherLeft,
 }
 
 impl SessionMark {
@@ -349,6 +359,7 @@ impl SessionMark {
             Self::Substitute => "wg-substitute",
             Self::Overlap => "subject-week-overlap",
             Self::Extra => "extra-mark",
+            Self::TeacherLeft => "schedule-needs-teacher-ended",
         }
     }
     pub fn icon(&self) -> &'static str {
@@ -359,6 +370,7 @@ impl SessionMark {
             Self::Cover | Self::Substitute => "users",
             Self::Overlap => "clock",
             Self::Extra => "plus",
+            Self::TeacherLeft => "user",
         }
     }
 }
@@ -520,7 +532,8 @@ fn assign_day_lanes(slots: &mut Vec<GridSlot>) -> Vec<GridOverflow> {
         let too_short = cluster.iter().any(|&(idx, _, _)| parse_hhmm(&slots[idx].end).unwrap_or(0).saturating_sub(parse_hhmm(&slots[idx].start).unwrap_or(0)) < 60);
         // Narrow lanes retain the words and time, not only the coloured rectangle: a cluster whose text or
         // marks would not fit a lane's block is a count to open instead (015 FR-005).
-        let dense = cluster.iter().any(|&(idx, _, _)| {
+        // A lesson with the whole column has the room for its words and every mark.
+        let dense = lanes > 1 && cluster.iter().any(|&(idx, _, _)| {
             let s = &slots[idx];
             let text = s.title.chars().count() + s.sub.chars().count() + s.subjects.iter().map(|n| n.label.chars().count()).sum::<usize>();
             (lanes == 4 && text > 8) || (lanes == 3 && text > 24) || (lanes == 2 && text > 48) || s.session_marks.len() + s.marks.len() > 1
@@ -667,5 +680,15 @@ mod tests {
         assert!(grid.days[0].slots[0].classes.contains("wg-c2-0"));
         assert!(grid.days[0].slots[1].classes.contains("wg-c2-1"));
         assert!(!grid.days[0].slots[2].classes.contains("wg-c"), "back-to-back 09:00 is not overlapping");
+    }
+
+    /// 015 FR-005: a covered lesson has two marks and the whole column: its group, time and room stay readable.
+    #[test]
+    fn a_lesson_alone_keeps_its_words_whatever_its_marks() {
+        let slot = GridSlot { id: "a".into(), start: "08:00".into(), end: "09:00".into(), classes: "wg-h8 wg-m0 wg-lh1 wg-lm0".into(), marks: vec!["substitute".into(), "cover".into()], ..GridSlot::default() };
+        let mut grid = WeekGrid { days: vec![GridDay { slots: vec![slot], ..GridDay::default() }], ..WeekGrid::default() };
+        grid.assign_lanes();
+        assert_eq!(grid.days[0].slots.len(), 1);
+        assert!(grid.days[0].overflow.is_empty());
     }
 }

@@ -15,6 +15,7 @@
 {% endfor %}
 {% if can_write %}
 {% call fb::sheet("new-schedule", tr.t("tuition-schedule-add"), f.close_label, "action", open, action) %}
+  {% if let Some(m) = missing %}{{ fb::empty(m.text, "", m.action, m.href) }}{% else %}
   <form method="post" action="{{ action }}" class="stack" novalidate>
     {% call inputs::field("name", tr.t("tuition-schedule-name"), "text", form.name, "", errors.get("name").cloned().unwrap_or_default(), true) %}{% endcall %}
     {{ inputs::select("target", tr.t("tuition-schedule-target"), targets, form.target, "", errors.get("target").cloned().unwrap_or_default(), true) }}
@@ -22,6 +23,7 @@
     {% call inputs::field("due_day", tr.t("tuition-due-day-label"), "text", form.due_day, tr.t("tuition-due-day-help"), errors.get("due_day").cloned().unwrap_or_default(), true, false, false, "", "numeric") %}{% endcall %}
     <div class="sheet-actions">{% call actions::button(tr.t("tuition-schedule-add"), "primary", "submit") %}{% endcall %}<a class="btn" data-variant="secondary" href="{{ action }}" data-sheet-close>{{ tr.t("action-cancel") }}</a></div>
   </form>
+  {% endif %}
 {% endcall %}
 {% endif %}
 {% endblock %}

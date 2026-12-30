@@ -6,6 +6,7 @@ use axum::Router;
 use crate::Config;
 
 pub mod audit;
+mod audit_words;
 pub mod grants;
 pub mod home;
 pub mod memberships;

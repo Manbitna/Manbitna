@@ -94,8 +94,7 @@ class TimetableEditorScreenTest {
                         vm = vm,
                         timetableId = id,
                         groups = listOf(GroupRef("g-1", "الأولى أ")),
-                        teachers = listOf(NamedRef("st-1", "أمينة")),
-                        rooms = listOf(NamedRef("rm-1", "غرفة ١")),
+                        staff = SlotChoices(listOf(NamedRef("st-1", "أمينة")), rooms = listOf(NamedRef("rm-1", "غرفة ١"))),
                     )
                 }
             }
@@ -170,7 +169,7 @@ private class StubTimetableApi(private val detail: TimetableDetail) : Scheduling
     override suspend fun endAssignment(assignmentId: String, effectiveOn: String, reason: String): TeachingAssignment = error("unused")
     override suspend fun listGroupEnrolments(groupId: String, includeEnded: Boolean): List<GroupEnrolment> = emptyList()
     override suspend fun getGroupRoster(groupId: String, on: String?): GroupRoster = error("unused")
-    override suspend fun addStudentToGroup(groupId: String, studentId: String, startsOn: String, capacityOverrideReason: String?): GroupEnrolment = error("unused")
+    override suspend fun addStudentsToGroup(groupId: String, studentIds: List<String>, startsOn: String, capacityOverrideReason: String?): com.manbitna.app.api.GroupPlacement = error("unused")
     override suspend fun endEnrolment(enrolmentId: String, effectiveOn: String, reason: String): GroupEnrolment = error("unused")
     override suspend fun transferStudent(studentId: String, fromGroupId: String, toGroupId: String, effectiveOn: String, reason: String, capacityOverrideReason: String?): GroupEnrolment = error("unused")
     override suspend fun listTimetables(): List<TimetableSummary> = listOf(detail.summary)
@@ -187,7 +186,7 @@ private class StubTimetableApi(private val detail: TimetableDetail) : Scheduling
     override suspend fun draftSessionChange(kind: String, sessionId: String?, reason: String, roomId: String?, startTime: String?, endTime: String?, teacherId: String?, groupId: String?, sessionDate: String?): SessionChange = error("unused")
     override suspend fun discardSessionChange(id: String): SessionChange = error("unused")
     override suspend fun previewChangesPublish(sessionChangeIds: List<String>, calendarExceptionIds: List<String>): ChangesPreview = error("unused")
-    override suspend fun publishChanges(sessionChangeIds: List<String>, calendarExceptionIds: List<String>): ChangesPreview = error("unused")
+    override suspend fun publishChanges(sessionChangeIds: List<String>, calendarExceptionIds: List<String>, notifyFamilies: Boolean): ChangesPreview = error("unused")
     override suspend fun getMySessions(from: String, to: String): List<SessionView> = emptyList()
     override suspend fun getStudentSessions(studentId: String, from: String, to: String): List<SessionView> = emptyList()
     override suspend fun listSubjectSessions(subject: WeekSubject, from: String, to: String): List<SessionView> = emptyList()

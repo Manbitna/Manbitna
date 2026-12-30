@@ -41,27 +41,30 @@ fn absence_reason_is_optional_and_bounded_to_280_chars() {
 }
 
 #[test]
-fn absence_late_reason_is_required_only_when_on_behalf_and_after_start() {
+fn absence_late_reason_is_required_only_when_on_behalf_and_a_session_started() {
     let start = dt(2026, 11, 1, 7, 30);
     let end = dt(2026, 11, 1, 11, 0);
     // Teacher reporting her own absence after start needs no late reason.
-    let self_late = validate_report(start, end, None, false, dt(2026, 11, 1, 8, 30), None).unwrap();
+    let self_late = validate_report(start, end, None, false, dt(2026, 11, 1, 8, 30), None, true).unwrap();
     assert!(!self_late.on_behalf);
     assert!(self_late.entered_after_start);
     // Office entering ahead of start needs no late reason.
-    let office_early = validate_report(start, end, None, true, dt(2026, 11, 1, 7, 0), None).unwrap();
+    let office_early = validate_report(start, end, None, true, dt(2026, 11, 1, 7, 0), None, false).unwrap();
     assert!(office_early.on_behalf);
     assert!(!office_early.entered_after_start);
-    // Office entering after start requires late_reason (>= 3 chars).
+    // The whole of today entered at 07:50, before any of its sessions (FR-011, 2026-12-29).
+    let whole_day = validate_report(dt(2026, 11, 1, 0, 0), dt(2026, 11, 2, 0, 0), None, true, dt(2026, 11, 1, 7, 50), None, false).unwrap();
+    assert!(whole_day.entered_after_start && whole_day.late_reason.is_none());
+    // Office entering after a session started requires late_reason (>= 3 chars).
     assert_eq!(
-        validate_report(start, end, None, true, dt(2026, 11, 1, 8, 30), None),
+        validate_report(start, end, None, true, dt(2026, 11, 1, 8, 30), None, true),
         Err(AbsenceError::LateReasonRequired)
     );
     assert_eq!(
-        validate_report(start, end, None, true, dt(2026, 11, 1, 8, 30), Some("لا")),
+        validate_report(start, end, None, true, dt(2026, 11, 1, 8, 30), Some("لا"), true),
         Err(AbsenceError::LateReasonRequired)
     );
-    let ok = validate_report(start, end, Some("طارئ عائلي"), true, dt(2026, 11, 1, 8, 30), Some("أبلغت هاتفياً بعد الثامنة")).unwrap();
+    let ok = validate_report(start, end, Some("طارئ عائلي"), true, dt(2026, 11, 1, 8, 30), Some("أبلغت هاتفياً بعد الثامنة"), true).unwrap();
     assert!(ok.on_behalf && ok.entered_after_start);
     assert_eq!(ok.late_reason.as_deref(), Some("أبلغت هاتفياً بعد الثامنة"));
 }

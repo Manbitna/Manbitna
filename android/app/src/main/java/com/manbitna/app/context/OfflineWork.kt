@@ -29,7 +29,12 @@ data class UnsentWork(
 )
 
 /** A null count means that storage could not confirm whether work would be lost. */
-data class PendingSignOut(val allDevices: Boolean, val unsentMarks: Int?)
+data class PendingSignOut(
+    val allDevices: Boolean,
+    val unsentMarks: Int?,
+    /** Of those, how many differ from a register already sent and can no longer be sent (004 FR-030). */
+    val differingMarks: Int = 0,
+)
 
 /**
  * The offline register store as the account lifecycle sees it (015 FR-031): what happens to the
@@ -49,6 +54,9 @@ interface OfflineWork {
 
     /** Marks of the account that have not reached the school (any role). */
     suspend fun unsentMarks(accountKey: String): Int
+
+    /** Of those, marks that differ from a register already sent: nothing can send them any more (004 FR-030). */
+    suspend fun differingMarks(accountKey: String): Int = 0
 
     /** Tries once to send the account's queued marks with [token] (before signing out). */
     suspend fun trySend(accountKey: String, membershipIds: Set<String>, token: String)

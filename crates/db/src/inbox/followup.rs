@@ -16,6 +16,8 @@ pub struct RecipientStatus {
     pub role: String,
     pub state: String,
     pub active: bool,
+    /// The pupils a guardian received it for, within the viewer's reach.
+    pub pupils: Vec<String>,
 }
 
 pub async fn recipient_status(
@@ -27,6 +29,10 @@ pub async fn recipient_status(
     let sql = format!("{PUBLISH_SCOPE}{FOLLOWUP},
         page AS (
             SELECT r.id, coalesce(p.name_ar, p.name_latin) AS name, r.addressed_role::text AS role, r.state,
+                   CASE WHEN r.addressed_role = 'guardian' THEN ARRAY(
+                       SELECT coalesce(sp.name_ar, sp.name_latin) FROM students s
+                       JOIN persons sp ON sp.school_id = s.school_id AND sp.id = s.person_id
+                       WHERE s.school_id = r.school_id AND s.id = ANY (r.pupils) ORDER BY 1) ELSE ARRAY[]::text[] END AS pupils,
                    EXISTS (SELECT FROM memberships m WHERE m.school_id = r.school_id AND m.person_id = r.person_id
                      AND m.role = r.addressed_role AND m.status = 'active'
                      AND daterange(m.starts_on, m.ends_on) @> r.school_day) AS active
@@ -57,6 +63,7 @@ pub async fn recipient_status(
                 role: row.get("role"),
                 state: row.get("state"),
                 active: row.get("active"),
+                pupils: row.get("pupils"),
             })
         })
         .collect())
@@ -69,6 +76,7 @@ pub struct Reminder {
     pub intent_id: Option<Uuid>,
 }
 
+/// FR-019: reminds whoever has not acknowledged, or not opened a notice that asks for no acknowledgement.
 pub async fn remind(
     req: &Request<'_>,
     notice: Uuid,
@@ -112,19 +120,21 @@ pub async fn remind(
         written AS (
             INSERT INTO inbox_reminders (id, school_id, notice_id, ack_epoch, actor_id)
             SELECT $3, school_id, id, ack_epoch, app.current_membership_id() FROM followup_notice
-            WHERE sequence = $2 AND request_acknowledgement AND NOT archived
+            WHERE sequence = $2 AND NOT archived
             RETURNING id, school_id, notice_id
         ), targets AS (
             INSERT INTO inbox_reminder_targets (id, school_id, reminder_id, recipient_id, notice_id)
             SELECT app.uuid_v7(), w.school_id, w.id, r.id, w.notice_id FROM written w
-            JOIN followup_recipients r ON r.school_id = w.school_id AND r.state <> 'acknowledged'
+            CROSS JOIN followup_notice n
+            JOIN followup_recipients r ON r.school_id = w.school_id
+             AND CASE WHEN n.request_acknowledgement THEN r.state <> 'acknowledged' ELSE r.state = 'not_opened' END
             RETURNING id
         ), alert AS (
             INSERT INTO inbox_alert_intents (id, school_id, notice_id, revision, kind, reminder_id)
             SELECT app.uuid_v7(), school_id, notice_id, $2, 'reminder', id FROM written
             WHERE EXISTS (SELECT FROM targets) RETURNING id
         )
-        SELECT sequence, request_acknowledgement AND NOT archived, (SELECT count(*) FROM targets),
+        SELECT sequence, NOT archived, (SELECT count(*) FROM targets),
                (SELECT id FROM alert) FROM followup_notice"
     );
     let rows = req

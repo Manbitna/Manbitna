@@ -48,6 +48,7 @@ Components are cited from [009 components.md](../../009-design-system/contracts/
 | `GET /s/{slug}/{role}/students/{studentId}` | all with directory access | Student record: page header (#21) with name and status chip; tabs (#18): **نظرة عامة** (details list #30: school ID, name, Latin spelling, sex and date of birth for the office, status and since when, account state), **أولياء الأمور** (rows in priority order, each with relationship, name, verified chip, flags for the office, a scheduled-change line, and the call action), **المجموعات** (from 003 through `EnrolmentPort::list_for_student`; the transfer action on this tab is 003's `…/office/enrolments/transfer`, and 002 never writes memberships), **السجل** (history). `?tab=` switches via htmx. Teachers get names, relationships and priority only | US1, US2, FR-019 |
 | `GET /s/{slug}/{role}/students/{studentId}/edit` · `POST …` | director, administrator | Edit identity fields; a reason box appears when a field other than a name changes | FR-003 |
 | `POST /s/{slug}/{role}/students/{studentId}/status` | director, administrator | Activate, withdraw, graduate or re-enrol, with the effective date (today or earlier) and a reason; a dialog (#35). A withdrawal also ends the student's group memberships through 003's `end_enrolments_for_student` in the same transaction. Returns the record header fragment | FR-017, FR-018, US5 |
+| `POST /s/{slug}/{role}/students/groups` | director, administrator | Add pupils to a group: `student_ids`, `group_id`, `starts_on`, `capacity_override_reason`. The dialog opens from the groups tab of a record and from the list's selection bar (`GET …/students/groups?id=…`). The enrolment form and the status dialog have the same optional group field | FR-024 |
 | `GET /s/{slug}/{role}/students/{studentId}/history` | office, teacher (no flags) | The history tab: status changes, link periods, number changes and verifications, groups from 003; newest first, paged by cursor | FR-019 |
 
 ## Guardian links
@@ -70,6 +71,8 @@ Components are cited from [009 components.md](../../009-design-system/contracts/
 | `POST /s/{slug}/{role}/guardians/{guardianId}/number` | director, administrator with `contact_visibility` | Change the registered number; reason required; the new number is unverified | FR-007, US4-3 |
 | `POST /s/{slug}/{role}/guardians/{guardianId}/verify` | director, administrator (the "number" tick needs `contact_visibility`) | Desk verification: document kind (radio #11: بطاقة التعريف، دفتر العائلة), tick which links it covers and, with the grant, the number; the guardian's identity is always stamped. Nothing asks for the document number | FR-008 |
 
+| `GET · POST /s/{slug}/{role}/guardians/{guardianId}/merge` | director, administrator | Merge this duplicate into another guardian: pick the kept one (`?q=`), review (`?into=`) the children, the links and the invitation concerned, then a reason and, when the flags of a shared child differ, whether to unite them | FR-026 |
+
 ## Duplicates
 
 | Method & path | Roles | Purpose | Spec |
@@ -91,6 +94,8 @@ stored.
 | `POST /s/{slug}/{role}/students/import/{batchId}/decisions` | Save decisions (create or skip) for rows on the page; htmx returns the updated rows | US3 |
 | `POST /s/{slug}/{role}/students/import/{batchId}/confirm` | Confirm. A dialog (#35) states the counts that will be created. Refused with the list of undecided rows while any remain | FR-013 |
 | `POST /s/{slug}/{role}/students/import/{batchId}/cancel` | Cancel; nothing was created (US3-3) | US3-3 |
+
+| `GET /s/{slug}/{role}/students/import/{batchId}/left-out.csv` | The rows that will not be created (errors, and rows decided `skip` or undecided) with their reasons, before confirming; empty of names afterwards, so the page offers it only on the preview | FR-031 |
 
 ### Island JSON endpoints
 

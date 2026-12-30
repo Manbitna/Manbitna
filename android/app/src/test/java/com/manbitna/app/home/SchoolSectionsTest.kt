@@ -18,7 +18,7 @@ class SchoolSectionsTest {
         assertEquals(
             listOf(
                 "notification-center" to listOf("notification-center"),
-                "today" to listOf("today", "late-registers", "absent", "cover", "release"),
+                "today" to listOf("today", "late-registers", "absent", "cover", "release", "sheets"),
                 "week" to listOf("timetable", "activities", "closures", "changes"),
                 "students" to listOf("students", "guardians", "behaviour-notes"),
                 "groups" to listOf("groups"),

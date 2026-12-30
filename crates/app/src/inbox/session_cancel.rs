@@ -10,6 +10,7 @@ use i18n::{Lang, Translator};
 use super::delivery::Work;
 use crate::http::{Db, uuid_v7};
 use crate::jobs::{EventsMessage, JobError, job_id};
+use crate::render::SchoolFormat;
 
 pub async fn project(db: &Db, message: &EventsMessage, now_ms: u64) -> Result<Vec<Work>, JobError> {
     let mut conn = db.lease().await.map_err(|_| JobError("inbox database unavailable".into()))?;
@@ -36,7 +37,8 @@ fn body(f: &Facts) -> String {
         tr,
         f.restored,
         &f.group_label,
-        &digits(f.date.format("%Y-%m-%d").to_string()),
+        // The facts are already on the school's clock, so the zone is not read.
+        &SchoolFormat::of(tr, &f.month_names, &f.calendar_display, "").date(f.date),
         &digits(crate::session_cancel::hm(f.start)),
         &digits(crate::session_cancel::hm(f.end)),
         f.date,

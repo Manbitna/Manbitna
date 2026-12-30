@@ -29,6 +29,7 @@ import com.manbitna.app.ui.components.MbSkeleton
 import com.manbitna.app.ui.components.MbListCard
 import com.manbitna.app.ui.components.MbListRow
 import com.manbitna.app.ui.components.MbSectionHeader
+import com.manbitna.app.ui.schoolDates
 import com.manbitna.app.ui.theme.LocalMbColors
 import com.manbitna.app.ui.theme.LocalMbSpacing
 import com.manbitna.app.ui.theme.LocalMbType
@@ -68,8 +69,8 @@ fun rememberOpenChildItems(membership: InboxApi.Membership, membershipId: String
 }
 
 /**
- * One generic Home card of a child-specific item (005 FR-033): the title, the child's name from the app's own list and
- * «فتح». Urgent says so in words. Every card is one list row, so the cards share one height.
+ * One generic Home card of a child-specific item (005 FR-033): the title, the kind of a note, the child's name from
+ * the app's own list, the sent date and «فتح». Urgent says so in words. Every card is one list row, so the cards share one height.
  */
 @Composable
 fun ChildItemCard(item: ChildItem, childName: String?, onOpen: () -> Unit, modifier: Modifier = Modifier) {
@@ -79,13 +80,16 @@ fun ChildItemCard(item: ChildItem, childName: String?, onOpen: () -> Unit, modif
             primary = item.title,
             secondary = listOfNotNull(
                 stringResource(R.string.child_items_urgent).takeIf { item.urgent },
+                // 040 FR-014: two notes about one child are told apart by kind and date, never by their text.
+                item.kindLabel,
                 childName?.takeIf { it.isNotBlank() },
+                schoolDates().moment(item.sentAt),
                 stringResource(R.string.inbox_reminded).takeIf { item.isOpen && item.lastRemindedAt != null },
             )
                 .joinToString(" · ").ifEmpty { null },
             icon = if (item.urgent) R.drawable.ic_triangle_alert else R.drawable.ic_bell,
-            // 040 behaviour notes: «قراءة الملاحظة» (FR-014); the item list carries no kind, so praise reads the same.
-            trailing = { BasicText(stringResource(if (item.itemType == BEHAVIOUR_ITEM_TYPE) R.string.behaviour_family_read else R.string.child_items_open), style = LocalMbType.current.bodyStrong.copy(color = colors.mainText)) },
+            // 040 FR-014: «قراءة الملاحظة», or «قراءة الإشادة».
+            trailing = { BasicText(stringResource(if (item.praise == true) R.string.behaviour_family_read_praise else if (item.itemType == BEHAVIOUR_ITEM_TYPE) R.string.behaviour_family_read else R.string.child_items_open), style = LocalMbType.current.bodyStrong.copy(color = colors.mainText)) },
             chevron = true,
             showDivider = false,
             onClick = onOpen,
@@ -136,6 +140,7 @@ private fun ChildItemGroup(title: Int, items: List<ChildItem>, source: ChildItem
                             primary = item.title,
                             secondary = listOfNotNull(
                                 stringResource(R.string.child_items_urgent).takeIf { item.urgent && item.isOpen },
+                                item.kindLabel,
                                 inboxDate(item.sentAt, source.timezone),
                                 stringResource(R.string.inbox_reminded).takeIf { item.isOpen && item.lastRemindedAt != null },
                                 source.outcome?.invoke(item),

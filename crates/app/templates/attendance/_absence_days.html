@@ -1,0 +1,8 @@
+{# The two shortcuts beside an absence's dates (004 FR-041), included by the office's and the teacher's form. They
+   post back to the form, which comes back with the dates set and what was typed kept, so they work without
+   JavaScript. The hidden button first keeps Enter for sending the form. #}
+<button type="submit" hidden></button>
+<div class="cluster" data-testid="absence-days">
+  <button class="btn" data-variant="secondary" type="submit" name="day" value="{{ days.today }}" formnovalidate>{{ tr.t("absence-day-all") }}</button>
+  <button class="btn" data-variant="secondary" type="submit" name="day" value="{{ days.tomorrow }}" formnovalidate>{{ tr.t("absence-day-tomorrow") }}</button>
+</div>

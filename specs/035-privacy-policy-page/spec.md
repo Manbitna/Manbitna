@@ -90,7 +90,7 @@ The founder changes the policy. A parent who agreed to the earlier version can s
 
 - **FR-005**: The policy MUST contain these sections, in this order:
   1. **Who we are and the roles**: Manbitna provides the service to schools. Each school is responsible for the data of its pupils, families and staff and decides what is entered; Manbitna processes that data on the school's behalf and for no other purpose.
-  2. **What we collect**, per kind of person (staff, guardians, pupils):
+  2. **What we collect**, per kind of person (staff, guardians, pupils): From version 6: the days and the reason category of an absence a family reports (059), who sees the reason, and its 90 days.
      - identity and contact details: names, email addresses, phone numbers, the role in the school;
      - pupil records: enrolment, groups, guardians and their relationship, profile photos where the school adds them;
      - school life: timetables, attendance marks and corrections, student card scans, student progress and Qur'an learning records, absences and cover;
@@ -109,7 +109,7 @@ The founder changes the policy. A parent who agreed to the earlier version can s
   8. **Your rights**: to see, correct and ask for deletion of data about you or your child, first through your school, or by writing to privacy@manbitna.com, which answers or passes the request to the school; how to ask for an account to be deleted (a link to the account deletion path once it exists; until then, by writing to privacy@manbitna.com).
   9. **Children**: data about pupils, who are often minors, is entered by their school; children do not create accounts themselves; a pupil's guardians see only their own children.
   10. **Security**: data travels encrypted; sign-in uses one-time codes sent by email, not passwords; each school's data is kept apart and access is checked on every request; sensitive actions are recorded.
-  11. **Cookies**: one cookie that keeps a person signed in; no other cookies, so there is no cookie banner.
+  11. **Cookies**: one cookie that keeps a person signed in; no other cookies, so there is no cookie banner. From version 6: also cookies that remember a display choice on the device (the columns of a list, the last child opened); none is used for tracking.
   12. **Changes**: changes are published here with a new version and date; important changes are announced to schools before they take effect; earlier versions stay readable.
   13. **Contact**: privacy@manbitna.com.
 - **FR-006**: The policy MUST describe only what the product does at the time the version takes effect. A feature that adds a new kind of personal data or a new kind of provider MUST update the policy in the same change (a new version).

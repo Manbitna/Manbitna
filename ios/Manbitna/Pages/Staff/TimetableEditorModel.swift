@@ -30,8 +30,11 @@ final class TimetableEditorModel: Failing {
     private(set) var publication: Sched.Publication?
     private(set) var weekendDays: [Int] = []
     private(set) var groups: [Sched.Ref] = []
-    private(set) var teachers: [Sched.Ref] = []
-    private(set) var rooms: [Sched.Ref] = []
+    private(set) var choices = SlotChoices()
+    /// The group a new lesson starts with, from its empty week.
+    private(set) var presetGroup: String?
+    /// The school answered, so "no group" is not claimed before it did.
+    private(set) var choicesLoaded = false
 
     @ObservationIgnored private let service: any TimetableService
     /// True when the verified context already supplied the rest days, so no request is made for them.
@@ -64,7 +67,8 @@ final class TimetableEditorModel: Failing {
 
     func selectWeekday(_ weekday: Int) { selectedWeekday = weekday }
 
-    func openNewSlotSheet() {
+    func openNewSlotSheet(group: String? = nil) {
+        presetGroup = group
         editingSlot = nil
         slotFailure = nil
         slotSheetOpen = true
@@ -105,8 +109,8 @@ final class TimetableEditorModel: Failing {
     func loadChoices() async {
         await attempt {
             groups = try await service.groupChoices()
-            teachers = try await service.teacherChoices()
-            rooms = try await service.roomChoices()
+            choices = try await service.slotChoices()
+            choicesLoaded = true
         }
         if !weekendKnown { weekendDays = (try? await service.weekendDays()) ?? weekendDays }
     }
@@ -228,18 +232,8 @@ final class TimetableEditorModel: Failing {
             else { return nil }
             return MbLesson(
                 id: slot.id, dayIndex: day, startMinute: start, endMinute: end, group: slot.groupLabel,
-                timeLabel: digits.format("\(slot.startTime)–\(slot.endTime)"), room: slot.roomName, teacher: slot.teacherName
+                timeLabel: timeRange(slot.startTime, slot.endTime, digits), room: slot.roomName, teacher: slot.teacherName
             )
         }
-    }
-
-    /// Steps `HH:MM` by `deltaMinutes`, clamped to 06:00...22:00 and snapped to five minutes.
-    static func stepFiveMinutes(_ time: String, by delta: Int) -> String {
-        let parts = time.split(separator: ":")
-        let hours = parts.first.flatMap { Int($0) } ?? 8
-        let minutes = parts.dropFirst().first.flatMap { Int($0) } ?? 0
-        let total = min(max(hours * 60 + minutes + delta, 6 * 60), 22 * 60)
-        let snapped = total / 5 * 5
-        return String(format: "%02d:%02d", snapped / 60, snapped % 60)
     }
 }

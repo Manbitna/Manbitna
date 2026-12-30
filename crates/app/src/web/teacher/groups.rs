@@ -167,6 +167,7 @@ struct OnePage {
     facts: Vec<Fact>,
     count: String,
     list: DataView,
+    recitation_href: String,
     roster_href: String,
     grid: crate::ui::WeekGrid,
 }
@@ -318,7 +319,7 @@ async fn one(auth: Auth, headers: HeaderMap, Path(params): Path<HashMap<String, 
     let calendar = reads::week_calendar(&req, reads::CalendarViewer::Subject(subject), window.from, window.to, None).await.map_err(|e| auth.internal(e))?;
     // A cell opens its register only for the teacher of record; teacher and room names stay plain.
     let grid = crate::schedule::week_grid(&sessions, &calendar, window.from, today, query.get("day").map(String::as_str), &base, tr, &fmt, |s| links.cell(subject, s, window.from, &base));
-    let group_actions = vec![HeaderAction { icon: "plus".into(), label: tr.t("extra-add-action"), href: school_path(&actor.school.slug, format_args!("/teacher/extra-sessions/new?group={id}")) }];
+    let group_actions = vec![HeaderAction { icon: "plus".into(), label: tr.t("extra-add-action"), href: school_path(&actor.school.slug, format_args!("/teacher/extra-sessions/new?group={id}")) }, crate::web::inbox::class_notice(actor, tr, id)];
     let page = OnePage {
         layout,
         tr,
@@ -329,6 +330,7 @@ async fn one(auth: Auth, headers: HeaderMap, Path(params): Path<HashMap<String, 
         facts: vec![Fact { label: tr.t("groups-fact-programme"), value: g.programme_name.clone(), ltr: false }, Fact { label: tr.t("groups-field-year"), value: g.period_label(), ltr: false }],
         count: tr.t_args("groups-roster-count", &Args::new().num("count", detail.roster.len() as i64).str("date", fmt.date(detail.on))),
         list,
+        recitation_href: crate::web::progress::recitation_href(&actor.school.slug, id),
         roster_href: format!("{base}/progress"),
         grid,
     };

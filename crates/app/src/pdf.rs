@@ -94,13 +94,18 @@ pub struct Head {
     pub digits: &'static str,
 }
 
+/// Who printed and when, as a CSS string, in the words of `key`.
+pub fn footer(actor: &db::context::Actor, tr: i18n::Translator, key: &str) -> String {
+    let person = display_name(actor.person_name_ar.as_deref(), actor.person_name_latin.as_deref());
+    css_string(&tr.t_args(key, &i18n::Args::new().str("name", &person).str("at", &SchoolFormat::new(&actor.school, tr).datetime(chrono::Utc::now()))))
+}
+
 /// The school's letterhead and the footer naming who printed and when.
 pub async fn head(req: &Request<'_>, services: &Services) -> Head {
     let actor = &req.actor;
     let tr = crate::page::translator_for_actor(actor);
     let fmt = SchoolFormat::new(&actor.school, tr);
     let school = display_name(Some(&actor.school.name_ar), actor.school.name_latin.as_deref());
-    let person = display_name(actor.person_name_ar.as_deref(), actor.person_name_latin.as_deref());
     let palette = design::palette(&actor.school.palette_id).unwrap_or(&design::PALETTES[0]);
     let contact = [actor.school.contact_address.as_deref(), actor.school.contact_phone.as_deref()]
         .into_iter()
@@ -108,10 +113,6 @@ pub async fn head(req: &Request<'_>, services: &Services) -> Head {
         .filter(|v| !v.is_empty())
         .collect::<Vec<_>>()
         .join(" · ");
-    let footer = tr.t_args(
-        "pdf-footer",
-        &i18n::Args::new().str("name", &person).str("at", &fmt.datetime(chrono::Utc::now())),
-    );
     Head {
         lang: tr.lang.code(),
         dir: tr.lang.dir(),
@@ -124,7 +125,7 @@ pub async fn head(req: &Request<'_>, services: &Services) -> Head {
         main: palette.light.main,
         second: palette.light.second,
         fonts: fonts(),
-        footer: css_string(&footer),
+        footer: footer(actor, tr, "pdf-footer"),
         page_word: css_string(&tr.t("pdf-page")),
         digits: if matches!(fmt.digits, arabic::digits::DigitSystem::Latn) { "decimal" } else { "arabic-indic" },
     }

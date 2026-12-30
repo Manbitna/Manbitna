@@ -116,6 +116,8 @@ struct SummaryRow {
     name: String,
     kind_label: String,
     excerpt: String,
+    /// A private thread's last message, on its own line: its second line already says what it is about.
+    last: String,
     updated: String,
     updated_full: String,
     unread_count: i64,
@@ -263,12 +265,15 @@ struct WorkspacePage {
     only: String,
     next_href: Option<String>,
     active: Option<ActiveConversation>,
+    /// Text the message field opens with; the person edits and sends it.
+    draft: String,
     options: OrganiserOptions,
     settings: Settings,
     can_manage_settings: bool,
     live_enabled: bool,
     client_id: Uuid,
     can_write: bool,
+    enquiry_href: Option<String>,
     picker: Option<Picker>,
     can_review: bool,
     open_reports: usize,
@@ -532,7 +537,7 @@ async fn render_workspace(
             let is_discussion = page_data.conversation.kind == ConversationKind::NoticeDiscussion;
             let is_room = !is_discussion;
             let is_direct = page_data.conversation.kind == ConversationKind::Direct;
-            let peer_role = page_data.conversation.peer.as_ref().map(|p| role_label(tr, p.role)).unwrap_or_default();
+            let peer_role = page_data.conversation.peer.as_ref().map(|p| crate::page::role_title(tr, p.role, p.form_of_address.as_deref())).unwrap_or_default();
             let reviews = page_data
                 .conversation
                 .reviews
@@ -614,19 +619,26 @@ async fn render_workspace(
         None => None,
     };
 
+    let reassigned = crate::web::inbox::threads::reassigned(&req, tr, q.get("assigned")).await.map_err(|e| crate::inbox::problem(&auth, e))?;
+    // 054 FR-023: a guardian's button is the enquiry to the office about a child.
+    let enquiry_href = if req.actor.role == domain::Role::Guardian {
+        let children = db::inbox::question_children(&req).await.map_err(|e| crate::inbox::problem(&auth, e))?;
+        (!children.is_empty()).then(|| format!("{inb_base}/threads#office-enquiry"))
+    } else {
+        None
+    };
     let school_slug = req.actor.school.slug.clone();
     let role_str = req.actor.role.as_str().to_string();
     req.commit().await.map_err(|e| auth.internal(e))?;
 
     let selected_id = active.as_ref().map(|a| a.summary.id);
-    let req_role = role_str.clone();
     let row = |item: messages::Item| match item {
         messages::Item::Conversation(c) => {
             let s = *c;
             let (icon, tile_class) = conversation_visual(&s);
             let is_sel = selected_id == Some(s.id);
             let kind_label = match (&s.peer, s.kind) {
-                (Some(p), _) => role_label(tr, p.role),
+                (Some(p), _) => crate::page::role_title(tr, p.role, p.form_of_address.as_deref()),
                 (None, ConversationKind::NoticeDiscussion) => tr.t("conversations-kind-discussion"),
                 (None, _) => tr.t("conversations-kind-room"),
             };
@@ -639,36 +651,28 @@ async fn render_workspace(
                 name: s.name,
                 kind_label,
                 excerpt: s.latest_excerpt.unwrap_or(s.purpose),
+                last: String::new(),
                 updated: relative_time(tr, now_ms, s.updated_at),
                 updated_full: fmt.datetime(s.updated_at),
                 unread_count: if is_sel && requested_id.is_some() { 0 } else { s.unread_count },
             }
         }
-        // An older private thread: it records no reading, so it never carries a count.
+        // An older private thread, under its own rules.
         messages::Item::Thread(t) => {
-            // A guardian's own name says nothing about who the thread is with: show its subject.
-            let family = req_role == "guardian";
-            let title = t.title.unwrap_or_default();
+            let (name, kind_label) = crate::inbox::thread_lines(&t, tr);
             SummaryRow {
                 id: t.id,
                 href: format!("{inb_base}/threads/{}", t.id),
                 icon: "mail",
                 tile_class: "conv-c1",
                 selected: false,
-                name: if only == Some(messages::Only::Handover) {
-                    tr.t("inbox-office-enquiry")
-                } else if !family {
-                    t.label
-                } else if title.is_empty() {
-                    tr.t("conversations-kind-thread")
-                } else {
-                    title.clone()
-                },
-                kind_label: tr.t("conversations-kind-thread"),
-                excerpt: if family { String::new() } else { title },
+                name,
+                kind_label,
+                excerpt: String::new(),
+                last: t.last_message.unwrap_or_default(),
                 updated: relative_time(tr, now_ms, t.updated_at),
                 updated_full: fmt.datetime(t.updated_at),
-                unread_count: 0,
+                unread_count: t.unread,
             }
         }
     };
@@ -724,12 +728,12 @@ async fn render_workspace(
     })
     .collect();
 
-    let notice = q.get("saved").map(|code| match code.as_str() {
+    let notice = reassigned.or_else(|| q.get("saved").map(|code| match code.as_str() {
         "settings" => tr.t("conversations-settings-saved"),
         "reported" => tr.t("conversations-report-sent"),
         "closed" => tr.t("conversations-direct-report-closed"),
         _ => tr.t("conversations-create-btn"),
-    });
+    }));
     let problem = q.get("err").cloned();
     let open_reports = direct_reports.len();
     let reports = showing_reports.then(|| {
@@ -766,6 +770,7 @@ async fn render_workspace(
         filters,
         only: only_value.clone(),
         next_href,
+        draft: q.get("draft").map(|d| d.chars().take(2000).collect()).unwrap_or_default(),
         active,
         options: opts,
         settings: conv_settings,
@@ -773,6 +778,7 @@ async fn render_workspace(
         live_enabled: live.as_ref().is_some_and(|l| l.0.is_enabled()),
         client_id: uuid_v7((cfg.now_ms)()),
         can_write,
+        enquiry_href,
         picker,
         can_review,
         open_reports,
@@ -794,18 +800,17 @@ async fn list(
 }
 
 fn person_row(tr: Translator, r: direct::Recipient) -> PersonRow {
+    let children: Vec<String> = r.pupils.iter().map(|p| std::iter::once(p.name.as_str()).chain(p.class.as_deref()).collect::<Vec<_>>().join(" · ")).collect();
+    let role = r.role.map(|role| crate::page::role_title(tr, role, r.form_of_address.as_deref())).unwrap_or_default();
     PersonRow {
         person_id: r.person_id,
         name: r.name,
         audience: r.audience.as_str(),
-        detail: r.role.map(|role| role_label(tr, role)).unwrap_or_default(),
+        // Teachers know pupils, not parents (054 FR-022).
+        detail: if children.is_empty() { role } else { tr.t_args("inbox-thread-guardian-of", &Args::new().str("child", children.join("، "))) },
         joined: r.joined,
         phone: r.phone,
     }
-}
-
-fn role_label(tr: Translator, role: domain::Role) -> String {
-    tr.t(&format!("role-{}", role.as_str().replace('_', "-")))
 }
 
 /// FR-015: the record of the other person, when the viewer may open it.
@@ -857,6 +862,16 @@ impl Writer {
         self.allowed.contains(&(person, audience)).then(|| format!("{}/write?person={person}&as={}", self.base, audience.as_str()))
     }
 
+    /// [`Self::href`] with `draft` in the message field: text to edit, never sent by itself (006 FR-014).
+    pub(crate) fn draft_href(&self, id: Uuid, audience: Audience, draft: &str) -> Option<String> {
+        self.href(id, audience).map(|href| if draft.is_empty() { href } else { format!("{href}&draft={}", enc(draft)) })
+    }
+
+    /// The person behind `id` when the viewer may write to them.
+    pub(crate) fn person(&self, id: Uuid, audience: Audience) -> Option<Uuid> {
+        self.href(id, audience).map(|_| self.records.get(&id).copied().unwrap_or(id))
+    }
+
     pub(crate) fn allows(&self, id: Uuid, guardian: bool) -> bool {
         self.href(id, if guardian { Audience::Guardian } else { Audience::Staff }).is_some()
     }
@@ -888,7 +903,7 @@ async fn write(
     }
     let person = q.get("person").and_then(|v| Uuid::parse_str(v).ok());
     let audience = q.get("as").and_then(|v| Audience::parse(v));
-    open_and_go(auth, db, person, audience).await
+    open_and_go(auth, db, person, audience, q.get("draft").map_or("", String::as_str)).await
 }
 
 async fn open_direct(
@@ -899,10 +914,10 @@ async fn open_direct(
     let form = Form::parse(&body);
     let person = form.get("person_id").and_then(|v| Uuid::parse_str(v).ok());
     let audience = form.get("as").and_then(Audience::parse);
-    open_and_go(auth, db, person, audience).await
+    open_and_go(auth, db, person, audience, "").await
 }
 
-async fn open_and_go(auth: Auth, db: Db, person: Option<Uuid>, audience: Option<Audience>) -> Result<Response, Problem> {
+async fn open_and_go(auth: Auth, db: Db, person: Option<Uuid>, audience: Option<Audience>, draft: &str) -> Result<Response, Problem> {
     let (Some(person), Some(audience)) = (person, audience) else {
         return Err(auth.problem(ProblemCode::ValidationFailed));
     };
@@ -914,7 +929,8 @@ async fn open_and_go(auth: Auth, db: Db, person: Option<Uuid>, audience: Option<
     let conv_base = base(&req);
     let tr = crate::page::translator_for_actor(&req.actor);
     let target = match direct::open(&req, person, audience).await {
-        Ok(Opened::Conversation(id)) => format!("{conv_base}/{id}"),
+        Ok(Opened::Conversation(id)) if draft.is_empty() => format!("{conv_base}/{id}"),
+        Ok(Opened::Conversation(id)) => format!("{conv_base}/{id}?draft={}", enc(draft)),
         Ok(Opened::NotJoined) => format!("{conv_base}?new=1&err={}", enc(&tr.t("conversations-direct-not-joined-error"))),
         Err(Refusal::Db(e)) => return Err(auth.internal(e)),
         Err(_) => return Err(auth.problem(ProblemCode::NotFound)),

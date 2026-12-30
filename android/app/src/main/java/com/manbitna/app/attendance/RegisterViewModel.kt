@@ -32,8 +32,30 @@ import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import java.time.Instant
+import java.time.LocalDateTime
 import java.time.OffsetDateTime
 import java.util.UUID
+
+/** The list a register belongs to (004 FR-028): `todo`, `upcoming`, `closed` or `sent`. */
+val MyRegisterItemDto.listView: String
+    get() = when {
+        status == "submitted" -> "sent"
+        view != null -> view
+        else -> if (canWrite) "todo" else "closed"
+    }
+
+/** A row saved earlier, as it reads at [now]: a session that has started since is no longer upcoming. */
+internal fun MyRegisterItemDto.at(now: LocalDateTime): MyRegisterItemDto {
+    if (view != "upcoming" || !canWrite) return this
+    val start = runCatching { LocalDateTime.parse("${session.sessionDate}T${session.startTime.take(5)}") }.getOrNull()
+    return if (start != null && start <= now) copy(view = "todo") else this
+}
+
+/** Unsent, and the time to write it is over (004 FR-028): the page says that the administration records it. */
+val RegisterViewDto.closed: Boolean
+    get() = !can.write && status != "submitted" && runCatching {
+        !OffsetDateTime.parse(correctionWindowEndsAt).isAfter(OffsetDateTime.parse(serverTime))
+    }.getOrDefault(false)
 
 /**
  * State holder for MyRegistersScreen, RegisterScreen and CorrectionSheet (004 T109, T150).
@@ -88,7 +110,7 @@ class RegisterViewModel(
     var missingStudentIds by mutableStateOf<List<String>>(emptyList())
         private set
 
-    /** Marks the school changed while this phone's were on their way; the school's marks were adopted. */
+    /** Changes the school refused (004 FR-026): its marks were adopted, and the person has not marked these pupils again. */
     var conflicts by mutableStateOf<List<SyncConflictDto>>(emptyList())
         private set
 
@@ -123,22 +145,23 @@ class RegisterViewModel(
     /** The pending draft delivery of this screen, if any. */
     private var draftJob: Job? = null
 
-    fun scopeHeaderKey(): String = if (register?.scope == "day") "register_scope_day" else "register_scope_session"
+    fun scopeHeaderKey(): String = if (register?.scope == "day") "register_scope_daily" else "register_scope_session"
 
     /**
-     * Loads the owner's registers. Without a connection, shows the list saved on this phone; the
-     * open registers' rosters are then saved for offline use in the background of this call.
+     * Loads the owner's registers; the school picks the days (FR-028). Without a connection, shows the
+     * list saved on this phone, as it reads at [now] (school time); the open registers' rosters are
+     * then saved for offline use in the background of this call.
      */
-    suspend fun loadMine(from: String, to: String): Boolean {
+    suspend fun loadMine(now: LocalDateTime): Boolean {
         problem = null
         val engine = syncEngine
         val items = try {
-            api.listMyRegisters(from, to)
+            api.listMyRegisters()
         } catch (e: CancellationException) {
             throw e
         } catch (e: ProblemException) {
             if (engine != null && e.problem.isRetryable) {
-                val saved = engine.cachedList(from, to)
+                val saved = engine.cachedList().map { it.at(now) }
                 if (saved.isNotEmpty()) {
                     myRegisters = saved
                     listFromSavedCopy = true
@@ -221,6 +244,7 @@ class RegisterViewModel(
         val engine = syncEngine ?: return
         val id = sessionId ?: return
         apply(engine.state(id))
+        adoptConflicts(id)
         refreshNotes(id) // 040 behaviour notes
     }
 
@@ -230,7 +254,7 @@ class RegisterViewModel(
         proposedCorrections = outcome.proposedCorrections
         staleUnsent = outcome.hasStaleUnsent
         unsentMarks = outcome.unsentMarks
-        if (outcome.conflicts.isNotEmpty()) conflicts = outcome.conflicts
+        conflicts = outcome.conflicts
         outcome.schoolStatus?.let { status ->
             schoolStatus = status
             // Only the school's acceptance of the final register makes it read-only (FR-024).
@@ -241,18 +265,32 @@ class RegisterViewModel(
         }
     }
 
+    /** Shows the school's mark where it refused this phone's, unless a newer tap is on its way (FR-026). */
+    private suspend fun adoptConflicts(sessionId: String) {
+        if (conflicts.isEmpty() || register?.session?.id != sessionId) return
+        val pending = syncEngine?.pendingMarks(sessionId).orEmpty()
+        val school = conflicts.filter { it.studentId !in pending }.associate { it.studentId to it.serverMark }
+        marks = marks + school.filterKeys { it in marks }
+        undoIds = undoIds - school.keys
+    }
+
     suspend fun setMark(studentId: String, mark: String?) {
         val sid = register?.session?.id ?: return
+        val shown = marks[studentId]
         marks = marks + (studentId to mark)
+        conflicts = conflicts.filter { it.studentId != studentId }
         syncState = SyncIndicatorState.SAVED_LOCAL
-        syncEngine?.recordMark(sid, studentId, mark)
+        syncEngine?.recordMark(sid, studentId, mark, shown)
         scheduleDraft(sid)
     }
 
-    /** "Mark remaining present" touches ONLY unmarked pupils and stores their ids for undo (FR-014). */
+    /**
+     * "Mark remaining present" touches ONLY unmarked pupils and stores their ids for undo (FR-014). A pupil whose
+     * family announced the absence stays unmarked for the teacher to choose (059 FR-008).
+     */
     suspend fun markRemainingPresent(): List<String> {
         val v = register ?: return emptyList()
-        val unmarked = v.roster.map { it.studentId }.filter { marks[it] == null }
+        val unmarked = v.roster.filter { !it.announced }.map { it.studentId }.filter { marks[it] == null }
         if (unmarked.isEmpty()) return emptyList()
         marks = marks + unmarked.associateWith { "present" }
         undoIds = unmarked
@@ -268,11 +306,12 @@ class RegisterViewModel(
         if (undoIds.isEmpty()) return
         // A card scanned since the fill is the school's mark, not ours to take back (028 FR-026).
         val scanned = v.roster.filter { it.source?.startsWith("check_in_") == true }.mapTo(mutableSetOf()) { it.studentId }
-        val reverted = undoIds.filter { it !in scanned }.associateWith { null as String? }
+        // Nor is a mark the teacher set since.
+        val reverted = undoIds.filter { it !in scanned && marks[it] == "present" }.associateWith { null as String? }
         marks = marks + reverted
         undoIds = emptyList()
         syncState = SyncIndicatorState.SAVED_LOCAL
-        syncEngine?.recordMarks(v.session.id, reverted)
+        syncEngine?.recordMarks(v.session.id, reverted, reverted.mapValues { "present" })
         scheduleDraft(v.session.id)
     }
 
@@ -289,14 +328,15 @@ class RegisterViewModel(
         draftJob = scope.launch {
             do {
                 delay(draftDelayMs)
-                val delivered = deliver(sessionId)
+                val delivered = deliver(sessionId).indicator == SyncIndicatorState.SENT
             } while (delivered && engine.hasWaitingMarks(sessionId))
         }
     }
 
     /**
      * Submits the register: one sealed batch with every waiting mark and the roster, queued for
-     * the background job and tried at once. True only when the school accepted it (004 R3).
+     * the background job and tried at once. True only when the school accepted it (004 R3): a
+     * refused change the person has not seen yet is shown instead, and nothing is submitted (FR-026).
      */
     suspend fun submit(lateReason: String? = null): Boolean {
         Obs.telemetry.action("register_save")
@@ -311,9 +351,13 @@ class RegisterViewModel(
         problem = null
         missingStudentIds = emptyList()
         syncState = SyncIndicatorState.SUBMITTED_LOCAL
-        engine.sealCurrentBatch(v.session.id, v.roster.map { it.studentId }, v.revision, lateReason)
+        if (!engine.sealSubmission(v.session.id, v.roster.map { it.studentId }, v.revision, lateReason, seen = conflicts)) {
+            refreshState(v.session.id)
+            return false
+        }
         scheduler.enqueue(engine.scope, v.session.id, expedited = true)
-        return deliver(v.session.id)
+        val outcome = deliver(v.session.id)
+        return outcome.schoolStatus == "submitted" && outcome.lastProblem == null && outcome.indicator == SyncIndicatorState.SENT
     }
 
     /** "Try again": sends the register's queued marks now. */
@@ -321,7 +365,7 @@ class RegisterViewModel(
         val sid = register?.session?.id ?: return false
         if (syncEngine == null) return false
         problem = null
-        return deliver(sid)
+        return deliver(sid).indicator == SyncIndicatorState.SENT
     }
 
     /**
@@ -337,6 +381,13 @@ class RegisterViewModel(
         open(sid)
     }
 
+    /** The school answered for some register: shows what that changed in the open one, without a tap. */
+    suspend fun onAnswered() {
+        val open = register ?: return
+        val status = syncEngine?.state(open.session.id)?.schoolStatus
+        if (status == "submitted" && open.status != "submitted") open(open.session.id) else refreshState(open.session.id)
+    }
+
     /** The app is in the foreground again: sends the open register's waiting marks, refreshes its state. */
     suspend fun onResume() {
         val sid = register?.session?.id ?: return
@@ -348,13 +399,13 @@ class RegisterViewModel(
      * Sends the register's waiting marks and batches now. The screen's state follows only while
      * this register is the one shown; a register the teacher left is still delivered.
      */
-    private suspend fun deliver(sessionId: String): Boolean {
-        val engine = syncEngine ?: return false
+    private suspend fun deliver(sessionId: String): FlushOutcome {
+        val engine = syncEngine ?: return FlushOutcome(SyncIndicatorState.FAILED)
         val outcome = engine.flush(sessionId)
-        if (register?.session?.id != sessionId) return outcome.indicator == SyncIndicatorState.SENT
+        if (register?.session?.id != sessionId) return outcome
         apply(outcome)
+        adoptConflicts(sessionId)
         refreshNotes(sessionId) // 040 behaviour notes
-        conflicts = outcome.conflicts
         when {
             outcome.missing.isNotEmpty() -> {
                 // The school's roster grew: show it (new pupils unmarked) with the marks waiting
@@ -376,15 +427,13 @@ class RegisterViewModel(
             }
             outcome.indicator == SyncIndicatorState.NEEDS_DISCARD_CONFIRM ->
                 problem = outcome.lastProblem ?: ApiProblem(403, outcome.problemCode ?: "forbidden", "")
-            outcome.proposedCorrections.isNotEmpty() -> {
-                // Submitted elsewhere: show the school's register; this phone's marks are proposals.
-                val proposals = outcome.proposedCorrections
+            outcome.lastProblem?.code == "register_submitted" || outcome.proposedCorrections.isNotEmpty() -> {
+                // Submitted elsewhere: show the school's register; this phone's marks that differ are proposals.
                 open(sessionId)
-                proposedCorrections = proposals
                 problem = outcome.lastProblem ?: ApiProblem(409, "register_submitted", "")
             }
         }
-        return outcome.indicator == SyncIndicatorState.SENT
+        return outcome
     }
 
     /**

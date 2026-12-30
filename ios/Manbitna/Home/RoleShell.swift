@@ -40,6 +40,7 @@ extension SchoolPage {
         case .Search: "search"
         case .Scan: "camera"
         case .Guardians, .FamilyProfiles: "users"
+        case .Paper: "file-text"
         case .OwnStaff, .OwnStudentProfile: "user"
         case .ReportMyAbsence, .MyAbsences: "file-text"
         case .Enquiry: "message-circle"
@@ -113,6 +114,8 @@ private struct ShellContent: View {
     @State private var pushOnboardingUnavailable = false
     /// The bottom bar's pages as they were left, so a tab or segment comes back without loading again (028 FR-036).
     @State private var screens = MbScreenStore()
+    /// The on-screen keyboard is up: the bottom bar steps aside, as on Android.
+    @State private var typing = false
 
     @Environment(\.mbTheme) private var theme
     @Environment(\.l10n) private var l10n
@@ -141,14 +144,15 @@ private struct ShellContent: View {
     /// The office bar stays everywhere except a dated register, which has its own progress footer.
     private var hasBottomBar: Bool {
         let page = navigation.current.route.page
+        if page == .Register { return false } // for a teacher too: its own footer needs the room (012 FR-028)
         // Phone search is a surface of its own, without the app's bars (044 FR-002).
-        guard page != .Search else { return false }
+        guard page != .Search, !typing else { return false }
         // A teacher's pages outside `shellPages` keep the bar when they were reached from it.
-        let atRoot = access.role == "teacher" && navigation.current.key == navigation.path.first?.key
+        let atRoot = access.role == "teacher" && navigation.isTop(navigation.current)
         return isOffice ? page != .Register && page != .Correction : hasBottomBarRole && (shellPages.contains(page) || atRoot)
     }
 
-    /// The pages the office bar opens; as a tab they show no back button.
+    /// The pages an office tab keeps as they were left.
     private static let officeTabs: [SchoolPage] = [.Today, .Students, .Tuition, .Scan, .Conversations, .Inbox, .School]
 
     private var logoPath: String? {
@@ -184,7 +188,8 @@ private struct ShellContent: View {
                                 .navigationTitle(entry.route.page == .ConversationDetail ? "" : title ?? pageTitle(entry.route))
                                 .navigationBarTitleDisplayMode(.inline)
                                 .navigationBarBackButtonHidden(
-                                    isOffice && entry.key == navigation.path.first?.key && Self.officeTabs.contains(entry.route.page)
+                                    entry.key == navigation.path.first?.key
+                                        && RoleLayout.barPages(access, scanEntrance: true).contains(entry.route.page)
                                 )
                                 .toolbarBackground(isOffice ? theme.colors.raised : theme.colors.bg, for: .navigationBar)
                                 .toolbarBackground(.visible, for: .navigationBar)
@@ -198,7 +203,7 @@ private struct ShellContent: View {
             .environment(\.writer, app.context.map { active in
                 Writer(
                     service: LiveConversationsService(api: app.api, membershipId: active.membershipId),
-                    open: { open(SchoolRoute(.ConversationDetail, id: $0)) }
+                    open: { open(SchoolRoute(.ConversationDetail, id: $0, prefill: $1.map { ["draft": $0] } ?? [:])) }
                 )
             })
             .modifier(InviteHost(inviter: inviter, setting: AbsencePageSetting(app)))
@@ -210,6 +215,8 @@ private struct ShellContent: View {
             if hasBottomBar { bottomBar.accessibilityHidden(gateBlocksShell) }
         }
         .background(theme.colors.bg)
+        .onReceive(NotificationCenter.default.publisher(for: UIResponder.keyboardWillShowNotification)) { _ in typing = true }
+        .onReceive(NotificationCenter.default.publisher(for: UIResponder.keyboardWillHideNotification)) { _ in typing = false }
         .environment(\.menuCounts, counts)
         .task(id: navigation.current.route.page) { await loadCounts() }
         // A saved «المدرسة» of a role that lost the tab falls back to the home (FR-017).
@@ -234,6 +241,11 @@ private struct ShellContent: View {
         )
         .onChange(of: navigation) { _, new in onSave(new.save()) }
         .onChange(of: app.inbox?.pending, initial: true) { _, pending in showPending(pending) }
+        .onChange(of: app.pendingSheet, initial: true) { _, code in
+            guard let code, access.allows(.Paper) else { return }
+            app.pendingSheet = nil
+            navigation.push(SchoolRoute(.Paper, prefill: ["sheet": code]))
+        }
         .onChange(of: app.inbox?.pendingStaffAlert, initial: true) { _, alert in showStaffAlert(alert) }
         .task(id: logoPath) {
             logo = nil
@@ -367,15 +379,16 @@ private struct ShellContent: View {
         guard let membershipId = app.context?.membershipId else { return }
         let inbox = LiveInboxService(api: app.api, membershipId: membershipId)
         let count = try? await inbox.notices(view: .received, childId: nil, cursor: nil).unreadCount
-        var rooms: ConvWire.ConversationListResponse?
+        var rooms: [ConvRow] = []
         if access.allows(.Conversations) {
-            rooms = try? await LiveConversationsService(api: app.api, membershipId: membershipId).list(kind: "all")
+            let page = try? await LiveConversationsService(api: app.api, membershipId: membershipId).messages(kind: "all", only: "unread", before: nil)
+            rooms = page?.items.compactMap(ConvRow.init) ?? []
         }
         // A cancelled load (the page changed again) keeps what was known.
         guard !Task.isCancelled else { return }
         messages = MessagesSummary(
             inboxUnread: count.map { Int($0) },
-            roomUnread: MessagesSummary.roomUnread(rooms?.items.map { ($0.muted, Int($0.unreadCount)) } ?? [])
+            roomUnread: MessagesSummary.roomUnread(rooms.map(\.reading))
         )
     }
 
@@ -474,24 +487,24 @@ private struct ShellContent: View {
         }
     }
 
-    /// Bottom bar destinations are the top of the stack above Home: Home is the root itself.
-    private func go(to page: SchoolPage, relatedId: String? = nil) {
-        let root = SchoolNavigation(scope: navigation.scope)
+    /// Bottom bar destinations are the top of the stack above Home: Home is the root itself. `overSchool` is for a row
+    /// of «المدرسة» and the tabs of the entry it opened, which lead back there.
+    private func go(to page: SchoolPage, relatedId: String? = nil, overSchool: Bool = false) {
         guard page != .Home else {
-            navigation = root
+            navigation = SchoolNavigation(scope: navigation.scope)
             return
         }
         guard access.allows(page) else { return }
         let id = access.role == "guardian" && (page == .FamilyAttendance || page == .FamilyWeek)
             ? home.content?.children.first?.id : nil
-        navigation = root.push(SchoolRoute(page, id: id, relatedId: relatedId))
+        navigation = navigation.jump(SchoolRoute(page, id: id, relatedId: relatedId), overSchool: overSchool)
     }
 
     // MARK: - Destinations
 
-    /// A page the bottom bar or a Messages segment opens, right above Home, keeps its state while the shell lives.
+    /// A page the bottom bar, «المدرسة» or a Messages segment opens keeps its state while the shell lives.
     private func keptScreen(_ entry: SchoolEntry) -> MbKeptScreen? {
-        guard entry.key == navigation.path.first?.key,
+        guard navigation.isTop(entry),
               shellPages.contains(entry.route.page) || Self.officeTabs.contains(entry.route.page) else { return nil }
         return screens.screen(entry.route)
     }
@@ -529,7 +542,7 @@ private struct ShellContent: View {
             case .School:
                 SchoolHubView(
                     access: access, person: personLine, counts: counts, open: open,
-                    go: { go(to: $0) }, onSwitchSchool: { showingSwitcher = true }
+                    go: { go(to: $0, overSchool: true) }, onSwitchSchool: { showingSwitcher = true }
                 )
             case .Admin:
                 AdminHomeView(access: access, open: open)
@@ -546,14 +559,14 @@ private struct ShellContent: View {
                 .toolbar(.hidden, for: .navigationBar)
             default:
                 // The entry's tab row shows on its pages reached from the bar, «المدرسة» or another tab.
-                let tabs = entry.key == navigation.path.first?.key ? SchoolSections.placeTabs(access, page) : []
+                let tabs = navigation.isTop(entry) ? SchoolSections.placeTabs(access, page) : []
                 if tabs.isEmpty {
                     routed(entry)
                 } else {
                     VStack(spacing: 0) {
                         PlaceTabs(tabs: tabs, page: page) { tab in
                             // «العطل والإغلاق» is one section of the calendar.
-                            go(to: tab.page, relatedId: tab.id == "closures" ? tab.id : nil)
+                            go(to: tab.page, relatedId: tab.id == "closures" ? tab.id : nil, overSchool: true)
                         }
                         routed(entry).frame(maxHeight: .infinity)
                     }

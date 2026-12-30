@@ -31,6 +31,7 @@ fn action(tr: Translator, key: &str, route: &str, id: String, presentation: Pres
 /// The cards for the viewer, from the open requests (pure, so it is tested without a database).
 pub fn cards_of(
     tr: Translator,
+    fmt: &crate::render::SchoolFormat,
     root: &str,
     can_call: bool,
     urgent: &[Summary],
@@ -113,7 +114,7 @@ pub fn cards_of(
             kind: KIND_FOLLOW_UP.into(),
             word: tr.t("presence-card-word-follow-up"),
             title: r.student_name.clone(),
-            status: tr.t_args("presence-card-reply-by", &Args::new().str("date", r.reply_by.map(|d| d.to_string()).unwrap_or_default())),
+            status: tr.t_args("presence-card-reply-by", &Args::new().str("date", r.reply_by.map(|d| fmt.date(d)).unwrap_or_default())),
             action: action(tr, "presence-card-open", "presence_tracking", r.id.to_string(), Presentation::Page, format!("{root}/presence/{}", r.id)),
             urgent: false,
             escalated: false,
@@ -138,7 +139,7 @@ fn cancelled_card(
         id: format!("session_cancelled:{}", u.cancellation_id),
         kind: KIND_SESSION_CANCELLED.into(),
         word: tr.t("session-cancel-card-word"),
-        title: crate::session_cancel::label(tr, fmt, &u.group_label, u.date, u.start, u.end),
+        title: crate::session_cancel::label(fmt, &u.group_label, u.date, u.start, u.end),
         status: tr.t_args(
             "session-cancel-card-status",
             &Args::new()
@@ -186,6 +187,7 @@ impl AttentionProvider for PresenceCards {
             let fmt = crate::render::SchoolFormat::new(&req.actor.school, tr);
             let mut cards = cards_of(
                 tr,
+                &fmt,
                 &root(&req.actor),
                 req.actor.has_permission(Permission::ContactVisibility),
                 &urgent,
@@ -193,11 +195,6 @@ impl AttentionProvider for PresenceCards {
                 &follow_ups,
                 Utc::now(),
             );
-            for c in &mut cards {
-                if c.kind == KIND_FOLLOW_UP {
-                    c.status = fmt.digits(&c.status);
-                }
-            }
             let root = root(&req.actor);
             cards.extend(
                 db::session_cancel::unseen(req)

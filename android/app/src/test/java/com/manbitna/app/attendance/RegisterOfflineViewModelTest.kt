@@ -17,6 +17,7 @@ import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import java.time.LocalDateTime
 
 /**
  * 015 FR-030, FR-031, FR-038: marks live in the scoped store, not in the screen. A new view model
@@ -146,14 +147,14 @@ class RegisterOfflineViewModelTest {
         api.myRegisters += item
         api.registers["s-1"] = registerView("s-1", pupils("p-1"))
         val vm = viewModel()
-        assertTrue(vm.loadMine("2026-11-01", "2026-11-02"))
+        assertTrue(vm.loadMine(LocalDateTime.parse("2026-11-01T10:00")))
         assertFalse(vm.listFromSavedCopy)
         vm.open("s-1")
         vm.setMark("p-1", "late")
 
         api.nextProblem = TransportFailure.Timeout.problem()
         val offline = viewModel()
-        assertTrue(offline.loadMine("2026-11-01", "2026-11-02"))
+        assertTrue(offline.loadMine(LocalDateTime.parse("2026-11-01T10:00")))
         assertTrue(offline.listFromSavedCopy)
         assertEquals(listOf("s-1"), offline.myRegisters.map { it.session.id })
         assertEquals(SyncIndicatorState.SAVED_LOCAL, offline.localStates["s-1"])

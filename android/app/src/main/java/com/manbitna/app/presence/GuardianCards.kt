@@ -2,13 +2,12 @@ package com.manbitna.app.presence
 
 import com.manbitna.app.home.LoadEffect
 import com.manbitna.app.home.rememberKept
-import androidx.compose.foundation.background
-
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.res.stringResource
 import com.manbitna.api.inbox.generated.models.ChildItem
 import com.manbitna.app.R
@@ -46,7 +45,8 @@ internal fun PresenceHomeCard(item: ChildItem, childName: String?, detail: Prese
     // FR-018: an open urgent request stands out with the danger tint (the warning icon and «عاجل» below).
     val tint = if (item.urgent) com.manbitna.app.ui.theme.LocalMbColors.current.absent.copy(alpha = 0.08f) else androidx.compose.ui.graphics.Color.Transparent
     MbListCard(modifier) {
-        androidx.compose.foundation.layout.Column(androidx.compose.ui.Modifier.background(tint)) {
+        // Over the row, which paints its own ground.
+        androidx.compose.foundation.layout.Column(Modifier.drawWithContent { drawContent(); drawRect(tint) }) {
         MbListRow(
             primary = item.title,
             secondary = listOfNotNull(

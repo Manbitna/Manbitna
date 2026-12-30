@@ -28,7 +28,7 @@ Macro `data_view(v)` in `components/data-view.html`. With `HX-Request`, the hand
 - «عرض المزيد» appends rows with JavaScript and opens the next page without it.
 - Selection lives in the page. «تحديد الكل (n)» sends `all=1` with the state instead of ids.
 - The table keeps `<th scope>`, `aria-sort`, a caption, and row checkboxes named after the record.
-- Below 600 px the same rows show as the 72 px phone list. There is one set of actions and checkboxes in the page, not one per layout.
+- Below 600 px the same rows show as the phone list, 72 px or more. There is one set of actions and checkboxes in the page, not one per layout.
 - Columns marked optional are hidden when the list is under 800 px wide.
 
 ## Print

@@ -57,6 +57,9 @@ pub struct StatusChanged {
     pub change_id: Uuid,
 }
 
+/// The reason of a first status row, and of an approval with none typed.
+pub const REASON_ENROLMENT: &str = "enrolment";
+
 /// Moves a student along the state diagram, in the request's transaction. `today` is the
 /// school-local date: a change may not be dated after it, nor before the previous change.
 /// Activating (an applicant, or re-enrolling) needs a current guardian link unless the student is
@@ -96,7 +99,11 @@ pub async fn change_status(
     let guardians = usize::try_from(row.try_get::<_, i64>(3)?).unwrap_or(0);
 
     students::check_status_change(from, to, effective_on, previous, today, adult, guardians).map_err(StatusFailure::Rule)?;
-    let reason = reason.trim();
+    let reason = match reason.trim() {
+        // Approving an applicant needs no words (FR-029): the history says why the pupil is here.
+        "" if (from, to) == (StudentStatus::Applicant, StudentStatus::Enrolled) => REASON_ENROLMENT,
+        typed => typed,
+    };
     if reason.chars().count() < 3 {
         return Err(StatusFailure::ReasonRequired);
     }

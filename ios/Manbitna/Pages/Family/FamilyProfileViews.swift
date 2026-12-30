@@ -90,13 +90,14 @@ struct FamilyProfilePage: View {
             MbBanner(kind: .info, text: l10n.t("family-child-history-only")).padding(.horizontal, Tokens.Space.s4)
         }
         MbStatusChip(kind: .neutral, label: l10n.t(profile.statusKey)).padding(.horizontal, Tokens.Space.s4)
-        MbDetails(rows: rows(profile, language: language)).padding(.horizontal, Tokens.Space.s4)
+        MbFacts(facts: facts(profile, language: language), long: latin(profile)).padding(.horizontal, Tokens.Space.s4)
         // 029 FR-031: the pupil's progress; the school answers for the link (a guardian) or the pupil's own account.
         MbButton(l10n.t("progress-open"), variant: .secondary, icon: "chart-bar", size: .wide) {
             context.open(SchoolRoute(.StudentProgress, id: profile.studentId))
         }
         .padding(.horizontal, Tokens.Space.s4)
         .accessibilityIdentifier("family.progress")
+        if childItems != nil { ChildAbsencesSection(app: context.app, studentId: profile.studentId, open: context.open) }
         if let childItems {
             if let presence {
                 PresenceChildSection(
@@ -123,24 +124,22 @@ struct FamilyProfilePage: View {
         }
     }
 
-    private func rows(_ profile: FamilyProfile, language: String) -> [MbDetailRow] {
-        var rows = [MbDetailRow(label: l10n.t("students-detail-school-number"), value: profile.schoolNumber, ltrValue: true)]
-        if let name = profile.nameAr, !name.isEmpty { rows.append(.init(label: l10n.t("students-detail-name"), value: name)) }
-        if let latin = profile.nameLatin, !latin.isEmpty {
-            rows.append(.init(label: l10n.t("students-detail-latin"), value: latin, ltrValue: true))
-        }
-        if let key = profile.sexKey { rows.append(.init(label: l10n.t("students-detail-sex"), value: l10n.t(key))) }
-        if let born = profile.dateOfBirth {
-            rows.append(.init(label: l10n.t("students-detail-dob"), value: date(born, language: language)))
-        }
-        if let key = profile.relationshipKey {
-            rows.append(.init(label: l10n.t("guardians-field-relationship"), value: l10n.t(key)))
-        }
-        return rows
+    /// The name is in the header: here only what it does not say (048).
+    private func facts(_ profile: FamilyProfile, language: String) -> [(String, String)] {
+        var out = [(l10n.t("students-detail-school-number"), isolate(profile.schoolNumber))]
+        if let key = profile.sexKey { out.append((l10n.t("students-detail-sex"), l10n.t(key))) }
+        if let born = profile.dateOfBirth { out.append((l10n.t("students-detail-dob"), date(born, language: language))) }
+        if let key = profile.relationshipKey { out.append((l10n.t("guardians-field-relationship"), l10n.t(key))) }
+        return out
+    }
+
+    private func latin(_ profile: FamilyProfile) -> [(String, String)] {
+        guard let latin = profile.nameLatin, !latin.isEmpty, profile.nameAr?.isEmpty == false else { return [] }
+        return [(l10n.t("students-detail-latin"), isolate(latin))]
     }
 
     private func date(_ iso: String, language: String) -> String {
-        LocalDate(iso: iso).map { formatFullDate($0, language: language, monthNames: monthNames, digits: digits) } ?? iso
+        LocalDate(iso: iso).map { formatRecordDate($0, language: language, monthNames: monthNames, digits: digits) } ?? iso
     }
 
     private func range(of group: FamilyGroupMembership, language: String) -> String {
@@ -167,7 +166,7 @@ struct FamilyProfilesPage: View {
     var body: some View {
         let colors = theme.colors
         ScrollView {
-            LazyVStack(alignment: .leading, spacing: 0) {
+            VStack(alignment: .leading, spacing: 0) {
                 MbSectionHeader(text: l10n.t("section-child-chooser"))
                 if let failure = model.failure {
                     MbBanner(

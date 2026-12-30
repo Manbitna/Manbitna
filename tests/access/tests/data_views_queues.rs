@@ -324,7 +324,7 @@ async fn drafts_are_the_senders_own_and_bulk_publish_rechecks_every_one() {
     let Some(site) = AttendanceSite::start().await else { return };
     access_tests::inbox::verify_sidr_guardians(&site.db).await;
     let base = "/s/sidr/director/inbox/drafts";
-    let made = post(&site, Who::Director, base, &format!("command={}", "0190f000-0000-7000-8000-0000000000aa")).await;
+    let made = post(&site, Who::Director, "/s/sidr/director/inbox/compose", &format!("command={}&mode=", "0190f000-0000-7000-8000-0000000000aa")).await;
     assert_eq!(made.status, StatusCode::SEE_OTHER, "{}", made.body);
     let page = site.web(Who::Director, Method::GET, base, None).await;
     let list = table(&page.body);

@@ -8,14 +8,18 @@
 {% import "components/content.html" as content %}
 {% block page %}
 {% include "finance/_frame.html" %}
+{% if let Some(m) = missing %}{{ fb::empty(m.text, "", m.action, m.href) }}{% else %}
 <form method="get" action="{{ action }}" class="stack" data-testid="generate-pick">
   {{ inputs::select("schedule", tr.t("tuition-schedule-name"), schedules, schedule, "", "", true) }}
   {% call inputs::field("month", tr.t("tuition-filter-month"), "month", month, "", "", true) %}{% endcall %}
   <div>{% call actions::button(tr.t("tuition-preview"), "secondary", "submit") %}{% endcall %}</div>
 </form>
+{% endif %}
 {% if preview %}
 <section class="stack" aria-labelledby="preview-h">
   <h2 class="t-heading" id="preview-h">{{ tr.t("tuition-preview") }}</h2>
+  {% if !sum_text.is_empty() %}<p class="t-body" data-testid="generate-sum">{{ sum_text }}</p>{% endif %}
+  {% if !skipped_text.is_empty() %}{{ fb::banner("warning", skipped_text) }}{% endif %}
   {{ content::table(tr.t("tuition-preview"), columns, rows, tr.t("tuition-preview-empty")) }}
   {% if !confirm_label.is_empty() %}
   <form method="post" action="{{ action }}" data-testid="generate-post">

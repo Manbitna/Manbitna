@@ -765,6 +765,142 @@ pub async fn add(req: &Request<'_>, today: NaiveDate, new: &NewEnrolment) -> Out
     enrolment(&req.tx, new.id).await?.ok_or(Refusal::NotFound)
 }
 
+/// What [`add_many`] and [`place`] did with each student.
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct Placed {
+    pub added: Vec<Uuid>,
+    /// Already in the group on the start date or later: left as they are.
+    pub already: Vec<Uuid>,
+    /// Left out because the group is full (only [`place`]).
+    pub full: Vec<Uuid>,
+    /// Left out because the group is archived (only [`place`]).
+    pub archived: Vec<Uuid>,
+}
+
+/// Adds several students to one group from one date (FR-010a). Students already in it are skipped and
+/// counted. All or nothing otherwise: an archived group, an unknown or archived student, or more
+/// students than places without `capacity_override_reason` refuses the whole call before anything is
+/// written. With the reason, it is stored for the students over the capacity only.
+pub async fn add_many(req: &Request<'_>, today: NaiveDate, group_id: Uuid, students: &[(Uuid, Uuid)], starts_on: NaiveDate, capacity_override_reason: Option<&str>) -> Outcome<Placed> {
+    check_effective_date(starts_on, today).map_err(|_| Refusal::EffectiveDateInPast)?;
+    let reason = capacity_override_reason.map(str::trim).filter(|r| !r.is_empty()).map(rules::reason).transpose().map_err(Refusal::Reason)?;
+    let rows: Vec<(Uuid, Uuid, Uuid)> = students.iter().map(|(id, student)| (*id, group_id, *student)).collect();
+    write_many(req, &rows, starts_on, reason.as_deref(), true).await
+}
+
+/// Puts each student of `rows` (`(membership id, group, student)`) in their group from `starts_on`,
+/// leaving out, and reporting, those whose group is full or archived: an import never stops on a group.
+pub async fn place(req: &Request<'_>, rows: &[(Uuid, Uuid, Uuid)], starts_on: NaiveDate) -> Outcome<Placed> {
+    write_many(req, rows, starts_on, None, false).await
+}
+
+/// The memberships of [`add_many`] and [`place`], in four statements whatever their number. The groups
+/// are locked first, so two concurrent adds cannot both take the last place.
+async fn write_many(req: &Request<'_>, rows: &[(Uuid, Uuid, Uuid)], starts_on: NaiveDate, reason: Option<&str>, whole: bool) -> Outcome<Placed> {
+    let mut placed = Placed::default();
+    if rows.is_empty() {
+        return Ok(placed);
+    }
+    let mut seen = std::collections::HashSet::new();
+    let rows: Vec<(Uuid, Uuid, Uuid)> = rows.iter().copied().filter(|(_, g, s)| seen.insert((*g, *s))).collect();
+    let group_ids: Vec<Uuid> = rows.iter().map(|r| r.1).collect();
+    let student_ids: Vec<Uuid> = rows.iter().map(|r| r.2).collect();
+    let locked = req
+        .tx
+        .query_typed("SELECT id, capacity, archived_at IS NOT NULL FROM groups WHERE id = ANY ($1) ORDER BY id FOR UPDATE", &[(&group_ids, Type::UUID_ARRAY)])
+        .await?;
+    let mut groups: HashMap<Uuid, (Option<i32>, bool)> = HashMap::new();
+    for r in &locked {
+        groups.insert(r.try_get(0)?, (r.try_get(1)?, r.try_get(2)?));
+    }
+    let found = req
+        .tx
+        .query_typed(
+            "WITH c AS MATERIALIZED ( \
+                SELECT e.group_id, count(*) AS n FROM group_enrolments e \
+                  JOIN students s ON s.school_id = e.school_id AND s.id = e.student_id AND s.status = 'enrolled' \
+                 WHERE e.group_id = ANY ($1) AND e.starts_on <= $3 AND (e.ends_on IS NULL OR $3 < e.ends_on) \
+                 GROUP BY e.group_id) \
+             SELECT s.status::text, coalesce(c.n, 0), \
+                    EXISTS (SELECT 1 FROM group_enrolments e WHERE e.group_id = u.group_id AND e.student_id = u.student_id \
+                               AND e.ends_on IS DISTINCT FROM e.starts_on AND (e.ends_on IS NULL OR e.ends_on > $3)) \
+               FROM unnest($1::uuid[], $2::uuid[]) WITH ORDINALITY AS u(group_id, student_id, ord) \
+               LEFT JOIN students s ON s.id = u.student_id \
+               LEFT JOIN c ON c.group_id = u.group_id \
+              ORDER BY u.ord",
+            &[(&group_ids, Type::UUID_ARRAY), (&student_ids, Type::UUID_ARRAY), (&starts_on, Type::DATE)],
+        )
+        .await?;
+    let mut taken: HashMap<Uuid, i64> = HashMap::new();
+    let mut write: Vec<NewEnrolment> = Vec::new();
+    for ((id, group_id, student_id), r) in rows.iter().copied().zip(&found) {
+        let Some((capacity, archived)) = groups.get(&group_id).copied() else { return Err(Refusal::NotFound) };
+        let status: Option<String> = r.try_get(0)?;
+        match status.as_deref() {
+            None => return Err(Refusal::UnknownReference("student_ids")),
+            Some("withdrawn" | "graduated") => return Err(Refusal::StudentNotActive),
+            Some(_) => {}
+        }
+        if archived {
+            if whole {
+                return Err(Refusal::GroupArchived);
+            }
+            placed.archived.push(student_id);
+            continue;
+        }
+        if r.try_get::<_, bool>(2)? {
+            placed.already.push(student_id);
+            continue;
+        }
+        let count: i64 = r.try_get(1)?;
+        let used = taken.entry(group_id).or_insert(count);
+        let over = capacity.is_some_and(|c| *used >= i64::from(c));
+        if over && reason.is_none() {
+            if whole {
+                return Err(Refusal::CapacityExceeded(CapacityExceeded { capacity: capacity.unwrap_or(i32::MAX), count }));
+            }
+            placed.full.push(student_id);
+            continue;
+        }
+        *used += 1;
+        placed.added.push(student_id);
+        write.push(NewEnrolment { id, group_id, student_id, starts_on, capacity_override_reason: reason.filter(|_| over).map(str::to_string) });
+    }
+    if write.is_empty() {
+        return Ok(placed);
+    }
+    let ids: Vec<Uuid> = write.iter().map(|w| w.id).collect();
+    let group_ids: Vec<Uuid> = write.iter().map(|w| w.group_id).collect();
+    let student_ids: Vec<Uuid> = write.iter().map(|w| w.student_id).collect();
+    let reasons: Vec<Option<&str>> = write.iter().map(|w| w.capacity_override_reason.as_deref()).collect();
+    req.tx
+        .execute_typed(
+            "INSERT INTO group_enrolments (id, school_id, group_id, student_id, starts_on, capacity_override_reason, created_by) \
+             SELECT u.id, $5, u.group_id, u.student_id, $6, u.reason, $7 \
+               FROM unnest($1::uuid[], $2::uuid[], $3::uuid[], $4::text[]) AS u(id, group_id, student_id, reason)",
+            &[
+                (&ids, Type::UUID_ARRAY),
+                (&group_ids, Type::UUID_ARRAY),
+                (&student_ids, Type::UUID_ARRAY),
+                (&reasons, Type::TEXT_ARRAY),
+                (&req.actor.school_id, Type::UUID),
+                (&starts_on, Type::DATE),
+                (&req.actor.membership_id, Type::UUID),
+            ],
+        )
+        .await
+        .map_err(classify)?;
+    let mut events = Vec::with_capacity(write.len());
+    for new in &write {
+        events.push(created_event(new));
+        if let Some(why) = &new.capacity_override_reason {
+            events.push(override_event(new, why));
+        }
+    }
+    audit_many(&req.tx, req, req.request_id, &events).await?;
+    Ok(placed)
+}
+
 /// Ends a membership from `effective_on` (exclusive), with a reason (`group_enrolment.ended`). Today or
 /// later; not before the membership starts (end a membership that has not begun on its own start day);
 /// never later than an end already set. The roster of an earlier date is unchanged.

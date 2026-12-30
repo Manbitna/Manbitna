@@ -238,3 +238,13 @@ From the director-home critique (`.impeccable/critique/2026-12-10T11-41-14Z__cra
 
 MVP for the founder's showing: M0 + director home (US1) + register (US2 web) + guardian home
 (US3 web) + shell (2d). Then US4 sweep, Android (US6), palettes (US5), Daftar (US7).
+
+## Phase: homes open on today's work (FR-021 to FR-023, FR-025, FR-045, issue 168)
+
+- [x] T090 [web] Teacher home: registers to take first, hidden when none, then the next session and unread announcements (FR-022)
+- [x] T091 [web] [api] Decision block on the web office home, pupils to contact in the shared builder and as `absentToContact`, register state and cancelled lessons in today's table, no strip (FR-021, FR-045)
+- [x] T092 [web] Child page lists the latest released marks and announcements; one selected child across Home, «الحضور» and «الأسبوع» (FR-023)
+- [x] T093 [web] Guardian home order, answered invitations as one line (FR-023, 005 FR-033)
+- [x] T094 [web] [api] Finance home: record a payment, three figures, `todayByMethod`, last five payments (FR-025)
+- [x] T095 [web] One greeting hour (FR-021)
+- [x] T096 [and] [ios] The same homes on Android and iPhone (FR-052, 017 FR-003)

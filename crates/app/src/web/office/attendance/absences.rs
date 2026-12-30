@@ -26,12 +26,13 @@ use crate::queue::{self, Frame, Item, Spec};
 use crate::forms::Form;
 use crate::http::{Db, Problem, ProblemCode, uuid_v7};
 use crate::layout::Layout;
-use crate::page::Shell;
+use crate::page::{Shell, with_return};
 use crate::render::SchoolFormat;
 use crate::ui::{Cell, HeaderAction};
+use crate::ui_forms::Choice;
 use crate::web::attendance_ui::{
-    absence_status_chip, allow_action, date_time_input, format_datetime_local,
-    format_school_datetime, now_utc, parse_school_datetime, private_no_store, school_today,
+    AbsenceDays, absence_status_chip, allow_action, date_time_input, day_asked, format_datetime_local,
+    now_utc, parse_school_datetime, private_no_store, school_today, whole_day,
 };
 use crate::web::students::common::{chrome, date_cfg};
 use crate::web::{render, see_other};
@@ -200,8 +201,8 @@ pub fn affected_rows(
             };
             AffectedRow {
                 group_label: s.group_label.clone(),
-                date_label: fmt.date(s.session_date),
-                time_label: fmt.digits(&format!("{}-{}", s.start_time.format("%H:%M"), s.end_time.format("%H:%M"))),
+                date_label: fmt.session_day(s.session_date),
+                time_label: fmt.time_range(s.start_time, s.end_time),
                 room_label: s.room_name.clone().unwrap_or_default(),
                 substitute_label,
                 state: s.state.as_str().to_string(),
@@ -220,17 +221,10 @@ pub fn affected_rows(
 }
 
 
-struct StaffOption {
-    id: String,
-    label: String,
-    selected: bool,
-}
-
 #[derive(Template)]
 #[template(path = "attendance/office/absence_new.html")]
 struct NewPage {
     date_cfg: crate::ui_forms::DateCfg,
-    timezone: String,
     layout: Layout,
     tr: Translator,
     shell: Shell,
@@ -239,7 +233,19 @@ struct NewPage {
     back_href: String,
     problem: Option<String>,
     action: String,
-    staff_options: Vec<StaffOption>,
+    staff: Vec<Choice>,
+    typed: Typed,
+    staff_error: String,
+    /// A reason is needed: a session the absence affects has started (FR-011).
+    late_required: bool,
+    late_error: String,
+    days: AbsenceDays,
+}
+
+/// What the form holds, as it was typed.
+#[derive(Default)]
+struct Typed {
+    staff_id: String,
     starts_at: String,
     ends_at: String,
     reason: String,
@@ -250,7 +256,6 @@ struct NewPage {
 #[template(path = "attendance/office/absence_detail.html")]
 struct DetailPage {
     date_cfg: crate::ui_forms::DateCfg,
-    timezone: String,
     layout: Layout,
     tr: Translator,
     shell: Shell,
@@ -260,8 +265,7 @@ struct DetailPage {
     notice: Option<String>,
     problem: Option<String>,
     staff_name: String,
-    starts_label: String,
-    ends_label: String,
+    period: String,
     starts_input: String,
     ends_input: String,
     status_label: String,
@@ -294,30 +298,6 @@ fn refusal_text(r: Refusal, tr: Translator) -> String {
     }
 }
 
-async fn load_staff_options(tx: &impl db::tokio_postgres::GenericClient, selected: Option<&str>) -> db::Result<Vec<StaffOption>> {
-    let rows = tx
-        .query_typed(
-            "SELECT st.id, coalesce(nullif(btrim(p.name_ar), ''), p.name_latin, '') \
-               FROM staff st JOIN persons p ON p.school_id = st.school_id AND p.id = st.person_id \
-              WHERE st.school_id = (SELECT app.current_school_id()) \
-              ORDER BY 2, st.id",
-            &[],
-        )
-        .await?;
-    Ok(rows
-        .iter()
-        .map(|r| {
-            let id: Uuid = r.get(0);
-            let s = id.to_string();
-            StaffOption {
-                selected: selected == Some(s.as_str()),
-                id: s,
-                label: r.get(1),
-            }
-        })
-        .collect())
-}
-
 const SORTS: [&str; 3] = ["order", "name", "starts"];
 pub(crate) const DEF: ListDef<'static> = ListDef { views: &["reported", "confirmed", "past"], filters: &["teacher", "from", "to"], aliases: &[] };
 
@@ -328,7 +308,7 @@ pub(crate) fn spec(tr: Translator, base: String) -> Spec {
         title_key: "absence-office-title",
         views: vec![("reported", tr.t("absence-status-reported")), ("confirmed", tr.t("absence-status-confirmed")), ("past", tr.t("absence-view-past"))],
         filters: vec![("teacher", tr.t("absence-field-teacher")), ("from", tr.t("absence-field-starts")), ("to", tr.t("absence-field-ends"))],
-        columns: vec![("name", tr.t("absence-field-teacher"), 0), ("status", tr.t("ui-col-status"), 16), ("starts", tr.t("absence-field-starts"), 18), ("ends", tr.t("absence-field-ends"), 18)],
+        columns: vec![("name", tr.t("absence-field-teacher"), 0), ("status", tr.t("ui-col-status"), 16), ("starts", tr.t("absence-field-period"), 34)],
         search_label: Some(tr.t("absence-search")),
         empty: tr.t("absence-empty"),
     }
@@ -356,9 +336,7 @@ pub(crate) async fn load(req: &db::context::Request<'_>, tr: Translator, state: 
                 AbsenceStatus::Reported => "late",
                 AbsenceStatus::Withdrawn => "neutral",
             };
-            let starts = fmt.datetime(a.starts_at);
-            let ends = fmt.datetime(a.ends_at);
-            let short = |at| format!("{} \u{2066}{}\u{2069}", fmt.day_month(fmt.local_date(at)), fmt.time(at));
+            let period = fmt.absence_range(a.starts_at, a.ends_at);
             let href = format!("{base}/{}", a.id);
             Item {
                 cut: false,
@@ -371,8 +349,8 @@ pub(crate) async fn load(req: &db::context::Request<'_>, tr: Translator, state: 
                 row: DvRow {
                     name: a.staff_name.clone(),
                     href: href.clone(),
-                    cells: vec![Cell::plain(a.staff_name.clone()), Cell::chip(kind, status), Cell::plain(starts.clone()), Cell::plain(ends.clone())],
-                    second: format!("{} – {}", short(a.starts_at), short(a.ends_at)),
+                    cells: vec![Cell::plain(a.staff_name.clone()), Cell::chip(kind, status), Cell::plain(period.clone())],
+                    second: period,
                     actions: RowActions {
                         button: (view == "reported").then(|| DvAction { label: tr.t("absence-action-confirm"), icon: "check".into(), post: format!("{href}/confirm"), ..DvAction::default() }),
                         items: vec![DvAction::link("calendar", tr.t("absence-action-open"), href)],
@@ -410,7 +388,7 @@ async fn list(
     // The other half of the tab (051 FR-011).
     list.views.insert(0, ViewTab { label: tr.t("place-cover-decide"), href: super::cover::cover_root(&req.actor), ..ViewTab::default() });
     let frame = Frame {
-        actions: vec![HeaderAction { icon: "plus".into(), label: tr.t("absence-on-behalf-title"), href: format!("{base}/new") }],
+        actions: vec![HeaderAction { icon: "plus".into(), label: tr.t("absence-record"), href: format!("{base}/new") }],
         notice: query.iter().find(|(k, _)| k == "notice").map(|(_, v)| tr.t(v)),
         ..Frame::default()
     };
@@ -444,35 +422,61 @@ async fn new_form(
 ) -> Result<Response, Problem> {
     let mut conn = db.lease().await.map_err(|e| auth.internal(e))?;
     let req = auth.begin(&mut conn).await?;
-    let today = school_today(&req.actor, now_utc(&config));
+    let now = now_utc(&config);
+    let today = school_today(&req.actor, now);
     if !allow_action(&req, Action::CoverDesk, &Resource::School(req.actor.school_id), today).await {
         return Err(auth.problem(ProblemCode::Forbidden));
     }
+    // 044 FR-013: Spotlight names the teacher and the day; without one it is the whole of today (FR-041).
+    let day = query.get("date").and_then(|d| NaiveDate::parse_from_str(d, "%Y-%m-%d").ok()).unwrap_or(today);
+    let (starts_at, ends_at) = whole_day(day);
+    let typed = Typed { staff_id: query.get("staff").cloned().unwrap_or_default(), starts_at, ends_at, ..Typed::default() };
+    render_new(&req, &auth, &headers, now, typed, None).await
+}
+
+/// The form; `refused` is the field a refusal is shown on (empty: the whole form) and its message.
+async fn render_new(
+    req: &db::context::Request<'_>,
+    auth: &Auth,
+    headers: &HeaderMap,
+    now: chrono::DateTime<chrono::Utc>,
+    typed: Typed,
+    refused: Option<(&'static str, String)>,
+) -> Result<Response, Problem> {
     let tr = crate::page::translator_for_actor(&req.actor);
-    let title = tr.t("absence-on-behalf-title");
-    let (tr, layout, shell) = chrome(&req, &auth, &title).await?;
-    // 044 FR-013: Spotlight opens the form with the teacher and the day; the times stay the person's to set.
-    let staff_options = load_staff_options(&req.tx, query.get("staff").map(String::as_str)).await.map_err(|e| auth.internal(e))?;
-    let day = query.get("date").and_then(|d| chrono::NaiveDate::parse_from_str(d, "%Y-%m-%d").ok()).map(|d| format!("{d}T")).unwrap_or_default();
+    let (tr, layout, shell) = chrome(req, auth, &tr.t("absence-on-behalf-title")).await?;
+    let today = school_today(&req.actor, now);
+    let staff = db::staff::directory::list(&req.tx, &db::staff::Query { limit: 500, ..Default::default() }, today).await.map_err(|e| auth.internal(e))?;
+    let mut choices = vec![Choice::new("", tr.t("ui-empty-cell"))];
+    choices.extend(crate::staff::choices(&staff, tr));
+    let tz = &req.actor.school.timezone;
+    let window = (Uuid::parse_str(typed.staff_id.trim()).ok(), parse_school_datetime(&typed.starts_at, tz), parse_school_datetime(&typed.ends_at, tz));
+    let late_required = match window {
+        (Some(staff), Some(from), Some(to)) if from < to => absences::session_started(&req.tx, staff, from, to, now).await.map_err(|e| auth.internal(e))?,
+        _ => false,
+    };
+    let status = if refused.is_some() { StatusCode::UNPROCESSABLE_ENTITY } else { StatusCode::OK };
+    let (field, message) = refused.unwrap_or_default();
+    let on = |name: &str| if field == name { message.clone() } else { String::new() };
     let base = base_for(&req.actor);
     let page = NewPage {
         date_cfg: date_cfg(&req.actor, tr),
-        timezone: req.actor.school.timezone.clone(),
         layout,
         tr,
         shell,
-        title,
+        title: tr.t("absence-on-behalf-title"),
         no_actions: Vec::new(),
-        back_href: base.clone(),
-        problem: None,
+        back_href: auth.return_to(&req.actor.school.slug).map_or_else(|| base.clone(), |r| r.href),
+        problem: (field.is_empty() && !message.is_empty()).then(|| message.clone()),
         action: format!("{base}/new"),
-        staff_options,
-        starts_at: day.clone(),
-        ends_at: day,
-        reason: String::new(),
-        late_reason: String::new(),
+        staff: choices,
+        typed,
+        staff_error: on("staff_id"),
+        late_required,
+        late_error: on("late_reason"),
+        days: AbsenceDays::new(today),
     };
-    Ok(private_no_store(render(StatusCode::OK, &page, &headers)?))
+    Ok(private_no_store(render(status, &page, headers)?))
 }
 
 async fn create(
@@ -492,70 +496,49 @@ async fn create(
     let form = Form::parse(&body);
     let tr = crate::page::translator_for_actor(&req.actor);
     let tz = req.actor.school.timezone.clone();
-    let staff_s = form.get("staff_id").unwrap_or("").to_string();
-    let starts_s = date_time_input(&form, "starts_at");
-    let ends_s = date_time_input(&form, "ends_at");
-    let reason_s = form.get("reason").unwrap_or("").to_string();
-    let late_s = form.get("late_reason").unwrap_or("").to_string();
-    let base = base_for(&req.actor);
-
-    let parsed = (|| -> Result<(Uuid, chrono::DateTime<chrono::Utc>, chrono::DateTime<chrono::Utc>), String> {
-        let sid = Uuid::parse_str(staff_s.trim()).map_err(|_| tr.t("problem-validation-failed"))?;
-        let s = parse_school_datetime(&starts_s, &tz).ok_or_else(|| tr.t("problem-validation-failed"))?;
-        let e = parse_school_datetime(&ends_s, &tz).ok_or_else(|| tr.t("problem-validation-failed"))?;
-        Ok((sid, s, e))
-    })();
-
-    let res = match parsed {
-        Ok((staff_id, starts_at, ends_at)) => {
-            let id = uuid_v7((config.now_ms)());
-            absences::report(
-                &req,
-                &NewAbsence {
-                    id,
-                    outbox_id: uuid_v7((config.now_ms)()),
-                    staff_id,
-                    starts_at,
-                    ends_at,
-                    reason: (!reason_s.trim().is_empty()).then_some(reason_s.as_str()),
-                    on_behalf: true,
-                    late_reason: (!late_s.trim().is_empty()).then_some(late_s.as_str()),
-                    reported_at: now,
-                },
-            )
-            .await
-            .map_err(|r| refusal_text(r, tr))
-        }
-        Err(msg) => Err(msg),
+    let mut typed = Typed {
+        staff_id: form.text("staff_id"),
+        starts_at: date_time_input(&form, "starts_at"),
+        ends_at: date_time_input(&form, "ends_at"),
+        reason: form.text("reason"),
+        late_reason: form.text("late_reason"),
     };
-
-    match res {
+    if let Some(day) = day_asked(&form) {
+        (typed.starts_at, typed.ends_at) = whole_day(day);
+        return render_new(&req, &auth, &headers, now, typed, None).await;
+    }
+    let Ok(staff_id) = Uuid::parse_str(typed.staff_id.trim()) else {
+        return render_new(&req, &auth, &headers, now, typed, Some(("staff_id", tr.t("absence-teacher-required")))).await;
+    };
+    let (Some(starts_at), Some(ends_at)) = (parse_school_datetime(&typed.starts_at, &tz), parse_school_datetime(&typed.ends_at, &tz)) else {
+        return render_new(&req, &auth, &headers, now, typed, Some(("", tr.t("problem-validation-failed")))).await;
+    };
+    let reported = absences::report(
+        &req,
+        &NewAbsence {
+            id: uuid_v7((config.now_ms)()),
+            outbox_id: uuid_v7((config.now_ms)()),
+            staff_id,
+            starts_at,
+            ends_at,
+            reason: Some(typed.reason.as_str()),
+            on_behalf: true,
+            late_reason: Some(typed.late_reason.as_str()),
+            reported_at: now,
+            confirm: Some(uuid_v7((config.now_ms)())),
+        },
+    )
+    .await;
+    let base = base_for(&req.actor);
+    match reported {
         Ok(row) => {
             req.commit().await.map_err(|e| auth.internal(e))?;
             Ok(private_no_store(see_other(&format!("{base}/{}?notice=absence-saved-toast", row.id))))
         }
-        Err(msg) => {
-            let title = tr.t("absence-on-behalf-title");
-            let (tr, layout, shell) = chrome(&req, &auth, &title).await?;
-            let staff_options = load_staff_options(&req.tx, Some(&staff_s)).await.map_err(|e| auth.internal(e))?;
-            let page = NewPage {
-                date_cfg: date_cfg(&req.actor, tr),
-                timezone: tz,
-                layout,
-                tr,
-                shell,
-                title,
-                no_actions: Vec::new(),
-                back_href: base.clone(),
-                problem: Some(msg),
-                action: format!("{base}/new"),
-                staff_options,
-                starts_at: starts_s,
-                ends_at: ends_s,
-                reason: reason_s,
-                late_reason: late_s,
-            };
-            Ok(private_no_store(render(StatusCode::UNPROCESSABLE_ENTITY, &page, &headers)?))
+        Err(Refusal::Db(e)) => Err(auth.internal(e)),
+        Err(r) => {
+            let field = if matches!(r, Refusal::Invalid(AbsenceError::LateReasonRequired)) { "late_reason" } else { "" };
+            render_new(&req, &auth, &headers, now, typed, Some((field, refusal_text(r, tr)))).await
         }
     }
 }
@@ -580,20 +563,26 @@ pub(crate) fn affected_spec(tr: Translator, base: String) -> Spec {
 /// The sessions an absence hits: the desk's rows, with the day in the time.
 pub(crate) fn affected_items(req: &db::context::Request<'_>, tr: Translator, row: &AbsenceRow) -> Vec<Item> {
     let fmt = SchoolFormat::new(&req.actor.school, tr);
-    let root = cover_base_for(&req.actor);
     row.affected_sessions
         .iter()
         .map(|s| {
-            let mut item = crate::web::office::attendance::cover::session_item(s, tr, &fmt, &root, s.session_date, row.status == AbsenceStatus::Confirmed);
+            let mut item = crate::web::office::attendance::cover::session_item(s, tr, &fmt, &req.actor, s.session_date, row.status == AbsenceStatus::Confirmed);
             item.filters.clear();
+            // A decision comes back to this absence (FR-041).
+            let options = with_return(&item.row.href, &format!("{}/{}", base_for(&req.actor), row.id));
+            item.row.href = options.clone();
+            if let Some(button) = &mut item.row.actions.button {
+                button.href = options;
+            }
             // Nothing is decided, and no cover page is offered, before the absence is confirmed.
             if row.status != AbsenceStatus::Confirmed {
                 item.row.href.clear();
                 item.row.actions.items.clear();
             }
-            let time = fmt.digits(&format!("{}–{}", s.start_time.format("%H:%M"), s.end_time.format("%H:%M")));
-            let when = format!("{} \u{2066}{time}\u{2069}", fmt.date(s.session_date));
-            let short = format!("\u{2066}{time}\u{2069} · {}", fmt.day_month(s.session_date));
+            let time = fmt.time_range(s.start_time, s.end_time);
+            let when = format!("{} {time}", fmt.session_day(s.session_date));
+            // The day first, and nothing after the times: a phone shows one line (046, FR-041).
+            let short = when.clone();
             let substitute = s.decision.as_ref().and_then(|d| d.substitute_name.clone());
             item.row.cells[2] = Cell::plain(substitute.clone().unwrap_or_else(|| tr.t("ui-empty-cell")));
             item.row.cells[3] = Cell::plain(when.clone());
@@ -637,14 +626,22 @@ async fn render_detail(
 ) -> Result<Response, Problem> {
     let tr = crate::page::translator_for_actor(&req.actor);
     let fmt = SchoolFormat::new(&req.actor.school, tr);
-    let state = ListState::parse(AFFECTED, query.iter().map(|(k, v)| (k.as_str(), v.as_str())));
+    let mut state = ListState::parse(AFFECTED, query.iter().map(|(k, v)| (k.as_str(), v.as_str())));
     let items = affected_items(req, tr, row);
+    // Everything is decided: the person who just decided sees the result (FR-041).
+    if !query.iter().any(|(k, _)| k == "view") && !items.is_empty() && items.iter().all(|i| i.views == ["decided"]) {
+        state.view = "decided".into();
+    }
     let mut spec = affected_spec(tr, format!("{}/{}", base_for(&req.actor), row.id));
     if !items.is_empty() {
         // Sessions are affected: this view of them alone is empty.
         spec.empty = tr.t(if state.view == "todecide" { "absence-affected-none-open" } else { "absence-affected-none-decided" });
     }
-    let list = queue::data_view(tr, &fmt, &state, &spec, &items);
+    let mut list = queue::data_view(tr, &fmt, &state, &spec, &items);
+    // The first view's address names no view, which opens «decided» when nothing waits: this one says it.
+    if let Some(first) = list.views.first_mut() {
+        first.href.push_str(if first.href.contains('?') { "&view=todecide" } else { "?view=todecide" });
+    }
     // Only the list's own reload takes the list alone: a refused confirmation answers with the page.
     if status == StatusCode::OK && headers.contains_key("hx-request") && !headers.contains_key("hx-history-restore-request") {
         return Ok(private_no_store(render(status, &crate::data_view::Fragment { v: list }, headers)?));
@@ -656,7 +653,6 @@ async fn render_detail(
     let can_amend_role = allow_action(req, Action::AmendAbsence, &Resource::School(req.actor.school_id), today).await;
     let page = DetailPage {
         date_cfg: date_cfg(&req.actor, tr),
-        timezone: tz.clone(),
         layout,
         tr,
         shell,
@@ -666,8 +662,7 @@ async fn render_detail(
         notice,
         problem,
         staff_name: row.staff_name.clone(),
-        starts_label: format_school_datetime(row.starts_at, tz),
-        ends_label: format_school_datetime(row.ends_at, tz),
+        period: fmt.absence_range(row.starts_at, row.ends_at),
         starts_input: format_datetime_local(row.starts_at, tz),
         ends_input: format_datetime_local(row.ends_at, tz),
         status_label: tr.t(&format!("absence-status-{}", row.status.as_str())),
@@ -678,7 +673,8 @@ async fn render_detail(
         } else {
             String::new()
         },
-        entered_after_start: row.entered_after_start,
+        // A whole day entered in the morning is not late: only a started session made it so (FR-011).
+        entered_after_start: row.entered_after_start && (!row.on_behalf || row.late_reason.is_some()),
         confirmed_by_line: row
             .confirmed_by_name
             .as_deref()
@@ -787,12 +783,15 @@ async fn confirm(
     }
     let tr = crate::page::translator_for_actor(&req.actor);
     let base = base_for(&req.actor);
+    let req_slug = req.actor.school.slug.clone();
     match absences::confirm(&req, id, uuid_v7((config.now_ms)())).await {
         Ok(row) => {
             req.commit().await.map_err(|e| auth.internal(e))?;
             // The whole page again (015 FR-029): the status, the actions and the affected sessions all
             // change together, so nothing is left showing the state before the confirmation.
-            Ok(private_no_store(see_other(&format!("{base}/{}?notice=absence-confirmed-toast", row.id))))
+            // Opened from a decision page, back to it with its form (004 FR-042).
+            let to = auth.return_to(&req_slug).map_or_else(|| format!("{base}/{}", row.id), |r| r.href);
+            Ok(private_no_store(see_other(&crate::page::with_notice(&to, "absence-confirmed-toast"))))
         }
         Err(r) => {
             let Some(row) = absences::get(&req.tx, id).await.map_err(|e| auth.internal(e))? else {

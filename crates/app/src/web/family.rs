@@ -37,7 +37,7 @@ use crate::page::{Shell, display_name, home_path, layout_for_actor, may, transla
 use crate::render::SchoolFormat;
 use crate::students::status_word;
 use crate::ui::{Detail, HeaderAction};
-use crate::web::home::recent_notices;
+use crate::web::home::{notice_links, recent_notices};
 use crate::web::{no_store, render};
 
 pub mod attendance;
@@ -95,13 +95,18 @@ struct FamilyHome {
     empty: String,
     // 040 behaviour notes: open notes as Home action cards (040 FR-014).
     behaviour: Vec<crate::web::behaviour::HomeCard>,
-    /// 038 FR-018: open presence requests, pinned above the child's day.
+    /// 038 FR-018: open urgent presence requests, pinned above the child's day.
+    urgent: Vec<crate::web::presence::GuardianCard>,
+    /// The other open requests, with what waits for an answer (005 FR-033).
     presence: Vec<crate::web::presence::GuardianCard>,
     voice_cards: Vec<crate::web::voice_lessons::HomeCard>,
-    /// 047: the invitations of activities to come.
+    /// 047: the invitations of activities to come that wait for an answer, and the others, one line each.
     activities: Vec<crate::web::activities::family::Card>,
+    answered: Vec<crate::web::activities::family::Card>,
     /// 047: the person's own supervisions.
     duties: Vec<crate::web::activities::supervisor::Card>,
+    /// 059: «إبلاغ عن غياب» for the selected child; empty without a verified link.
+    absence_href: String,
 }
 
 #[derive(Template)]
@@ -129,10 +134,12 @@ struct ChildPage {
     schedule_open: String,
     schedule_href: String,
     show_attendance: bool,
-    attendance_title: String,
-    attendance_empty: String,
-    notices_title: String,
-    notices_empty: String,
+    /// The latest released marks and where the rest is.
+    attendance: Vec<crate::web::home::RegisterLink>,
+    attendance_href: String,
+    /// The latest announcements about this child.
+    notices: Vec<crate::web::home::NoticeLink>,
+    notices_href: String,
     show_statement: bool,
     statement_title: String,
     statement_empty: String,
@@ -145,12 +152,16 @@ struct ChildPage {
     voice_cards: Vec<crate::web::voice_lessons::HomeCard>,
     /// 047 FR-009: «الأنشطة», this child's invitations, past ones included.
     activities: Vec<crate::web::activities::family::Card>,
+    /// 059: «إبلاغات الغياب», the ones not over, latest days first; `None` without a verified link.
+    absences: Option<Vec<crate::web::pupil_absences::Item>>,
+    absences_href: String,
+    absence_new_href: String,
 }
 
 /// The guardian's home (012 US3): the children as a switcher and the selected child's day. `child`
-/// is the `?child=` query, honoured only for a child linked to the guardian today (T061). The request
-/// is committed here.
-pub async fn guardian_home(auth: &Auth, req: Request<'_>, child: Option<&str>, now: chrono::DateTime<chrono::Utc>, config: &Config) -> Result<Response, Problem> {
+/// is the `?child=` query, honoured only for a child linked to the guardian today (T061) and then remembered
+/// for the other family pages (012 FR-023). The request is committed here.
+pub async fn guardian_home(auth: &Auth, req: Request<'_>, child: Option<&str>, headers: &HeaderMap, now: chrono::DateTime<chrono::Utc>, config: &Config) -> Result<Response, Problem> {
     let actor = req.actor.clone();
     let today = actor.school.today;
     let linked = crate::family::children(&req, today).await.map_err(|e| auth.internal(e))?;
@@ -160,7 +171,7 @@ pub async fn guardian_home(auth: &Auth, req: Request<'_>, child: Option<&str>, n
     let fmt = SchoolFormat::new(&actor.school, tr);
     let notice_rows = recent_notices(&req, tr).await.map_err(|e| crate::inbox::problem(auth, e))?;
     let root = home_path(&actor.school.slug, actor.role);
-    let chosen = home::selected(&linked, child);
+    let chosen = home::selected(&linked, child, home::last_child(headers, &actor));
     let mut family = None;
     if let Some(id) = chosen
         && let Ok(c) = crate::family::load_child(&req, id).await.map_err(|e| auth.internal(e))?
@@ -185,6 +196,13 @@ pub async fn guardian_home(auth: &Auth, req: Request<'_>, child: Option<&str>, n
     let pays = linked.iter().any(|c| c.is_payer)
         || db::tuition::reads::has_account(&req.tx, actor.person_id).await.map_err(|e| auth.internal(e))?;
     let voice_cards = crate::web::voice_lessons::cards(&req, auth, chosen, config).await?;
+    // 059 FR-001: only through a verified link.
+    let absence_href = match chosen {
+        Some(id) if crate::pupil_absences::offered(&req, id).await => {
+            crate::page::with_return(&format!("{}?new=1", crate::web::pupil_absences::path(&actor, id)), &format!("{root}?child={id}"))
+        }
+        _ => String::new(),
+    };
     req.commit().await.map_err(|e| auth.internal(e))?;
 
     let children = linked
@@ -205,7 +223,11 @@ pub async fn guardian_home(auth: &Auth, req: Request<'_>, child: Option<&str>, n
         crate::page::role_title(tr, actor.role, actor.form_of_address.as_deref()),
         children.iter().map(|c| c.name.as_str()).collect::<Vec<_>>().join("، ")
     );
-    page(auth, &actor, tr, &memberships, person, if children.is_empty() { String::new() } else { sub }, children, family, enquiry_child, notice_rows, tr.t("empty-child-chooser"), now, pays, presence, voice_cards, behaviour, activities, duties)
+    let response = page(auth, &actor, tr, &memberships, person, if children.is_empty() { String::new() } else { sub }, children, family, enquiry_child, notice_rows, tr.t("empty-child-chooser"), now, pays, presence, voice_cards, behaviour, activities, duties, absence_href)?;
+    Ok(match (child, chosen) {
+        (Some(_), Some(id)) => home::remember_child(response, &actor, id),
+        _ => response,
+    })
 }
 
 async fn enquiry_for(req: &Request<'_>, auth: &Auth, child: Option<Uuid>) -> Result<Option<Uuid>, Problem> {
@@ -265,14 +287,16 @@ fn page(
     behaviour: Vec<crate::web::behaviour::HomeCard>, // 040 behaviour notes
     activities: Vec<crate::web::activities::family::Card>, // 047
     duties: Vec<crate::web::activities::supervisor::Card>,
+    absence_href: String, // 059
 ) -> Result<Response, Problem> {
     let fmt = SchoolFormat::new(&actor.school, tr);
     let root = school_path(&actor.school.slug, format_args!("/{}", actor.role.as_str()));
-    let greeting_key = if chrono::Timelike::hour(&fmt.local(now)) < 12 { "home-greeting-morning" } else { "home-greeting-evening" };
+    let (urgent, presence) = presence.into_iter().partition(|c| c.urgent);
+    let (activities, answered) = activities.into_iter().partition(|c| c.ask);
     let page = FamilyHome {
         layout: layout_for_actor(actor, tr, tr.t("home-title")),
         shell: Shell::new(actor, tr, memberships, auth.school_host.as_ref()).at(&auth.path),
-        greeting: tr.t_args(greeting_key, &Args::new().str("name", person)),
+        greeting: tr.t_args(crate::homes::greeting_key(&fmt, now), &Args::new().str("name", person)),
         sub,
         switch_label: tr.t("section-child-chooser"),
         children,
@@ -288,11 +312,14 @@ fn page(
         notice: notices.into_iter().next(),
         notices_href: format!("{root}/inbox"),
         empty,
+        urgent,
         presence,
         voice_cards,
         behaviour,
         activities,
+        answered,
         duties,
+        absence_href,
         tr,
     };
     Ok(no_store(render(StatusCode::OK, &page, &HeaderMap::new())?))
@@ -322,20 +349,18 @@ pub async fn student_home(auth: &Auth, req: Request<'_>, now: chrono::DateTime<c
     let voice_cards = crate::web::voice_lessons::cards(&req, auth, own.as_ref().map(|o| o.record.student_id), config).await?;
     req.commit().await.map_err(|e| auth.internal(e))?;
     let person = crate::page::display_name_for(tr.lang, actor.person_name_ar.as_deref(), actor.person_name_latin.as_deref());
-    page(auth, &actor, tr, &memberships, person, String::new(), Vec::new(), family, enquiry_child, notices, tr.t("home-no-access"), now, false, Vec::new(), voice_cards, Vec::new(), Vec::new(), Vec::new())
+    page(auth, &actor, tr, &memberships, person, String::new(), Vec::new(), family, enquiry_child, notices, tr.t("home-no-access"), now, false, Vec::new(), voice_cards, Vec::new(), Vec::new(), Vec::new(), String::new())
 }
 
 /// The details list of a student record, for the family pages.
-fn details(tr: Translator, _fmt: &SchoolFormat, record: &db::students::Record, birth_sex: bool) -> Vec<Detail> {
+fn details(tr: Translator, fmt: &SchoolFormat, record: &db::students::Record, birth_sex: bool) -> Vec<Detail> {
     let mut rows = vec![Detail {
         label: tr.t("students-detail-school-number"),
         value: arabic::digits::localise_digits(&record.school_number, tr.digits),
         ltr: true,
     }];
-    if let Some(name) = record.name_ar.as_deref() {
-        rows.push(Detail { label: tr.t("students-detail-name"), value: name.to_string(), ltr: false });
-    }
-    if let Some(latin) = record.name_latin.as_deref() {
+    // The page's header says the name; only a second spelling is a fact of its own.
+    if let Some(latin) = record.name_latin.as_deref().filter(|_| record.name_ar.is_some()) {
         rows.push(Detail { label: tr.t("students-detail-latin"), value: latin.to_string(), ltr: true });
     }
     if birth_sex {
@@ -346,17 +371,16 @@ fn details(tr: Translator, _fmt: &SchoolFormat, record: &db::students::Record, b
         });
         rows.push(Detail {
             label: tr.t("students-detail-dob"),
-            value: crate::web::students::common::day(record.date_of_birth, tr),
-            ltr: true,
+            value: fmt.date(record.date_of_birth),
+            ltr: false,
         });
     }
-    let since_iso = arabic::bidi::lrm_after_digit_groups(&crate::web::students::common::day(record.status_since, tr));
     rows.push(Detail {
         label: tr.t("students-detail-status"),
         value: format!(
             "{} · {}",
             status_word(tr, record.status, record.sex),
-            tr.t_args("students-status-since", &Args::new().str("date", since_iso))
+            tr.t_args("students-status-since", &Args::new().str("date", fmt.date(record.status_since)))
         ),
         ltr: false,
     });
@@ -392,6 +416,23 @@ async fn child(
     // 040 behaviour notes (FR-015)
     let behaviour = crate::web::behaviour::family_rows(&req, translator_for_actor(&actor), student_id).await.unwrap_or_default();
     let voice_cards = crate::web::voice_lessons::cards(&req, &auth, Some(student_id), &config).await?;
+    let history_only = !is_current(record.status);
+    let show_attendance = attendance && !history_only;
+    let marks = if show_attendance { attendance::latest(&req, student_id, actor.school.today).await.map_err(|e| auth.internal(e))? } else { Vec::new() };
+    let notices = if history_only {
+        Vec::new()
+    } else {
+        notice_links(&req, db::inbox::NoticeView::Received, Some(student_id), NOTICES, translator_for_actor(&actor)).await.map_err(|e| crate::inbox::problem(&auth, e))?
+    };
+    // 059: the reports still to come or running; the page holds the others too.
+    let absences_href = crate::web::pupil_absences::path(&actor, student_id);
+    let absences = if crate::pupil_absences::offered(&req, student_id).await {
+        let mut list = db::pupil_absences::of_student(&req.tx, student_id).await.map_err(|e| auth.internal(e))?;
+        list.retain(|n| crate::pupil_absences::state(n, actor.school.today) == "active");
+        Some(crate::web::pupil_absences::items(&req, translator_for_actor(&actor), &list, &absences_href, &auth.path))
+    } else {
+        None
+    };
     req.commit().await.map_err(|e| auth.internal(e))?;
 
     let tr = translator_for_actor(&actor);
@@ -401,7 +442,7 @@ async fn child(
         .and_then(|c| domain::students::Relationship::parse(&c.relationship))
         .map(|r| tr.t_args(r.message_key(), &Args::new().gender(gender_of(record.sex.is_female()))))
         .unwrap_or_default();
-    let history_only = !is_current(record.status);
+    let root = home_path(&actor.school.slug, actor.role);
     let page = ChildPage {
         photo,
         layout: layout_for_actor(&actor, tr, &name),
@@ -421,11 +462,11 @@ async fn child(
         schedule_title: tr.t("schedule-family-title"),
         schedule_open: tr.t("schedule-week-link"),
         schedule_href: format!("{}child/{}/schedule", home_path(&actor.school.slug, actor.role), student_id),
-        show_attendance: attendance && !history_only,
-        attendance_title: tr.t("section-child-attendance"),
-        attendance_empty: tr.t("empty-child-attendance"),
-        notices_title: tr.t("section-child-notices"),
-        notices_empty: tr.t("empty-child-notices"),
+        show_attendance,
+        attendance: marks,
+        attendance_href: format!("{root}child/{student_id}/attendance"),
+        notices,
+        notices_href: format!("{root}inbox?child={student_id}"),
         show_statement: statement,
         statement_title: tr.t("section-child-statement"),
         statement_empty: tr.t("empty-child-statement"),
@@ -435,9 +476,16 @@ async fn child(
         voice_cards,
         activities,
         behaviour,
+        absences,
+        absence_new_href: crate::page::with_return(&format!("{absences_href}?new=1"), &auth.path),
+        absences_href,
     };
-    Ok(no_store(render(StatusCode::OK, &page, &HeaderMap::new())?))
+    let response = no_store(render(StatusCode::OK, &page, &HeaderMap::new())?);
+    Ok(home::remember_child(response, &actor, student_id))
 }
+
+/// The announcements a child's page lists before «الرسائل».
+const NOTICES: i64 = 3;
 
 #[derive(Template)]
 #[template(path = "family/student_profile.html")]

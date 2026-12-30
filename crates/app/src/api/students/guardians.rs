@@ -25,7 +25,7 @@ use crate::auth::Auth;
 use crate::http::{Db, Problem, ProblemCode};
 use crate::page::{may, translator_for_actor};
 use crate::students::Code;
-use crate::web::students::guardians::{every_guardian, unverified};
+use crate::web::students::guardians::{every_guardian, in_view};
 
 pub fn routes() -> Router<Config> {
     let base = "/api/v1/m/{membershipId}/guardians";
@@ -35,6 +35,7 @@ pub fn routes() -> Router<Config> {
         .route(&format!("{base}/{{guardianId}}"), get(read).patch(patch))
         .route(&format!("{base}/{{guardianId}}/number"), axum::routing::post(number))
         .route(&format!("{base}/{{guardianId}}/verify"), axum::routing::post(verify))
+        .route(&format!("{base}/{{guardianId}}/merge"), get(merge_review).post(merge))
 }
 
 /// openapi `GuardianSummary`.
@@ -73,14 +74,16 @@ async fn list(auth: Auth, Extension(db): Extension<Db>, Query(query): Query<Hash
     let Some((hits, contact)) = every_guardian(&req, &q).await.map_err(|e| auth.internal(e))? else {
         return Err(auth.problem(ProblemCode::Forbidden));
     };
-    // As on the web: the number's state is contact data, so without the grant there is one view.
-    let mut shown: Vec<_> = hits.iter().filter(|h| !contact || query.get("view").is_none_or(|v| v != "unverified") || unverified(h)).collect();
+    // As on the web: the number's state is contact data, so its view needs the grant.
+    let view = query.get("view").map(String::as_str).filter(|v| contact || *v != "unverified").unwrap_or("all");
+    let mut shown: Vec<_> = hits.iter().filter(|h| in_view(h, view)).collect();
     if query.get("sort").is_some_and(|s| s == "-name") {
         shown.reverse();
     }
-    let mut views = vec![json!({ "key": "all", "count": hits.len() })];
+    let count = |key: &str| hits.iter().filter(|h| in_view(h, key)).count();
+    let mut views = vec![json!({ "key": "all", "count": hits.len() }), json!({ "key": "identity", "count": count("identity") })];
     if contact {
-        views.push(json!({ "key": "unverified", "count": hits.iter().filter(|h| unverified(h)).count() }));
+        views.push(json!({ "key": "unverified", "count": count("unverified") }));
     }
     let region = req.actor.school.phone_region.as_str();
     let mut items: Vec<Value> = shown.iter().skip(offset).take(limit).map(|h| hit_json(h, contact, region)).collect();
@@ -191,6 +194,9 @@ pub fn guardian_detail_json(g: &crate::links::GuardianLoaded, region: &str) -> V
             None => json!({ "membership_id": null, "status": "none" }),
         },
     });
+    if let Some((id, ar, latin)) = &g.row.merged_into {
+        out["merged_into"] = json!({ "guardian_id": id, "name": crate::page::display_name(ar.as_deref(), latin.as_deref()) });
+    }
     if let Some(stamp) = &g.row.identity {
         out["identity_verification"] = stamp_json(stamp);
     }
@@ -364,5 +370,86 @@ async fn verify(
         crate::links::VerifyOutcome::NotFound => Err(auth.problem(ProblemCode::NotFound)),
         crate::links::VerifyOutcome::Forbidden => Err(auth.problem(ProblemCode::Forbidden)),
         crate::links::VerifyOutcome::Invalid(errors) => Err(invalid(&auth, tr, &errors)),
+    }
+}
+
+// ---------------------------------------------------------------------------------------------
+// Merge a duplicate (002 FR-026)
+
+#[derive(Debug, Default, Deserialize)]
+struct ApiMerge {
+    into_guardian_id: Option<uuid::Uuid>,
+    reason: Option<String>,
+    unite_flags: Option<bool>,
+    verification_document: Option<String>,
+}
+
+/// `GET /guardians/{guardianId}/merge?into=`: what merging this duplicate would move, for the review.
+async fn merge_review(auth: Auth, Extension(db): Extension<Db>, Path(params): Path<HashMap<String, String>>, Query(query): Query<HashMap<String, String>>) -> Result<Response, Problem> {
+    let guardian_id = guardian_id_of(&auth, &params)?;
+    let mut conn = db.lease().await.map_err(|e| auth.internal(e))?;
+    let req = auth.begin(&mut conn).await?;
+    if !may(&req.actor, Action::WriteStudents) {
+        return Err(auth.problem(ProblemCode::Forbidden));
+    }
+    let into = query.get("into").and_then(|id| uuid::Uuid::parse_str(id).ok()).ok_or_else(|| auth.problem(ProblemCode::NotFound))?;
+    let r = crate::links::merge_review(&req, guardian_id, into).await.map_err(|e| auth.internal(e))?.ok_or_else(|| auth.problem(ProblemCode::NotFound))?;
+    let person = |g: &db::guardians::GuardianRow| json!({ "guardian_id": g.guardian_id, "person_id": g.person_id, "name_ar": g.name_ar, "name_latin": g.name_latin });
+    let mut body = json!({
+        "duplicate": person(&r.duplicate),
+        "keep": person(&r.keep),
+        "children": r.children.iter().map(|c| json!({
+            "student_id": c.student_id,
+            "name_ar": c.name_ar,
+            "name_latin": c.name_latin,
+            "relationship": c.relationship.as_str(),
+            "flags": { "receives_attendance": c.receives_attendance, "can_see_charges": c.can_see_charges, "is_payer": c.is_payer },
+            "shared": c.shared,
+            "flags_differ": c.flags_differ,
+        })).collect::<Vec<_>>(),
+        "duplicate_has_account": r.duplicate_has_account,
+        "pending_invitation": r.pending_invitation,
+    });
+    if may(&req.actor, Action::ViewTuition) {
+        body["outstanding"] = json!(r.outstanding);
+    }
+    Ok(reply(StatusCode::OK, &body))
+}
+
+/// `POST /guardians/{guardianId}/merge`: the duplicate's links pass to `into_guardian_id` from today.
+/// Answers the kept guardian. `409 merge_flags_differ` until `unite_flags` says whether a shared
+/// child's flags are united.
+async fn merge(
+    auth: Auth,
+    Extension(db): Extension<Db>,
+    Path(params): Path<HashMap<String, String>>,
+    headers: axum::http::HeaderMap,
+    body: Bytes,
+) -> Result<Response, Problem> {
+    let guardian_id = guardian_id_of(&auth, &params)?;
+    let mut conn = db.lease().await.map_err(|e| auth.internal(e))?;
+    let req = auth.begin(&mut conn).await?;
+    if !may(&req.actor, Action::WriteStudents) {
+        return Err(auth.problem(ProblemCode::Forbidden));
+    }
+    let tr = translator_for_actor(&req.actor);
+    let b: ApiMerge = read_json(&headers, &body)?;
+    let input = crate::links::MergeInput {
+        into: b.into_guardian_id,
+        reason: b.reason.unwrap_or_default(),
+        unite_flags: b.unite_flags,
+        verification: b.verification_document.unwrap_or_default(),
+    };
+    use crate::links::MergeOutcome as M;
+    match crate::links::merge_guardian(&req, guardian_id, &input).await.map_err(|e| auth.internal(e))? {
+        M::Merged { into, .. } => {
+            let body = detail_of(&auth, &req, into).await?;
+            req.commit().await.map_err(|e| auth.internal(e))?;
+            Ok(reply(StatusCode::OK, &body))
+        }
+        M::NotFound => Err(auth.problem(ProblemCode::NotFound)),
+        M::Invalid(errors) => Err(invalid(&auth, tr, &errors)),
+        M::Problem(code @ Code::MergeFlagsDiffer) => Ok(super::students::needs_response(tr, code, &["unite_flags"])),
+        M::Problem(code) => Ok(coded(tr, code)),
     }
 }

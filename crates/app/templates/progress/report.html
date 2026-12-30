@@ -51,7 +51,7 @@
   </dl></div>
   {% endif %}
   {% for result in hero %}{% if !loop.first || absence_counts.is_empty() %}
-  <div><h2 class="t-heading"><a href="{{ result.2 }}">{{ result.0 }}</a></h2><p><bdi>{{ result.1 }}</bdi></p></div>
+  <div><h2 class="t-heading"><a href="{{ result.href }}">{{ result.label }}</a></h2><p><bdi>{{ result.value }}</bdi></p></div>
   {% endif %}{% endfor %}
 </section>
 {% endif %}
@@ -63,7 +63,7 @@
   </div>
   {% if !period.label.is_empty() %}
   <ul class="progress-results">
-    {% for r in hero %}<li><a href="{{ r.2 }}"><span>{{ r.0 }}</span><bdi>{{ r.1 }}</bdi></a></li>{% endfor %}
+    {% for r in hero %}<li><a href="{{ r.href }}"><span>{{ r.label }}</span><bdi>{{ r.value }}</bdi>{% if !r.detail.is_empty() %}<small>{{ r.detail }}</small>{% endif %}</a></li>{% endfor %}
   </ul>
   {% endif %}
 </section>

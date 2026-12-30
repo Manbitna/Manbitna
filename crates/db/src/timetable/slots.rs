@@ -235,8 +235,9 @@ struct Values {
 
 impl Context {
     /// The refusals that need no second look at the database, in the order the contract lists them.
-    /// `room_unchanged` lets a slot keep a room that has been archived since.
-    fn refuse(&self, v: &Values, room_unchanged: bool) -> Option<Refusal> {
+    /// `room_unchanged` and `teacher_unchanged` let a slot keep a room archived since and a teacher who has left
+    /// (FR-024); the check before publishing still names them.
+    fn refuse(&self, v: &Values, room_unchanged: bool, teacher_unchanged: bool) -> Option<Refusal> {
         if self.status != "draft" {
             return Some(Refusal::NotADraft);
         }
@@ -256,7 +257,7 @@ impl Context {
         if !self.teaching_days.contains(&v.weekday) {
             return Some(Refusal::OutsideTeachingDays);
         }
-        if v.teacher_id.is_some() {
+        if v.teacher_id.is_some() && !teacher_unchanged {
             if !self.teacher_found {
                 return Some(Refusal::UnknownReference("teacher_id"));
             }
@@ -328,7 +329,7 @@ fn classify(e: tokio_postgres::Error) -> Refusal {
 pub async fn create(req: &Request<'_>, today: NaiveDate, new: &NewSlot) -> Outcome<Saved> {
     let ctx = context(&req.tx, new.timetable_id, new.group_id, new.teacher_id, new.room_id, new.weekday, new.start_time, new.end_time, None).await?.ok_or(Refusal::NotFound)?;
     let values = Values { group_id: new.group_id, weekday: new.weekday, start: new.start_time, end: new.end_time, teacher_id: new.teacher_id, room_id: new.room_id };
-    if let Some(refusal) = ctx.refuse(&values, false) {
+    if let Some(refusal) = ctx.refuse(&values, false, false) {
         return Err(refusal);
     }
     if ctx.clashes() {
@@ -406,7 +407,7 @@ pub async fn update(req: &Request<'_>, today: NaiveDate, id: Uuid, revision: i32
         return Err(Refusal::Invalid("end_time", "timetable-error-time-order"));
     }
     let ctx = context(&req.tx, old.timetable_id, values.group_id, values.teacher_id, values.room_id, values.weekday, values.start, values.end, Some(id)).await?.ok_or(Refusal::NotFound)?;
-    if let Some(refusal) = ctx.refuse(&values, values.room_id == old.room_id) {
+    if let Some(refusal) = ctx.refuse(&values, values.room_id == old.room_id, values.teacher_id == old.teacher_id && values.group_id == old.group_id) {
         return Err(refusal);
     }
     if ctx.clashes() {

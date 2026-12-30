@@ -51,21 +51,24 @@ struct PageFormat {
         digits.format(l10n.t(key, a, b, c))
     }
 
-    /// "الخميس 3 ديسمبر 2026"; the original text when it is not a date.
-    func date(_ iso: String) -> String {
-        LocalDate(iso: iso).map {
-            formatFullDate($0, language: l10n.language.rawValue, monthNames: monthNames, digits: digits)
-        } ?? iso
+    private var dates: SchoolDates {
+        SchoolDates(language: l10n.language.rawValue, calendar: SchoolCalendar(monthNames: monthNames), digits: digits)
     }
+
+    /// "3 ديسمبر 2026"; the original text when it is not a date.
+    func date(_ iso: String) -> String { dates.date(iso) }
+
+    /// "الخميس 3 ديسمبر" for the day of a session.
+    func day(_ iso: String) -> String { dates.day(iso) }
 
     /// "from … to …" for a closed period, "since …" for an open one.
     func period(from: String, to: String?, openKey: String, rangeKey: String) -> String {
         to.map { t(rangeKey, date(from), date($0)) } ?? t(openKey, date(from))
     }
 
-    /// "08:00–09:00" in the school's digits.
+    /// "08:00–09:00" in the school's digits, start first.
     func time(_ start: String, _ end: String) -> String {
-        digits.format("\(start)–\(end)")
+        timeRange(start, end, digits)
     }
 
     func number(_ value: Int) -> String { digits.format(value) }
@@ -98,20 +101,44 @@ struct SchedDateField: View {
     let format: PageFormat
     var error: String?
     var optional = false
+    /// For "from now" fields: an empty one opens on the school's today (009 FR-038).
+    var startsToday = false
+    /// Days before the school's today cannot be picked.
+    var fromToday = false
 
-    @Environment(\.l10n) private var l10n
     @Environment(\.schoolWeekendDays) private var weekendDays
+    @Environment(\.schoolCalendar) private var calendar
 
     var body: some View {
-        VStack(alignment: .leading, spacing: Tokens.Space.s1) {
-            MbDatePicker(
-                label: label, value: value, weekendDays: weekendDays ?? [],
-                monthStyle: MonthStyle(setting: format.monthNames), error: error
-            ) { value = $0 }
-            if optional, value != nil {
-                MbButton(l10n.t("android-date-clear"), variant: .quiet) { value = nil }
-            }
-        }
+        MbDatePicker(
+            label: label, value: value, today: calendar.today, weekendDays: weekendDays ?? [], monthStyle: MonthStyle(setting: format.monthNames),
+            error: error, onClear: optional ? { value = nil } : nil, minDate: fromToday ? calendar.today : nil
+        ) { value = $0 }
+        .onAppear { if startsToday, value == nil { value = calendar.today } }
+    }
+}
+
+/// Who and where a lesson can be: teachers first, the other employees apart (003 FR-026), and the rooms in use.
+struct SlotChoices: Equatable, Sendable {
+    var teachers: [Sched.Ref] = []
+    var others: [Sched.Ref] = []
+    var rooms: [Sched.Ref] = []
+
+    private static func options(_ refs: [Sched.Ref]) -> [MbOption] { refs.map { MbOption(id: $0.id, label: $0.name) } }
+
+    /// The lesson's own value when it is no longer offered, so that saving never clears it (FR-024).
+    private static func kept(_ offered: [Sched.Ref], id: String?, name: String?, _ key: String, _ l10n: L10n) -> [MbOption] {
+        guard let id, !offered.contains(where: { $0.id == id }) else { return [] }
+        return [MbOption(id: id, label: l10n.t(key, name ?? ""))]
+    }
+
+    func teacherOptions(currentId: String?, currentName: String?, _ l10n: L10n) -> [MbOption] {
+        Self.kept(teachers + others, id: currentId, name: currentName, "choice-teacher-left", l10n)
+            + Self.options(teachers).grouped(l10n.t("staff-other-employees"), Self.options(others))
+    }
+
+    func roomOptions(currentId: String?, currentName: String?, _ l10n: L10n) -> [MbOption] {
+        Self.kept(rooms, id: currentId, name: currentName, "choice-room-archived", l10n) + Self.options(rooms)
     }
 }
 

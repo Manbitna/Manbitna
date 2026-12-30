@@ -1,6 +1,12 @@
 package com.manbitna.app.checkin
 
+import com.manbitna.app.ui.timeRange
 import androidx.activity.compose.BackHandler
+import android.Manifest
+import android.content.Intent
+import android.content.pm.PackageManager
+import android.net.Uri
+import android.provider.Settings
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
@@ -34,6 +40,8 @@ import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
+import androidx.core.content.ContextCompat
+import androidx.compose.ui.platform.LocalContext
 import com.manbitna.app.R
 import com.manbitna.app.api.RecentScanDto
 import com.manbitna.app.api.ScanChoiceDto
@@ -76,7 +84,13 @@ fun CheckInScreen(
     context: ScanContext? = null,
     /** After a result the register or Home refreshes from the school; called on every accepted scan. */
     onAccepted: () -> Unit = {},
+    /** 061: the office's paper sheets, read by the same camera; null when the person may not. */
+    paper: com.manbitna.app.api.PaperApi? = null,
+    onSheet: (String) -> Unit = {},
+    /** The way on without a camera: the day's registers at the entrance, the register itself in a class. */
+    onManual: () -> Unit = onBack,
 ) {
+    val app = LocalContext.current
     val scope = rememberCoroutineScope()
     var problem by remember { mutableStateOf<CameraProblem?>(null) }
     var front by rememberSaveable { mutableStateOf(false) }
@@ -84,9 +98,16 @@ fun CheckInScreen(
     var retry by remember { mutableIntStateOf(0) }
     val isRoot = onBack === LocalMbShell.current.rootBack
     if (!isRoot) BackHandler(onBack = onBack)
+    var found by remember { mutableStateOf<com.manbitna.app.api.PaperSheet?>(null) }
+    var unknown by remember { mutableStateOf(false) }
     LaunchedEffect(vm) { vm.loadRecent() }
     // The camera stops with the app; what the last scan showed does not wait for the person's return.
     androidx.lifecycle.compose.LifecycleEventEffect(androidx.lifecycle.Lifecycle.Event.ON_STOP) { vm.clear() }
+    // Back from the phone's settings with the camera allowed: it starts (028 FR-010).
+    androidx.lifecycle.compose.LifecycleResumeEffect(Unit) {
+        if (problem == CameraProblem.Denied && ContextCompat.checkSelfPermission(app, Manifest.permission.CAMERA) == PackageManager.PERMISSION_GRANTED) problem = null
+        onPauseOrDispose { }
+    }
     ScanContent(
         entrance = context == null,
         context = context,
@@ -98,14 +119,32 @@ fun CheckInScreen(
         onBack = onBack,
         onSwitchCamera = { front = !front },
         onRetryCamera = { retry++ },
+        onOpenSettings = { app.startActivity(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.fromParts("package", app.packageName, null))) },
+        onManual = onManual,
         onChoose = { scope.launch { vm.choose(it) } },
         onDismiss = vm::dismiss,
         onReconcile = { scope.launch { vm.reconcile(); onAccepted() } },
         modifier = modifier,
+        hint = if (paper != null) R.string.paper_scan_hint else R.string.scan_frame_hint,
+        sheet = {
+            if (unknown) MbBanner(MbBannerKind.Error, stringResource(R.string.paper_error_unknown))
+            found?.let { com.manbitna.app.paper.PaperFoundCard(it) { onSheet(it.id) } }
+        },
         camera = {
             CameraPreview(
                 active = vm.capturing && problem != CameraProblem.Missing,
-                onCode = { code -> scope.launch { vm.scanned(code); onAccepted() } },
+                onCode = { code ->
+                    if (paper != null && com.manbitna.app.paper.isSheetCode(code)) {
+                        scope.launch {
+                            found = runCatching { paper.resolve(code).sheet }.getOrNull()
+                            unknown = found == null
+                        }
+                    } else {
+                        found = null
+                        unknown = false
+                        scope.launch { vm.scanned(code); onAccepted() }
+                    }
+                },
                 onProblem = { problem = it },
                 useFront = front,
                 onCameras = { twoCameras = it },
@@ -128,10 +167,15 @@ fun ScanContent(
     onBack: () -> Unit,
     onSwitchCamera: () -> Unit,
     onRetryCamera: () -> Unit,
+    onOpenSettings: () -> Unit,
+    onManual: () -> Unit,
     onChoose: (ScanChoiceDto) -> Unit,
     onDismiss: () -> Unit,
     onReconcile: () -> Unit,
     modifier: Modifier = Modifier,
+    hint: Int = R.string.scan_frame_hint,
+    /** 061: what a sheet's code found, under the camera. */
+    sheet: @Composable () -> Unit = {},
     camera: @Composable () -> Unit,
 ) {
     val colors = LocalMbColors.current
@@ -153,8 +197,8 @@ fun ScanContent(
                 }
                 it.late?.let { text -> MbBanner(kind = MbBannerKind.Info, text = text) }
             }
-            // The frame: the camera inside four corners, nothing recorded.
-            Box(Modifier.fillMaxWidth().height(CAMERA_HEIGHT).clip(RoundedCornerShape(space.radiusCard)).background(colors.fg)) {
+            // The frame: the camera inside four corners, nothing recorded. A refused camera has none (FR-010).
+            if (cameraProblem != CameraProblem.Denied) Box(Modifier.fillMaxWidth().height(CAMERA_HEIGHT).clip(RoundedCornerShape(space.radiusCard)).background(colors.fg)) {
                 if (cameraProblem == null || cameraProblem == CameraProblem.Failed) camera()
                 val corner = colors.onMain
                 Canvas(Modifier.fillMaxSize().padding(space.s6)) {
@@ -169,15 +213,19 @@ fun ScanContent(
                     }
                 }
                 BasicText(
-                    stringResource(R.string.scan_frame_hint),
+                    stringResource(hint),
                     Modifier.align(androidx.compose.ui.Alignment.BottomCenter).padding(space.s3),
                     style = type.caption.copy(color = colors.onMain),
                 )
             }
             when (cameraProblem) {
                 CameraProblem.Denied -> {
-                    MbBanner(MbBannerKind.Warning, stringResource(R.string.scan_camera_denied))
-                    MbButton(stringResource(R.string.scan_retry), onRetryCamera, Modifier.fillMaxWidth(), variant = MbButtonVariant.Secondary)
+                    MbBanner(MbBannerKind.Warning, stringResource(if (entrance) R.string.scan_camera_denied_entrance else R.string.scan_camera_denied))
+                    MbButton(stringResource(R.string.scan_open_settings), onOpenSettings, Modifier.fillMaxWidth(), size = MbButtonSize.Wide)
+                    MbButton(
+                        stringResource(if (entrance) R.string.scan_open_registers else R.string.scan_manual_fallback),
+                        onManual, Modifier.fillMaxWidth(), variant = MbButtonVariant.Secondary, size = MbButtonSize.Wide,
+                    )
                 }
                 CameraProblem.Missing -> MbBanner(MbBannerKind.Warning, stringResource(R.string.scan_camera_missing))
                 CameraProblem.Failed -> {
@@ -188,9 +236,13 @@ fun ScanContent(
                     MbButton(stringResource(R.string.scan_camera_switch), onSwitchCamera, Modifier.fillMaxWidth(), variant = MbButtonVariant.Quiet, icon = R.drawable.ic_refresh_cw)
                 }
             }
-            Column(Modifier.semantics { liveRegion = LiveRegionMode.Polite }) { ScanResult(state, onReconcile) }
+            sheet()
+            // Ready for a card only with a camera to read it.
+            if (state != CheckInState.Ready || cameraProblem == null) {
+                Column(Modifier.semantics { liveRegion = LiveRegionMode.Polite }) { ScanResult(state, onReconcile) }
+            }
             if (state !is CheckInState.Revoked) Recent(entrance, recent, recentCount)
-            MbButton(stringResource(R.string.scan_stop), onBack, Modifier.fillMaxWidth(), variant = MbButtonVariant.Secondary, size = MbButtonSize.Wide)
+            if (cameraProblem != CameraProblem.Denied) MbButton(stringResource(R.string.scan_stop), onBack, Modifier.fillMaxWidth(), variant = MbButtonVariant.Secondary, size = MbButtonSize.Wide)
         }
     }
     (state as? CheckInState.Choose)?.let { choose ->
@@ -205,7 +257,7 @@ fun ScanContent(
                     choose.choices.forEachIndexed { i, c ->
                         MbListRow(
                             c.group,
-                            secondary = listOfNotNull(c.teacher, c.room, "${clock(c.startsAt)}–${clock(c.endsAt)}").joinToString(" · "),
+                            secondary = listOfNotNull(c.teacher, c.room, timeRange(clock(c.startsAt), clock(c.endsAt), LocalMbDigits.current)).joinToString(" · "),
                             chevron = true, showDivider = i < choose.choices.lastIndex, onClick = { onChoose(c) },
                         )
                     }
@@ -292,8 +344,11 @@ fun EntranceScanPage(
     identity: Any,
     onSignInExpired: () -> Unit,
     onBack: () -> Unit,
+    onRegisters: () -> Unit,
     modifier: Modifier = Modifier,
+    paper: com.manbitna.app.api.PaperApi? = null,
+    onSheet: (String) -> Unit = {},
 ) {
     val vm = remember(api, identity) { CheckInViewModel(api, null, onSignInExpired) }
-    CheckInScreen(vm, onBack, modifier)
+    CheckInScreen(vm, onBack, modifier, onManual = onRegisters, paper = paper, onSheet = onSheet)
 }

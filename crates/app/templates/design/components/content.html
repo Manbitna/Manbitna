@@ -73,12 +73,12 @@
     <h2 class="t-title">جدول · Data table <span class="t-caption">#31</span></h2>
     <p class="t-small">ترويسة ثابتة وفرز بـ <bdi class="ltr">aria-sort</bdi> وأرقام بخط متساوي العرض. دون 600 بكسل تُعرض البيانات نفسها قائمةً.</p>
     <div class="demo" data-demo="table">
-      {{ c::table("قائمة التلاميذ", columns, rows, "لا تلاميذ في هذا الفوج") }}
+      {{ c::table("قائمة التلاميذ", columns, rows, "لا تلاميذ في هذه المجموعة") }}
     </div>
     <h3 class="t-heading">تحميل</h3>
     <div class="demo" data-demo="table-loading">{{ fb::skeleton("table", 3, "جارٍ التحميل") }}</div>
     <h3 class="t-heading">فارغ</h3>
-    <div class="demo" data-demo="table-empty">{{ c::table("قائمة التلاميذ", columns, no_rows, "لا تلاميذ في هذا الفوج") }}</div>
+    <div class="demo" data-demo="table-empty">{{ c::table("قائمة التلاميذ", columns, no_rows, "لا تلاميذ في هذه المجموعة") }}</div>
   </section>
 </div>
 {% endblock %}

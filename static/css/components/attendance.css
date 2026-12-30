@@ -242,3 +242,21 @@
     grid-template-columns: repeat(2, minmax(var(--mb-target), 1fr));
   }
 }
+
+/* The substitutes of a session (004 FR-006): side by side, and scrolled when they are many, so that the button under
+   them stays within reach. */
+.cover-candidates {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(14rem, 1fr));
+  gap: var(--mb-space-1) var(--mb-space-3);
+  max-block-size: 20rem;
+  overflow: hidden auto;
+}
+
+/* A lesson of the desk names its day and both its times in full on a phone (004 US2): they take the row's width, and the
+   state and the decision stand under them, the same for every row. */
+@container dv (max-width: 599px) {
+  :is(#dv-cover, #dv-affected) tbody tr.dv-r { flex-wrap: wrap; }
+  :is(#dv-cover, #dv-affected) tbody tr.dv-r > td.dv-title { flex-basis: 100%; }
+  :is(#dv-cover, #dv-affected) tbody tr.dv-r > td.dv-end { margin-inline-start: auto; }
+}

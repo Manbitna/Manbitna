@@ -7,8 +7,8 @@ import SwiftUI
 enum FamilyPages: PageArea {
     static func view(_ context: PageContext) -> AnyView? {
         switch context.route.page {
-        case .FamilyAttendance: AnyView(FamilySubjectPage(context: context) { FamilyAttendanceContent(subject: $0, context: context) })
-        case .FamilyWeek: AnyView(FamilySubjectPage(context: context) { FamilyWeekContent(subject: $0, context: context) })
+        case .FamilyAttendance: AnyView(FamilySubjectPage(context: context) { FamilyAttendanceContent(subject: $0, several: $1, context: context) })
+        case .FamilyWeek: AnyView(FamilySubjectPage(context: context) { subject, _ in FamilyWeekContent(subject: subject, context: context) })
         case .FamilyProfiles: AnyView(FamilyProfilesPage(context: context))
         case .ChildProfile: context.route.id.map { AnyView(FamilyProfilePage(context: context, studentId: $0)) }
         case .OwnStudentProfile: AnyView(FamilyProfilePage(context: context, studentId: nil))
@@ -35,14 +35,15 @@ extension PageContext {
 /// that person at the top (with the switcher when the guardian has more than one child) and tells loading,
 /// no children and unavailable apart before it shows `content`, which starts afresh for each person.
 struct FamilySubjectPage<Content: View>: View {
-    let content: (FamilySubject) -> Content
+    /// The person, and whether the guardian has several children.
+    let content: (FamilySubject, Bool) -> Content
 
     /// Kept with the bottom bar tab (028 FR-036).
     @MbKept private var model: FamilySubjectModel
     @Environment(\.mbTheme) private var theme
     @Environment(\.l10n) private var l10n
 
-    init(context: PageContext, @ViewBuilder content: @escaping (FamilySubject) -> Content) {
+    init(context: PageContext, @ViewBuilder content: @escaping (FamilySubject, Bool) -> Content) {
         self.content = content
         _model = MbKept(wrappedValue: FamilySubjectModel(
             reader: context.familyReader, membershipId: context.familyMembershipId,
@@ -55,7 +56,7 @@ struct FamilySubjectPage<Content: View>: View {
         VStack(spacing: 0) {
             if let subject = model.subject { FamilyBand(model: model, subject: subject) }
             if let subject = model.subject {
-                content(subject).id(subject.id)
+                content(subject, model.children.count > 1).id(subject.id)
             } else {
                 ScrollView { state.padding(Tokens.Space.s4) }
             }
@@ -66,6 +67,7 @@ struct FamilySubjectPage<Content: View>: View {
         .toolbar(.hidden, for: .navigationBar)
         // Reaches the page's scroll view, the child's own (which runs this after its load) or the waiting state's.
         .mbLoad(owner: model) { await model.load(); return model.failure == nil }
+        .onAppear { model.followChoice() }
     }
 
     @ViewBuilder private var state: some View {

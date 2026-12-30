@@ -19,6 +19,10 @@ data class TuitionCharge(
     val nextDueOn: String?,
     val status: String,
     val studentId: String = "",
+    /** The person «مراسلة» opens, the number and the reminder's text: absent when the viewer may not have them. */
+    val payerPersonId: String? = null,
+    val payerPhone: String? = null,
+    val reminder: String? = null,
 )
 
 data class PaymentAllocation(val chargeId: String, val amount: Long)
@@ -32,7 +36,16 @@ data class TuitionPayment(
     val amount: Long,
     val unapplied: Long,
     val reversed: Boolean,
+    /** What a reversal cancels: a payment, or a refund. */
+    val reversesId: String? = null,
 )
+
+/** The amount as the ledger counts it (006 FR-010): money out is negative, and so is a cancelled payment. */
+fun TuitionPayment.signed(all: List<TuitionPayment>): Long = when (kind) {
+    "refund" -> -amount
+    "reversal" -> if (all.any { it.id == reversesId && it.kind == "refund" }) amount else -amount
+    else -> amount
+}
 
 /** A payer's account: the totals, then their charges and payments (006 `Account`). */
 data class PayerAccount(
@@ -67,12 +80,22 @@ data class NewPayment(
     val reference: String?,
     val amount: Long,
     val allocations: List<PaymentAllocation>,
+    /** One per form (006 FR-018): sent again after a lost answer, the school records the payment once. */
+    val requestId: String,
 )
+
+/** What a pupil's payers owe for them (006 FR-019). */
+data class StudentBalance(val outstanding: Long, val overdue: Long, val payers: List<PayerBalance>)
+
+data class PayerBalance(val payerId: String, val payerName: String, val outstanding: Long, val overdue: Long)
 
 /** The tuition endpoints the phone uses (006): payer account, desk payment, guardian statement. */
 interface TuitionApi {
     suspend fun payer(payerId: String): PayerAccount
     suspend fun recordPayment(payment: NewPayment): TuitionPayment
+    /** Uses what is left of a payment on open charges. */
+    suspend fun allocate(paymentId: String, allocations: List<PaymentAllocation>): TuitionPayment = throw UnsupportedOperationException()
+    suspend fun student(studentId: String): StudentBalance = throw UnsupportedOperationException()
     suspend fun statement(): PayerAccount
     suspend fun charge(chargeId: String): ChargeDetail
     suspend fun reversePayment(paymentId: String, reason: String): TuitionPayment
@@ -85,15 +108,17 @@ class HttpTuitionApi(baseUrl: String, membershipId: String, token: String, langu
 
     override suspend fun payer(payerId: String): PayerAccount = parseAccount(http.get("/tuition/payers/$payerId"))
 
-    override suspend fun recordPayment(payment: NewPayment): TuitionPayment {
-        val body = JSONObject()
-            .put("payerId", payment.payerId)
-            .put("receivedOn", payment.receivedOn)
-            .put("method", payment.method)
-            .put("amount", payment.amount)
-            .put("allocations", JSONArray(payment.allocations.map { JSONObject().put("chargeId", it.chargeId).put("amount", it.amount) }))
-        payment.reference?.let { body.put("reference", it) }
-        return parsePayment(JSONObject(http.request("POST", "/tuition/payments", body)))
+    override suspend fun recordPayment(payment: NewPayment): TuitionPayment =
+        parsePayment(JSONObject(http.request("POST", "/tuition/payments", paymentBody(payment))))
+
+    override suspend fun allocate(paymentId: String, allocations: List<PaymentAllocation>): TuitionPayment =
+        parsePayment(JSONObject(http.request("POST", "/tuition/payments/$paymentId/allocations", wire(allocations))))
+
+    override suspend fun student(studentId: String): StudentBalance = http.get("/tuition/students/$studentId").let { o ->
+        StudentBalance(
+            o.optLong("outstanding"), o.optLong("overdue"),
+            o.list("payers").mapJson { PayerBalance(it.getString("payerId"), it.optString("payerName"), it.optLong("outstanding"), it.optLong("overdue")) },
+        )
     }
 
     override suspend fun statement(): PayerAccount = parseAccount(http.get("/statement"))
@@ -115,6 +140,18 @@ class HttpTuitionApi(baseUrl: String, membershipId: String, token: String, langu
         parsePayment(JSONObject(http.request("POST", "/tuition/payments/$paymentId/reversal", JSONObject().put("reason", reason))))
 }
 
+internal fun paymentBody(payment: NewPayment): JSONObject = JSONObject()
+    .put("payerId", payment.payerId)
+    .put("receivedOn", payment.receivedOn)
+    .put("method", payment.method)
+    .put("amount", payment.amount)
+    .put("allocations", wire(payment.allocations))
+    .put("requestId", payment.requestId)
+    .apply { payment.reference?.let { put("reference", it) } }
+
+private fun wire(allocations: List<PaymentAllocation>) =
+    JSONArray(allocations.map { JSONObject().put("chargeId", it.chargeId).put("amount", it.amount) })
+
 internal fun parseCharge(o: JSONObject) = TuitionCharge(
     id = o.getString("id"),
     studentName = o.optString("studentName"),
@@ -130,6 +167,9 @@ internal fun parseCharge(o: JSONObject) = TuitionCharge(
     overdueAmount = o.optLong("overdueAmount"),
     nextDueOn = o.str("nextDueOn"),
     status = o.optString("status"),
+    payerPersonId = o.str("payerPersonId"),
+    payerPhone = o.str("payerPhone"),
+    reminder = o.str("reminder"),
 )
 
 internal fun parsePayment(o: JSONObject) = TuitionPayment(
@@ -141,6 +181,7 @@ internal fun parsePayment(o: JSONObject) = TuitionPayment(
     amount = o.optLong("amount"),
     unapplied = o.optLong("unapplied"),
     reversed = o.str("reversedById") != null,
+    reversesId = o.str("reversesId"),
 )
 
 internal fun parseAccount(o: JSONObject) = PayerAccount(

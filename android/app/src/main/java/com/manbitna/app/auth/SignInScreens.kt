@@ -31,6 +31,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.text.style.TextDirection
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import com.manbitna.app.R
@@ -120,7 +121,7 @@ private fun ColumnScope.EmailStep(state: SignInUiState, viewModel: SignInViewMod
         label = stringResource(R.string.sign_in_email_label),
         kind = MbFieldKind.Ltr,
         labelCentered = true,
-        error = state.fieldErrors["email"],
+        error = state.fieldErrors["email"] ?: stringResource(R.string.validation_email_invalid).takeIf { state.emailInvalid },
         // Go on the keyboard sends the code, so the action is reachable without leaving the keyboard (FR-034).
         imeAction = ImeAction.Go,
         keyboardActions = KeyboardActions(onGo = { if (canRequest) viewModel.requestCode() }),
@@ -140,6 +141,17 @@ private fun ColumnScope.EmailStep(state: SignInUiState, viewModel: SignInViewMod
 private fun ColumnScope.CodeStep(state: SignInUiState, viewModel: SignInViewModel) {
     Heading(stringResource(R.string.sign_in_code_title))
     Paragraph(pluralStringResource(R.plurals.sign_in_code_intro, 10, 10))
+    BasicText(
+        text = state.email.trim(),
+        style = LocalMbType.current.bodyStrong.copy(color = LocalMbColors.current.fg, textAlign = TextAlign.Center, textDirection = TextDirection.Ltr),
+        modifier = Modifier.fillMaxWidth(),
+    )
+    MbLink(
+        text = stringResource(R.string.sign_in_change_email),
+        onClick = viewModel::backToEmail,
+        modifier = Modifier.align(Alignment.CenterHorizontally),
+    )
+    if (state.resent && state.errorTitle == null && state.failure == null) MbBanner(MbBannerKind.Info, stringResource(R.string.sign_in_code_requested))
     ErrorBanner(state)
     MbCodeInput(
         value = state.code,
@@ -153,6 +165,7 @@ private fun ColumnScope.CodeStep(state: SignInUiState, viewModel: SignInViewMode
         error = state.fieldErrors["code"]
             ?: state.attemptsLeft?.let { left -> pluralStringResource(R.plurals.problem_code_attempts_left, left, left) },
         locked = state.loading,
+        autoFocus = true,
         // Six 42 dp boxes and five gaps: the row's own width, so the boxes sit centred like the rest.
         modifier = Modifier.width(42.dp * 6 + MbTokens.Space.s2 * 5).align(Alignment.CenterHorizontally),
     )
@@ -171,11 +184,6 @@ private fun ColumnScope.CodeStep(state: SignInUiState, viewModel: SignInViewMode
         size = MbButtonSize.Wide,
         enabled = !state.loading,
         modifier = Modifier.fillMaxWidth(),
-    )
-    MbLink(
-        text = stringResource(R.string.sign_in_change_email),
-        onClick = viewModel::backToEmail,
-        modifier = Modifier.align(Alignment.CenterHorizontally),
     )
 }
 

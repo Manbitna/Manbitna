@@ -150,6 +150,12 @@ After the DB and domain tasks of Phase 2, the layers run in parallel: **server/w
 `MbRegisterRow` on both platforms, offline queues) is the riskiest shared edit and goes first in each
 lane so 038 can build on it.
 
+## Amendment 2026-12-29: finished follow-ups, signatures and actions (FR-045 to FR-047)
+
+Two migrations: `0132` adds the event kind `follow_up_done`; `0133` makes `app.behaviour_note_for_item`
+return the author's role and the role of the person who withdrew the note, and reads the new event in the
+notification center. `done` is an additive field of the follow-up request.
+
 ## What cannot be verified locally
 
 - Arabic copy review by an Arabic-speaking school user.

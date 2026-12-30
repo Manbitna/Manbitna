@@ -19,7 +19,7 @@ struct UpcomingLessonView: View {
             // The shell hides its bar on the register (028 M04), so this state brings its own back.
             MbTopBar(title: l10n.t("register-title"), onBack: context.back)
             ScrollView {
-                LazyVStack(alignment: .leading, spacing: Tokens.Space.s3) {
+                VStack(alignment: .leading, spacing: Tokens.Space.s3) {
                     if let lesson { header(lesson) }
                     SessionCancelEntry(context: context, sessionId: sessionId) // 038 FR-052
                     // 039 FR-025: an extra session's facts, history and edit; nothing for another class.
@@ -91,6 +91,10 @@ struct UpcomingLessonView: View {
             routeDate = extra.session.date
             groupId = groupId ?? extra.session.group.id
         }
+        // Home, «السجلات» and an alert may name only the session: the teacher's own list gives the rest.
+        if routeDate == nil, let own = await mine(from: nil, to: nil).first(where: { $0.session.id == sessionId }) {
+            routeDate = own.session.sessionDate
+        }
         guard let date = routeDate, let next = SchedDates.addingDays(1, to: date) else { return }
         let service = LiveSchedulingService(api: context.app.api, membershipId: membershipId)
         if context.app.access?.office == true,
@@ -100,8 +104,7 @@ struct UpcomingLessonView: View {
                 id: found.id, groupId: found.groupId, group: found.groupLabel, date: found.date, start: found.startTime,
                 end: found.endTime, teacher: found.teacherName, room: found.roomName, cancelled: found.cancelled, extra: found.extra
             )
-        } else if let mine = RegisterModel.make(app: context.app), await mine.loadMine(from: date, to: next),
-                  let found = mine.myRegisters.first(where: { $0.session.id == sessionId })?.session {
+        } else if let found = await mine(from: date, to: next).first(where: { $0.session.id == sessionId })?.session {
             groupId = found.group.id
             lesson = DatedLesson(
                 id: found.id, groupId: found.group.id, group: found.group.label, date: found.sessionDate, start: found.startTime,
@@ -109,5 +112,13 @@ struct UpcomingLessonView: View {
             )
         }
         if let groupId { pupils = (try? await service.roster(groupId: groupId, on: date))?.entries }
+    }
+
+    /// The teacher's registers of those days (the school's own range when none are given), or the list saved on this phone.
+    private func mine(from: String?, to: String?) async -> [RegisterListing] {
+        guard let owner = context.app.offline.scope else { return [] }
+        let reader = RegisterReader(api: context.app.api, membershipId: owner.membershipId)
+        if let items = try? await reader.mine(from: from, to: to) { return items }
+        return await context.app.offline.store.cachedList(owner)
     }
 }

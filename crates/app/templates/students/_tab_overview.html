@@ -3,13 +3,40 @@
    are in the list only when the access policy allows them for the caller. The edit action is for
    director and administrator. #}
 {% import "components/content.html" as content %}
-{% import "components/invite.html" as overview_invite %}
+{% import "components/feedback.html" as fb %}
+{% import "components/invite.html" as inviting %}
+{% if let Some(g) = &overview.first %}
+<section class="stack first-guardian" aria-labelledby="first-guardian-h" data-testid="first-guardian">
+  <h2 class="t-heading" id="first-guardian-h">{{ tr.t("students-first-guardian") }}</h2>
+  <div class="guardian-row">
+    <div class="guardian-row-main">
+      <div class="guardian-row-name">{% if g.href.is_empty() %}{{ g.name }}{% else %}<a class="link" href="{{ g.href }}">{{ g.name }}</a>{% endif %}</div>
+      <div class="guardian-row-detail"><span>{{ g.relationship }}</span>{% if let Some(on) = g.verified %}<span class="verified-chip" data-verified="{{ on }}">{% if *on %}{{ tr.t("link-verified") }}{% else %}{{ tr.t("link-unverified") }}{% endif %}</span>{% endif %}{% if g.no_number %}<span>{{ tr.t("call-no-number") }}</span>{% endif %}</div>
+    </div>
+    {% if let Some(c) = &g.call %}<div class="guardian-row-end"><a class="btn" data-variant="primary" href="#{{ c.id }}" data-call-open="{{ c.id }}" aria-label="{{ c.open_aria }}"><svg class="icon icon-md" aria-hidden="true"><use href="#i-phone"/></svg><span class="btn-label">{{ c.call_label }}</span></a></div>{% endif %}
+  </div>
+  {% if let Some(c) = &g.call %}{% include "students/_call_sheet.html" %}{% endif %}
+</section>
+{% else if let Some(add) = &overview.no_guardian %}
+<div data-testid="no-guardian">{{ fb::banner("warning", tr.t("guardians-none"), tr.t("guardians-add-action"), add) }}</div>
+{% endif %}
 <div class="record-split">
+  {% if !overview.links.is_empty() || overview.money.is_some() %}
+  <div class="stack">
   {% if !overview.links.is_empty() %}
   <section class="stack" aria-labelledby="follow-h" data-testid="student-follow-up">
     <h2 class="t-heading" id="follow-h">{{ tr.t("students-follow-up") }}</h2>
     <ul class="rows">{% for l in overview.links %}{{ content::row(l.0, "", l.2, l.1, "", "", "", "", true) }}{% endfor %}</ul>
   </section>
+  {% endif %}
+  {% if let Some(m) = &overview.money %}
+  <section class="stack" aria-labelledby="money-h" data-testid="student-money">
+    <h2 class="t-heading" id="money-h">{{ tr.t("tuition-home-title") }}</h2>
+    {% if m.owed.is_empty() %}<p class="t-body">{{ tr.t("tuition-nothing-due") }}</p>{% else %}{% for d in m.owed %}<p class="t-body">{{ d.label }}: <bdi>{{ d.value }}</bdi></p>{% endfor %}{% endif %}
+    <ul class="rows">{% for l in m.links %}{{ content::row(l.0, "", l.2, l.1, "", "", "", "", true) }}{% endfor %}</ul>
+  </section>
+  {% endif %}
+  </div>
   {% endif %}
   <section class="stack" aria-labelledby="record-data-h">
     {% if let Some(inline) = overview.inline %}
@@ -39,27 +66,6 @@
     <h2 class="t-heading" id="record-data-h">{{ tr.t("students-record-data") }}</h2>
     {{ content::details(overview.details) }}
     {% endif %}
+    {{ inviting::record(overview.invite) }}
   </section>
 </div>
-
-{% if let Some(first) = overview.first_contact %}
-<section class="stack" aria-labelledby="student-first-contact">
-  <h2 class="t-heading" id="student-first-contact">{{ tr.t("students-tab-guardians") }}</h2>
-  <div class="row">
-    <div>{% if !first.href.is_empty() %}<a class="link" href="{{ first.href }}">{{ first.name }}</a>{% else %}{{ first.name }}{% endif %}
-      <span>{{ first.relationship }}</span></div>
-    {% if let Some(c) = first.call %}
-    <bdi dir="ltr">{{ c.number }}</bdi>
-    <a class="btn" data-variant="secondary" href="#{{ c.id }}" data-call-open="{{ c.id }}" aria-label="{{ c.open_aria }}"><svg class="icon icon-md" aria-hidden="true"><use href="#i-phone"/></svg><span>{{ c.call_label }}</span></a>
-    {% endif %}
-  </div>
-  {% if let Some(c) = first.call %}{% include "students/_call_sheet.html" %}{% endif %}
-</section>
-{% endif %}
-
-{% if !overview.invite.chip_label.is_empty() %}
-<section class="overview-account stack" aria-labelledby="student-account-title">
-  <h2 class="t-heading" id="student-account-title">{{ tr.t("students-detail-account") }}</h2>
-  {{ overview_invite::record(overview.invite) }}
-</section>
-{% endif %}

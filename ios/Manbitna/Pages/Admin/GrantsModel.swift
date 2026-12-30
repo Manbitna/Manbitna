@@ -34,7 +34,8 @@ final class GrantsModel: Failing {
         var loadedPeople: [Admin.Person] = []
         var cursor: String?
         repeat {
-            let page = try await service.people(query: nil, cursor: cursor)
+            // Grants go to staff only.
+            let page = try await service.peopleList(["show": "staff"], cursor: cursor)
             loadedPeople += page.items
             cursor = page.nextCursor
         } while cursor != nil && loadedPeople.count < 2000
@@ -52,11 +53,20 @@ final class GrantsModel: Failing {
         return result
     }
 
-    /// The roles a new grant can go to: only those in force.
-    var activeMemberships: [(id: String, name: String, role: String)] {
+    struct Holder: Equatable, Identifiable {
+        var id: String
+        var name: String
+        var role: String
+        var permissions: [String]
+    }
+
+    /// Whom a new grant can go to: the roles in force that at least one permission applies to, by name (057 FR-016).
+    var grantable: [Holder] {
         people.flatMap { person in
-            person.memberships.filter { $0.status == "active" }.map { (id: $0.id, name: person.displayName, role: $0.role) }
+            person.memberships.filter { $0.status == "active" && !$0.applicablePermissions.isEmpty }
+                .map { Holder(id: $0.id, name: person.displayName, role: $0.role, permissions: $0.applicablePermissions) }
         }
+        .sorted { $0.name.compare($1.name, locale: Locale(identifier: "ar")) == .orderedAscending }
     }
 
     @discardableResult

@@ -229,3 +229,57 @@ async fn a_review_needs_a_reason_a_real_pair_and_an_archive_that_is_one_of_them(
     assert!(matches!(other_school, Err(DuplicateError::NotFound)), "{other_school:?}");
     assert_eq!(db.owner.query_one("SELECT count(*) FROM duplicate_candidates WHERE student_a_id = ANY($1) OR student_b_id = ANY($1)", &[&vec![a, b]]).await.unwrap().get::<_, i64>(0), 0, "nothing was written");
 }
+
+/// FR-027: the optional Latin name is missing in one of the two records.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn a_missing_latin_name_does_not_hide_a_duplicate_and_two_empty_ones_match_nothing() {
+    let Some(db) = TestDb::start().await else { return };
+    let (x, y) = twins(&db, "ريان الزواوي", "2013-05-05").await;
+    let (other, _) = twins(&db, "مصطفى بلقاسم", "2013-05-05").await;
+    db.owner
+        .execute(
+            "UPDATE persons SET name_latin = 'Rayan Zouaoui', name_search = name_search || ' rayan zouaoui' \
+              WHERE id = (SELECT person_id FROM students WHERE id = $1)",
+            &[&x],
+        )
+        .await
+        .unwrap();
+    // The review list.
+    let page = pairs(&db, 50, None).await;
+    let found = page.items.iter().find(|p| ordered(p.a.student_id, p.b.student_id) == ordered(x, y)).expect("the pair is listed");
+    assert_eq!(found.basis, "name_dob");
+    assert!(!page.items.iter().any(|p| ordered(p.a.student_id, p.b.student_id) == ordered(x, other)), "two different names, one without Latin");
+    // Enrolment: Arabic only against Arabic and Latin, Latin only against both, and another name.
+    let dob = chrono::NaiveDate::from_ymd_opt(2013, 5, 5).unwrap();
+    let mut conn = db.app().await;
+    let request = db.act_as(&mut conn, DIRECTOR).await;
+    for (ar, latin, expected) in [
+        (Some("رَيّان الزواوي"), None, vec![(x, "name_dob"), (y, "name_dob")]),
+        (None, Some("RAYAN Zouaoui"), vec![(x, "name_dob")]),
+        (Some("هاجر"), None, vec![]),
+    ] {
+        let names = domain::students::duplicate_names(ar, latin);
+        let mut got: Vec<_> = db::students::find_duplicates(&request.tx, &names, dob, None).await.unwrap().iter().map(|m| (m.student_id, m.basis)).collect();
+        let mut expected = expected;
+        got.sort();
+        expected.sort();
+        assert_eq!(got, expected, "{ar:?} {latin:?}");
+        let student = db::students::NewStudent {
+            name_ar: ar,
+            name_latin: latin,
+            school_number: None,
+            sex: domain::students::Sex::Male,
+            date_of_birth: dob,
+            adult_learner: false,
+            status: domain::students::StudentStatus::Applicant,
+            enrolled_on: db_today(&db.owner).await,
+        };
+        let mut next = new_id;
+        let done = db::students::enrol(&request.tx, &request.actor, request.request_id, &student, &[], &Default::default(), &mut next).await;
+        match done {
+            Err(db::students::EnrolError::Conflict(f)) => assert_eq!(f.duplicates.len(), expected.len()),
+            Ok(_) => assert!(expected.is_empty(), "{ar:?} {latin:?} was accepted"),
+            Err(e) => panic!("{e:?}"),
+        }
+    }
+}

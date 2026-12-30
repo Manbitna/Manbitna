@@ -61,10 +61,8 @@ extension ContractTests {
             ).ok.body.json
         }
         #expect(own.items.contains { $0.id == reported.id })
-        let confirmed = try await read("confirmAbsence(new)") {
-            try await director.api.attendance.confirmAbsence(path: .init(membershipId: membershipId, absenceId: reported.id)).ok.body.json
-        }
-        #expect(confirmed.status == .confirmed)
+        // Entered by someone who may confirm it, it is confirmed on saving (004 FR-041).
+        #expect(own.items.first { $0.id == reported.id }?.status == .confirmed)
     }
 
     // MARK: US3 cover (004)

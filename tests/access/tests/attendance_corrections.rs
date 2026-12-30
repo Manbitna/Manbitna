@@ -82,6 +82,18 @@ async fn attendance_corrections_enforce_window_and_excuse_conversion_roles() {
     assert_eq!(t_excuse.status, StatusCode::OK, "{}", t_excuse.body);
     assert_eq!(t_excuse.json()["rejected"][0]["reason"], "excuse_not_permitted");
 
+    // FR-029: so the choice is not offered to her, on the page or in the apps, and the refusal says who can.
+    let can = async |who| site.api(who, Method::GET, &format!("/sessions/{s_today}/register"), None).await.json()["can"]["excuse"].clone();
+    assert_eq!((can(Who::Amina).await, can(Who::DeskAdmin).await, can(Who::Director).await), (json!(false), json!(true), json!(true)));
+    let path = format!("/s/sidr/teacher/sessions/{s_today}/register");
+    let page = site.web(Who::Amina, Method::GET, &path, None).await.body;
+    let sheet = &page[page.find(&format!("id=\"teacher-correct-{}\"", roster[0])).expect("her correction sheet")..];
+    let choices = &sheet[..sheet.find("</select>").unwrap()];
+    assert!(choices.contains("value=\"late\"") && !choices.contains("value=\"excused\""), "{choices}");
+    let form = format!("student_id={}&from_mark=absent&to_mark=excused&reason=abcd", roster[0]);
+    let refused = site.web_with(Who::Amina, Method::POST, &format!("{path}/corrections"), &[("sec-fetch-site", "same-origin")], Some(&form)).await;
+    assert!(refused.body.contains("اطلب ذلك من الإدارة"), "{}", refused.body);
+
     // V21: Administrator converts absent -> excused -> accepted!
     let a_excuse = site
         .api(

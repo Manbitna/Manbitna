@@ -30,8 +30,9 @@ import com.manbitna.app.ui.components.MbBanner
 import com.manbitna.app.ui.components.MbBannerKind
 import com.manbitna.app.ui.components.MbButton
 import com.manbitna.app.ui.components.MbButtonVariant
-import com.manbitna.app.ui.components.MbDetailRow
-import com.manbitna.app.ui.components.MbDetails
+import com.manbitna.app.ui.components.MbFacts
+import com.manbitna.app.ui.components.MbFieldMessage
+import com.manbitna.app.ui.components.mbLtr
 import com.manbitna.app.ui.components.MbEmptyState
 import com.manbitna.app.ui.components.MbListRow
 import com.manbitna.app.ui.components.MbSectionHeader
@@ -39,6 +40,7 @@ import com.manbitna.app.ui.components.MbSkeleton
 import com.manbitna.app.ui.components.MbStatusChip
 import com.manbitna.app.ui.components.MbStatusKind
 import com.manbitna.app.ui.components.MbTopBar
+import com.manbitna.app.ui.schoolDates
 import com.manbitna.app.ui.theme.LocalMbColors
 import com.manbitna.app.ui.theme.LocalMbSpacing
 
@@ -55,6 +57,11 @@ fun GuardianRecordScreen(
     hasContactVisibility: Boolean,
     onOpenStudent: (String) -> Unit,
     onBack: () -> Unit,
+    currency: String = "",
+    /** The guardians still to verify after this one; null when the record was not opened from that list (FR-032). */
+    queue: List<String>? = null,
+    onNext: (List<String>) -> Unit = {},
+    onOpenGuardian: (String) -> Unit = {},
     modifier: Modifier = Modifier,
 ) {
     val colors = LocalMbColors.current
@@ -62,7 +69,10 @@ fun GuardianRecordScreen(
     var detail by rememberKept("guardian", guardianId) { mutableStateOf<GuardianDetail?>(null) }
     var error by rememberKept("guardian-error", guardianId) { mutableStateOf<String?>(null) }
     var showNumberSheet by remember { mutableStateOf(false) }
-    var showVerifySheet by remember { mutableStateOf(false) }
+    var showVerifySheet by remember { mutableStateOf(queue != null) }
+    var merging by remember { mutableStateOf(false) }
+    val verifiedNext = stringResource(R.string.guardians_verified_next)
+    val mergedText = stringResource(R.string.guardians_merged)
     var showCallSheet by remember { mutableStateOf(false) }
     val vm = remember(api, membershipId, hasContactVisibility) {
         NumberSheetViewModel(api, membershipId, canManageNumber = hasContactVisibility)
@@ -96,24 +106,20 @@ fun GuardianRecordScreen(
                 modifier = Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(top = space.s3),
                 verticalArrangement = Arrangement.spacedBy(space.s3),
             ) {
-                MbSectionHeader(text = stringResource(R.string.guardians_section_details))
-                val rows = buildList {
-                    current.nameAr?.let { add(MbDetailRow(stringResource(R.string.students_detail_name), it)) }
-                    current.nameLatin?.let { add(MbDetailRow(stringResource(R.string.students_detail_latin), it, ltrValue = true)) }
-                    current.contact?.contactLanguage?.let {
-                        add(MbDetailRow(stringResource(R.string.guardians_detail_language), stringResource(StudentLabels.language(it))))
-                    }
-                    if (hasContactVisibility) {
-                        add(
-                            MbDetailRow(
-                                stringResource(R.string.guardians_detail_email),
-                                current.contact?.email ?: stringResource(R.string.guardians_detail_none),
-                                ltrValue = current.contact?.email != null,
-                            ),
-                        )
-                    }
+                current.mergedInto?.let { kept ->
+                    MbBanner(
+                        kind = MbBannerKind.Info, text = stringResource(R.string.problem_guardian_merged),
+                        actionLabel = kept.name, onAction = { onOpenGuardian(kept.guardianId) },
+                        modifier = Modifier.padding(horizontal = space.s4),
+                    )
                 }
-                MbDetails(rows = rows, modifier = Modifier.padding(horizontal = space.s4))
+                // The name is in the bar above: here only what it does not say (048).
+                val language = current.contact?.contactLanguage?.let { stringResource(R.string.guardians_detail_language) to stringResource(StudentLabels.language(it)) }
+                val latin = current.nameLatin?.takeIf { !current.nameAr.isNullOrBlank() }?.let { stringResource(R.string.students_detail_latin) to mbLtr(it) }
+                val email = if (!hasContactVisibility) null else {
+                    stringResource(R.string.guardians_detail_email) to (current.contact?.email?.let(::mbLtr) ?: stringResource(R.string.guardians_detail_none))
+                }
+                MbFacts(listOfNotNull(language, latin), listOfNotNull(email), Modifier.padding(horizontal = space.s4))
                 write[guardianId]?.let { com.manbitna.app.conversations.WriteButton(it, Modifier.fillMaxWidth().padding(horizontal = space.s4)) }
                 com.manbitna.app.ui.InviteRecordAction(current.personId, current.displayName, current.invite, "guardian", Modifier.fillMaxWidth().padding(horizontal = space.s4))
 
@@ -145,7 +151,7 @@ fun GuardianRecordScreen(
                                 MbStatusChip(
                                     kind = MbStatusKind.Neutral,
                                     label = stringResource(
-                                        if (contact.phoneVerified) R.string.verified_chip_verified else R.string.verified_chip_unverified,
+                                        if (contact.phoneVerified) R.string.number_verified else R.string.number_unverified,
                                     ),
                                 )
                             },
@@ -164,11 +170,12 @@ fun GuardianRecordScreen(
                     }
                     if (current.numberHistory.isNotEmpty()) {
                         MbSectionHeader(text = stringResource(R.string.guardians_number_history))
+                        val dates = schoolDates()
                         current.numberHistory.forEach { n ->
                             val line = when {
-                                n.endsOn == null -> stringResource(R.string.guardians_number_open, n.phoneMasked, n.startsOn)
-                                n.endsOn == n.startsOn -> stringResource(R.string.guardians_number_empty, n.phoneMasked, n.startsOn)
-                                else -> stringResource(R.string.guardians_number_range, n.phoneMasked, n.startsOn, n.endsOn!!)
+                                n.endsOn == null -> stringResource(R.string.guardians_number_open, n.phoneMasked, dates.date(n.startsOn))
+                                n.endsOn == n.startsOn -> stringResource(R.string.guardians_number_empty, n.phoneMasked, dates.date(n.startsOn))
+                                else -> stringResource(R.string.guardians_number_range, n.phoneMasked, dates.date(n.startsOn), dates.date(n.endsOn!!))
                             }
                             MbListRow(primary = line, secondary = n.endedReason)
                         }
@@ -183,9 +190,19 @@ fun GuardianRecordScreen(
                         val rel = stringResource(StudentLabels.relationship(c.relationship))
                         MbListRow(
                             primary = c.student.displayName,
-                            secondary = "$rel · \u2066${c.student.schoolNumber}\u2069",
+                            secondary = listOfNotNull(
+                                rel, c.verification?.let { stringResource(if (it.verified) R.string.link_verified else R.string.link_unverified) },
+                                "\u2066${c.student.schoolNumber}\u2069",
+                            ).joinToString(" · "),
                             onClick = { onOpenStudent(c.student.studentId) },
                         )
+                    }
+                }
+                if (current.mergedInto == null) {
+                    MbSectionHeader(text = stringResource(R.string.guardians_merge_section))
+                    Column(Modifier.padding(start = space.s4, end = space.s4, bottom = space.s6), verticalArrangement = Arrangement.spacedBy(space.s2)) {
+                        MbFieldMessage(stringResource(R.string.guardians_merge_hint))
+                        MbButton(stringResource(R.string.guardians_merge_action), { merging = true }, Modifier.fillMaxWidth(), MbButtonVariant.Secondary)
                     }
                 }
             }
@@ -193,6 +210,17 @@ fun GuardianRecordScreen(
     }
 
     val current = detail
+    if (current != null && merging) {
+        MergeGuardianSheet(
+            api = api, membershipId = membershipId, duplicate = current, currency = currency,
+            onMerged = { kept ->
+                merging = false
+                inviter?.say(mergedText)
+                onOpenGuardian(kept)
+            },
+            onDismiss = { merging = false },
+        )
+    }
     if (current != null && showNumberSheet && hasContactVisibility) {
         NumberSheet(
             viewModel = vm,
@@ -209,9 +237,14 @@ fun GuardianRecordScreen(
             viewModel = vm,
             guardian = current,
             canVerifyNumber = hasContactVisibility,
+            next = queue != null,
             onUpdated = { updated ->
                 detail = updated
                 showVerifySheet = false
+                queue?.let {
+                    if (it.isNotEmpty()) inviter?.say(verifiedNext)
+                    onNext(it)
+                }
             },
             onDismiss = { showVerifySheet = false },
         )

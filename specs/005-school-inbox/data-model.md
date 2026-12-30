@@ -113,11 +113,18 @@ as the command result, with a five-minute replay window measured from the record
 | Message.body | Nonblank 1–4,000 Unicode code points. Immutable. |
 | Message.sent_at | Required instant. |
 
+### ThreadRead · `inbox_thread_reads` *(added 2026-12-29, FR-043)*
+
+| Field | Constraints |
+|---|---|
+| ThreadRead.thread_and_member | One row per thread and membership. Tenant RLS, narrowed to the member's own row: nobody else can read or write it. |
+| ThreadRead.read_at | Time of the newest message the member has displayed. Only moves forward. The unread count is the messages of others sent after it. Reviewing under FR-014 writes no row. Threads that existed at migration count as read. |
+
 ### Reminder · `inbox_reminders`
 
 | Field | Constraints |
 |---|---|
-| Reminder.notice_epoch | Required notice and its current acknowledgement epoch. Only published active notices requesting acknowledgement can be reminded. |
+| Reminder.notice_epoch | Required notice and its current acknowledgement epoch. Any published active notice can be reminded. Outstanding means not acknowledged, or not opened when no acknowledgement is asked (FR-019). |
 | Reminder.targets | Set of outstanding eligible recipient IDs stamped with the action, stored as same-school relation rows. External delivery and the in-app reminder indicator both intersect that set with recipients still outstanding in the current epoch. |
 | Reminder.actor_at | Required requesting membership and instant. Retries reuse the original reminder through the command receipt. |
 

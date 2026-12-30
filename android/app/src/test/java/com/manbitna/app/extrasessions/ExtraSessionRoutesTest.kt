@@ -16,7 +16,8 @@ import org.junit.Test
 class ExtraSessionRoutesTest {
     @Test fun theAttentionCardsOpenTheListAndASessionsSheet() {
         val page = attentionRoutes["extra_sessions"] as AttentionDestination.Page
-        assertEquals(SchoolRoute(SchoolPage.ExtraSessions), page.route(null))
+        // The card that counts new sessions opens the ones nobody reviewed (FR-045).
+        assertEquals(SchoolRoute(SchoolPage.ExtraSessions, relatedId = "unseen"), page.route(null))
         assertEquals(SchoolRoute(SchoolPage.ExtraSessions, "s1"), page.route("s1"))
     }
 

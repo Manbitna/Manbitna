@@ -39,6 +39,11 @@ extension LiveSchedulingService: SubjectWeekReading {
         return rows.map(Self.mapSession)
     }
 
+    func mySessions(from: String, to: String) async throws -> [SubjectSession] {
+        try await scheduling.listMySessions(path: .init(membershipId: membershipId), query: .init(from: from, to: to))
+            .ok.body.json.map(Self.mapSession)
+    }
+
     func subjectDays(_ subject: WeekSubject, from: String, to: String) async throws -> [SubjectDay] {
         let q = subjectQuery(subject)
         return try await scheduling.getCalendarWeek(

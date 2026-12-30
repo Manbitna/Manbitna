@@ -92,6 +92,8 @@ pub async fn purge_register_syncs(tx: &impl GenericClient) -> Result<i32> {
 pub enum Refusal {
     NotFound,
     Forbidden,
+    /// A teacher who works on paper gets no late-register reminder (061 FR-002).
+    PaperTeacher,
     CoverAccessEnded,
     SessionCancelled,
     SessionInFuture,
@@ -159,6 +161,8 @@ pub struct RosterEntry {
     pub source: Option<String>,
     /// Takes part in an activity overlapping the session (047 FR-025). It marks nothing.
     pub activity: bool,
+    /// The family announced an absence for the session's day (059 FR-007). It marks nothing, and says no reason.
+    pub announced: bool,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -177,6 +181,8 @@ pub struct RegisterCan {
     pub correct: bool,
     pub release: bool,
     pub submit_late: bool,
+    /// May change an absence into an excused absence (FR-025, FR-029).
+    pub excuse: bool,
 }
 
 #[derive(Clone, Debug)]
@@ -216,10 +222,77 @@ pub struct MyRegisterItem {
     pub cover: bool,
     pub roster_size: i64,
     pub can_write: bool,
+    /// The session's start time has come.
+    pub started: bool,
+}
+
+/// Where a teacher's own register belongs (FR-028). The one definition the list, Home, the badge and
+/// the apps read.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum MyRegisterView {
+    /// Can be written now: the only one that is counted.
+    Todo,
+    Upcoming,
+    /// Unsent past the correction window: the administration records it.
+    Closed,
+    Sent,
+}
+
+impl MyRegisterView {
+    pub fn as_str(self) -> &'static str {
+        match self {
+            Self::Todo => "todo",
+            Self::Upcoming => "upcoming",
+            Self::Closed => "closed",
+            Self::Sent => "sent",
+        }
+    }
+}
+
+impl MyRegisterItem {
+    pub fn view(&self) -> MyRegisterView {
+        if self.status == RegisterState::Submitted {
+            MyRegisterView::Sent
+        } else if !self.started {
+            MyRegisterView::Upcoming
+        } else if self.can_write {
+            MyRegisterView::Todo
+        } else {
+            MyRegisterView::Closed
+        }
+    }
 }
 
 // ---------------------------------------------------------------------------------------------
 // Teacher list & register fetch (T094, T147)
+
+/// The range of a teacher's own registers (FR-028): from the first day still inside the correction
+/// window, and at least [`OVERDUE_LOOKBACK_DAYS`] back, to two days ahead. The window counts teaching
+/// days, so it is walked back over the days that had sessions until one is closed.
+pub async fn mine_range(tx: &impl GenericClient, today: NaiveDate, now: DateTime<Utc>) -> Result<(NaiveDate, NaiveDate)> {
+    let first = today - chrono::Duration::days(OVERDUE_LOOKBACK_DAYS);
+    let rows = tx
+        .query_typed(
+            "WITH RECURSIVE open(day) AS ( \
+                 SELECT $1::date \
+                 UNION ALL \
+                 SELECT p.day FROM open, LATERAL ( \
+                     SELECT max(s.session_date) AS day FROM sessions s \
+                      WHERE s.school_id = (SELECT app.current_school_id()) AND s.session_date < open.day) p \
+                  WHERE p.day IS NOT NULL \
+                    AND coalesce(app.correction_window_end((SELECT app.current_school_id()), p.day) > $2, false)) \
+             SELECT min(day) FROM open",
+            &[(&first, Type::DATE), (&now, Type::TIMESTAMPTZ)],
+        )
+        .await?;
+    Ok((rows[0].try_get(0)?, today + chrono::Duration::days(3)))
+}
+
+/// The teacher's own registers over [`mine_range`], oldest first.
+pub async fn list_own(tx: &impl GenericClient, person_id: Uuid, today: NaiveDate, now: DateTime<Utc>) -> Result<Vec<MyRegisterItem>> {
+    let (from, to) = mine_range(tx, today, now).await?;
+    list_mine(tx, person_id, from, to, now).await
+}
 
 /// Registers the teacher (`person_id`) is teacher of record for over `[from, to)` (soonest first).
 pub async fn list_mine(
@@ -242,7 +315,8 @@ pub async fn list_mine(
                         AND ge.starts_on <= e.register_date AND (ge.ends_on IS NULL OR e.register_date < ge.ends_on)), \
                     (e.register_date <= ($4::timestamptz AT TIME ZONE sc.timezone)::date \
                      AND coalesce(r.status::text, 'in_progress') <> 'submitted' \
-                     AND coalesce(app.correction_window_end(s.school_id, e.register_date) > $4, false)) \
+                     AND coalesce(app.correction_window_end(s.school_id, e.register_date) > $4, false)), \
+                    (e.register_date + s.start_time) AT TIME ZONE sc.timezone <= $4 \
                FROM app.expected_registers($2, $3) e \
                JOIN sessions s ON s.school_id = (SELECT app.current_school_id()) AND s.id = e.session_id \
                JOIN schools sc ON sc.id = s.school_id \
@@ -278,8 +352,11 @@ pub async fn list_mine(
                 cover: r.try_get(13)?,
                 roster_size: r.try_get(14)?,
                 can_write: r.try_get(15)?,
+                started: r.try_get(16)?,
             })
         })
+        // A substitute's access ends with the window (FR-009): the page would only refuse her.
+        .filter(|i| !i.as_ref().is_ok_and(|i| i.cover && i.view() == MyRegisterView::Closed))
         .collect()
 }
 
@@ -326,6 +403,10 @@ pub(crate) struct SessionContext {
 }
 
 impl SessionContext {
+    fn can_excuse(&self, role: Role) -> bool {
+        role == Role::Director || self.excuse_roles.contains(&role)
+    }
+
     pub(crate) fn card_scan_open(&self, now: DateTime<Utc>) -> bool {
         self.self_check_in
             && self.register_status != Some(RegisterStatus::Submitted)
@@ -530,7 +611,8 @@ async fn load_roster(
                     m.mark::text, \
                     coalesce(c.to_mark, m.mark)::text, \
                     (c.id IS NOT NULL), \
-                    m.marked_at, m.source::text \
+                    m.marked_at, m.source::text, \
+                    r.student_id IN (SELECT app.announced_absent($2, ARRAY(SELECT student_id FROM roster))) \
                FROM roster r \
                LEFT JOIN attendance_marks m ON $3::uuid IS NOT NULL \
                     AND m.school_id = (SELECT app.current_school_id()) AND m.register_id = $3 AND m.student_id = r.student_id \
@@ -553,6 +635,7 @@ async fn load_roster(
                 marked_at: r.try_get(6)?,
                 source: r.try_get(7)?,
                 activity: false,
+                announced: r.try_get(8)?,
             })
         })
         .collect()
@@ -586,6 +669,7 @@ pub async fn get_register(
     let can_submit = can_write && (window_open || is_office);
     let can_correct = is_submitted && (is_office || teacher_can_write);
     let can_release = is_office && is_submitted && ctx.released_at.is_none();
+    let can_excuse = ctx.can_excuse(role);
     let can_submit_late = is_office && !is_submitted && !window_open;
     // Cover can be withdrawn before the correction window ends. In particular, a former
     // substitute who submitted can still read online while the source now says "regular".
@@ -625,6 +709,7 @@ pub async fn get_register(
             correct: can_correct,
             release: can_release,
             submit_late: can_submit_late,
+            excuse: can_excuse,
         },
         server_time: now,
     })
@@ -638,6 +723,8 @@ pub struct MarkOpInput {
     pub op_id: Uuid,
     pub student_id: Uuid,
     pub mark: Option<Mark>,
+    /// The mark the device showed when the person acted (FR-026).
+    pub from_mark: Option<Mark>,
     pub marked_at: DateTime<Utc>,
 }
 
@@ -656,6 +743,16 @@ pub struct SyncBatchInput {
     pub ops: Vec<MarkOpInput>,
     pub submit: Option<SubmitInput>,
     pub now: DateTime<Utc>,
+    /// Entered from a paper sheet (061); `None` for everything else.
+    pub sheet: Option<SheetSource>,
+}
+
+/// The sheet a submission is typed from. `quiet`: entered after the day itself, so families are not
+/// alerted, then or on release (061 FR-021).
+#[derive(Clone, Copy, Debug)]
+pub struct SheetSource {
+    pub id: Uuid,
+    pub quiet: bool,
 }
 
 #[derive(Clone, Debug)]
@@ -718,6 +815,7 @@ fn roster_entry_to_json(e: &RosterEntry) -> Value {
         "marked_at": e.marked_at.map(|t| t.to_rfc3339()),
         "source": e.source,
         "activity": e.activity,
+        "announced": e.announced,
     })
 }
 
@@ -731,6 +829,7 @@ fn roster_entry_from_json(v: &Value) -> Option<RosterEntry> {
         marked_at: parse_dt_opt(&v["marked_at"]),
         source: v["source"].as_str().map(str::to_string),
         activity: v["activity"].as_bool().unwrap_or(false),
+        announced: v["announced"].as_bool().unwrap_or(false),
     })
 }
 
@@ -806,7 +905,7 @@ pub async fn sync_batch(req: &Request<'_>, inp: &SyncBatchInput) -> std::result:
     let canon_ops: Vec<CanonicalMarkOp> = inp
         .ops
         .iter()
-        .map(|o| CanonicalMarkOp { op_id: o.op_id, student_id: o.student_id, mark: o.mark, marked_at: o.marked_at })
+        .map(|o| CanonicalMarkOp { op_id: o.op_id, student_id: o.student_id, mark: o.mark, from_mark: o.from_mark, marked_at: o.marked_at })
         .collect();
     let canon_sub = inp.submit.as_ref().map(|s| CanonicalSubmit {
         submitted_at: s.submitted_at,
@@ -886,7 +985,8 @@ pub async fn sync_batch(req: &Request<'_>, inp: &SyncBatchInput) -> std::result:
                     AND ge.starts_on <= $2 AND (ge.ends_on IS NULL OR $2 < ge.ends_on)) \
              SELECT r.student_id, r.name_ar, r.name_latin, \
                     m.id, m.mark::text, m.marked_at, m.received_at, m.batch_id, \
-                    mp.name_ar, mp.name_latin, m.source <> 'teacher' \
+                    mp.name_ar, mp.name_latin, m.source <> 'teacher', \
+                    r.student_id IN (SELECT app.announced_absent($2, ARRAY(SELECT student_id FROM roster))) \
                FROM roster r \
                LEFT JOIN attendance_marks m ON $3::uuid IS NOT NULL \
                     AND m.school_id = (SELECT app.current_school_id()) AND m.register_id = $3 AND m.student_id = r.student_id \
@@ -904,6 +1004,7 @@ pub async fn sync_batch(req: &Request<'_>, inp: &SyncBatchInput) -> std::result:
         set_by_name: Option<String>,
         /// The stored mark was recorded by the pupil's scan (feature 020).
         scanned: bool,
+        announced: bool,
     }
 
     impl ExistingDraft {
@@ -938,7 +1039,7 @@ pub async fn sync_batch(req: &Request<'_>, inp: &SyncBatchInput) -> std::result:
         roster_ids.push(sid);
         post_marks.insert(sid, mark);
         let scanned = r.try_get::<_, Option<bool>>(10)?.unwrap_or(false);
-        state_map.insert(sid, ExistingDraft { mark_id, draft, name, set_by_name: set_by, scanned });
+        state_map.insert(sid, ExistingDraft { mark_id, draft, name, set_by_name: set_by, scanned, announced: r.try_get(11)? });
     }
 
     // 4. Merge ops in Rust via domain::attendance::decide_merge.
@@ -960,6 +1061,7 @@ pub async fn sync_batch(req: &Request<'_>, inp: &SyncBatchInput) -> std::result:
             op_id: op.op_id,
             student_id: op.student_id,
             mark: op.mark,
+            from_mark: op.from_mark,
             marked_at: op.marked_at,
             batch_id: inp.batch_id,
         };
@@ -978,6 +1080,7 @@ pub async fn sync_batch(req: &Request<'_>, inp: &SyncBatchInput) -> std::result:
                 winners.insert(op.student_id, (op.mark, op.marked_at));
                 applied.push(op.op_id);
             }
+            MergeOutcome::AlreadyHeld => applied.push(op.op_id),
             MergeOutcome::Conflict => {
                 let cur = entry.draft.unwrap();
                 conflicts.push(SyncConflict {
@@ -990,8 +1093,11 @@ pub async fn sync_batch(req: &Request<'_>, inp: &SyncBatchInput) -> std::result:
         }
     }
 
+    // FR-026: nothing becomes final while the school kept a mark this person has not seen.
+    let submit = inp.submit.as_ref().filter(|_| conflicts.is_empty());
+
     // 5. If submitting, validate roster completeness BEFORE mutating DB so 422 submits nothing.
-    if inp.submit.is_some()
+    if submit.is_some()
         && let Err(missing) = validate_submit(&roster_ids, &post_marks)
     {
         let mut roster_view: Vec<RosterEntry> = roster_ids
@@ -1008,6 +1114,7 @@ pub async fn sync_batch(req: &Request<'_>, inp: &SyncBatchInput) -> std::result:
                     marked_at: e.draft.map(|d| d.marked_at),
                     source: e.source(),
                     activity: false,
+                    announced: e.announced,
                 }
             })
             .collect();
@@ -1086,7 +1193,7 @@ pub async fn sync_batch(req: &Request<'_>, inp: &SyncBatchInput) -> std::result:
     }
 
     // 8. Submit (or bump revision).
-    let (final_status, submitted_at, released_at) = if inp.submit.is_some() {
+    let (final_status, submitted_at, released_at) = if submit.is_some() {
         revision += 1;
         let auto_release = releases_on_submission(ctx.release_policy);
         let rel_at = auto_release.then_some(inp.now);
@@ -1097,7 +1204,8 @@ pub async fn sync_batch(req: &Request<'_>, inp: &SyncBatchInput) -> std::result:
                 "WITH lock AS (SELECT app.lock_session($2, true)) \
                  UPDATE registers SET status = 'submitted', revision = $3, roster_size = $4, \
                         submitted_at = $5, submitted_by = $6, submitted_batch_id = $7, \
-                        late_reason = $8, released_at = $9, release_kind = $10::text::release_kind \
+                        late_reason = $8, released_at = $9, release_kind = $10::text::release_kind, \
+                        sheet_id = $11, quiet = $12 \
                   FROM lock \
                  WHERE school_id = (SELECT app.current_school_id()) AND id = $1",
                 &[
@@ -1111,6 +1219,8 @@ pub async fn sync_batch(req: &Request<'_>, inp: &SyncBatchInput) -> std::result:
                     (&clean_late_reason, Type::TEXT),
                     (&rel_at, Type::TIMESTAMPTZ),
                     (&rel_kind, Type::TEXT),
+                    (&inp.sheet.map(|h| h.id), Type::UUID),
+                    (&inp.sheet.is_some_and(|h| h.quiet), Type::BOOL),
                 ],
             )
             .await?;
@@ -1146,7 +1256,9 @@ pub async fn sync_batch(req: &Request<'_>, inp: &SyncBatchInput) -> std::result:
                     OutboxNewRow::new(oid, e)
                 })
                 .collect();
-            outbox::write(&req.tx, &outbox_rows).await?;
+            if !inp.sheet.is_some_and(|h| h.quiet) {
+                outbox::write(&req.tx, &outbox_rows).await?;
+            }
         }
 
         ("submitted".to_string(), Some(inp.now), rel_at)
@@ -1164,7 +1276,7 @@ pub async fn sync_batch(req: &Request<'_>, inp: &SyncBatchInput) -> std::result:
     };
 
     // Include current roster if submit sent a different set of student ids.
-    let mut roster_opt: Option<Vec<RosterEntry>> = inp.submit.as_ref().and_then(|s| {
+    let mut roster_opt: Option<Vec<RosterEntry>> = submit.and_then(|s| {
         let mut sent = s.student_ids.clone();
         sent.sort();
         let mut cur = roster_ids.clone();
@@ -1184,6 +1296,7 @@ pub async fn sync_batch(req: &Request<'_>, inp: &SyncBatchInput) -> std::result:
                         marked_at: e.draft.map(|d| d.marked_at),
                         source: e.source(),
                         activity: false,
+                        announced: e.announced,
                     }
                 })
                 .collect()
@@ -1396,7 +1509,7 @@ pub async fn correct_batch(
         }
     }
 
-    let can_excuse = req.actor.role == Role::Director || ctx.excuse_roles.contains(&req.actor.role);
+    let can_excuse = ctx.can_excuse(req.actor.role);
     let mut applied = Vec::new();
     let mut rejected = Vec::new();
     let mut outbox_rows = Vec::new();
@@ -1556,7 +1669,10 @@ pub async fn correct_batch(
         });
     }
 
-    if !outbox_rows.is_empty() {
+    // A correction of a quiet register is quiet too.
+    let quiet = !outbox_rows.is_empty()
+        && req.tx.query_typed("SELECT quiet FROM registers WHERE id = $1", &[(&register_id, Type::UUID)]).await?.iter().any(|r| r.get(0));
+    if !outbox_rows.is_empty() && !quiet {
         outbox::write(&req.tx, &outbox_rows).await?;
     }
 
@@ -1879,6 +1995,21 @@ pub async fn remind(
         }));
     }
 
+    let paper = req
+        .tx
+        .query_typed(
+            "SELECT 1 FROM app.session_teacher_of_record sor \
+               JOIN staff st ON st.school_id = sor.school_id AND st.id = sor.staff_id \
+              WHERE sor.school_id = (SELECT app.current_school_id()) AND sor.session_id = $1 \
+                AND (SELECT m.on_paper FROM staff_work_marks m WHERE m.school_id = st.school_id AND m.person_id = st.person_id \
+                      ORDER BY m.set_at DESC, m.id DESC LIMIT 1)",
+            &[(&session_id, Type::UUID)],
+        )
+        .await?;
+    if !paper.is_empty() {
+        return Err(Refusal::PaperTeacher);
+    }
+
     let ev = Event::register_reminder(session_id, now);
     let key = ev.dedupe_key.clone();
     let written = outbox::write(&req.tx, &[OutboxNewRow::new(outbox_id, ev)]).await?;
@@ -2132,7 +2263,7 @@ pub async fn release(
     let rows = req
         .tx
         .query_typed(
-            "SELECT id, status::text, revision, submitted_at, released_at \
+            "SELECT id, status::text, revision, submitted_at, released_at, quiet \
                FROM registers \
               WHERE school_id = (SELECT app.current_school_id()) AND session_id = $1 FOR UPDATE",
             &[(&session_id, Type::UUID)],
@@ -2195,7 +2326,9 @@ pub async fn release(
             OutboxNewRow::new(oid, e)
         })
         .collect();
-    outbox::write(&req.tx, &outbox_rows).await?;
+    if !r.try_get::<_, bool>(5)? {
+        outbox::write(&req.tx, &outbox_rows).await?;
+    }
 
     Ok(RegisterSummary {
         session_id,

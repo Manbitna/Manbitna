@@ -1,8 +1,9 @@
 {% extends "layouts/app.html" %}
 {# Guardian, student and adult-learner home (012 US3, FR-017, FR-023, FR-024): the band with the
-   greeting and, for a guardian of several children, the child switcher; then, for the selected child
-   (or the student's own record), today's mark with the arrival session, the week strip, the quick
-   actions, the latest notice and the next school day's sessions. Fees stay hidden until 006 exists.
+   greeting and, for a guardian of several children, the child switcher; open urgent presence requests;
+   then, for the selected child (or the student's own record), today's mark with the arrival session, the
+   week strip and the quick actions; the person's supervisions, what waits for an answer, answered
+   invitations as one line each, the latest notice and the next school day's sessions. Fees stay hidden until 006 exists.
    Variables: `greeting`, `sub`, `switch_label`, `children` (ChildTab), `family`
    (Option<FamilyView>), `actions` (ui::Stat: icon, label, href), `notice` (Option<NoticeLink>),
    `notices_href`, `empty`, `tr`. #}
@@ -10,7 +11,6 @@
 {% import "components/content.html" as content %}
 {% import "components/feedback.html" as fb %}
 {% import "components/install.html" as install %}
-{% block page_head %}<script src="/js/menu-note.js" defer></script>{% endblock %}
 {% block page %}
 <header class="page-header lattice fam-band">
   <div class="page-titles">
@@ -21,8 +21,22 @@
 </header>
 {% if layout.school_install() %}{{ install::offer(tr, shell.school, true, layout.stores()) }}{% endif %}
 {% include "voice_lessons/_live.html" %}
-{% if !presence.is_empty() %}<section aria-label="{{ tr.t("presence-app-child-title") }}" data-block="presence">{% include "presence/_guardian_cards.html" %}</section>{% endif %}
+{#- Only what cannot wait goes above the child's day (005 FR-033). -#}
+{% if !urgent.is_empty() %}{% let presence = &urgent %}<section aria-label="{{ tr.t("presence-app-urgent") }}" data-block="urgent">{% include "presence/_guardian_cards.html" %}</section>{% endif %}
+{% if let Some(f) = family %}
+<section class="card home-card fam-today" data-block="today" aria-label="{{ f.today_title }}">
+  <div class="fam-who"><span><b>{{ f.name }}</b><small><bdi>{{ f.meta }}</bdi></small></span>{% if !f.note.is_empty() %}{% call content::status("neutral", f.note) %}{% endcall %}{% endif %}<a class="home-more" href="{{ f.profile_href }}">{{ tr.t("family-profile-title") }}</a></div>
+  {% if f.show_attendance %}
+  <p class="fam-over">{{ f.today_title }}</p>
+  <div class="fam-status" data-testid="today-status">{% if !f.today_word.is_empty() %}{% call content::status(f.today_kind, f.today_word) %}{% endcall %}{% endif %}<p>{{ f.today_text }}</p></div>
+  <div class="fam-week-head"><p class="fam-over">{{ f.week_title }}</p><span>{{ f.week_summary }}</span></div>
+  {{ fam::week_strip(&f.week, f.week_title) }}
+  {% endif %}
+</section>
+{% if !absence_href.is_empty() %}<a class="btn" data-variant="primary" data-size="wide" href="{{ absence_href }}" data-testid="report-absence"><svg class="icon icon-md" aria-hidden="true"><use href="#i-calendar"/></svg><span class="btn-label">{{ tr.t("absence-notice-action") }}</span></a>{% endif %}
+<div class="fam-acts">{% for a in actions %}<a class="btn" data-variant="secondary" href="{{ a.value }}"><svg class="icon icon-md" aria-hidden="true"><use href="#i-{{ a.kind }}"/></svg><span class="btn-label">{{ a.label }}</span></a>{% endfor %}{% if !f.progress_href.is_empty() %}<a class="btn" data-variant="secondary" href="{{ f.progress_href }}"><span class="btn-label">{{ tr.t("progress-open") }}</span></a>{% endif %}</div>
 {% if !duties.is_empty() %}<section aria-label="{{ tr.t("activities-duty-section") }}" data-block="activity-duties">{% include "activities/_duty_cards.html" %}</section>{% endif %}
+{% if !presence.is_empty() %}<section aria-label="{{ tr.t("presence-app-child-title") }}" data-block="presence">{% include "presence/_guardian_cards.html" %}</section>{% endif %}
 {% if !activities.is_empty() %}<section aria-label="{{ tr.t("activities-family-title") }}" data-block="activities">{% include "activities/_family_cards.html" %}</section>{% endif %}
 {% if !behaviour.is_empty() %}
 {# 040 behaviour notes (FR-014): an open note's card until the family acknowledges it; praise is calmer. #}
@@ -38,17 +52,7 @@
   </ul>
 </section>
 {% endif %}
-{% if let Some(f) = family %}
-<section class="card home-card fam-today" data-block="today" aria-label="{{ f.today_title }}">
-  <div class="fam-who"><span><b>{{ f.name }}</b><small><bdi>{{ f.meta }}</bdi></small></span>{% if !f.note.is_empty() %}{% call content::status("neutral", f.note) %}{% endcall %}{% endif %}<a class="home-more" href="{{ f.profile_href }}">{{ tr.t("family-profile-title") }}</a></div>
-  {% if f.show_attendance %}
-  <p class="fam-over">{{ f.today_title }}</p>
-  <div class="fam-status" data-testid="today-status">{% if !f.today_word.is_empty() %}{% call content::status(f.today_kind, f.today_word) %}{% endcall %}{% endif %}<p>{{ f.today_text }}</p></div>
-  <div class="fam-week-head"><p class="fam-over">{{ f.week_title }}</p><span>{{ f.week_summary }}</span></div>
-  {{ fam::week_strip(&f.week, f.week_title) }}
-  {% endif %}
-</section>
-<div class="fam-acts">{% for a in actions %}<a class="btn" data-variant="secondary" href="{{ a.value }}"><svg class="icon icon-md" aria-hidden="true"><use href="#i-{{ a.kind }}"/></svg><span class="btn-label">{{ a.label }}</span></a>{% endfor %}{% if !f.progress_href.is_empty() %}<a class="btn" data-variant="secondary" href="{{ f.progress_href }}"><span class="btn-label">{{ tr.t("progress-open") }}</span></a>{% endif %}</div>
+{% if !answered.is_empty() %}<section aria-label="{{ tr.t("activities-family-title") }}" data-block="answered" class="card"><ul class="rows" data-testid="activity-answered">{% for c in answered %}<li class="row"><a class="row-main" href="{{ c.href }}"><span class="row-text"><span class="row-primary">{{ c.title }}</span><span class="row-secondary">{% if c.child.is_empty() %}{{ c.when }}{% else %}<bdi>{{ c.child }}</bdi>{% endif %}</span></span><span class="row-trail">{{ content::status(c.chip_kind, c.chip_label) }}</span></a></li>{% endfor %}</ul></section>{% endif %}
 {% if let Some(n) = notice %}
 <section class="card home-card" data-block="notice" aria-labelledby="fam-notice">
   <header class="home-card-head"><h2 class="home-card-title" id="fam-notice">{{ tr.t("home-notice-title") }}</h2><a class="home-more" href="{{ notices_href }}">{{ tr.t("inbox-title") }}</a></header>
@@ -64,5 +68,6 @@
 </section>
 {% else %}
 {{ fb::empty(empty, "", "", "", "users") }}
+{% if !duties.is_empty() %}<section aria-label="{{ tr.t("activities-duty-section") }}" data-block="activity-duties">{% include "activities/_duty_cards.html" %}</section>{% endif %}
 {% endif %}
 {% endblock %}

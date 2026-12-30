@@ -104,11 +104,10 @@
     render();
     return render;
   });
-  // The unsaved composer (044) has no key: nothing is kept until its first save makes the draft.
+  // A prefilled unsaved composer (044) has no key: nothing is kept until its first save makes the draft.
   if (!window.crypto?.subtle || !form.dataset.key) return;
-  const storageKey = prefix + form.dataset.inboxDraft;
+  let storageKey = prefix + form.dataset.inboxDraft;
   const status = form.querySelector('[data-inbox-draft-status]');
-  const publish = document.querySelector('[data-inbox-publish] button');
   const revision = form.elements.namedItem('revision');
   const command = form.elements.namedItem('command');
   const encode = bytes => btoa(String.fromCharCode(...new Uint8Array(bytes)));
@@ -123,6 +122,9 @@
   let submitterWaiting;
   let generation = 0;
   let conflict = false;
+  // 005 FR-038: the empty composer has no draft until there is something to keep.
+  const nothingToKeep = () => revision.value === '0' && !active
+    && !form.elements.namedItem('title').value.trim() && !form.elements.namedItem('body').value.trim();
 
   async function remember(edit) {
     const iv = crypto.getRandomValues(new Uint8Array(12));
@@ -158,6 +160,12 @@
       if (!result.ok) return;
       const saved = await result.json();
       succeeded = true;
+      if (saved.action) {
+        localStorage.removeItem(storageKey);
+        storageKey = prefix + saved.id;
+        form.action = saved.action;
+        history.replaceState(history.state, '', saved.action);
+      }
       revision.value = saved.revision;
       command.value = saved.command;
       if (edit === pending) {
@@ -193,8 +201,13 @@
 
   form.addEventListener('input', () => {
     generation++;
-    if (publish) publish.disabled = true;
     clearTimeout(timer);
+    if (nothingToKeep()) {
+      pending = undefined;
+      localStorage.removeItem(storageKey);
+      status.textContent = '';
+      return;
+    }
     const data = values();
     if (active || pending) data.set('command', crypto.randomUUID());
     command.value = data.get('command');
@@ -247,7 +260,6 @@
     }
     showAudience();
     pickers.forEach(render => render());
-    if (publish) publish.disabled = true;
     if (sameRevision) {
       command.value = data.get('command');
       pending = { params: data.toString() };

@@ -93,7 +93,7 @@ struct ActivitiesListView: View {
 
     private func row(_ item: ActWire.ActivitySummary) -> MbDataRow {
         let day = LocalDate(iso: item.day).map {
-            formatFullDate($0, language: l10n.language.rawValue, monthNames: monthNames, digits: digits)
+            formatSessionDay($0, language: l10n.language.rawValue, monthNames: monthNames, digits: digits)
         } ?? item.day
         let confirmed = item.state == "draft" ? nil : item.agreed.map {
             l10n.t("activities-confirmed-of", isolate(digits.format($0)), isolate(digits.format(item.invited)))
@@ -106,7 +106,40 @@ struct ActivitiesListView: View {
     }
 }
 
-/// One page to prepare an activity (FR-002 to FR-005).
+/// What the person typed in the activity form.
+struct ActivityDraft: Equatable {
+    var name = ""
+    var place = ""
+    var day: LocalDate?
+    var starts = ""
+    var ends = ""
+    var summary = ""
+    var bring = ""
+    var consent = true
+    var replyBy: LocalDate?
+    var groups: Set<String> = []
+    var students: Set<String> = []
+    var supervisors: Set<String> = []
+
+    /// The fields of the school's refusal that an edit answers, so their messages leave.
+    func edited(since old: ActivityDraft) -> Set<String> {
+        var keys: Set<String> = []
+        if name != old.name { keys.insert("name") }
+        if place != old.place { keys.insert("place") }
+        if day != old.day { keys.insert("day") }
+        // A new start can put the end right.
+        if starts != old.starts { keys.formUnion(["starts", "ends"]) }
+        if ends != old.ends { keys.insert("ends") }
+        if summary != old.summary { keys.insert("description") }
+        if bring != old.bring { keys.insert("bring") }
+        if consent != old.consent || replyBy != old.replyBy { keys.insert("reply_by") }
+        if groups != old.groups || students != old.students { keys.insert("students") }
+        if supervisors != old.supervisors { keys.insert("supervisors") }
+        return keys
+    }
+}
+
+/// One page to prepare an activity (FR-002 to FR-005), as a sheet that never drops what was typed without asking.
 struct ActivityFormView: View {
     let service: any ActivitiesService
     let existing: ActWire.Activity?
@@ -116,18 +149,10 @@ struct ActivityFormView: View {
     /// One id for one new activity: a second send after a lost answer creates nothing twice.
     @State private var clientId = UUID().uuidString.lowercased()
     @State private var created = false
-    @State private var name = ""
-    @State private var place = ""
-    @State private var day: LocalDate?
-    @State private var starts = ""
-    @State private var ends = ""
-    @State private var summary = ""
-    @State private var bring = ""
-    @State private var consent = true
-    @State private var replyBy: LocalDate?
-    @State private var groups: Set<String> = []
-    @State private var students: Set<String> = []
-    @State private var supervisors: Set<String> = []
+    @State private var draft = ActivityDraft()
+    /// The draft as the form opened.
+    @State private var untouched = ActivityDraft()
+    @State private var leaving = false
     @State private var studentQuery = ""
     @State private var supervisorQuery = ""
     @State private var options: ActWire.ActivityOptions?
@@ -137,35 +162,62 @@ struct ActivityFormView: View {
     @Environment(\.mbTheme) private var theme
     @Environment(\.l10n) private var l10n
     @Environment(\.schoolDigits) private var digits
+    @Environment(\.dismiss) private var dismiss
 
     private var published: Bool { existing?.state == "published" }
+    private var dirty: Bool { draft != untouched }
 
     var body: some View {
+        NavigationStack {
+            form
+                .navigationTitle(l10n.t(existing == nil ? "activities-new" : "activities-edit"))
+                .navigationBarTitleDisplayMode(.inline)
+                .toolbar {
+                    ToolbarItem(placement: .cancellationAction) {
+                        Button(l10n.t("action-close")) { if dirty { leaving = true } else { dismiss() } }
+                            .accessibilityIdentifier("activities.close")
+                    }
+                }
+        }
+        .interactiveDismissDisabled(dirty)
+        .mbDialog(
+            isPresented: $leaving, title: l10n.t("activities-leave-title"), message: "",
+            confirmLabel: l10n.t("activities-leave-discard"), cancelLabel: l10n.t("activities-leave-keep"), destructive: true,
+            onConfirm: { dismiss() }
+        )
+        .onChange(of: draft) { old, new in
+            for key in new.edited(since: old) { errors[key] = nil }
+        }
+    }
+
+    private var form: some View {
         ScrollView {
-            LazyVStack(alignment: .leading, spacing: Tokens.Space.s3) {
+            VStack(alignment: .leading, spacing: Tokens.Space.s3) {
                 if published { MbBanner(kind: .info, text: l10n.t("activities-edit-published-help")) }
-                MbTextField(label: l10n.t("activities-name"), text: $name, error: errors["name"], required: true)
-                MbTextField(label: l10n.t("activities-place"), text: $place, error: errors["place"], required: true)
-                MbDatePicker(label: l10n.t("activities-day"), value: day, error: errors["day"], onChange: { day = $0 })
-                MbTextField(label: l10n.t("activities-starts"), text: $starts, kind: .time, error: errors["starts"], required: true)
-                MbTextField(label: l10n.t("activities-ends"), text: $ends, kind: .time, error: errors["ends"], required: true)
-                MbTextArea(label: l10n.t("activities-description"), text: $summary, maxChars: 2000, error: errors["description"])
-                MbTextArea(label: l10n.t("activities-bring"), text: $bring, maxChars: 280, error: errors["bring"])
+                MbTextField(label: l10n.t("activities-name"), text: $draft.name, error: errors["name"], required: true)
+                MbTextField(label: l10n.t("activities-place"), text: $draft.place, error: errors["place"], required: true)
+                MbDatePicker(label: l10n.t("activities-day"), value: draft.day, error: errors["day"], onChange: { draft.day = $0 })
+                MbTimePicker(label: l10n.t("activities-starts"), time: $draft.starts, error: errors["starts"], required: true)
+                MbTimePicker(label: l10n.t("activities-ends"), time: $draft.ends, error: errors["ends"], required: true)
+                MbTextArea(label: l10n.t("activities-description"), text: $draft.summary, maxChars: 2000, error: errors["description"])
+                MbTextArea(label: l10n.t("activities-bring"), text: $draft.bring, maxChars: 280, error: errors["bring"])
                 if let options { people(options) } else { MbSkeleton(rows: 3) }
                 MbSectionHeader(text: l10n.t("activities-section-replies"))
-                MbCheckbox(label: l10n.t("activities-consent-required"), isOn: $consent)
+                MbCheckbox(label: l10n.t("activities-consent-required"), isOn: $draft.consent)
                 Text(verbatim: l10n.t("activities-consent-help")).mbText(theme.type.small).foregroundStyle(theme.colors.fg2)
-                if consent {
-                    MbDatePicker(label: l10n.t("activities-reply-by"), value: replyBy, error: errors["reply_by"], onChange: { replyBy = $0 })
+                if draft.consent {
+                    MbDatePicker(label: l10n.t("activities-reply-by"), value: draft.replyBy, error: errors["reply_by"], onChange: { draft.replyBy = $0 })
                 }
                 if !errors.isEmpty { MbBanner(kind: .error, text: l10n.t("activities-error-check")) }
                 if let failure { MbBanner(kind: .error, text: failure) }
                 if published {
                     MbButton(l10n.t("activities-save-changes"), size: .wide, loading: saving) { Task { await send(publish: false) } }
                 } else {
-                    MbButton(l10n.t("activities-publish"), size: .wide, loading: saving) { Task { await send(publish: true) } }
-                        .accessibilityIdentifier("activities.publish")
-                    MbButton(l10n.t("activities-save-draft"), variant: .secondary, size: .wide, enabled: !saving) { Task { await send(publish: false) } }
+                    MbButtonRow {
+                        MbButton(l10n.t("activities-save-draft"), variant: .secondary, size: .wide, enabled: !saving) { Task { await send(publish: false) } }
+                        MbButton(l10n.t("activities-publish"), size: .wide, loading: saving) { Task { await send(publish: true) } }
+                            .accessibilityIdentifier("activities.publish")
+                    }
                 }
             }
             .padding(Tokens.Space.s4)
@@ -179,21 +231,21 @@ struct ActivityFormView: View {
     }
 
     @ViewBuilder private func people(_ options: ActWire.ActivityOptions) -> some View {
-        MbSectionHeader(text: l10n.t("activities-section-students"), count: students.isEmpty ? nil : digits.format(students.count))
+        MbSectionHeader(text: l10n.t("activities-section-students"), count: draft.students.isEmpty ? nil : digits.format(draft.students.count))
         if let error = errors["students"] { MbBanner(kind: .error, text: error) }
         ForEach(options.groups, id: \.id) { group in
-            MbCheckbox(label: "\(group.label) · \(isolate(digits.format(group.students)))", isOn: chosen($groups, group.id))
+            MbCheckbox(label: "\(group.label) · \(isolate(digits.format(group.students)))", isOn: chosen($draft.groups, group.id))
         }
         MbSearchField(label: l10n.t("activities-search-students"), query: $studentQuery)
         // A school's pupils are many: the chosen ones, and those the search finds.
-        ForEach(options.students.filter { listed($0.id, $0.name, students, studentQuery) }, id: \.id) { student in
-            MbCheckbox(label: [student.name, student.group].filter { !$0.isEmpty }.joined(separator: " · "), isOn: chosen($students, student.id))
+        ForEach(options.students.filter { listed($0.id, $0.name, draft.students, studentQuery) }, id: \.id) { student in
+            MbCheckbox(label: [student.name, student.group].filter { !$0.isEmpty }.joined(separator: " · "), isOn: chosen($draft.students, student.id))
         }
-        MbSectionHeader(text: l10n.t("activities-section-supervisors"), count: supervisors.isEmpty ? nil : digits.format(supervisors.count))
+        MbSectionHeader(text: l10n.t("activities-section-supervisors"), count: draft.supervisors.isEmpty ? nil : digits.format(draft.supervisors.count))
         if let error = errors["supervisors"] { MbBanner(kind: .error, text: error) }
         MbSearchField(label: l10n.t("activities-search-supervisors"), query: $supervisorQuery)
-        ForEach(options.supervisors.filter { listed($0.personId, $0.name, supervisors, supervisorQuery) }, id: \.personId) { person in
-            MbCheckbox(label: "\(person.name) · \(person.kindLabel)", isOn: chosen($supervisors, person.personId))
+        ForEach(options.supervisors.filter { listed($0.personId, $0.name, draft.supervisors, supervisorQuery) }, id: \.personId) { person in
+            MbCheckbox(label: "\(person.name) · \(person.kindLabel)", isOn: chosen($draft.supervisors, person.personId))
         }
     }
 
@@ -210,20 +262,21 @@ struct ActivityFormView: View {
     private func fill() {
         guard let existing, !created else { return }
         (clientId, created) = (existing.id, true)
-        (name, place, day) = (existing.name, existing.place, LocalDate(iso: existing.day))
-        (starts, ends) = (existing.starts, existing.ends)
-        (summary, bring) = (existing.description ?? "", existing.bring ?? "")
-        (consent, replyBy) = (existing.consentRequired, existing.replyBy.flatMap { LocalDate(iso: $0) })
-        students = Set(existing.students.map(\.studentId))
-        supervisors = Set(existing.supervisors.map(\.personId))
+        draft = ActivityDraft(
+            name: existing.name, place: existing.place, day: LocalDate(iso: existing.day), starts: existing.starts, ends: existing.ends,
+            summary: existing.description ?? "", bring: existing.bring ?? "", consent: existing.consentRequired,
+            replyBy: existing.replyBy.flatMap { LocalDate(iso: $0) }, students: Set(existing.students.map(\.studentId)),
+            supervisors: Set(existing.supervisors.map(\.personId))
+        )
+        untouched = draft
     }
 
     private func send(publish: Bool) async {
         func iso(_ date: LocalDate?) -> String? { date.map { String(format: "%04d-%02d-%02d", $0.year, $0.month, $0.day) } }
         let input = ActWire.ActivityInput(
-            clientId: clientId, name: name, place: place, day: iso(day) ?? "", starts: starts, ends: ends,
-            description: summary, bring: bring, consentRequired: consent, replyBy: consent ? iso(replyBy) : nil,
-            groupIds: Array(groups), studentIds: Array(students), supervisors: supervisors.map { .init(personId: $0) }
+            clientId: clientId, name: draft.name, place: draft.place, day: iso(draft.day) ?? "", starts: draft.starts, ends: draft.ends,
+            description: draft.summary, bring: draft.bring, consentRequired: draft.consent, replyBy: draft.consent ? iso(draft.replyBy) : nil,
+            groupIds: Array(draft.groups), studentIds: Array(draft.students), supervisors: draft.supervisors.map { .init(personId: $0) }
         )
         (saving, errors, failure) = (true, [:], nil)
         defer { saving = false }
@@ -265,13 +318,14 @@ struct ActivityPageView: View {
     @State private var printing = DirectoryPrintModel()
     @State private var printInvited = false
     @State private var printPhones = false
+    @WrittenDates private var dates
     @Environment(\.mbTheme) private var theme
     @Environment(\.l10n) private var l10n
     @Environment(\.schoolDigits) private var digits
 
     var body: some View {
         ScrollView {
-            LazyVStack(alignment: .leading, spacing: Tokens.Space.s3) {
+            VStack(alignment: .leading, spacing: Tokens.Space.s3) {
                 if let failure { MbBanner(kind: .error, text: failure) }
                 if let printFailure = printing.failure { MbBanner(kind: .error, text: printFailure.userMessage(l10n)) }
                 if let loaded { page(loaded) } else if failure == nil { MbSkeleton(rows: 4) }
@@ -307,7 +361,10 @@ struct ActivityPageView: View {
         .sheet(isPresented: $printSheet) { printOptions.environment(\.mbTheme, theme).environment(\.l10n, l10n).mbSheetRoot() }
         .sheet(isPresented: Binding(get: { recording != nil }, set: { if !$0 { recording = nil } })) {
             if let recording, let loaded {
-                ActivityAnswerView(service: service, activity: loaded, student: recording) {
+                ActivityAnswerView(
+                    service: service, activity: loaded, student: recording,
+                    manageGuardians: { self.recording = nil; open(Presence.familyTab(studentId: recording.studentId)) }
+                ) {
                     self.recording = nil
                     Task { await load() }
                 }
@@ -328,53 +385,20 @@ struct ActivityPageView: View {
     }
 
     private func dayText(_ iso: String) -> String {
-        LocalDate(iso: iso).map { formatFullDate($0, language: l10n.language.rawValue, monthNames: monthNames, digits: digits) } ?? iso
+        LocalDate(iso: iso).map { formatSessionDay($0, language: l10n.language.rawValue, monthNames: monthNames, digits: digits) } ?? iso
     }
 
     @ViewBuilder private func page(_ a: ActWire.Activity) -> some View {
         let chip = stateChip(a.state, unanswered: a.unanswered, l10n)
         Text(verbatim: a.name).mbText(theme.type.title).foregroundStyle(theme.colors.fg)
-        let time = isolate(digits.format("\(a.starts)–\(a.ends)"))
+        let time = timeRange(a.starts, a.ends, digits)
         Text(verbatim: "\(dayText(a.day)) · \(time) · \(a.place)")
             .mbText(theme.type.body).foregroundStyle(theme.colors.fg2)
         MbStatusChip(kind: chip.kind, label: chip.label)
         if let reason = a.cancelReason { MbBanner(kind: .warning, text: l10n.t("activities-cancelled-banner", reason)) }
         if let sent { MbBanner(kind: .success, text: sent) }
-        if a.canInvite == true {
-            MbButton(l10n.t("activities-invite"), size: .wide) {
-                Task {
-                    await act { () async throws(APIError) in
-                        sent = digits.format(l10n.t("activities-notice-invited", try await service.invite(activityId)))
-                    }
-                }
-            }
-        }
-        if a.canRemind == true {
-            MbButton(l10n.t("activities-remind"), variant: .tinted, icon: "bell", size: .wide) {
-                Task {
-                    await act { () async throws(APIError) in
-                        sent = digits.format(l10n.t("activities-notice-reminded", try await service.remind(activityId, studentId: nil)))
-                    }
-                }
-            }
-        }
-        if a.state == "draft" {
-            MbBanner(kind: .info, text: l10n.t("activities-draft-banner"))
-            MbButton(l10n.t("activities-publish"), size: .wide) {
-                Task {
-                    await act { () async throws(APIError) in
-                        try await service.publish(activityId)
-                        proposing = true
-                    }
-                }
-            }
-            MbButton(l10n.t("activities-edit"), variant: .secondary, size: .wide) { editing = true }
-            MbButton(l10n.t("activities-discard"), variant: .danger, size: .wide) { discarding = true }
-        }
-        if a.canChange == true {
-            MbButton(l10n.t("activities-edit"), variant: .secondary, size: .wide) { editing = true }
-            MbButton(l10n.t("activities-cancel"), variant: .danger, size: .wide) { cancelling = true }
-        }
+        if a.state == "draft" { MbBanner(kind: .info, text: l10n.t("activities-draft-banner")) }
+        actions(a)
         MbTabs(
             tabs: [
                 MbTabItem(id: "students", label: "\(l10n.t("activities-tab-students")) \(digits.format(a.invited))"),
@@ -391,7 +415,7 @@ struct ActivityPageView: View {
         default:
             MbDetails(rows: [
                 MbDetailRow(label: l10n.t("activities-day"), value: dayText(a.day)),
-                MbDetailRow(label: l10n.t("activities-time"), value: digits.format("\(a.starts)–\(a.ends)"), ltrValue: true),
+                MbDetailRow(label: l10n.t("activities-time"), value: timeRange(a.starts, a.ends, digits), ltrValue: true),
                 MbDetailRow(label: l10n.t("activities-place"), value: a.place),
                 a.description.map { MbDetailRow(label: l10n.t("activities-description"), value: $0) },
                 a.bring.map { MbDetailRow(label: l10n.t("activities-bring"), value: $0) },
@@ -400,6 +424,47 @@ struct ActivityPageView: View {
                     value: a.replyBy.map { l10n.t("activities-reply-before", dayText($0)) } ?? l10n.t("activities-not-asked")
                 ),
             ].compactMap { $0 })
+        }
+    }
+
+    /// Editing beside what the activity waits for; the rest, and anything destructive, behind «⋮».
+    private func actions(_ a: ActWire.Activity) -> some View {
+        let draft = a.state == "draft"
+        let remind = {
+            _ = Task {
+                await act { () async throws(APIError) in
+                    sent = digits.format(l10n.t("activities-notice-reminded", try await service.remind(activityId, studentId: nil)))
+                }
+            }
+        }
+        var more: [MbDataAction] = []
+        if a.canInvite == true && a.canRemind == true { more.append(MbDataAction(label: l10n.t("activities-remind"), icon: "bell", action: remind)) }
+        if draft { more.append(MbDataAction(label: l10n.t("activities-discard"), icon: "trash-2", danger: true) { discarding = true }) }
+        if a.canChange == true { more.append(MbDataAction(label: l10n.t("activities-cancel"), icon: "x", danger: true) { cancelling = true }) }
+        return MbButtonRow(more: more) {
+            if draft || a.canChange == true {
+                MbButton(l10n.t("activities-edit"), variant: .secondary, size: .wide) { editing = true }
+            }
+            if draft {
+                MbButton(l10n.t("activities-publish"), size: .wide) {
+                    Task {
+                        await act { () async throws(APIError) in
+                            try await service.publish(activityId)
+                            proposing = true
+                        }
+                    }
+                }
+            } else if a.canInvite == true {
+                MbButton(l10n.t("activities-invite"), size: .wide) {
+                    Task {
+                        await act { () async throws(APIError) in
+                            sent = digits.format(l10n.t("activities-notice-invited", try await service.invite(activityId)))
+                        }
+                    }
+                }
+            } else if a.canRemind == true {
+                MbButton(l10n.t("activities-remind"), variant: .tinted, icon: "bell", size: .wide, action: remind)
+            }
         }
     }
 
@@ -427,7 +492,7 @@ struct ActivityPageView: View {
             let who = student.noGuardian ? l10n.t("activities-no-guardian") : student.adult ? l10n.t("activities-adult") : student.guardian
             MbListRow(
                 primary: student.name,
-                secondary: [student.birthDate.map { isolate(digits.format($0)) }, student.group.isEmpty ? nil : student.group, who].compactMap { $0 }.joined(separator: " · "),
+                secondary: [student.birthDate.map(dates.date), student.group.isEmpty ? nil : student.group, who].compactMap { $0 }.joined(separator: " · "),
                 onTap: { recording = student }, trailing: { MbStatusChip(kind: chip.kind, label: chip.label) }
             )
         }
@@ -461,11 +526,13 @@ struct ActivityPageView: View {
             )
             WriteButton(id: person.personId, audience: .staff)
             if a.state == "published" {
-                if person.reply != "accepted" {
-                    MbButton(l10n.t("activities-reply-record-accept"), variant: .secondary, size: .wide) { record(person.id, true) }
-                }
-                if person.reply != "declined" {
-                    MbButton(l10n.t("activities-reply-record-decline"), variant: .secondary, size: .wide) { record(person.id, false) }
+                MbButtonRow {
+                    if person.reply != "declined" {
+                        MbButton(l10n.t("activities-reply-record-decline"), variant: .secondary, size: .wide) { record(person.id, false) }
+                    }
+                    if person.reply != "accepted" {
+                        MbButton(l10n.t("activities-reply-record-accept"), variant: .secondary, size: .wide) { record(person.id, true) }
+                    }
                 }
             }
         }
@@ -687,6 +754,8 @@ struct ActivityAnswerView: View {
     let service: any ActivitiesService
     let activity: ActWire.Activity
     let student: ActWire.ActivityStudent
+    /// The pupil's family tab, where a guardian is added or verified (FR-033).
+    let manageGuardians: () -> Void
     let done: () -> Void
 
     @State private var clientId = UUID().uuidString.lowercased()
@@ -708,6 +777,10 @@ struct ActivityAnswerView: View {
                     MbButton(l10n.t("activities-call", person.name), variant: .secondary, icon: "phone", size: .wide) {
                         if let url = SchoolContact.dialURL(person.phone ?? "") { openURL(url) }
                     }
+                }
+                if student.noGuardian {
+                    Text(verbatim: l10n.t("activities-no-guardian")).mbText(theme.type.body).foregroundStyle(theme.colors.fg)
+                    MbButton(l10n.t("presence-manage-guardians"), variant: .secondary, size: .wide, action: manageGuardians)
                 }
                 let chip = answerChip(student.answer, l10n)
                 MbStatusChip(kind: chip.kind, label: chip.label)

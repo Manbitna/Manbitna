@@ -227,7 +227,7 @@ async fn attendance_cover_options_assign_override_conflict_cancel_and_replace() 
 
     let cancelled = site
         .api(
-            Who::Coordinator,
+            Who::Director,
             Method::PUT,
             &format!("/sessions/{s2}/cover"),
             Some(json!({
@@ -303,7 +303,7 @@ async fn attendance_cover_options_assign_override_conflict_cancel_and_replace() 
 
     let cancel_marked = site
         .api(
-            Who::Coordinator,
+            Who::Director,
             Method::PUT,
             &format!("/sessions/{s2}/cover"),
             Some(json!({

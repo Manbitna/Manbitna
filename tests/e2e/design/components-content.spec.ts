@@ -53,7 +53,7 @@ test('IDs and phone numbers are left-to-right isolates; the empty table shows an
   await page.setViewportSize({ width: 1024, height: 800 });
   await open(page, 'content', combos[0]);
   await expect(page.locator('[data-demo="details"] bdi.ltr').first()).toHaveCSS('direction', 'ltr');
-  await expect(page.locator('[data-demo="table-empty"] .empty')).toContainText('لا تلاميذ في هذا الفوج');
+  await expect(page.locator('[data-demo="table-empty"] .empty')).toContainText('لا تلاميذ في هذه المجموعة');
 });
 
 test('count badges: number, 99+ and dot', async ({ page }) => {

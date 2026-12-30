@@ -13,3 +13,5 @@
 - [x] T011 JSON API `crates/app/src/api/inventory.rs` and contract `contracts/openapi.yaml`, with contract tests in `crates/app/tests/inventory_api.rs`: list and filters, add batch, options, item and history, update and move, retire, restore, refused fields, other roles and other school (FR-010, FR-011)
 - [ ] T012 [and] Android inventory screens: list, item, add sheet (FR-012)
 - [ ] T013 [ios] iPhone inventory screens (FR-012, 017 FR-003)
+- [x] T014 Bulk move, condition and retire: `crates/db/src/inventory.rs`, web list, JSON API and contract, tests (FR-013)
+- [ ] T015 [and] [ios] The same on the phones (FR-013)

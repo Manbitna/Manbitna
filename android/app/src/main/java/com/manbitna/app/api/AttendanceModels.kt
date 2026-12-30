@@ -129,6 +129,8 @@ data class CandidateDto(
     val name: String,
     val kind: String,
     val hasAccount: Boolean,
+    /** A teacher (018 FR-002); the other employees come after them, in a group of their own (004 FR-006). */
+    val teaching: Boolean = true,
     val overrideFlags: List<String> = emptyList(),
     val blockedReasons: List<String> = emptyList(),
 )
@@ -138,6 +140,12 @@ data class CoverOptionsDto(
     val free: List<CandidateDto>,
     val override: List<CandidateDto>,
     val blocked: List<CandidateDto>,
+    /** `reported` until the office confirms it: no decision before that (FR-042). */
+    val absenceStatus: String? = null,
+    /** A decision now needs `change_reason`: the session has started, or a decision is replaced (FR-011). */
+    val changeReasonRequired: Boolean = false,
+    /** Cancelling is the direction's (038 FR-048), through its own confirmation. */
+    val canCancel: Boolean = false,
 )
 
 data class CoverDecisionRequestDto(
@@ -150,8 +158,6 @@ data class CoverDecisionRequestDto(
     val changeReason: String? = null,
     val inviteEmail: String? = null,
     val allowAnnouncements: Boolean = false,
-    /** 038: the cancel's group request (`presence: {ask_guardians, waiting_place}`); null sends no member. */
-    val presence: Pair<Boolean, String?>? = null,
 )
 
 data class RosterEntryDto(
@@ -165,6 +171,8 @@ data class RosterEntryDto(
     val source: String? = null,
     /** Takes part in a school activity overlapping the session (047 FR-025); it marks nothing. */
     val activity: Boolean = false,
+    /** The family announced an absence for the session's day (059 FR-007): no mark, and never the reason. */
+    val announced: Boolean = false,
 )
 
 data class RegisterSummaryDto(
@@ -181,6 +189,8 @@ data class RegisterCanDto(
     val correct: Boolean,
     val release: Boolean,
     val submitLate: Boolean,
+    /** May change an absence into an excused one (004 FR-029). */
+    val excuse: Boolean = false,
 )
 
 data class TeacherOfRecordDto(
@@ -244,6 +254,8 @@ data class MyRegisterItemDto(
     val cover: Boolean,
     val rosterSize: Int,
     val canWrite: Boolean,
+    /** `todo`, `upcoming`, `closed` or `sent`, as the school sorts it (004 FR-028); null in a copy saved before that. */
+    val view: String? = null,
 )
 
 data class MarkOpDto(
@@ -251,6 +263,8 @@ data class MarkOpDto(
     val studentId: String,
     val mark: String?,
     val markedAt: String,
+    /** The mark the phone showed when the person acted (004 FR-026); null when the pupil was unmarked. */
+    val fromMark: String? = null,
 )
 
 data class SubmitIntentDto(

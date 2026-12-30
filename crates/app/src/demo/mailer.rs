@@ -66,6 +66,24 @@ impl EmailQueue for DemoMailer {
         })
     }
 
+    /// A bulk invitation files its messages in one transaction of their school.
+    fn enqueue_many<'a>(&'a self, messages: &'a [QueuedInvitation], _delay_secs: u32) -> BoxFuture<'a, Result<(), QueueError>> {
+        Box::pin(async move {
+            let Some(first) = messages.first() else { return Ok(()) };
+            let emails = messages
+                .iter()
+                .map(|m| render_invitation(&m.to, &m.content, Some(m.invitation_id.to_string())).map(|e| (e.to, e.subject, e.text)))
+                .collect::<Result<Vec<_>, _>>()
+                .map_err(|e| QueueError(e.to_string()))?;
+            let fail = |e: db::Error| QueueError(format!("demo mailbox: {e}"));
+            let mut conn = self.db.lease().await.map_err(fail)?;
+            let job = begin_job(&mut conn, first.school_id, uuid_v7((self.now_ms)())).await.map_err(fail)?;
+            db::demo::store_messages(&job.tx, KIND_INVITATION, &emails).await.map_err(fail)?;
+            job.commit().await.map_err(fail)?;
+            Ok(())
+        })
+    }
+
     fn is_demo(&self) -> bool {
         true
     }

@@ -122,6 +122,11 @@
   font-size: var(--mb-caption-size);
 }
 
+/* A chip keeps its own width in the card's column. */
+.home-card > .chip {
+  align-self: flex-start;
+}
+
 .home-card-head {
   display: flex;
   flex-wrap: wrap;
@@ -236,7 +241,16 @@
   .decision-actions button {
     position: relative;
     z-index: 1;
+  }
+
+  /* Two actions share one line. */
+  .decision-actions:has(form) {
+    display: flex;
     grid-column: 1 / -1;
+  }
+
+  .decision-actions:has(form) .btn {
+    flex: 1 1 0;
   }
 
   .decision-actions > a[data-variant="primary"] {

@@ -116,10 +116,10 @@ class SpotlightStage2Test {
 
     @Test fun thePupilsRowIsFoundInEitherSection() {
         // band, progress, one banner, the unmarked heading, then a and b; the marked heading, then c.
-        assertEquals(4, registerRowIndex("a", listOf("a", "b"), listOf("c"), scan = false, problem = false, banners = 1))
-        assertEquals(7, registerRowIndex("c", listOf("a", "b"), listOf("c"), scan = false, problem = false, banners = 1))
-        assertEquals(4, registerRowIndex("c", emptyList(), listOf("c"), scan = true, problem = false, banners = 0))
-        assertNull(registerRowIndex("z", listOf("a"), listOf("c"), scan = false, problem = false, banners = 0))
+        assertEquals(4, registerRowIndex("a", listOf("a", "b"), listOf("c"), problem = false, banners = 1))
+        assertEquals(7, registerRowIndex("c", listOf("a", "b"), listOf("c"), problem = false, banners = 1))
+        assertEquals(3, registerRowIndex("c", emptyList(), listOf("c"), problem = false, banners = 0))
+        assertNull(registerRowIndex("z", listOf("a"), listOf("c"), problem = false, banners = 0))
     }
 
     @Test fun whatSpotlightPrefilledIsNotSavedWithTheStack() {

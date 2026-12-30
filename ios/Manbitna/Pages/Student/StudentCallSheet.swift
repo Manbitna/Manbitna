@@ -152,7 +152,7 @@ struct StudentCallSheet: View {
                 .monospacedDigit()
                 .environment(\.layoutDirection, .leftToRight)
                 .frame(maxWidth: .infinity, alignment: .leading)
-            MbStatusChip(kind: .neutral, label: l10n.t(phoneVerified ? "verified-chip-verified" : "verified-chip-unverified"))
+            MbStatusChip(kind: .neutral, label: l10n.t(phoneVerified ? "number-verified" : "number-unverified"))
             if let failure = model.failure { MbBanner(kind: .error, text: failure.message(l10n)) }
             switch model.phase {
             case .ready, .starting, .dialing: calling

@@ -24,10 +24,10 @@
    tile, what it is, a detail line and one action; the calm state when none is left. Under them, what
    is worth knowing but needs no decision. `items`: homes::Decision; `info`: homes::InfoLine. #}
 {% macro decisions(title, items, calm, info) %}
-<section class="card home-card home-wide" data-block="decisions" aria-labelledby="home-decisions">
+<section class="card home-card" data-block="decisions" aria-labelledby="home-decisions">
   <h2 class="home-card-title" id="home-decisions">{{ title }}</h2>
   {% if !calm.is_empty() %}
-  <p class="home-calm"><svg class="icon icon-md" aria-hidden="true"><use href="#i-check"/></svg>{{ calm }}</p>
+  <p class="home-calm" data-testid="home-calm"><svg class="icon icon-md" aria-hidden="true"><use href="#i-check"/></svg>{{ calm }}</p>
   {% else %}
   <ul class="decisions">
     {% for d in items %}
@@ -36,7 +36,7 @@
       <div class="decision-text">
         <h3 class="decision-title"><span class="visually-hidden">{{ d.count }} </span>{{ d.title }}</h3>
         {% if !d.flag.is_empty() %}<span class="decision-flag"><svg class="icon icon-sm" aria-hidden="true"><use href="#i-triangle-alert"/></svg>{{ d.flag }}</span>{% endif %}
-        <p class="decision-detail">{{ d.detail }}</p>
+        {% if !d.detail.is_empty() %}<p class="decision-detail">{{ d.detail }}</p>{% endif %}
       </div>
       <div class="decision-actions">
         <a class="btn" data-variant="{% if d.primary %}primary{% else %}secondary{% endif %}" data-size="small" href="{{ d.action_href }}">{{ d.action_label }}</a>
@@ -115,22 +115,14 @@
 </section>
 {% endmacro %}
 
-{# The amber strip under the band (027 view 1). `a`: homes::HomeAlert. #}
-{% macro alert(a) %}
-{% if a.clear %}
-<section class="of-strip" data-tone="ok" data-testid="home-alert" role="status"><div class="of-strip-main"><span class="of-tile"><svg class="icon icon-md" aria-hidden="true"><use href="#i-circle-check"/></svg></span><p>{{ a.text }}</p></div></section>
-{% else %}
-<section class="of-strip" data-testid="home-alert" role="status"><div class="of-strip-main"><span class="of-tile"><svg class="icon icon-md" aria-hidden="true"><use href="#i-clock"/></svg></span><div><h2>{{ a.title }}</h2><p>{{ a.text }}</p></div></div><a class="btn" data-variant="primary" data-testid="home-alert-action" href="{{ a.action_href }}"><svg class="icon icon-md" aria-hidden="true"><use href="#i-clipboard-check"/></svg><span class="btn-label">{{ a.action_label }}</span></a></section>
-{% endif %}
-{% endmacro %}
-
-{# Today's sessions on the office home (027 view 1): time, the group as a link, the teacher, and a hint. #}
-{% macro day_panel(title, p, col_time, col_group, col_teacher) %}
+{# Today's sessions on the office home (027 view 1): time, the group as a link, the teacher, where the
+   register stands (012 FR-021), and a hint. #}
+{% macro day_panel(title, p, col_time, col_group, col_teacher, col_status) %}
 <section class="of-panel" data-block="timeline" aria-labelledby="home-timeline">
   <div class="of-panel-head"><h2 class="of-title" id="home-timeline">{{ title }}</h2><a class="of-more" id="home-timeline-more" aria-labelledby="home-timeline-more home-timeline" href="{{ p.href }}">{{ p.more_label }}<svg class="icon icon-md" aria-hidden="true" data-mirror="true"><use href="#i-chevron-right"/></svg></a></div>
   {% if p.rows.is_empty() %}<p class="of-pad">{{ p.empty }}</p>{% else %}
-  <div class="of-scroll"><table class="of-table"><thead><tr><th scope="col">{{ col_time }}</th><th scope="col">{{ col_group }}</th><th scope="col">{{ col_teacher }}</th></tr></thead><tbody>
-    {% for r in p.rows %}<tr data-testid="home-session"><td data-label="{{ col_time }}"><bdi>{{ r.time }}</bdi></td><td data-label="{{ col_group }}"><span class="of-launch"><svg class="icon icon-md" aria-hidden="true" data-mirror="true"><use href="#i-chevron-right"/></svg><a class="of-link" data-testid="timeline-session" href="{{ r.href }}">{{ r.group }}</a></span></td><td data-label="{{ col_teacher }}">{{ r.teacher }}</td></tr>{% endfor %}
+  <div class="of-scroll"><table class="of-table"><thead><tr><th scope="col">{{ col_time }}</th><th scope="col">{{ col_group }}</th><th scope="col">{{ col_teacher }}</th><th scope="col">{{ col_status }}</th></tr></thead><tbody>
+    {% for r in p.rows %}<tr data-testid="home-session"><td data-label="{{ col_time }}"><bdi>{{ r.time }}</bdi></td><td data-label="{{ col_group }}"><span class="of-launch"><svg class="icon icon-md" aria-hidden="true" data-mirror="true"><use href="#i-chevron-right"/></svg><a class="of-link" data-testid="timeline-session" href="{{ r.href }}">{{ r.group }}</a></span></td><td data-label="{{ col_teacher }}">{{ r.teacher }}</td><td data-label="{{ col_status }}">{% if !r.status.is_empty() %}{{ content::status(r.status_kind, r.status) }}{% endif %}</td></tr>{% endfor %}
   </tbody></table></div>
   <p class="of-foot"><svg class="icon icon-md" aria-hidden="true"><use href="#i-circle-check"/></svg>{{ p.hint }}</p>
   {% endif %}

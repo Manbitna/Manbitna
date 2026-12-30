@@ -218,13 +218,13 @@ final class RegisterStoreTests {
         #expect(await store.cachedView(teacherA, "s-1") == nil)
     }
 
-    @Test func cachedListShowsOnlyTheOwnersRowsInRangeWithoutCover() async throws {
+    @Test func cachedListShowsOnlyTheOwnersRowsWithoutCover() async throws {
         let store = makeStore(root: root, clock: clock)
         try await store.cacheList([listing("s-1"), listing("s-2", date: "2026-11-03"), listing("s-3", cover: true)], owner: teacherA)
-        #expect(await store.cachedList(teacherA, from: "2026-11-01", to: "2026-11-03").map(\.session.id) == ["s-1"])
-        #expect(await store.cachedList(teacherB, from: "2026-11-01", to: "2026-11-05").isEmpty)
+        #expect(await store.cachedList(teacherA).map(\.session.id) == ["s-1", "s-2"])
+        #expect(await store.cachedList(teacherB).isEmpty)
         clock.advance(offlineRetention + 1)
-        #expect(await store.cachedList(teacherA, from: "2026-11-01", to: "2026-11-05").isEmpty)
+        #expect(await store.cachedList(teacherA).isEmpty)
     }
 
     // MARK: Unsent clock
@@ -277,7 +277,7 @@ final class RegisterStoreTests {
 
         #expect(await store.cachedView(teacherB, "s-1") == nil)
         #expect(await store.pendingMarks(teacherB, "s-1").isEmpty)
-        #expect(await store.cachedList(teacherB, from: "2026-11-01", to: "2026-11-02").isEmpty)
+        #expect(await store.cachedList(teacherB).isEmpty)
         #expect(await store.queued(teacherB.accountKey, membershipIds: [teacherB.membershipId, teacherA.membershipId]).isEmpty)
 
         // B is verified on the phone: A's roster names leave it, A's unsent marks stay for A.

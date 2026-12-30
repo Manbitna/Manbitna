@@ -29,11 +29,11 @@ import androidx.compose.ui.unit.dp
 import com.manbitna.app.R
 import com.manbitna.app.api.ApiProblem
 import com.manbitna.app.inbox.inboxDate
+import com.manbitna.app.ui.LocalMbDateSettings
 import com.manbitna.app.ui.problemText
 import com.manbitna.app.ui.theme.LocalMbColors
 import com.manbitna.app.ui.theme.LocalMbSpacing
 import com.manbitna.app.ui.theme.LocalMbType
-import java.time.ZoneId
 
 /** The kind's icon (FR-005): thumbs-up, circle-alert, triangle-alert; always shown with its word. */
 @DrawableRes
@@ -79,17 +79,32 @@ internal fun audienceWord(audience: String): Int = when (audience) {
     else -> R.string.behaviour_audience_both
 }
 
+/** The school's name, for the lock-screen line of a preview (FR-046). */
+val LocalSchoolName = androidx.compose.runtime.staticCompositionLocalOf { "" }
+
+/** «من المعلّمة …», or «من المديرة …» for a note its author wrote as director (FR-046). */
+@Composable
+internal fun signedBy(role: String?, gender: String?, name: String): String = stringResource(
+    when {
+        role == "director" -> if (feminine(gender)) R.string.behaviour_family_from_director_female else R.string.behaviour_family_from_director_male
+        feminine(gender) -> R.string.behaviour_family_from_female
+        else -> R.string.behaviour_family_from_male
+    },
+    // The strings take the name as their second argument.
+    "", name,
+)
+
+/** Who withdrew the note, by role: the direction can withdraw a teacher's note (FR-046). */
+@StringRes
+internal fun withdrawnWord(role: String?, gender: String?): Int = when {
+    role == "director" -> if (feminine(gender)) R.string.behaviour_family_withdrawn_director_female else R.string.behaviour_family_withdrawn_director_male
+    feminine(gender) -> R.string.behaviour_family_withdrawn_female
+    else -> R.string.behaviour_family_withdrawn_male
+}
+
 /** A server timestamp in the school's zone (the phone's when unknown), with the school's digits. */
 @Composable
-internal fun behaviourDate(at: String, timezone: String?): String = inboxDate(at, timezone ?: ZoneId.systemDefault().id)
-
-/** A follow-up day (ISO date) as the app writes days, with the school's digits; the raw value if unreadable. */
-@Composable
-internal fun followUpDay(iso: String): String {
-    val digits = com.manbitna.app.ui.LocalMbDigits.current
-    val language = com.manbitna.app.ui.uiLanguage()
-    return runCatching { com.manbitna.app.ui.formatDayDate(java.time.LocalDate.parse(iso), language, null, digits) }.getOrDefault(iso)
-}
+internal fun behaviourDate(at: String, timezone: String?): String = inboxDate(at, timezone ?: LocalMbDateSettings.current.zoneId.id)
 
 /** A refusal in words: a lost assignment has its own line, anything else the school's own sentence. */
 @Composable

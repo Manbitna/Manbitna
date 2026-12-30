@@ -1,6 +1,7 @@
 import SwiftUI
 
 private struct StudentAddGuardianRequest: Sendable {}
+private struct StudentAddToGroupRequest: Sendable {}
 
 /// The student record (Android `StudentRecordScreen`; 002 T046, T103, T116; US1, US2, US4, US5): Overview,
 /// Guardians (call sheet, link sheets, reorder, add), Groups and History tabs, and the status sheet.
@@ -10,11 +11,12 @@ struct StudentRecordPage: View {
 
     @State private var detail: StudentSchemas.StudentDetail?
     @State private var failure: StudentFailure?
-    @State private var tab = "overview"
+    @State private var tab: String
     @State private var callTarget: StudentSchemas.GuardianLinkView?
     @State private var changeTarget: StudentSchemas.GuardianLinkView?
     @State private var endTarget: StudentSchemas.GuardianLinkView?
     @State private var adding: StudentAddGuardianRequest?
+    @State private var grouping: StudentAddToGroupRequest?
     @State private var statusTarget: StudentSchemas.StudentStatus?
     @State private var moveFailure: StudentFailure?
     @State private var photoFailure: APIError?
@@ -26,6 +28,12 @@ struct StudentRecordPage: View {
     @Environment(\.dismiss) private var dismiss
     @Environment(\.isPresented) private var isPushed
 
+    init(page: StudentPageContext, studentId: String, initialTab: String = "overview") {
+        self.page = page
+        self.studentId = studentId
+        _tab = State(initialValue: initialTab)
+    }
+
     private var format: StudentFormat { StudentFormat(app: page.app, l10n: l10n, digits: digits) }
     /// 040 behaviour notes: the director reads every note, a teacher her own; nobody else has the tab.
     private var behaviourRole: Bool { ["director", "teacher"].contains(page.access.role) }
@@ -35,14 +43,6 @@ struct StudentRecordPage: View {
             title: detail?.displayName ?? l10n.t("students-directory-title"),
             onBack: isPushed ? { dismiss() } : nil
         ) {
-            // 057: the pupil's own account is a header action, never a bar over the record.
-            if let current = detail, let invite = inviter?.parts(
-                current.value1.personId, current.displayName,
-                current.value2.account.flatMap { InviteAccount(state: $0.state, invitationId: $0.invitationId, role: $0.role) },
-                role: "student", l10n
-            ).button {
-                MbBandButton(icon: invite.icon, label: l10n.t("invite-record-action"), action: invite.action)
-            }
             if let current = detail, current.permissions.canEdit {
                 MbBandButton(icon: "pencil", label: l10n.t("students-edit-action")) { page.open(.EditStudent, id: studentId) }
                     .accessibilityIdentifier("student.edit")
@@ -80,13 +80,13 @@ struct StudentRecordPage: View {
             }
         }
         .studentSheet($changeTarget, title: { l10n.t("links-change-title", $0.displayName) }) { link in
-            StudentChangeLinkSheet(page: page, studentId: studentId, link: link) { updated in
+            StudentChangeLinkSheet(page: page, studentId: studentId, link: link, all: detail?.guardians ?? []) { updated in
                 detail = updated
                 changeTarget = nil
             }
         }
         .studentSheet($endTarget, title: { l10n.t("links-end-title", $0.displayName) }) { link in
-            StudentEndLinkSheet(page: page, studentId: studentId, link: link) { updated in
+            StudentEndLinkSheet(page: page, studentId: studentId, link: link, all: detail?.guardians ?? []) { updated in
                 detail = updated
                 endTarget = nil
             }
@@ -97,6 +97,15 @@ struct StudentRecordPage: View {
                     self.detail = updated
                     adding = nil
                 }
+            }
+        }
+        .studentSheet($grouping, title: { _ in l10n.t("students-add-to-group") }) { _ in
+            AddToGroupSheet(
+                service: page.groups, who: detail?.displayName ?? "", count: 1, today: format.todayISO, studentIds: { [studentId] }
+            ) { _, _ in
+                grouping = nil
+                inviter?.toast.show(l10n.t("students-grouped"))
+                Task { await load() }
             }
         }
         .studentSheet(
@@ -248,7 +257,7 @@ struct StudentRecordPage: View {
 
     // MARK: Overview
 
-    /// What the header does not already say, side by side, then who to ring first (048 FR-017, FR-018).
+    /// What the header does not already say, side by side, after who to ring first (048 FR-017, FR-018).
     private func overview(_ current: StudentSchemas.StudentDetail) -> some View {
         var facts: [(String, String)] = []
         if let dob = current.summary.dateOfBirth {
@@ -264,36 +273,35 @@ struct StudentRecordPage: View {
         }
         let latin = current.summary.nameLatin
         return VStack(alignment: .leading, spacing: Tokens.Space.s3) {
+            // Who to ring is why the office opens a pupil (002 FR-030).
+            if let first = current.guardians.first { firstGuardian(current, first) }
+            if current.guardians.isEmpty && current.permissions.canEdit {
+                MbSectionHeader(text: l10n.t("students-first-guardian"))
+                MbEmptyState(
+                    text: l10n.t("guardians-none"), icon: "users", actionLabel: l10n.t("guardians-add-action"),
+                    onAction: { adding = StudentAddGuardianRequest() }
+                )
+            }
             if let insured = current.summary.insured {
                 InsuranceRow(insured: insured) { value in Task { await mark(value) } }
             }
-            if !facts.isEmpty || latin != nil {
-                VStack(alignment: .leading, spacing: Tokens.Space.s3) {
-                    Grid(alignment: .topLeading, horizontalSpacing: Tokens.Space.s3, verticalSpacing: Tokens.Space.s3) {
-                        ForEach(Array(stride(from: 0, to: facts.count, by: 2)), id: \.self) { i in
-                            GridRow {
-                                fact(facts[i].0, facts[i].1)
-                                if i + 1 < facts.count { fact(facts[i + 1].0, facts[i + 1].1) }
-                            }
-                        }
-                    }
-                    if let latin { fact(l10n.t("students-detail-latin"), "\u{2066}\(latin)\u{2069}") }
-                }
-                .padding(Tokens.Space.s4)
-                .mbCard()
+            MbFacts(facts: facts, long: latin.map { [(l10n.t("students-detail-latin"), "\u{2066}\($0)\u{2069}")] } ?? [])
+            // 057 FR-005: the pupil's own account, under the details and never in the header.
+            InviteRecordAction(
+                personId: current.value1.personId, name: current.displayName,
+                account: current.value2.account.flatMap { InviteAccount(state: $0.state, invitationId: $0.invitationId, role: $0.role) },
+                role: "student"
+            )
+            // 006 FR-019: for holders of the tuition permission only; nobody else sees a trace of money.
+            if page.access.allows(.Tuition) {
+                StudentBalanceBlock(
+                    service: LiveTuitionService(client: page.app.api.tuition, membershipId: page.membershipId),
+                    context: TuitionContext(page.app), studentId: current.studentId,
+                    canRecord: page.access.allows(.RecordPayment), open: page.page.open
+                )
             }
-            if let first = current.guardians.first { firstGuardian(current, first) }
         }
         .padding(Tokens.Space.s4)
-    }
-
-    private func fact(_ label: String, _ value: String) -> some View {
-        VStack(alignment: .leading, spacing: 2) {
-            Text(verbatim: label).mbText(theme.type.small).foregroundStyle(theme.colors.fg2)
-            Text(verbatim: value).mbText(theme.type.bodyStrong).foregroundStyle(theme.colors.fg)
-        }
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .accessibilityElement(children: .combine)
     }
 
     private func age(_ iso: String) -> Int? {
@@ -311,7 +319,7 @@ struct StudentRecordPage: View {
             ? { page.open(.GuardianRecord, id: link.guardianId) } : (canDial ? { callTarget = link } : nil)
         let secondary = [
             StudentLabels.relationship(link.relationship, sex: current.sex, l10n),
-            link.verification?.verified == true ? l10n.t("verified-chip-verified") : nil,
+            link.verification.map { l10n.t($0.verified ? "link-verified" : "link-unverified") },
         ].compactMap { $0 }
         MbSectionHeader(text: l10n.t("guardians-first"))
         HStack(spacing: Tokens.Space.s2) {
@@ -363,7 +371,7 @@ struct StudentRecordPage: View {
             l10n.t("guardians-priority-label", format.number(link.priority)),
         ]
         if link.flags?.isPayer == true { parts.append(l10n.t("guardians-flag-payer")) }
-        if link.verification?.verified == true { parts.append(l10n.t("verified-chip-verified")) }
+        if let link = link.verification { parts.append(l10n.t(link.verified ? "link-verified" : "link-unverified")) }
         return parts.joined(separator: " · ")
     }
 
@@ -452,6 +460,12 @@ struct StudentRecordPage: View {
     // MARK: Groups
 
     @ViewBuilder private func groups(_ current: StudentSchemas.StudentDetail) -> some View {
+        // A pupil who left the school joins no group (003).
+        if current.permissions.canEdit && current.status == .enrolled {
+            MbButton(l10n.t("students-add-to-group"), variant: .tinted, icon: "plus", size: .wide) { grouping = StudentAddToGroupRequest() }
+                .padding(Tokens.Space.s4)
+                .accessibilityIdentifier("student.add-to-group")
+        }
         if current.groups.isEmpty {
             MbEmptyState(text: l10n.t("staff-no-groups"), icon: "users").frame(maxWidth: .infinity)
         } else {

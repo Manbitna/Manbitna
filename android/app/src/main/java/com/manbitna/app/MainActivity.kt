@@ -1,5 +1,7 @@
 package com.manbitna.app
 
+import androidx.compose.foundation.layout.imePadding
+import com.manbitna.app.ui.MbDateSettings
 import android.app.NotificationManager
 import android.content.Intent
 import android.os.Bundle
@@ -205,6 +207,7 @@ class MainActivity : AppCompatActivity() {
     private val pendingInboxLocator = MutableStateFlow<String?>(null)
     /** 038: a `/presence/{requestId}` link, opened in the current school once signed in. */
     private val pendingPresence = MutableStateFlow<String?>(null)
+    private val pendingSheet = MutableStateFlow<String?>(null)
     private lateinit var api: KtorManbitnaApi
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -235,6 +238,7 @@ class MainActivity : AppCompatActivity() {
                 invitationTokens = pendingInvitationToken,
                 inboxLocators = pendingInboxLocator,
                 presenceLinks = pendingPresence,
+                sheetLinks = pendingSheet,
                 onConsumeInvitation = { pendingInvitationToken.value = null },
                 onConsumeInboxLink = {
                     pendingInboxLocator.value = null
@@ -263,6 +267,8 @@ class MainActivity : AppCompatActivity() {
         } else if (uri.scheme == "https" && uri.host in setOf("manbitna.com", "staging.manbitna.com") &&
             com.manbitna.app.presence.presenceIdFromPath(uri.path) != null) {
             pendingPresence.value = com.manbitna.app.presence.presenceIdFromPath(uri.path)
+        } else if (uri.scheme == "https" && uri.path?.startsWith("/p/") == true) {
+            pendingSheet.value = uri.toString()
         } else if (uri.scheme == "https" && uri.host in setOf("manbitna.com", "staging.manbitna.com") &&
             uri.path?.startsWith("/i/") == true) {
             extractInvitationToken(uri)?.let { pendingInvitationToken.value = it }
@@ -278,9 +284,14 @@ private fun ManbitnaAppRoot(
     invitationTokens: MutableStateFlow<String?>,
     inboxLocators: MutableStateFlow<String?>,
     presenceLinks: MutableStateFlow<String?>,
+    sheetLinks: MutableStateFlow<String?>,
     onConsumeInvitation: () -> Unit,
     onConsumeInboxLink: () -> Unit,
 ) {
+    // Read for the whole life of the app: when the last reader leaves while the keyboard is closing (sign-in does),
+    // Compose stops listening and the keyboard's height stays, which hides the bottom bar for good.
+    @Suppress("UNUSED_VARIABLE")
+    val keyboard = WindowInsets.ime
     val scope = rememberCoroutineScope()
     val androidContext = LocalContext.current.applicationContext
     val contextVm = remember { ContextViewModel(api, store, scope, offline = SupportOfflineWork(OfflineRegisters.work(androidContext), store)) }
@@ -441,6 +452,15 @@ private fun ManbitnaAppRoot(
             presenceLinks.value = null
         }
     }
+    // 061: a sheet scanned by the phone's own camera opens in the office's current school.
+    val sheetLink by sheetLinks.collectAsState()
+    LaunchedEffect(sheetLink, navigation != null, state.loading) {
+        val code = sheetLink ?: return@LaunchedEffect
+        if (!state.loading && navigation != null) {
+            keep(navigation.push(SchoolRoute(SchoolPage.Paper, prefill = mapOf("sheet" to code))))
+            sheetLinks.value = null
+        }
+    }
     // A staff alert opens the page its route names in the registry, over Home; an unknown route opens Home (037 T054).
     LaunchedEffect(expectedLink, pendingStaffAlert, context?.membershipId, state.loading, scopeId) {
         val (alertRoute, alertId) = pendingStaffAlert ?: return@LaunchedEffect
@@ -461,6 +481,7 @@ private fun ManbitnaAppRoot(
         appearance = MbAppearance.fromApi(state.appearance),
         layoutDirection = if (language == "ar") LayoutDirection.Rtl else LayoutDirection.Ltr,
         digitSystem = context?.settings?.digitSystem,
+        dates = MbDateSettings(context?.settings?.monthNames, context?.settings?.timezone),
     ) {
         when {
             state.loading && (liveSession != null || !state.authenticated) || changingLanguage -> BusyScreen()
@@ -520,7 +541,8 @@ private fun ManbitnaAppRoot(
                     val belowStrip = if (underStrip || showSessionBanner) {
                         Modifier.consumeWindowInsets(WindowInsets.safeDrawing.only(WindowInsetsSides.Top))
                     } else Modifier
-                    Box(Modifier.weight(1f).then(belowStrip)) {
+                    // The one keyboard inset of the school pages (009 FR-039); sheets and dialogs are windows of their own.
+                    Box(Modifier.weight(1f).then(belowStrip).imePadding()) {
                         when {
                             locator != null -> {
                                 val link = requireNotNull(locator)
@@ -558,7 +580,6 @@ private fun ManbitnaAppRoot(
                                             if (id != context?.membershipId || state.showChooser) switchContext(id)
                                         },
                                         onSignOut = { contextVm.signOut(false) },
-                                        formOfAddress = context?.person?.formOfAddress,
                                         errorTitle = state.errorTitle,
                                     )
                                 }
@@ -720,6 +741,7 @@ private fun SignedInSchool(
     val registerVm = if (access.allows(SchoolPage.Register)) {
         rememberRegisterViewModel(clients.attendance, state.offlineScope, onSignInExpired, behaviour = clients.behaviour) // 040 behaviour notes
     } else null
+    val browser = androidx.compose.ui.platform.LocalUriHandler.current
     val current = navigation.current
     val route = current.route
     LaunchedEffect(route.page) { Obs.telemetry.screen(route.page.name) }
@@ -766,8 +788,8 @@ private fun SignedInSchool(
     // The entry's tab row shows on its pages reached from the bar, «المدرسة» or another tab.
     val entryTabs = placeTabs(access, route.page).takeIf { navigation.current.root }.orEmpty()
     val shell = MbShell(
-        rootBack = back.takeIf { navigation.current.root },
-        tabs = if (entryTabs.isEmpty()) null else ({ PlaceTabs(entryTabs, route.page, counts) { navigator.top(it) } }),
+        rootBack = back.takeIf { navigation.atTop },
+        tabs = if (entryTabs.isEmpty()) null else ({ PlaceTabs(entryTabs, route.page, counts, navigator.within) }),
     )
     val masterDetail = twoPane && masterOf(route.page) != null && access.allows(masterOf(route.page)!!)
     val childItemsSource = remember(api, session, membership, context.settings.timezone) {
@@ -781,15 +803,21 @@ private fun SignedInSchool(
             inbox.childItems(child)
         }
     }
+    val studentBalance: @Composable (String) -> Unit = { id ->
+        com.manbitna.app.home.StudentBalanceBlock(
+            clients.tuition, id, context.settings.currency,
+            { open(SchoolRoute(SchoolPage.TuitionPayer, it)) }, { open(SchoolRoute(SchoolPage.RecordPayment, it)) },
+        )
+    }
     val pageFor: @Composable (SchoolRoute, Modifier) -> Unit = { r, _ ->
         if (r.page in studentPages) {
-            StudentsNavGraph(students, membership, access, r, open, back, replace, insetsFor(r.page), childItemsSource, clients.presence, behaviour = clients.behaviour, timezone = context.settings.timezone, print = clients.directories::list, source = clients.attendance) // 040
+            StudentsNavGraph(students, clients.scheduling, membership, access, r, open, back, replace, insetsFor(r.page), childItemsSource, clients.presence, behaviour = clients.behaviour, timezone = context.settings.timezone, print = clients.directories::list, source = clients.attendance, balance = studentBalance, absences = clients.absenceNotices, currency = context.settings.currency) // 040
         } else {
             SchedulingDestination(
                 clients.scheduling, students, membership, r, access, today, context.settings.digitSystem == "arab", open, back, insetsFor(r.page),
                 weekendDays = context.settings.weekendDays, attendance = clients.attendance, zone = zone,
                 monthNames = context.settings.monthNames, behaviour = clients.behaviour, // 040 behaviour notes
-                print = clients.directories::list,
+                print = clients.directories::list, paper = clients.paper,
             )
         }
     }
@@ -801,13 +829,15 @@ private fun SignedInSchool(
             CompositionLocalProvider(
                 LocalScreenDraft provides ScreenDraftOwner(drafts.entries, draftScope, current.key),
                 LocalKept provides KeptOwner(kept, route),
+                com.manbitna.app.home.LocalLeaveGuard provides navigator.guard,
                 LocalMbShell provides shell,
                 LocalMenuCounts provides counts,
                 com.manbitna.app.ui.LocalMinorUnits provides context.settings.currencyMinorUnits,
                 com.manbitna.app.ui.LocalInviter provides inviter,
+                com.manbitna.app.behaviour.LocalSchoolName provides (context.school.nameLatin?.takeIf { state.effectiveLanguage != "ar" } ?: context.school.nameAr),
                 com.manbitna.app.ui.components.LocalColumnScope provides context.membershipId,
-                com.manbitna.app.conversations.LocalWriter provides com.manbitna.app.conversations.Writer(clients.conversations) {
-                    open(SchoolRoute(SchoolPage.ConversationDetail, id = it))
+                com.manbitna.app.conversations.LocalWriter provides com.manbitna.app.conversations.Writer(clients.conversations) { id, draft ->
+                    open(SchoolRoute(SchoolPage.ConversationDetail, id = id, prefill = draft?.let { mapOf("draft" to it) }.orEmpty()))
                 },
             ) {
                 val backAction = back.takeIf { navigation.hasPrevious }
@@ -833,9 +863,12 @@ private fun SignedInSchool(
                         onSwitch = onSwitchContext.takeIf { state.memberships.size > 1 },
                         onOpen = open,
                         allows = access::allows,
+                        duties = { com.manbitna.app.activities.SupervisionCards(clients.activities, context.settings.monthNames, { id -> open(SchoolRoute(SchoolPage.Supervision, id)) }, it) },
                     )
                     route.page == SchoolPage.Scan && hasDrawer -> com.manbitna.app.checkin.EntranceScanPage(
-                        clients.attendance, stateKey, onSignInExpired, back, detailInsets,
+                        clients.attendance, stateKey, onSignInExpired, back, { navigator.top(SchoolRoute(SchoolPage.Today)) }, detailInsets,
+                        paper = clients.paper.takeIf { access.allows(SchoolPage.Paper) },
+                        onSheet = { open(SchoolRoute(SchoolPage.Paper, prefill = mapOf("open" to it))) },
                     )
                     masterDetail -> {
                         // List and detail side by side (022 FR-014): the list keeps its place while a row is open.
@@ -862,7 +895,10 @@ private fun SignedInSchool(
                     route.page == SchoolPage.StudentProgress -> com.manbitna.app.students.progress.StudentProgressScreen(
                         clients.progress, clients.attendance, route.requiredId, back, detailInsets,
                     )
-                    route.page in studentPages -> StudentsNavGraph(students, membership, access, route, open, back, replace, insetsFor(route.page), childItemsSource, clients.presence, behaviour = clients.behaviour, timezone = context.settings.timezone, print = clients.directories::list, source = clients.attendance) // 040
+                    route.page == SchoolPage.Recitation -> com.manbitna.app.students.progress.RecitationScreen(
+                        clients.progress, route.requiredId, back, detailInsets,
+                    )
+                    route.page in studentPages -> StudentsNavGraph(students, clients.scheduling, membership, access, route, open, back, replace, insetsFor(route.page), childItemsSource, clients.presence, behaviour = clients.behaviour, timezone = context.settings.timezone, print = clients.directories::list, source = clients.attendance, balance = studentBalance, absences = clients.absenceNotices, currency = context.settings.currency) // 040
                     route.page in com.manbitna.app.extrasessions.extraSessionPages -> com.manbitna.app.extrasessions.ExtraSessionsDestination(
                         clients.scheduling, clients.attendance, route, access.office, today, context.settings.timezone, context.settings.monthNames,
                         open, back, detailInsets,
@@ -872,6 +908,20 @@ private fun SignedInSchool(
                         weekendDays = context.settings.weekendDays, attendance = clients.attendance, zone = zone,
                         monthNames = context.settings.monthNames,
                         print = clients.directories::list,
+                        campuses = {
+                            try {
+                                api.campuses(membership).filter { it.archivedAt == null }.map { com.manbitna.app.api.NamedRef(it.campusId, it.name) }
+                            } catch (cancelled: kotlinx.coroutines.CancellationException) {
+                                throw cancelled
+                            } catch (_: Exception) {
+                                emptyList()
+                            }
+                        },
+                        onNewGroup = {
+                            // No browser: nothing more can be offered.
+                            runCatching { browser.openUri(context.officeWebUrl.trimEnd('/') + "/office/groups") }
+                        },
+                        paper = clients.paper,
                     )
                     route.page == SchoolPage.Register -> RegisterScreen(
                         vm = requireNotNull(registerVm), sessionId = route.requiredId,
@@ -881,6 +931,9 @@ private fun SignedInSchool(
                         loadUpcoming = upcomingLesson(clients.scheduling, route, context.role, today),
                         sessionActions = { id ->
                             com.manbitna.app.sessioncancel.SessionCancelEntry(clients.sessionCancel, id, { open(SchoolRoute(SchoolPage.SessionCancellation, id)) })
+                        },
+                        sessionMenu = { id ->
+                            com.manbitna.app.sessioncancel.SessionCancelMenu(clients.sessionCancel, id) { open(SchoolRoute(SchoolPage.SessionCancellation, id)) }
                         },
                         extraActions = { s ->
                             com.manbitna.app.extrasessions.ExtraSessionActions(clients.scheduling, s.id, onEdit = {
@@ -935,14 +988,19 @@ private fun SignedInSchool(
                         com.manbitna.app.activities.SupervisionPage(clients.activities, route.requiredId, context.settings.monthNames, detailInsets, back)
                     route.page == SchoolPage.FamilyThread -> {
                         val inbox = remember(api, session, membership) { api.inbox.withSession(session).forMembership(membership) }
-                        ThreadScreen(inbox, route.requiredId, false, false, false, context.settings.timezone, detailInsets, back)
+                        ThreadScreen(
+                            inbox, route.requiredId, false, false, false, context.settings.timezone, detailInsets,
+                            onNotice = { open(SchoolRoute(if (context.role == "guardian") SchoolPage.ChildItem else SchoolPage.Inbox, it)) },
+                            back = back,
+                        )
                     }
-                    route.page == SchoolPage.Inbox -> Column(detailInsets.fillMaxSize()) {
-                        if (route.id == null && route.relatedId == null) MessagesSegmentRow(access, messages, route.page, { navigator.top(SchoolRoute(it)) })
-                        Box(Modifier.weight(1f)) {
-                            InboxScreen(api, context, session, route.id, back, queue = clients.attendance, initialDestination = route.relatedId, initialSelection = com.manbitna.app.inbox.composeSelection(route.prefill))
-                        }
-                    }
+                    route.page == SchoolPage.Inbox -> InboxScreen(
+                        api, context, session, route.id, back, detailInsets, queue = clients.attendance,
+                        initialDestination = route.relatedId, initialSelection = com.manbitna.app.inbox.composeSelection(route.prefill),
+                        onVerifyGuardians = { open(com.manbitna.app.inbox.unverifiedGuardians()) }.takeIf { access.office },
+                        onOpenCoverDesk = { open(SchoolRoute(SchoolPage.CoverDesk, date = it)) },
+                        segments = { if (route.id == com.manbitna.app.inbox.COMPOSE_ID || route.id == null && route.relatedId == null) MessagesSegmentRow(access, messages, route.page, { navigator.top(SchoolRoute(it)) }) },
+                    )
                     route.page == SchoolPage.ConversationDetail -> ConversationDetailScreen(
                         api = clients.conversations,
                         schoolId = context.school.slug,
@@ -951,8 +1009,9 @@ private fun SignedInSchool(
                         onBack = backAction,
                         onProfile = { kind, id -> open(SchoolRoute(if (kind == "staff") SchoolPage.StaffDetail else SchoolPage.GuardianRecord, id)) },
                         modifier = detailInsets,
+                        initialDraft = route.prefill["draft"],
                     )
-                    else -> SchoolFrame(route, backAction, detailInsets, bare = route.page == SchoolPage.PeopleAdmin || route.page == SchoolPage.Search || route.page == SchoolPage.Conversations || route.page == SchoolPage.Suggestions || route.page == SchoolPage.Activities || (route.page == SchoolPage.Account && route.id == AccountPage.NOTIFICATIONS)) { modifier ->
+                    else -> SchoolFrame(route, backAction, detailInsets, bare = route.page == SchoolPage.PeopleAdmin || route.page == SchoolPage.Search || route.page == SchoolPage.Conversations || route.page == SchoolPage.Suggestions || route.page == SchoolPage.Activities || route.page == SchoolPage.Paper || (route.page == SchoolPage.Account && route.id == AccountPage.NOTIFICATIONS)) { modifier ->
                         when (route.page) {
                             SchoolPage.Home -> Column(modifier.fillMaxSize()) {
                                 StaffRoleHomeScreen(
@@ -966,6 +1025,15 @@ private fun SignedInSchool(
                                     },
                                 )
                             }
+                            // 059: a link names the pupil by id only.
+                            SchoolPage.PupilAbsences -> com.manbitna.app.absencenotices.AbsenceNoticesPage(
+                                clients.absenceNotices, route.requiredId, access.office,
+                                loadName = {
+                                    if (access.office) (studentRequest { students.getStudent(membership, route.requiredId) } as? com.manbitna.api.students.ApiResult.Ok)?.value?.displayName
+                                    else (studentRequest { students.getChildProfile(membership, route.requiredId) } as? com.manbitna.api.students.ApiResult.Ok)?.value?.displayName
+                                },
+                                modifier, start = route.prefill["start"],
+                            )
                             SchoolPage.NotificationCenter -> com.manbitna.app.notifications.NotificationCenterScreen(
                                 remember(api, session, membership) { api.inbox.withSession(session).forMembership(membership) },
                                 clients.attendance,
@@ -984,20 +1052,28 @@ private fun SignedInSchool(
                                 { open(SchoolRoute(SchoolPage.RecordPayment, route.requiredId)) },
                                 { open(SchoolRoute(SchoolPage.TuitionCharge, it)) },
                                 { open(SchoolRoute(SchoolPage.ReversePayment, it, route.requiredId)) },
+                                { tuitionVersion++ },
                                 modifier,
                             )
                             SchoolPage.TuitionCharge -> TuitionChargeScreen(
                                 clients.tuition, route.requiredId, context.settings.currency, tuitionVersion, modifier,
                                 onOpenPayer = { open(SchoolRoute(SchoolPage.TuitionPayer, it)) },
+                                onRecord = { open(SchoolRoute(SchoolPage.RecordPayment, it)) },
                             )
-                            SchoolPage.ReversePayment -> ReversePaymentScreen(clients.tuition, route.requiredId, { tuitionVersion++; back() }, modifier)
+                            SchoolPage.ReversePayment -> ReversePaymentScreen(
+                                clients.tuition, requireNotNull(route.relatedId), route.requiredId, context.settings.currency,
+                                { tuitionVersion++; back() }, modifier, { tuitionVersion++ },
+                            )
                             SchoolPage.RecordPayment -> RecordPaymentScreen(
                                 clients.tuition, route.requiredId, context.settings.currency, today,
-                                { tuitionVersion++; back() }, modifier,
+                                // The desk lands on the payer's account, which shows the payment, as on iPhone.
+                                { tuitionVersion++; replace(SchoolRoute(SchoolPage.TuitionPayer, route.requiredId)) }, modifier,
                                 initialAmount = route.prefill["amount"], // 044 FR-016
+                                onUnanswered = { tuitionVersion++ },
                             )
+                            SchoolPage.Paper -> com.manbitna.app.paper.PaperScreen(clients.paper, today, modifier, backAction, scanned = route.prefill["sheet"], opened = route.prefill["open"])
                             SchoolPage.Inventory -> InventoryScreen(clients.inventory, modifier, print = clients.directories::list)
-                            SchoolPage.Activities -> com.manbitna.app.home.ActivitiesScreen(clients.activities, access.contacts, today, context.settings.monthNames, backAction, modifier, onOpenConversation = { open(SchoolRoute(SchoolPage.ConversationDetail, id = it)) }, openId = route.id)
+                            SchoolPage.Activities -> com.manbitna.app.home.ActivitiesScreen(clients.activities, access.contacts, today, context.settings.monthNames, backAction, modifier, onOpenConversation = { open(SchoolRoute(SchoolPage.ConversationDetail, id = it)) }, openId = route.id, onManageGuardians = { open(SchoolRoute(SchoolPage.StudentRecord, it, "guardians")) })
                             SchoolPage.PresenceRequest, SchoolPage.PresenceGroup, SchoolPage.PresenceCompose ->
                                 com.manbitna.app.presence.PresenceDestination(route, clients.presence, clients.attendance, access.office, zone, open, replace, modifier)
                             SchoolPage.SessionCancellation -> {
@@ -1007,6 +1083,7 @@ private fun SignedInSchool(
                                 com.manbitna.app.sessioncancel.SessionCancelScreen(vm, { open(SchoolRoute(SchoolPage.PresenceGroup, it)) }, modifier)
                             }
                             SchoolPage.Suggestions -> Column(modifier) {
+                                com.manbitna.app.ui.components.MbTopBar(stringResource(R.string.nav_messages), onBack = backAction)
                                 MessagesSegmentRow(access, messages, route.page, { navigator.top(SchoolRoute(it)) })
                                 SuggestionsScreen(
                                     clients.suggestions, clients.attendance,
@@ -1017,15 +1094,16 @@ private fun SignedInSchool(
                                     Modifier.weight(1f),
                                 )
                             }
-                            SchoolPage.Conversations -> Column(modifier) {
-                                MessagesSegmentRow(access, messages, route.page, { navigator.top(SchoolRoute(it)) })
+                            SchoolPage.Conversations -> {
                                 ConversationsListScreen(
                                     api = clients.conversations,
                                     schoolId = context.school.slug,
                                     role = context.role,
                                     onOpenConversation = { id -> open(SchoolRoute(SchoolPage.ConversationDetail, id = id)) },
                                     onOpenThread = { id, handover -> open(com.manbitna.app.home.threadRoute(context.role, id, handover)) },
-                                    modifier = Modifier.weight(1f),
+                                    onBack = backAction,
+                                    segments = { MessagesSegmentRow(access, messages, route.page, { navigator.top(SchoolRoute(it)) }) },
+                                    modifier = modifier,
                                     onNewNotice = { discussion: Boolean -> open(SchoolRoute(SchoolPage.Inbox, com.manbitna.app.inbox.COMPOSE_ID, com.manbitna.app.inbox.COMPOSE_DISCUSSION.takeIf { discussion })) }
                                         .takeIf { context.role in setOf("director", "administrator", "teacher") },
                                 )
@@ -1033,8 +1111,8 @@ private fun SignedInSchool(
                             SchoolPage.Statement -> StatementScreen(clients.tuition, context.settings.currency, modifier)
                             SchoolPage.School -> SchoolHubScreen(
                                 remember(access) { schoolList(access) },
-                                // A row of «المدرسة» is a destination of its own, so its tabs show.
-                                { if (it.page == SchoolPage.Search) open(it) else navigator.top(it) },
+                                // A row of «المدرسة» is a destination of its own, so its tabs show; Back returns here.
+                                { if (it.page == SchoolPage.Search) open(it) else navigator.within(it) },
                                 onSwitchContext.takeIf { state.memberships.size > 1 },
                                 modifier,
                                 counts,
@@ -1143,7 +1221,6 @@ private fun SignedInSchool(
                                 weekendDays = context.settings.weekendDays,
                                 monthNames = context.settings.monthNames,
                                 loadStudentContact = { id -> studentRequest { students.getStudent(membership, id) } },
-                                presence = clients.presence,
                             )
                         }
                     }

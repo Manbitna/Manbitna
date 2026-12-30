@@ -138,15 +138,54 @@ struct SessionCancelEntry: View {
                 .accessibilityIdentifier("session.cancel.open")
             }
         }
-        .mbLoad(id: sessionId, name: "session-cancel") { () async -> Void in
-            guard let membershipId = context.app.context?.membershipId else { return }
-            preview = try? await LivePresenceService(api: context.app.api, membershipId: membershipId).preview(sessionId)
-        }
+        .mbLoad(id: sessionId, name: "session-cancel") { () async -> Void in preview = await Self.load(context, sessionId) }
+    }
+
+    static func load(_ context: PageContext, _ sessionId: String) async -> PresenceWire.SessionCancelPreview? {
+        guard let membershipId = context.app.context?.membershipId else { return nil }
+        return try? await LivePresenceService(api: context.app.api, membershipId: membershipId).preview(sessionId)
+    }
+
+    /// On a register the item stays when the lesson cannot be cancelled any more: the page it opens says why (FR-052).
+    static func menuAction(_ p: PresenceWire.SessionCancelPreview) -> (String, MbButtonVariant)? {
+        action(p) ?? (p.refusal != nil ? ("session-cancel-action", .danger) : nil)
     }
 
     static func action(_ p: PresenceWire.SessionCancelPreview) -> (String, MbButtonVariant)? {
         if p.canCancel { return ("session-cancel-action", .danger) }
         if p.canCallGuardians { return ("session-cancel-call", .primary) }
         return p.canRestore ? ("session-restore-action", .secondary) : nil
+    }
+}
+
+/// The same on a register: one item of the header's «⋮» (038 FR-052).
+struct SessionCancelMenu: View {
+    let context: PageContext
+    let sessionId: String
+
+    @State private var preview: PresenceWire.SessionCancelPreview?
+    @Environment(\.mbTheme) private var theme
+    @Environment(\.l10n) private var l10n
+
+    var body: some View {
+        // A container that stays when there is nothing to offer, so the load runs.
+        VStack(spacing: 0) {
+            if let p = preview, let (key, variant) = SessionCancelEntry.menuAction(p) {
+                Menu {
+                    Button(l10n.t(key), role: variant == .danger ? .destructive : nil) {
+                        context.open(SchoolRoute(.SessionCancellation, id: sessionId))
+                    }
+                    .accessibilityIdentifier("session.cancel.open")
+                } label: {
+                    MbIconImage(name: "ellipsis-vertical", size: 21, color: theme.colors.onMain)
+                        .frame(width: Tokens.Size.touchTarget, height: Tokens.Size.touchTarget)
+                        .background(theme.colors.onMain.opacity(0.12), in: RoundedRectangle(cornerRadius: 14))
+                        .contentShape(RoundedRectangle(cornerRadius: 14))
+                }
+                .accessibilityLabel(l10n.t("nav-more"))
+                .accessibilityIdentifier("register-more")
+            }
+        }
+        .mbLoad(id: sessionId, name: "session-cancel") { () async -> Void in preview = await SessionCancelEntry.load(context, sessionId) }
     }
 }

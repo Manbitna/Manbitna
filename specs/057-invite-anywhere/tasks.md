@@ -54,19 +54,25 @@ access suite), T006 (API and add-employee share the check but have no test of th
 
 **Test alone**: a mixed selection shows counts and only eligible people are invited.
 
-- [ ] T024 [US3] Write failing tests: counts per group, over-quota held, other school excluded, round trips for 50 under 40, in `crates/app/tests/invite_anywhere.rs`
-- [ ] T025 [US3] Add `create_many` (set-based memberships, invitations, default grants, audit) to `crates/db/src/invitations.rs`
-- [ ] T026 [US3] Add `enqueue_many` to `EmailQueue` in `crates/app/src/mail.rs`, `send_batch` in `crates/worker/src/adapters.rs`, and the devserver and demo mailbox queues
-- [ ] T027 [US3] Add bulk invite to `crates/app/src/people.rs`: chunk of 50, data-model.md `Bulk.counts`, quota read once
-- [ ] T028 [US3] Add bulk summary and send routes to `crates/app/src/web/invite.rs` and the summary to `crates/app/templates/components/invite.html` (FR-010, FR-011)
+- [X] T024 [US3] Write failing tests: counts per group, over-quota held, other school excluded, round trips for 50 under 40, in `crates/app/tests/invite_anywhere.rs`
+- [X] T025 [US3] Add `create_many` (set-based memberships, invitations, default grants, audit) to `crates/db/src/invitations.rs`
+- [X] T026 [US3] Add `enqueue_many` to `EmailQueue` in `crates/app/src/mail.rs`, `send_batch` in `crates/worker/src/adapters.rs`, and the devserver and demo mailbox queues
+- [X] T027 [US3] Add bulk invite to `crates/app/src/people.rs`: chunk of 50, data-model.md `Bulk.counts`, quota read once
+- [X] T028 [US3] Add bulk summary and send routes to `crates/app/src/web/invite.rs` and the summary to `crates/app/templates/components/invite.html` (FR-010, FR-011)
 - [ ] T029 [US3] Add selection and header actions to the teachers, employees, guardians and People lists: `crates/app/src/web/office/staff.rs`, `crates/app/src/web/students/guardians.rs`, `crates/app/src/web/admin/people.rs`
+
+**As built (issue 170)**: the server and web of bulk for guardians: the guardians list (selection and header
+action) and the pupils list (row, short list, selection). Page and API tests are in `crates/app/tests/us1.rs`,
+the round trips in `tests/access/tests/students_budget.rs`, the demo mailbox in
+`crates/app/tests/demo_mailbox.rs`. Open in T029: the teachers, employees and People lists (bulk offers only
+the guardian role until then). The pupils list has no header action: its selection bar has "select all".
 
 ## Phase 6: Remaining places (US1, FR-001)
 
 No new layout for the four undrawn screens (research R9).
 
-- [ ] T030 [US1] Write failing tests for the guardian short list and the student row states in `crates/app/tests/invite_anywhere.rs` (data-model.md `StudentRow.state`; FR-023)
-- [ ] T031 [P] [US1] Students list, state and invite of guardians, row and bulk: `crates/app/src/web/students/directory.rs`; data-model.md `StudentRow.state`, `StudentRow.to_invite`; short list of guardians when several (FR-023)
+- [X] T030 [US1] Write failing tests for the guardian short list and the student row states in `crates/app/tests/invite_anywhere.rs` (data-model.md `StudentRow.state`; FR-023)
+- [X] T031 [P] [US1] Students list, state and invite of guardians, row and bulk: `crates/app/src/web/students/directory.rs`; data-model.md `StudentRow.state`, `StudentRow.to_invite`; short list of guardians when several (FR-023)
 - [ ] T032 [P] [US1] Group page: `crates/app/src/web/office/groups.rs`, `crates/app/templates/office/group.html`; student rows per FR-023, selection and header bulk for all guardians in three taps or fewer (SC-004)
 - [ ] T033 [P] [US1] Search results: `crates/app/src/web/search.rs`, `crates/app/templates/search/_results.html`, `crates/app/src/spotlight.rs`
 - [ ] T034 [P] [US1] New-message recipient picker: `crates/app/src/web/conversations.rs`, `crates/app/templates/conversations/_person.html`
@@ -86,7 +92,7 @@ No new layout for the four undrawn screens (research R9).
 Before the phone apps.
 
 - [ ] T040 `account` on people, staff, guardian, student and roster responses, and `POST /admin/invitations/bulk` with preview, in `crates/app/src/api/` (contracts/invite.md); tests in `crates/app/tests/invite_anywhere.rs` (FR-021), bulk taking `person_ids`, `student_id` or `group_id`
-- [ ] T041 Add `admin_invitation_bulk` to `crates/app/src/mcp/catalog.rs` and `body_types.rs` (FR-021)
+- [X] T041 Add `admin_invitation_bulk` to `crates/app/src/mcp/catalog.rs` and `body_types.rs` (FR-021)
 
 ## Phase 9: Phone apps
 
@@ -103,7 +109,7 @@ A screen ships on both together (017 FR-003). Screens an app does not have are l
 
 Phones, as built: the shared piece is `ui/Invite.kt` and `UI/Invite.swift`; People, teacher and
 employee lists and records, the guardians list and page, and the guardians and pupil on a student's
-page use it. T040 is half done (`account` on the responses; no roster, no bulk). Left out of
+page use it. T040 is done except the group roster (`account` and `guardians_account` on the responses, bulk with preview). Left out of
 T044 to T047 and still open: group screens, search, message picker, follow-up, notice recipients and
 home (their responses carry no account state), student list rows, and bulk. The phone form is opened
 for a known person, so it has no type-ahead (FR-014).

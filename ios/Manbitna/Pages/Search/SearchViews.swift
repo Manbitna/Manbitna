@@ -12,6 +12,7 @@ func spotlightRoute(_ target: SpotlightTarget, role: String) -> SchoolRoute? {
     case "page":
         // 051: a section of the calendar is named by the page id.
         if let id = target.page, ["years", "closures", "programmes", "rooms"].contains(id) { return SchoolRoute(.Calendar, relatedId: id) }
+        if target.page == "inbox-settings" { return SchoolRoute(.Inbox, relatedId: "settings") }
         return spotlightPage(target.page, role: role).map { SchoolRoute($0) }
     // Stage 2 (FR-014): the pupil highlighted and the mark suggested; opening records nothing.
     case "register": return id.map { SchoolRoute(.Register, id: $0, prefill: keeping("student", "mark")) }
@@ -37,12 +38,25 @@ func spotlightRoute(_ target: SpotlightTarget, role: String) -> SchoolRoute? {
     case "group": return with(.GroupDetail)
     case "payer": return with(.TuitionPayer)
     case "payers": return SchoolRoute(.Tuition)
+    case "statement": return SchoolRoute(.Statement)
+    case "enquiry": return SchoolRoute(.Enquiry, id: id)
     case "enrol_student": return SchoolRoute(.Enrol)
     case "presence_compose": return with(.PresenceCompose)
     case "presence_group": return with(.PresenceGroup)
     case "extra_session_form": return SchoolRoute(.ExtraSessionForm, relatedId: id)
     default: return nil
     }
+}
+
+/// Whether tapping the row leads anywhere (044 FR-053). The school checks access; a row of another of the person's
+/// roles is only asked for a screen.
+func spotlightOpens(_ row: SpotlightRow, role: String, allows: (SchoolPage) -> Bool, writesNotes: Bool) -> Bool {
+    // A task that still asks for its record, and a record that only opens its tasks.
+    guard row.needs == nil, let target = row.target else { return true }
+    if target.screen == "behaviour_compose" { return target.id != nil && (writesNotes || row.membershipId != nil) }
+    if target.screen.hasPrefix("write_") { return target.id != nil }
+    guard let route = spotlightRoute(target, role: role) else { return false }
+    return row.membershipId != nil || allows(route.page)
 }
 
 /// The app page behind a navigation id of the server (`places.rs`).
@@ -63,6 +77,7 @@ private func spotlightPage(_ id: String?, role: String) -> SchoolPage? {
     case "activities": .Activities
     case "late-registers": .Outstanding
     case "children-timetable": .FamilyWeek
+    case "attendance": .FamilyAttendance
     case "students": .Students
     case "staff": .Staff
     case "my-record": .OwnStaff
@@ -78,6 +93,7 @@ private func spotlightPage(_ id: String?, role: String) -> SchoolPage? {
     case "absent": .AbsentPupils
     case "cover": .CoverDesk
     case "release": .ReleaseQueue
+    case "sheets": .Paper
     case "registers": .Registers
     case "my-absences": .MyAbsences
     case "campuses": .Campuses
@@ -108,6 +124,7 @@ struct SpotlightView: View {
     @Environment(\.mbTheme) private var theme
     @Environment(\.l10n) private var l10n
     @Environment(\.dismiss) private var dismiss
+    @Environment(\.inviter) private var inviter
 
     /// When the keyboard went away; nil while the field holds it.
     @State private var keyboardGone: Date?
@@ -189,7 +206,12 @@ struct SpotlightView: View {
             isPresented: Binding(get: { composing != nil }, set: { if !$0 { composing = nil } }), title: l10n.t("behaviour-compose-title")
         ) {
             if let composing {
-                ComposeSheet(model: composing) { _ in self.composing = nil }
+                ComposeSheet(model: composing) { _ in
+                    self.composing = nil
+                    dismiss()
+                    // Said over the page the person comes back to (FR-047); a search note is sent at once, never queued.
+                    inviter?.toast.show(l10n.t("behaviour-compose-sent"))
+                }
             }
         }
     }

@@ -519,16 +519,6 @@ nav.tabs[data-fit="tight"] > .tab[data-selected] {
   block-size: 1px;
 }
 
-.menu-note {
-  justify-content: space-between;
-}
-
-@media (max-width: 599px) {
-  .menu-note[data-family] {
-    display: none;
-  }
-}
-
 /* The menu carries notifications from 600 px (051): the home's bell is the phone's. */
 .home-greet {
   position: relative;
@@ -625,13 +615,14 @@ nav.tabs[data-fit="tight"] > .tab[data-selected] {
     padding-inline-end: var(--mb-target);
   }
 
-  /* The greeting's actions are icons beside the bell, as in the apps. */
+  /* The greeting's actions are icons beside the bell, as in the apps; without a bell the main one keeps its words. */
   .home-greet > .page-header {
     margin-block-start: calc(-1 * var(--mb-space-6));
     margin-inline: calc(-1 * var(--mb-gutter));
   }
 
-  .home-greet .page-actions .btn-label {
+  .home-greet:has(.home-bell) .page-actions .btn-label,
+  .home-greet .page-actions .btn:not([data-variant="sand"]) .btn-label {
     position: absolute;
     inline-size: 1px;
     block-size: 1px;

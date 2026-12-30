@@ -1,5 +1,6 @@
 package com.manbitna.app.operator
 
+import com.manbitna.app.ui.schoolDates
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -57,7 +58,8 @@ private fun levelLabel(level: String): String =
 @Composable
 fun SupportBar(context: MembershipContext, onSwitch: () -> Unit, onEnd: () -> Unit, modifier: Modifier = Modifier) {
     val support = context.support ?: return
-    val since = isolate(support.openedAt.replace('T', ' ').take(16))
+    val dates = schoolDates()
+    val since = "${dates.day(support.openedAt.take(10))} ${isolate(dates.digits.format(support.openedAt.drop(11).take(5)))}"
     val who = context.personName
     var confirming by remember { mutableStateOf(false) }
     Surface(color = MaterialTheme.colorScheme.errorContainer, modifier = modifier.fillMaxWidth()) {

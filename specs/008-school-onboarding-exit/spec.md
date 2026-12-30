@@ -23,8 +23,8 @@ The founder narrowed this feature to two operator needs:
 2. As an operator, get the school's existing data (if any) into Manbitna.
 
 Everything else in the original draft is deferred and will get its own amendment or feature when
-needed: the branded demo workspace for a director considering Manbitna, the go-live checklist and
-reconciliation sign-off, term roll-forward, suspension, and export and exit. Subscription
+needed: the branded demo workspace for a director considering Manbitna, the go-live checklist (its
+first part, the setup checklist, was added on 2026-12-29: FR-011) and reconciliation sign-off, term roll-forward, suspension, and export and exit. Subscription
 tracking is dropped, not deferred: schools are not billed (Session 2026-12-09). Exit is handled manually
 by the founder for now.
 
@@ -158,6 +158,21 @@ directory.
   and no hard-coded user-facing text.
 - **FR-010**: Existing data MUST come in through feature 002's roster import (students, guardians,
   links) and feature 006's opening-balance entry; this feature adds no separate import.
+- **FR-011** *(added 2026-12-29)*: **Setup checklist**: While a required setup step is missing, the
+  director's and administrators' Home MUST show an ordered checklist on web, Android and iPhone:
+  school details and weekend, academic year, programme, teacher, group, pupils and timetable, with
+  rooms and fee schedule marked optional. Each step's state MUST be computed from the school's own
+  records, and each step MUST open the form that completes it, only for someone allowed to use that
+  form; others see the step without a link. The fee schedule step is shown only to someone who may
+  view tuition; the phones have no fee schedule screen and say it is done on the web. The checklist
+  disappears when every required step is done. No dismiss or progress state is stored. While it
+  shows, the Home MUST NOT say that no fees are overdue.
+- **FR-012** *(added 2026-12-29)*: A form that needs a record that does not exist yet MUST say which
+  one is missing and link to the place that creates it, instead of showing an empty list. Someone
+  who may not create it sees the message only.
+- **FR-013** *(added 2026-12-29)*: A school created in the Algerian time zone (its phone region then starts
+  as DZ) MUST start with Friday and Saturday as its weekend; any other starts with none. The director changes it
+  like every other default (FR-001). The first checklist step also asks for a contact detail.
 
 ### Key Entities
 

@@ -102,7 +102,7 @@ fn key(row: &RowIn) -> String {
     }
     let mut parts = Vec::new();
     if let Some(s) = &row.student {
-        parts.extend([&s.name_ar, &s.name_latin, &s.date_of_birth, &s.sex, &s.school_number, &s.enrolled_on, &s.adult_learner].map(t));
+        parts.extend([&s.name_ar, &s.name_latin, &s.date_of_birth, &s.sex, &s.school_number, &s.enrolled_on, &s.adult_learner, &s.group].map(t));
     }
     parts.push("|");
     for g in row.guardians.iter().flatten() {

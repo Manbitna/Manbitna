@@ -111,7 +111,9 @@ pub const TIMETABLE_TABLES: [(&str, &str); 13] = [
 
 /// Feature 030's tenant tables that are private inside the school too: the author and the directors.
 /// Fixtures fill both schools; who reads what is the suggestion suite's.
-pub const PRIVATE_TABLES: [(&str, &str); 16] = [
+pub const PRIVATE_TABLES: [(&str, &str); 17] = [
+    // 059: the office and the pupil's verified guardians; filled in both schools by `seed::scheduling::groups`.
+    ("pupil_absence_notices", "school_id"),
     // 053: written only by functions; the operator_access suite covers who and which school.
     ("operator_accesses", "school_id"),
     ("operator_access_notices", "school_id"),
@@ -153,6 +155,13 @@ pub const CONVERSATION_TABLES: [(&str, &str); 14] = [
 ];
 
 /// Feature 029's tenant data. The progress suite supplies its own rows.
+/// Feature 061: the paper sheets and their records.
+pub const PAPER_TABLES: [(&str, &str); 4] = [
+    ("staff_work_marks", "school_id"),
+    ("paper_sheets", "school_id"),
+    ("paper_sheet_events", "school_id"),
+    ("paper_choices", "school_id"),
+];
 pub const PROGRESS_TABLES: [(&str, &str); 8] = [
     ("progress_lessons", "school_id"),
     ("progress_practice", "school_id"),
@@ -217,7 +226,7 @@ pub const GLOBAL_TABLES: [&str; 8] = [
 /// call as the invoker. Anything else (the private helpers, `app.start_session` above all) is
 /// owner-only. A feature that adds a function for the app role adds it here, in the same change as
 /// its `GRANT EXECUTE`; a new function that is not granted must `REVOKE EXECUTE ... FROM PUBLIC`.
-pub const APP_CALLABLE_FUNCTIONS: [&str; 108] = [
+pub const APP_CALLABLE_FUNCTIONS: [&str; 111] = [
     "school_operator_accesses",
     "pending_operator_notices",
     "schools_with_operator_notices",
@@ -327,7 +336,12 @@ pub const APP_CALLABLE_FUNCTIONS: [&str; 108] = [
     "behaviour_note_for_item",
     "behaviour_note_readable",
     "behaviour_unread",
+    // 038 presence requests (FR-065)
+    "guardian_gets_email",
     "chat_enabled",
+    // 059 announced absence
+    "verified_child_ids",
+    "announced_absent",
 ];
 
 /// The functions of schema `app` that `manbitna_app` may execute besides [`APP_CALLABLE_FUNCTIONS`] in a

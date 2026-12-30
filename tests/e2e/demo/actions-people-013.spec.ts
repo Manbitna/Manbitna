@@ -33,7 +33,8 @@ test('013 director action sheets and directory match the approved desktop and ph
   const sheet = page.locator('#add-pupil');
   await expect(sheet).toBeVisible();
   const box = (await sheet.boundingBox())!;
-  if (!phone) expect(box.x).toBeLessThan(2);
+  // Adding pupils opens a centred dialog, no longer a panel at the side.
+  if (!phone) expect(Math.abs(box.x + box.width / 2 - size.width / 2)).toBeLessThan(10);
   else expect(box.y + box.height).toBeCloseTo(size.height, 0);
   await shot(page, `group-add-${phone ? 'phone' : 'desktop'}`);
   await page.keyboard.press('Escape');
@@ -73,7 +74,7 @@ test('013 director action sheets and directory match the approved desktop and ph
   await p.locator('.band-actions a[href="#add-pupil"]').click();
   await expect(p.locator('#add-pupil')).toBeVisible();
   const plainBox = (await p.locator('#add-pupil').boundingBox())!;
-  if (!phone) expect(plainBox.x).toBeLessThan(2);
+  if (!phone) expect(Math.abs(plainBox.x + plainBox.width / 2 - size.width / 2)).toBeLessThan(10);
   else expect(plainBox.y + plainBox.height).toBeCloseTo(size.height, 0);
   await shot(p, `group-no-js-${phone ? 'phone' : 'desktop'}`);
   await plain.close();

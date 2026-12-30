@@ -89,8 +89,8 @@ impl Category {
         }
     }
 
-    /// Roles the category's events can reach (FR-015, FR-019, FR-022). The older categories keep
-    /// their existing listing for every role.
+    /// Roles the category's events can reach (FR-015, FR-019, FR-022), as the 037 inventory and the
+    /// audiences in `db::inbox` address them. The rest reach every role.
     pub const fn reaches(self, role: Role) -> bool {
         match self {
             // Guardians get the request; the director and administrators get its escalation.
@@ -102,6 +102,13 @@ impl Category {
                 matches!(role, Role::Director | Role::Administrator | Role::Teacher)
             }
             Self::VoiceLessons => matches!(role, Role::Guardian | Role::Student),
+            // Any staff member can be the cover coordinator (004 FR-012).
+            Self::CoverAction => !matches!(role, Role::Guardian | Role::Student),
+            // An office member who teaches is addressed in their office role.
+            Self::RegisterReminders => {
+                matches!(role, Role::Director | Role::Administrator | Role::Teacher)
+            }
+            Self::Attendance | Self::StudentProgress => matches!(role, Role::Guardian),
             _ => true,
         }
     }
@@ -182,10 +189,14 @@ pub enum Event {
     /// 047: a new day or time. Guardians and supervisors are told.
     ActivityChanged,
     ActivityCancelled,
+    /// 059: a guardian's report of an absence, its change and its cancellation.
+    PupilAbsenceReported,
+    PupilAbsenceChanged,
+    PupilAbsenceCancelled,
 }
 
 impl Event {
-    pub const ALL: [Self; 24] = [
+    pub const ALL: [Self; 27] = [
         Self::UrgentRequestSent,
         Self::UrgentRequestReminded,
         Self::UrgentRequestEscalated,
@@ -210,6 +221,9 @@ impl Event {
         Self::SupervisorRequested,
         Self::ActivityChanged,
         Self::ActivityCancelled,
+        Self::PupilAbsenceReported,
+        Self::PupilAbsenceChanged,
+        Self::PupilAbsenceCancelled,
     ];
 
     pub const fn code(self) -> &'static str {
@@ -238,6 +252,9 @@ impl Event {
             Self::SupervisorRequested => "supervisor_requested",
             Self::ActivityChanged => "activity_changed",
             Self::ActivityCancelled => "activity_cancelled",
+            Self::PupilAbsenceReported => "pupil_absence_reported",
+            Self::PupilAbsenceChanged => "pupil_absence_changed",
+            Self::PupilAbsenceCancelled => "pupil_absence_cancelled",
         }
     }
 
@@ -266,6 +283,7 @@ impl Event {
             Self::ExtraSessionByTeacher | Self::ExtraSessionForTeacher => Category::ExtraSessions,
             // 038 FR-028: mandatory, pupils may be waiting or a teacher may travel for nothing.
             Self::SessionCancelledByTeacher | Self::SessionChangedByOffice => Category::CoverAction,
+            Self::PupilAbsenceReported | Self::PupilAbsenceChanged | Self::PupilAbsenceCancelled => Category::Attendance,
         }
     }
 
@@ -289,7 +307,11 @@ impl Event {
             Self::ExtraSessionLive | Self::SessionCancelled => Recipients::GroupGuardiansOnDate,
             Self::ExtraSessionChanged => Recipients::FirstNoticeGuardiansStillEligible,
             Self::ExtraSessionCancelled | Self::SessionRestored => Recipients::FirstNoticeGuardiansStillLinked,
-            Self::ExtraSessionByTeacher | Self::SessionCancelledByTeacher => Recipients::DirectorAndAdministrators,
+            Self::ExtraSessionByTeacher
+            | Self::SessionCancelledByTeacher
+            | Self::PupilAbsenceReported
+            | Self::PupilAbsenceChanged
+            | Self::PupilAbsenceCancelled => Recipients::DirectorAndAdministrators,
             Self::ExtraSessionForTeacher | Self::SessionChangedByOffice => Recipients::SessionTeacher,
             Self::SupervisorRequested => Recipients::ActivitySupervisors,
         }
@@ -376,6 +398,11 @@ mod tests {
         );
         assert!(!Category::ExtraSessions.reaches(Guardian));
         assert_eq!(reach(Category::VoiceLessons), vec![Student, Guardian]);
+        // 050 FR-002: a pupil or a parent sees no staff category, and staff none of the family's.
+        assert_eq!(reach(Category::RegisterReminders), vec![Director, Administrator, Teacher]);
+        assert_eq!(reach(Category::CoverAction), vec![Director, Administrator, Teacher, FinanceOfficer]);
+        assert_eq!(reach(Category::Attendance), vec![Guardian]);
+        assert_eq!(reach(Category::StudentProgress), vec![Guardian]);
         // Every category has a producer (041), so settings follow the audience.
         for role in Role::ALL {
             for c in [
@@ -423,6 +450,9 @@ mod tests {
             (SupervisorRequested, Category::SchoolNotices, "push-neutral"),
             (ActivityChanged, Category::EssentialNotices, "push-neutral"),
             (ActivityCancelled, Category::EssentialNotices, "push-neutral"),
+            (PupilAbsenceReported, Category::Attendance, "push-neutral"),
+            (PupilAbsenceChanged, Category::Attendance, "push-neutral"),
+            (PupilAbsenceCancelled, Category::Attendance, "push-neutral"),
         ] {
             assert_eq!(event.category(), category, "{event:?}");
             assert_eq!(event.prompt_key(), prompt, "{event:?}");

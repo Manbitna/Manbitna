@@ -67,8 +67,10 @@ struct SendReport: Equatable, Sendable {
 ///   batch never changes and is resent with the same `batch_id` until the school answers, across
 ///   restarts; batches of a register leave in the order they were sealed.
 /// - The school's answer decides: acknowledged marks leave the phone; conflicts adopt the school's
-///   mark; an incomplete submission puts its marks back and names the missing pupils; a register
-///   submitted elsewhere turns them into proposed corrections; an expired sign-in keeps them for
+///   mark and hold any submission behind them until the person has seen them (FR-026); an incomplete
+///   submission puts its marks back and names the missing pupils; a register submitted elsewhere is
+///   read again, marks equal to the school's leave the phone and the others become proposed
+///   corrections (FR-030); an expired sign-in keeps them for
 ///   the same account; a refusal keeps them until the owner confirms a discard. No answer, a
 ///   timeout or a server failure keeps the batch as is.
 actor SyncEngine {
@@ -94,6 +96,10 @@ actor SyncEngine {
     private var waiters: [String: [CheckedContinuation<Void, Never>]] = [:]
     private var monitor: NWPathMonitor?
     private var pathSatisfied: Bool?
+    /// Called each time the school answered for a register's marks, whatever sent them: open screens read again.
+    private var onAnswered: (@Sendable () -> Void)?
+
+    func whenAnswered(_ action: @escaping @Sendable () -> Void) { onAnswered = action }
 
     /// `session` returns the signed-in session as the school last verified it, nil when signed out.
     init(
@@ -118,13 +124,15 @@ actor SyncEngine {
         return await flush(owner, sessionId, token: env.token)
     }
 
-    /// Seals the submission (with the open taps) and sends it at once.
+    /// Seals the submission (with the open taps) and sends it at once; not when the school refused a change
+    /// the person has not been shown (`seen`), which the outcome then names (FR-026).
     @discardableResult
     func submit(_ owner: OfflineScope, _ sessionId: String, rosterIds: [String], baseRevision: Int?,
-                lateReason: String? = nil) async throws -> FlushOutcome {
+                lateReason: String? = nil, seen: [SyncConflict] = []) async throws -> FlushOutcome {
         await lock(owner, sessionId)
         defer { unlock(owner, sessionId) }
-        try await store.seal(owner, sessionId, submit: rosterIds, baseRevision: baseRevision, lateReason: lateReason)
+        guard try await store.sealSubmission(owner, sessionId, rosterIds: rosterIds, baseRevision: baseRevision, lateReason: lateReason, seen: seen)
+        else { return await store.outcome(owner, sessionId) }
         guard let env = await session(), env.owns(owner) else { return await store.outcome(owner, sessionId) }
         return await flushLocked(owner, sessionId, token: env.token)
     }
@@ -306,7 +314,6 @@ actor SyncEngine {
     private struct Progress {
         var receivedAt: String?
         var schoolStatus: String?
-        var conflicts: [SyncConflict] = []
         var missing: [String] = []
         var refusal: APIError?
     }
@@ -323,14 +330,14 @@ actor SyncEngine {
         await sendNotes(owner, sessionId, token: token) // 040 behaviour notes: after the marks (FR-003)
         var outcome = await store.outcome(owner, sessionId)
         outcome.receivedAt = progress.receivedAt ?? outcome.receivedAt
-        outcome.conflicts = progress.conflicts
         outcome.missing = progress.missing
         outcome.lastProblem = progress.refusal
         outcome.schoolStatus = progress.schoolStatus ?? outcome.schoolStatus
+        if progress.receivedAt != nil || progress.refusal != nil { onAnswered?() }
         return outcome
     }
 
-    /// Sends queued batches oldest first; true when an incomplete submission went back to the queue.
+    /// Sends queued batches oldest first; true when a submission went back to the queue as a draft.
     private func sendQueued(_ owner: OfflineScope, _ sessionId: String, token: String, progress: inout Progress) async -> Bool {
         let batches = await store.register(owner, sessionId)?.sealedBatches ?? []
         for batch in batches {
@@ -338,6 +345,12 @@ actor SyncEngine {
             if batch.state == .needsSignIn { return false }
             guard batch.state == .queued else { continue }
             if Task.isCancelled { return false }
+            // A batch before this submission was refused a change: the person has not seen it, so the
+            // register is not submitted. This batch never left the phone; its marks go as a draft.
+            if batch.isSubmit, let refused = await store.register(owner, sessionId)?.conflicts, !refused.isEmpty {
+                _ = try? await store.mutate(owner, sessionId) { register, _, _ in register?.requeue(batch.batchId, schoolRoster: []) }
+                return true
+            }
             await store.setSending(owner, sessionId, true)
             let answer: Result<SyncReceipt, APIError>
             do throws(APIError) {
@@ -356,7 +369,6 @@ actor SyncEngine {
                 }
                 progress.receivedAt = receipt.receivedAt
                 progress.schoolStatus = receipt.register.status
-                progress.conflicts += receipt.conflicts
                 continue
             case .failure(let f):
                 failure = f
@@ -380,10 +392,27 @@ actor SyncEngine {
                 try? await store.forgetRoster(owner, sessionId)
                 return false
             case "register_submitted":
+                var school: RegisterSnapshot?
+                do throws(APIError) {
+                    school = try await api.register(membershipId: owner.membershipId, sessionId: sessionId, token: token)
+                } catch {
+                    if error == .unauthenticated {
+                        progress.refusal = error
+                        await store.holdForSignIn(owner.accountKey)
+                        return false
+                    }
+                    // Not compared yet: the batch stays queued and is asked about again (FR-030).
+                    if error.isRetryable {
+                        progress.refusal = nil
+                        _ = try? await store.mutate(owner, sessionId) { register, _, _ in register?.countAttempt(batch.batchId) }
+                        return false
+                    }
+                }
                 _ = try? await store.mutate(owner, sessionId) { register, _, _ in
                     register?.blockRemaining(.superseded, code: problem.code)
                     register?.markSubmittedElsewhere()
                 }
+                if let school { try? await store.cacheView(school, owner: owner) }
                 return false
             case "session_cancelled":
                 _ = try? await store.mutate(owner, sessionId) { register, _, _ in register?.blockRemaining(.blocked, code: problem.code) }
@@ -480,7 +509,7 @@ struct LiveRegisterAPI: RegisterSyncAPI {
             roster: v.roster.map(Self.pupil),
             submittedAt: v.submittedAt.map(WireTime.string),
             correctionWindowEndsAt: WireTime.string(v.correctionWindowEndsAt),
-            can: RegisterCan(write: v.can.write, submit: v.can.submit, correct: v.can.correct, release: v.can.release, submitLate: v.can.submitLate),
+            can: RegisterCan(write: v.can.write, submit: v.can.submit, correct: v.can.correct, release: v.can.release, submitLate: v.can.submitLate, excuse: v.can.excuse),
             dueAt: WireTime.string(v.dueAt),
             serverTime: WireTime.string(v.serverTime),
             canScanCards: v.canScanCards,
@@ -496,7 +525,7 @@ struct LiveRegisterAPI: RegisterSyncAPI {
         return body.items.map {
             RegisterListing(
                 session: Self.session($0.session), scope: $0.scope.rawValue, status: $0.status.rawValue,
-                dueAt: WireTime.string($0.dueAt), cover: $0.cover, rosterSize: $0.rosterSize, canWrite: $0.canWrite
+                dueAt: WireTime.string($0.dueAt), cover: $0.cover, rosterSize: $0.rosterSize, canWrite: $0.canWrite, view: $0.view?.rawValue
             )
         }
     }
@@ -513,7 +542,7 @@ struct LiveRegisterAPI: RegisterSyncAPI {
         var ops: [Components.Schemas.MarkOp] = []
         for op in body.ops {
             ops.append(.init(opId: op.opId, studentId: op.studentId, mark: op.mark.flatMap { .init(rawValue: $0.rawValue) },
-                             markedAt: try instant(op.markedAt)))
+                             fromMark: op.fromMark.flatMap { .init(rawValue: $0.rawValue) }, markedAt: try instant(op.markedAt)))
         }
         var submit: Components.Schemas.SubmitIntent?
         if let s = body.submit {
@@ -527,7 +556,7 @@ struct LiveRegisterAPI: RegisterSyncAPI {
     }
 
     private static func pupil(_ entry: Components.Schemas.RosterEntry) -> RosterPupil {
-        RosterPupil(studentId: entry.studentId, name: entry.name, mark: mark(entry.mark))
+        RosterPupil(studentId: entry.studentId, name: entry.name, mark: mark(entry.mark), activity: entry.activity, announced: entry.announced)
     }
 
     private static func summary(_ s: Components.Schemas.RegisterSummary) -> RegisterSummary {

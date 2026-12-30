@@ -191,8 +191,8 @@ section-uncovered-sessions = الحصص غير المغطّاة
 empty-uncovered-sessions = لا توجد حصص غير مغطّاة.
 section-missing-registers = سجلّات الحضور الناقصة
 empty-missing-registers = لا توجد سجلّات حضور ناقصة.
-section-notices = الإشعارات
-empty-notices = لا توجد إشعارات.
+section-notices = الإعلانات
+empty-notices = لا توجد إعلانات جديدة.
 section-authorised-balances = الأرصدة المتاحة لك
 empty-authorised-balances = عرض الأرصدة غير متاح في هذا الإصدار.
 
@@ -221,8 +221,8 @@ section-child-chooser = اختيار الطفل
 empty-child-chooser = لا يوجد أطفال مرتبطون بحسابك. تواصل مع مكتب المدرسة.
 section-child-attendance = الحضور
 empty-child-attendance = لا يوجد حضور منشور بعد.
-section-child-notices = الإشعارات
-empty-child-notices = لا توجد إشعارات.
+section-child-notices = الإعلانات
+empty-child-notices = لا توجد إعلانات.
 section-child-statement = كشف الحساب
 empty-child-statement = لا توجد حركات في كشف الحساب.
 family-profile-title = البيانات
@@ -464,8 +464,7 @@ setting-attendance-mode = نمط الحضور
 attendance-daily = سجلّ يومي واحد
 attendance-per-session = سجلّ لكل حصة
 settings-saved = تم حفظ الإعدادات.
-settings-save-details = حفظ بيانات المدرسة
-settings-save-appearance = حفظ المظهر
+settings-save = حفظ إعدادات المدرسة
 weekday-1 = الاثنين
 weekday-2 = الثلاثاء
 weekday-3 = الأربعاء
@@ -711,6 +710,14 @@ date-open = فتح التقويم
 date-prev-month = الشهر السابق
 date-next-month = الشهر التالي
 date-to = إلى تاريخ
+date-choose = اختر التاريخ
+date-choose-month = اختر الشهر والسنة
+date-year = السنة
+date-month = الشهر
+date-clear = مسح التاريخ
+time-choose = اختر الوقت
+time-hour = الساعة
+time-minute = الدقيقة
 membership-window = من { $from } إلى { $to }
 invite-status-queued = مؤجّلة إلى الغد
 invite-revoke-body = سيتوقف رابط هذه الدعوة عن العمل.
@@ -897,7 +904,7 @@ import-file-type-error = اختر ملف CSV أو XLSX.
 import-file-size-error = حجم الملف أكبر من 5 ميغابايت. احذف الصفوف والأعمدة الفارغة أو قسّمه.
 import-mapping-title = ربط الأعمدة
 import-mapping-hint = اقترحنا الربط من عناوين الأعمدة. راجع كل عمود قبل المتابعة.
-import-mapping-read = تمت قراءة { $n } صفًا.
+import-mapping-read = عدد الصفوف المقروءة: { $n }
 import-mapping-none = غير موجود في الملف
 import-field-student-name-ar = اسم الطالب (بالعربية)
 import-field-student-name-latin = اسم الطالب (بالحروف اللاتينية)
@@ -920,9 +927,9 @@ import-date-format-dmy = يوم / شهر / سنة
 import-date-format-mdy = شهر / يوم / سنة
 import-date-format-ymd = سنة / شهر / يوم
 import-start = رفع وتحليل
-import-progress-upload = رُفع { $done } من { $total } صفًا.
+import-progress-upload = رُفع من الصفوف: { $done } من { $total }
 import-progress-analyse = جارٍ تحليل الصفوف…
-import-progress-apply = عولج { $done } من { $total } صفًا.
+import-progress-apply = عولج من الصفوف: { $done } من { $total }
 import-error-open = يوجد استيراد مفتوح. أكمله أو ألغِه أولًا.
 import-error-large = عدد صفوف الملف أكبر مما يحتمله استيراد واحد.
 import-error-unreadable = تعذّرت قراءة الملف. جرّب ملف Excel ‏(XLSX)، أو ملف CSV بترميز UTF-8 أو Windows-1256.
@@ -930,7 +937,7 @@ import-error-failed = تعذّر إكمال العملية. أعد المحاو�
 import-history-title = عمليات الاستيراد السابقة
 import-history-empty = لا توجد عمليات استيراد بعد.
 import-history-by = { $name } · { $date }
-import-history-counts = أُنشئ { $students } طالبًا و{ $guardians } وليّ أمر
+import-history-counts = الطلاب المنشأون: { $students } · أولياء الأمور: { $guardians }
 import-status-uploading = قيد الرفع
 import-status-analysed = للمراجعة
 import-status-applying = قيد التطبيق
@@ -959,10 +966,18 @@ import-decision-label = القرار في الصف { $row }
 import-rows-more = عرض مزيد من الصفوف
 import-rows-empty = لا توجد صفوف للعرض.
 import-rows-label = صفوف الملف
-import-undecided = لا يزال { $count } صفًا بحاجة إلى قرار.
+import-undecided =
+    { $count ->
+        [zero] كل الصفوف محسومة.
+        [one] بقي صف واحد يحتاج إلى قرار.
+        [two] بقي صفّان يحتاجان إلى قرار.
+        [few] بقيت { $count } صفوف تحتاج إلى قرار.
+        [many] بقي { $count } صفًا يحتاج إلى قرار.
+       *[other] بقي { $count } صف يحتاج إلى قرار.
+    }
 import-confirm-open = تأكيد الاستيراد
 import-confirm-title = تأكيد الاستيراد
-import-confirm-body = سيُنشأ { $create } طالبًا ويُتخطّى { $skip } صفًا. تُتخطّى الصفوف التي بها أخطاء. بعد ذلك تُعدَّل السجلات المنشأة من صفحاتها.
+import-confirm-body = عدد الطلاب الذين سيُنشؤون: { $create }. عدد الصفوف المتخطّاة: { $skip }. تُتخطّى الصفوف التي بها أخطاء. بعد ذلك تُعدَّل السجلات المنشأة من صفحاتها.
 import-confirm-yes = إنشاء السجلات
 import-cancel-open = إلغاء الاستيراد
 import-cancel-title = إلغاء الاستيراد
@@ -1271,6 +1286,7 @@ staff-no-account = بلا حساب
 staff-roles-label = الأدوار في النظام
 staff-groups-label = المجموعات الحالية
 staff-no-groups = لا توجد مجموعات
+staff-other-employees = موظفون آخرون
 staff-detail-kind = النوع
 staff-detail-title = المسمّى
 staff-detail-dates = مدة العمل
@@ -1314,13 +1330,17 @@ staff-notice-added = أُضيف الموظف.
 staff-add-without-login = إضافة دون تسجيل الدخول
 staff-access-role = دور الوصول إلى التطبيق
 staff-access-help = اختر دورًا لإرسال دعوة إلى البريد الإلكتروني لهذا الشخص.
-staff-invite-submitted = أُضيف الموظف وقُبلت الدعوة للمعالجة.
+staff-invite-submitted = أُضيف الموظف وأُرسلت الدعوة.
 staff-invite-held = أُضيف الموظف. ستُرسل الدعوة لاحقًا لأن حدّ الرسائل اليومي استُنفد.
 staff-invite-unconfirmed = أُضيف الموظف، لكن لم يتأكد إرسال الدعوة. راجع الدعوة الحالية وأعد إرسالها عند الحاجة.
 staff-invite-replayed = الموظف مضاف بالفعل. راجع حالة الدعوة الحالية قبل إعادة إرسالها.
 staff-invite-review = مراجعة الدعوة
 staff-notice-saved = حُفظت بيانات الموظف.
 staff-notice-ended = انتهى عمل الموظف. عدد الحصص اللاحقة التي تحتاج إلى معلّم: { $count }.
+staff-left-sessions = { $count } من الحصص القادمة ما زالت باسم هذا المعلّم وتحتاج إلى معلّم. تعرض القائمة ما بين { $from } و{ $to }.
+staff-left-sessions-show = عرض الحصص
+staff-no-assignments = لم يُكلَّف بأي مجموعة بعد.
+staff-assign-group = تكليف بمجموعة
 staff-notice-availability = حُفظت أوقات التفرّغ.
 staff-notice-contact = حُفظ رقم الهاتف.
 staff-error-end-required = تاريخ الانتهاء مطلوب للموظف العرضي والخارجي.
@@ -1634,7 +1654,7 @@ guardians-detail-email = البريد الإلكتروني
 guardians-detail-none = غير مسجَّل
 guardians-field-email = البريد الإلكتروني
 guardians-invitation-link = دعوة الحساب وإدارته
-guardians-no-children = لا يرتبط وليّ الأمر بأي طالب حاليًا.
+guardians-no-children = لا أبناء مرتبطين
 guardians-saved = تم حفظ البيانات.
 guardians-number-change = تغيير الرقم
 guardians-number-change-confirm = حفظ الرقم الجديد
@@ -1801,6 +1821,20 @@ changes-discard = تجاهل
 changes-draft-action = حفظ المسودّة
 changes-error-outside-term = هذا التاريخ خارج فترة نشاط المجموعة.
 changes-error-empty = اختر مسودّة واحدة على الأقل للنشر.
+changes-error-nothing = لم يتغيّر شيء في هذه الحصة.
+changes-help-fields = غيّر ما تريد من الغرفة والوقت والمعلّم. يُطبَّق كل ما غيّرته معًا.
+changes-notify-families = إشعار أولياء الأمور
+changes-notify-help = يُبلَّغ المعلّمون المعنيّون دائمًا. يذكر الإشعار المجموعة واليوم والوقت والغرفة، دون السبب.
+change-notice-title = تغيّر في حصة «{ $group }»
+change-notice-body = تغيّرت حصة «{ $group }» يوم { $date }: من { $start } إلى { $to } في { $room }.
+change-notice-body-no-room = تغيّرت حصة «{ $group }» يوم { $date }: من { $start } إلى { $to }.
+change-notice-cancelled = أُلغيت حصة «{ $group }» يوم { $date } من { $start } إلى { $to }.
+change-notice-week = يظهر التغيير في جدول الأسبوع.
+change-notice-holiday-title = عطلة: { $label }
+change-notice-holiday-day = لا حصص يوم { $from } بمناسبة «{ $label }».
+change-notice-holiday-days = لا حصص من { $from } إلى { $to } بمناسبة «{ $label }».
+choice-room-archived = { $name } (مؤرشفة)
+choice-teacher-left = { $name } (غادر)
 changes-exception-withdraw = سحب
 changes-exception-withdraw-title = سحب هذه العطلة أو هذا الإغلاق؟
 changes-exception-withdraw-body = تعود الحصص التي ألغتها ما لم تكن قد بدأت. يُحفظ السبب في سجلّ التدقيق.
@@ -1907,6 +1941,7 @@ subject-week-title-student = جدول { $name }
 subject-week-title-room = جدول { $name }
 subject-week-inactive = لم يعد هذا نشطًا. يظهر الجدول للأسابيع التي كان فيها نشطًا.
 subject-week-empty = لا حصص في هذا الأسبوع.
+subject-week-add-help = تُضاف الحصة إلى مسودّة الجدول، ولا تظهر هنا قبل نشرها.
 subject-week-versions = نسخة الجدول
 subject-week-in-force = الجدول المعتمد
 subject-week-draft = مسودة
@@ -2079,6 +2114,7 @@ problem-roster-incomplete = في قائمة الطلاب طلاب بلا علا�
 problem-correction-window-closed = انتهت مهلة تصحيح هذا السجل. اطلب من الإدارة تصحيحه.
 problem-cover-access-ended = انتهى تكليفك بهذه الحصة ولم يعد بإمكانك فتح قائمة طلابها.
 problem-mark-changed = تغيّرت علامة هذا الطالب بعد أن رأيتها. راجع العلامة الحالية ثم أعد المحاولة.
+register-excuse-refused = لا يمكنك تحويل «{ $absent }» إلى «{ $excused }». اطلب ذلك من الإدارة.
 problem-absence-overlaps = توجد غيبة أخرى لهذا المعلّم تتداخل مع الفترة المُدخلة.
 problem-absence-status-invalid = لا تسمح حالة الغيبة الحالية بهذا الإجراء.
 problem-late-reason-required = أُدخلت الغيبة بعد أن بدأت. اكتب سبب التأخر في إدخالها.
@@ -2095,6 +2131,7 @@ mark-excused = غائب بعذر
 mark-excused-short = بعذر
 mark-unmarked = لم يُسجَّل
 register-status-untouched = لم يبدأ
+register-not-started = لم يبدأ التسجيل
 register-status-in-progress = قيد التسجيل
 register-status-submitted = أُرسل
 sync-saved-local = محفوظ على هذا الهاتف ولم يصل إلى المدرسة بعد
@@ -2126,19 +2163,24 @@ offline-ended-role-body = علامات { $group } ليوم { $date } لم تصل
 offline-ended-role-discard = حذفها من هذا الهاتف
 attendance-labels-error-key = يمكن تغيير تسمية العلامات الأربع فقط: حاضر وغائب ومتأخر وغائب بعذر.
 attendance-labels-error-length = التسمية أطول من الحدّ المسموح (٢٤ حرفًا).
-attendance-settings-error-window = مهلة التصحيح من صفر إلى خمسة أيام تدريس.
-attendance-settings-error-grace = مهلة التسجيل بعد نهاية الحصة من صفر إلى ٢٤٠ دقيقة.
+attendance-settings-error-window = مهلة التصحيح من { $min } إلى { $max } أيام تدريس.
+attendance-settings-error-grace = مهلة التسجيل بعد نهاية الحصة من { $min } إلى { $max } دقيقة.
+attendance-settings-error-cutoff = أدخل الوقت، مثل 10:00.
 attendance-settings-check-in-title = الحضور ببطاقات الطلاب
 attendance-settings-self-check-in = يسجّل المعلّمون والإداريون الحضور بمسح بطاقات الطلاب
 attendance-settings-arrival-notifications = إشعار الأولياء عند تسجيل الوصول
 attendance-settings-check-in-lead = يُقبل المسح قبل بداية الحصة بعدد الدقائق
-attendance-settings-error-check-in-lead = المهلة بين 0 و60 دقيقة.
+attendance-settings-error-check-in-lead = المهلة من { $min } إلى { $max } دقيقة.
 attendance-settings-error-excuse-roles = يمكن أن يكون الإداري والمعلّم فقط ممن يحوّلون الغياب إلى غياب بعذر.
 
 ## Feature 004 US1: absences and attendance settings
 absence-view-upcoming = القادمة
 register-view-todo = للإنجاز
 register-view-sent = المرسلة
+register-view-upcoming = القادمة
+register-view-closed = أُغلقت
+register-closed-note = انتهت مهلة تسجيل هذا السجل. تسجّله الإدارة.
+register-closed-short = انتهت المهلة، تسجّله الإدارة
 absence-my-title = غياباتي
 absence-office-title = غيابات المعلّمين
 absence-new-title = الإبلاغ عن غياب
@@ -2164,6 +2206,14 @@ absence-action-decide = قرار
 absence-on-behalf-note = أُدخل بالنيابة بواسطة { $by }
 absence-entered-late-note = أُدخل بعد بداية الغياب
 absence-reported-by = أبلغ به { $by }
+absence-whole-day = { $day } · اليوم كله
+absence-range = من { $from } إلى { $to }
+absence-field-period = فترة الغياب
+absence-record = تسجيل غياب
+absence-day-all = اليوم كله
+absence-day-tomorrow = غدًا
+absence-teacher-required = اختر المعلّم.
+absence-late-reason-hint = مطلوب إذا بدأت حصة متأثرة بهذا الغياب.
 absence-confirmed-by = أكّده { $by }
 absence-affected-title = الحصص المتأثرة
 absence-affected-empty = لا توجد حصص متأثرة بهذه الفترة.
@@ -2218,11 +2268,14 @@ cover-options-invite-email = بريد إلكتروني لدعوة البديل �
 cover-options-allow-announcements = السماح بإرسال إعلانات لهذه المجموعة
 cover-options-override-reason = سبب التجاوز
 cover-options-change-reason = سبب تغيير القرار
+cover-options-late-reason = سبب القرار المتأخر
+cover-options-unconfirmed = هذا الغياب لم يُؤكَّد بعد.
 cover-options-uncovered-note = ملاحظة ترك الحصة غير مغطّاة
 cover-action-assign = تكليف بديل
 cover-action-cancel = إلغاء الحصة لغياب المعلّم
 cover-action-uncovered = تركها غير مغطّاة · تم القرار
 cover-action-history = سجل القرارات
+cover-notify-families = إشعار أولياء أمور المجموعة
 cover-history-title = سجل قرارات التعويض
 cover-history-empty = لم يُتّخذ أي قرار لهذه الحصة بعد.
 cover-badge = تعويض
@@ -2254,6 +2307,10 @@ register-undo = تراجع
 register-submit = إرسال السجل
 register-submitted-toast = أُرسل السجل.
 register-conflict-banner = تغيّرت بعض العلامات على الخادم. راجع العلامات الحالية أو سجّل تصحيحًا.
+register-conflict-names = أبقت المدرسة علامة مختلفة لهؤلاء: { $names }. راجعها ثم أرسل السجل من جديد.
+register-already-matching = السجل أُرسل من قبل وعلاماتك مطابقة.
+register-differs = { $name }: في سجل المدرسة «{ $school }»، وعلى هذا الهاتف «{ $phone }».
+offline-signout-differ = أُرسل السجل من قبل، وبقيت على هذا الهاتف علامات تختلف عن سجل المدرسة. سيحذفها تسجيل الخروج.
 register-submitted-elsewhere-banner = أُرسل هذا السجل من جهاز آخر. يمكنك اقتراح تصحيحات مع ذكر السبب.
 register-correct-action = تصحيح
 register-correct-reason = سبب التصحيح
@@ -2478,7 +2535,6 @@ inbox-family = الطالب ووليّ الأمر
 
 inbox-request-failed = تعذّر إكمال الطلب في صندوق المدرسة.
 inbox-corrected = إشعار مصحّح
-inbox-pin-format = أدخل التاريخ بصيغة سنة-شهر-يوم (YYYY-MM-DD).
 inbox-reload-draft = تحميل أحدث نسخة والاحتفاظ بتعديلاتي
 inbox-settings-enquiries = استفسارات العائلات
 inbox-settings-enquiries-help = من يقرأ الاستفسارات الخاصة الموجّهة إلى الإدارة ويردّ عليها.
@@ -2512,6 +2568,7 @@ ui-col-name = الاسم
 ui-col-id = الرقم المدرسي
 ui-col-details = التفاصيل
 ui-col-status = الحالة
+ui-col-session = الحصص
 ui-col-actions = الإجراءات
 ui-col-date = التاريخ
 ui-col-time = الوقت
@@ -2633,6 +2690,8 @@ home-decision-registers-oldest = أقدمها { $group } · { $date } · { $time
 home-decision-registers-action = مراجعة السجلات
 home-remind = تذكير المعلّم
 home-remind-submitted = أُرسل هذا السجل قبل قليل.
+home-decision-absent = تلاميذ غائبون لم يُتَّصل بأسرهم
+home-decision-absent-action = مراجعة
 home-decision-enrolment = طلبات تسجيل بانتظار موافقتك
 home-decision-enrolment-unverified = طلبات لم يُؤكَّد فيها رقم وليّ الأمر أو صلته: { $count }
 home-decision-enrolment-action = مراجعة الطلبات
@@ -2742,7 +2801,6 @@ family-action-call = اتصال بالمدرسة
 family-action-message = مراسلة المدرسة
 
 ## 015 Android: dates, failures, family, absences and timetables (native presentation)
-android-date-choose = اختر تاريخًا
 android-selected = محدد
 android-unread-count = { $count } غير مقروءة
 android-failure-session = انتهت جلستك. سجّل الدخول من جديد.
@@ -2763,7 +2821,7 @@ android-absence-error-late-reason = اكتب سبب تسجيل الغياب بع
 ## end 015 Android native presentation, part 1
 
 ## 015 Android: inbox, enquiry, register and account (native presentation)
-android-enquiry-unavailable = لا يوجد ابن يمكنك مراسلة المدرسة بشأنه.
+android-enquiry-unavailable = لا يمكنك مراسلة المدرسة من هذا الحساب. اتّصل بالمدرسة.
 android-enquiry-about = بخصوص أي من الأبناء؟
 android-enquiry-about-one = بخصوص: { $name }
 android-notification-settings = فتح إعدادات الإشعارات
@@ -2777,7 +2835,6 @@ android-correction-reason-required = اكتب سببًا من ثلاثة أحر�
 android-schedule-unavailable = تعذّر تحميل الجدول.
 android-failure-other = حدث خطأ ما. حاول مرة أخرى بعد قليل.
 android-invite-start-date = تاريخ البدء
-android-date-clear = إزالة التاريخ
 ## end 015 Android native presentation, part 3
 family-notice-title = إعلان من المدرسة
 family-notice-new = إعلان جديد من المدرسة
@@ -2914,8 +2971,9 @@ tuition-payment-kind-refund = استرجاع
 tuition-method-cash = نقدًا
 tuition-method-transfer = تحويل
 tuition-filter-status = الحالة
-tuition-filter-group = الفوج
+tuition-filter-group = المجموعة
 tuition-filter-month = الشهر
+tuition-months = الأشهر
 tuition-filter-search = بحث بالاسم
 tuition-filter-apply = تطبيق
 tuition-summary-charged = المطلوب
@@ -2977,7 +3035,7 @@ tuition-error-month = اختر الشهر.
 tuition-error-name = اكتب اسمًا من 80 حرفًا على الأكثر.
 tuition-error-payer = اختر وليّ الأمر الدافع.
 tuition-error-source = الرصيد الافتتاحي يحتاج مرجعه في السجلات السابقة.
-tuition-error-target = اختر برنامجًا أو فوجًا.
+tuition-error-target = اختر برنامجًا أو مجموعة.
 tuition-instalment = القسط
 tuition-instalments = الأقساط
 tuition-instalments-help = اختياري. يجب أن يساوي مجموع الأقساط المبلغ.
@@ -2985,22 +3043,22 @@ tuition-kind = النوع
 tuition-month-help = مثال: 2026-10.
 tuition-notice-adjusted = سُجّل التعديل.
 tuition-notice-charge-added = أُضيف المستحَق.
-tuition-notice-posted = أُضيفت رسوم الشهر.
+tuition-notice-posted = أُضيفت رسوم الشهر: { $count } بمجموع { $amount }.
 tuition-notice-schedule-archived = أُرشف جدول الرسوم.
 tuition-notice-schedule-saved = أُضيف جدول الرسوم.
 tuition-outstanding = المتبقي
 tuition-paid-amount = المدفوع
 tuition-payer = وليّ الأمر الدافع
 tuition-preview = المعاينة
-tuition-preview-empty = لا تلاميذ مسجَّلون في هذا الشهر.
+tuition-preview-empty = لا تلاميذ مسجَّلون في أول يوم من هذا الشهر.
 tuition-reason = السبب
 tuition-schedule-add = إضافة جدول رسوم
 tuition-schedule-archive = أرشفة
 tuition-schedule-archive-effect = لن يُستعمل في توليد الرسوم. تبقى المستحقات السابقة كما هي.
 tuition-schedule-name = جدول الرسوم
 tuition-schedule-pick = اختر جدول الرسوم
-tuition-schedule-target = البرنامج أو الفوج
-tuition-schedule-target-group = فوج
+tuition-schedule-target = البرنامج أو المجموعة
+tuition-schedule-target-group = مجموعة
 tuition-schedule-target-pick = اختر
 tuition-schedule-target-programme = برنامج
 tuition-schedules-empty = لا جداول رسوم بعد.
@@ -3049,6 +3107,31 @@ tuition-notice-payment = سُجّلت الدفعة.
 tuition-notice-allocated = خُصّص الرصيد.
 tuition-notice-reversed = أُلغيت الدفعة، وبقيت ظاهرة.
 tuition-notice-refund = سُجّل الإرجاع.
+tuition-unallocated-confirm = لم يُوزَّع كل المبلغ على المستحقات المفتوحة. راجع التوزيع ثم سجّل من جديد.
+tuition-keep-credit = أبقِ الباقي رصيدًا
+tuition-payment-repeated = هذه الدفعة مسجَّلة من قبل. لم تُسجَّل دفعة جديدة.
+tuition-open-total = مجموع المستحقات المفتوحة
+tuition-pay-all = دفع كل المستحق
+tuition-record-only = تسجيل دون عرض الوصل
+tuition-received-net = المقبوض
+tuition-refunded-total = المُرجَع
+tuition-reversed-total = الملغى
+tuition-net-total = الصافي
+tuition-range-today = اليوم
+tuition-range-month = هذا الشهر
+tuition-view-family = حسب العائلة
+tuition-write-payer = مراسلة وليّ الأمر
+tuition-reminder-draft = نذكّركم بمبلغ { $amount } المتأخر عن { $months }.
+tuition-nothing-due = لا شيء مستحق على هذا التلميذ.
+tuition-generate-sum = { $count } سيُضاف بمجموع { $amount }
+tuition-generate-skipped = { $count } بلا وليّ أمر دافع
+tuition-above-limit = المبلغ فوق حدّ الموافقة ({ $limit }): يلزم قرار المدير.
+tuition-write-director = مراسلة المدير
+tuition-limit-draft = أطلب قراركم في { $kind } بمبلغ { $amount } على «{ $charge }» للتلميذ { $student }. السبب: { $reason }
+tuition-charge-add = إضافة المستحَق
+tuition-payer-search = اسم الدافع أو التلميذ أو الرقم المدرسي
+tuition-payer-search-contact = اسم الدافع أو التلميذ أو الرقم المدرسي أو الهاتف
+receipt-two-copies = تُطبع نسختان: للوليّ وللمدرسة
 tuition-error-allocation-empty = أدخل مبلغًا لمستحق واحد على الأقل.
 tuition-error-date = أدخل تاريخًا مثل 2026-10-05.
 tuition-error-reference = المرجع طويل جدًا (80 حرفًا على الأكثر).
@@ -3108,6 +3191,10 @@ inventory-notice-added = تمت الإضافة
 inventory-notice-saved = تم الحفظ
 inventory-notice-retired = سُحب العنصر من الخدمة
 inventory-notice-restored = أُعيد العنصر إلى الخدمة
+inventory-bulk-move = نقل إلى قاعة
+inventory-bulk-condition = تغيير الحالة
+inventory-bulk-retire = سحب من الخدمة
+inventory-notice-changed = عدد العناصر المعدَّلة: { $count }
 inventory-save = حفظ
 inventory-retire = سحب من الخدمة
 inventory-retire-effect = للعنصر المكسور أو المفقود أو المُهدى. يبقى رقمه وسجلّه.
@@ -3270,9 +3357,6 @@ sessions-no-results-detail = غيّر التاريخ أو الكلمة، أو أ
 home-quick-enrol-hint = فتح ملف جديد
 home-quick-group-hint = القائمة والجدول
 home-quick-week-hint = مواعيد كل المجموعات
-home-alert-registers = سجلات الحضور المتأخرة ({ $count })
-home-alert-registers-text = انتهت حصص ولم تصل سجلاتها بعد.
-home-alert-clear = لا توجد سجلات حضور متأخرة.
 home-open-details = عرض التفاصيل
 home-day-hint = اختر اسم المجموعة لفتح الحصة وسجل الحضور.
 home-fees-clear = لا توجد رسوم متأخرة.
@@ -3289,6 +3373,9 @@ today-panel-title = حصص اليوم ({ $count })
 
 # Office home fees panel (feature 027) (feature 027)
 home-fees-title = الرسوم الدراسية
+home-fees-collected-month = المحصَّل هذا الشهر
+home-receipts-today = مقبوضات اليوم
+home-receipts-none = لا توجد مقبوضات اليوم.
 
 # 027: card scanners (entrance and class)
 scan-entrance-title = مسح البطاقات عند المدخل
@@ -3368,6 +3455,7 @@ tt-overview-count =
     }
 tt-overview-details = عرض الأسماء
 tt-overview-hint = اختر أي موعد لرؤية الحصص المتزامنة.
+tt-overview-hint-open = اختر حصة لفتحها.
 tt-overview-hint-empty = لا توجد حصص هذا الأسبوع.
 tt-overview-pick-title = حصص { $day }
 tt-overview-cancelled = ملغاة
@@ -3460,7 +3548,7 @@ inbox-title-hint = السطر الأول من النص هو عنوان الإع�
 # Receipts (006, receipts milestone). Arabic is the source; the layout is the one approved on 2026-12-15.
 receipt-number = رقم الوصل
 receipt-pupil = اسم التلميذ ولقبه
-receipt-group = الفوج
+receipt-group = المجموعة
 receipt-received-from = استلمنا من
 receipt-tuition-month = حقوق التمدرس لشهر { $month } { $year }
 receipt-tuition-month-label = حقوق التمدرس لشهر
@@ -3575,7 +3663,7 @@ progress-print-more = و{ $shown } أخرى.
 progress-result = النتيجة
 progress-this-period = هذه الفترة
 progress-pupil = التلميذ
-progress-roster = متابعة الفوج
+progress-roster = متابعة المجموعة
 progress-roster-empty = لا يوجد تلميذ مطابق.
 progress-filter-label = عرض
 progress-filter-all = كل التلاميذ
@@ -3619,6 +3707,30 @@ progress-undo-handin = إلغاء التسليم
 progress-withdraw = سحب التمرين
 progress-withdraw-effect = يختفي من كل الحصائل، ويبقى سجلّه محفوظًا.
 progress-notice-homework = تم الحفظ.
+recitation-title = تسميع المجموعة
+recitation-save = حفظ والتالي
+recitation-recorded = سُجّل
+recitation-errors = الأخطاء
+recitation-prompts = التلقين
+recitation-previous = المقطع السابق
+recitation-next = المقطع التالي
+recitation-no-passage = لم يُحدَّد المقطع
+recitation-again = تسجيل مقطع آخر
+recitation-show-date = عرض التاريخ
+recitation-reused = سبق تسجيل هذا التسميع بقيم أخرى. راجع المسجَّل، ثم صحّحه من صفحة التلميذ.
+# The apps, when a write did not reach the school (FR-036).
+recitation-not-saved = لم يُحفظ. تحقّق من الاتصال ثم أعد الإرسال.
+recitation-resend = إعادة الإرسال
+progress-absence-days = { $count ->
+    [zero] لا غياب
+    [one] يوم واحد
+    [two] يومان
+    [few] { $shown } أيام
+    [many] { $shown } يومًا
+   *[other] { $shown } يوم
+}
+progress-absence-detail = الخصم: { $shown }
+progress-goal-reached = { $label } · تحقّق الهدف
 progress-error-exercise-title = أدخل عنوانًا لا يتجاوز ١٢٠ حرفًا.
 progress-error-subject = أدخل مادة لا تتجاوز ٦٠ حرفًا.
 progress-error-due = اختر موعد التسليم.
@@ -3655,6 +3767,13 @@ progress-unit-size = عدد الآيات في المقطع
 progress-unit-size-help = يُستعمل عند تقسيم السورة إلى مقاطع. ينتهي المقطع الأخير عند آخر السورة.
 progress-unit-preview = عرض مثال
 progress-unit-apply = اعتماد الوحدة لهذا التلميذ
+progress-unit-missing = وحدة التعلّم غير محدّدة
+progress-unit-missing-map = وحدة التعلّم غير محدّدة · الخريطة بالصفحات
+progress-start = سورة البداية
+progress-start-verse = آية البداية
+progress-group-missing = تلاميذ بلا وحدة تعلّم: { $shown }
+progress-group-apply = اعتماد الوحدة لمن لا وحدة له
+progress-notice-group-unit = اعتُمدت الوحدة للتلاميذ الذين لم تكن لهم وحدة.
 progress-unit-surah = سورة كاملة
 progress-unit-verses = مقطع من سورة · عدد الآيات { $shown }
 progress-unit-page = صفحة
@@ -3831,7 +3950,6 @@ home-overdue-ended = انتهت الحصص عند { $time }
 home-review = مراجعة
 today-all-covered = لكل حصة معلّم
 today-earlier = حصص سابقة
-session-done = مكتمل
 session-upcoming = قادمة
 outstanding-open = فتح السجل
 outstanding-late-count = متأخرة: { $number }
@@ -3934,7 +4052,10 @@ inbox-new-announcement = إعلان جديد
 
 # 028: scanner on the phone.
 nav-scan = المسح
-scan-camera-denied = لا يمكن تشغيل الكاميرا دون إذن. اسمح بها من إعدادات الهاتف ثم أعد المحاولة، أو أكمل السجل يدويًا.
+scan-camera-denied = لا يمكن تشغيل الكاميرا دون إذن. اسمح بها من إعدادات الهاتف، أو أكمل السجل يدويًا.
+scan-camera-denied-entrance = لا يمكن تشغيل الكاميرا دون إذن. اسمح بها من إعدادات الهاتف.
+scan-open-settings = فتح الإعدادات
+scan-open-registers = فتح سجلات اليوم
 scan-camera-missing = لا توجد كاميرا في هذا الهاتف. أكمل السجل يدويًا.
 scan-camera-failed = تعذّر تشغيل الكاميرا.
 scan-camera-switch = تبديل الكاميرا
@@ -4063,8 +4184,8 @@ conversations-room-purpose = الغرض من المجموعة
 conversations-room-segments = اختر فئة واحدة أو أكثر
 conversations-seg-all-staff = جميع موظفي المدرسة
 conversations-seg-teachers-only = معلّمو المدرسة
-conversations-seg-group-teachers = معلّمو الفوج
-conversations-seg-group-guardians = أولياء الفوج
+conversations-seg-group-teachers = معلّمو المجموعة
+conversations-seg-group-guardians = أولياء المجموعة
 conversations-seg-committee = أعضاء لجنة محدّدون
 conversations-preview-reach = عدد المستلمين دون تكرار
 conversations-preview-btn = معاينة المستلمين
@@ -4074,15 +4195,15 @@ conversations-new-notice-hint = رسالة رسمية من المدرسة إلى
 conversations-new-discussion-hint = إعلان يناقشه من يصله
 conversations-new-discussion-off = النقاشات موقوفة في المدرسة.
 conversations-new-group-hint = محادثة جماعية للتنسيق بين أعضائها
-conversations-audience-search = ابحث عن فوج أو موظف
+conversations-audience-search = ابحث عن مجموعة أو موظف
 conversations-audience-school = المدرسة كاملة
-conversations-audience-guardians = أولياء أمور الأفواج
-conversations-audience-teachers = معلّمو الأفواج
+conversations-audience-guardians = أولياء أمور المجموعات
+conversations-audience-teachers = معلّمو المجموعات
 conversations-audience-chosen = المحدّد: { $n }
 conversations-audience-of = { $done } من { $total }
 conversations-audience-select-all = تحديد الكل
 conversations-audience-clear-all = إلغاء الكل
-conversations-audience-all-classes = كل الأفواج
+conversations-audience-all-classes = كل المجموعات
 conversations-audience-remove = إزالة { $label }
 conversations-audience-none = لم تختر أي فئة بعد
 conversations-policy-label = سياسة الردود على الإعلان
@@ -4099,14 +4220,6 @@ conversations-retry = إعادة المحاولة
 conversations-refresh = تحديث
 conversations-live-connected = تحديث مباشر
 conversations-live-offline = تحديث يدوي
-conversations-partner-preview = مجموعة بين مدرستين · تصوّر مستقبلي
-conversations-partner-step1-title = اقتراح شراكة
-conversations-partner-step1-body = تقترح الإدارة لقاءً لتبادل خبرات المعلّمين مع تحديد الهدف وتاريخ الانتهاء.
-conversations-partner-step2-title = موافقة المدرستين
-conversations-partner-step2-body = توافق كل إدارة على حدة وتسمّي ممثّليها من الطاقم دون عرض قوائم المدرسة الأخرى.
-conversations-partner-step3-title = مساحة مستقلة ومؤقتة
-conversations-partner-step3-body = يشارك الممثّلون مواد اللقاء فقط دون نقل محادثات المدرسة أو بيانات التلاميذ، ويمكن لأي إدارة الإنهاء فورًا.
-conversations-partner-unavailable = هذا تصوّر للمراجعة فقط. لا يمكن دعوة مدرسة أخرى حاليًا.
 conversations-error-invalid = تحقّق من الحقول المطلوبة وأعد المحاولة.
 conversations-error-closed = هذه المحادثة مغلقة أو متوقّفة حاليًا.
 conversations-error-conflict = تغيّرت المعاينة أو تعارضت العملية. أعد المحاولة.
@@ -4193,6 +4306,12 @@ privacy-v4-s2-li8 = تقارير الأعطال والأخطاء من التطب
 privacy-v5-version = الإصدار 5، ساري المفعول ابتداءً من 27 ديسمبر 2026
 privacy-v5-changes = ما تغيّر في هذا الإصدار: أصبح بإمكان دعم منبتنا فتح مدرسة دون أن تطلب المدرسة ذلك.
 privacy-v5-s4-p1 = ما يراه كل شخص يتبع دوره وصلاحياته في مدرسته. لا ترى مدرسة بيانات مدرسة أخرى أبدًا. ولا ترى الأسر بيانات اتصال الأسر الأخرى. ويمكن لفريق منبتنا فتح مدرسة لتقديم الدعم وإصلاح الأعطال دون أن تطلب المدرسة ذلك. ويمكنه حينئذ رؤية وفعل كل ما يستطيعه أي عضو في المدرسة، بما في ذلك قراءة الرسائل الخاصة والرسوم والأجور وأرقام الهواتف. يُبلَّغ مدير المدرسة والمسؤولون عن إدارتها في كل مرة، ويرون كل وصول ويمكنهم إنهاؤه فورًا، وتُسجَّل كل صفحة تُفتح وكل إجراء يُنفَّذ. كما يطّلع مؤسس منبتنا على السجلات التقنية المذكورة أعلاه لاكتشاف الأعطال وإصلاحها، دون طلب من المدرسة.
+privacy-v6-version = الإصدار 6، ساري المفعول من 29 ديسمبر 2026
+privacy-v6-changes = ما الذي تغيّر في هذا الإصدار: يذكر ملفات الارتباط التي تحفظ اختيارات العرض على جهازك، والسبب الذي تختاره الأسرة حين تُبلغ عن غياب.
+privacy-v6-s2-li3 = الحياة المدرسية: الجداول وتسجيلات الحضور وتصحيحاتها ومسح بطاقات الطلاب والغيابات والتعويض وسجلات متابعة التعلّم. وحين تُبلغ الأسرة عن غياب، نحفظ أيامه وسببًا واحدًا من قائمة قصيرة قد يكون المرض، دون أي تفصيل. لا يرى السبب إلا إدارة المدرسة وأولياء أمر التلميذ الموثّقون، ويُمحى بعد 90 يومًا من آخر يوم غياب.
+privacy-v6-s11-p1 = نستخدم ملف ارتباط واحدًا لإبقائك مسجَّل الدخول، وملفات أخرى تحفظ على جهازك اختيارات العرض فقط، مثل أعمدة القائمة وآخر طفل فتحت صفحته. لا نستخدم ملفات ارتباط للتتبّع أو الإعلان.
+privacy-v5-link = الإصدار السابق: الإصدار 5
+privacy-v5-ended = لم يعد هذا الإصدار ساري المفعول.
 privacy-v4-link = الإصدار السابق: الإصدار 4
 privacy-v4-ended = لم يعد هذا الإصدار نافذًا.
 privacy-v3-link = الإصدار السابق: الإصدار 3
@@ -4395,6 +4514,10 @@ extra-types-save = حفظ
 extra-notice-title = حصة إضافية لـ«{ $group }»
 extra-notice-body = تُعقد حصة إضافية ({ $kind }) لمجموعة «{ $group }» يوم { $date } من { $start } إلى { $to } في { $room }، مع { $teacher }.
 extra-notice-body-no-room = تُعقد حصة إضافية ({ $kind }) لمجموعة «{ $group }» يوم { $date } من { $start } إلى { $to }، مع { $teacher }.
+extra-notice-body-no-teacher = تُعقد حصة إضافية ({ $kind }) لمجموعة «{ $group }» يوم { $date } من { $start } إلى { $to } في { $room }.
+extra-notice-body-no-room-teacher = تُعقد حصة إضافية ({ $kind }) لمجموعة «{ $group }» يوم { $date } من { $start } إلى { $to }.
+extra-error-teacher-required = اختر المعلّم.
+extra-choose-teacher = اختر المعلّم
 extra-notice-note = ملاحظة للطلاب: { $note }
 extra-notice-week = تظهر الحصة في جدول الأسبوع.
 extra-notice-update-title = تغيّر موعد الحصة الإضافية لـ«{ $group }»
@@ -4445,6 +4568,7 @@ presence-answer-call-me = اتصلوا بي
 presence-answer-slot = الموعد المختار: { $slot }
 presence-answer-propose = موعد مقترح: { $when }
 presence-row-call-me = طلب الاتصال
+presence-row-no-guardian = بلا وليّ أمر موثّق
 presence-row-not-reached = لم يصله إشعار
 presence-row-no-answer = لم يردّ بعد
 presence-row-coming = في الطريق
@@ -4550,6 +4674,7 @@ presence-app-other-name = الاسم الكامل
 presence-app-other-relationship = صلة القرابة بالطفل
 presence-app-other-id = سيُطلب منه إظهار بطاقة الهوية عند الاستلام.
 presence-app-send-answer = إرسال الرد
+presence-app-answer-legend = ردّك
 presence-app-your-answer = ردّك: { $answer }
 presence-app-call-school = اتصال بالمدرسة
 presence-app-co-guardians = الأولياء الآخرون
@@ -4573,6 +4698,7 @@ presence-app-lock-preview = على شاشة القفل
 presence-app-no-reachable = لا يمكن تنبيه أي وليّ مختار عبر التطبيق: سيظهر الطلب في قائمة الاتصال.
 presence-app-confirm-send = أؤكد الإرسال
 presence-app-send = إرسال الطلب
+presence-app-sent = أُرسل الطلب.
 presence-app-open-urgent = لهذا التلميذ طلب عاجل مفتوح.
 presence-app-open-existing = فتح الطلب
 presence-app-subject = الموضوع
@@ -4585,6 +4711,8 @@ presence-app-policy-guardian-proposes = الوليّ يقترح الموعد
 presence-app-reply-by-label = آخر أجل للرد
 presence-app-remind = تذكير من لم يردّ
 presence-app-reminded = أُرسل التذكير إلى { $total }
+presence-app-reminded-some = أُرسل التذكير إلى { $total }. { $unreachable } لا يصلهم إشعار: اتصلوا بهم.
+presence-app-remind-nobody = لا يمكن تذكير أحد عبر التطبيق. اتصلوا بوليّ الأمر.
 presence-app-handover = سُلِّم
 presence-app-handover-title = من استلم التلميذ؟
 presence-app-collector-guardian = وليّ تلقّى الطلب
@@ -4602,6 +4730,15 @@ presence-app-minutes-ago = { $minutes } د
 presence-app-escalated-to = نُبِّه: { $name }
 presence-app-group-ask = اطلب من الأولياء الحضور لاستلام أبنائهم
 presence-app-group-counts = { $students } تلميذًا · { $guardians } وليًّا · { $total } بدون التطبيق
+presence-app-group-without-recipient =
+    { $count ->
+        [zero] لا تلميذ بلا وليّ أمر موثّق
+        [one] تلميذ واحد بلا وليّ أمر موثّق: تواصلوا معه يدويًا
+        [two] تلميذان بلا وليّ أمر موثّق: تواصلوا معهما يدويًا
+        [few] { $count } تلاميذ بلا وليّ أمر موثّق: تواصلوا معهم يدويًا
+        [many] { $count } تلميذًا بلا وليّ أمر موثّق: تواصلوا معهم يدويًا
+       *[other] { $count } تلميذ بلا وليّ أمر موثّق: تواصلوا معهم يدويًا
+    }
 presence-app-group-excluded = مستثنون
 presence-app-waiting-place-hint = فارغ: مكتب الإدارة
 presence-app-message-preview = ما سيقرؤه الأولياء
@@ -4620,6 +4757,7 @@ presence-app-err-cancel = اكتب سبب الإلغاء.
 presence-app-count-coming = في الطريق { $total }
 presence-app-count-someone-else = شخص آخر { $total }
 presence-app-count-call-me = اتصلوا بي { $total }
+presence-app-count-no-guardian = بلا وليّ أمر موثّق { $total }
 presence-app-count-no-answer = بلا رد { $total }
 presence-app-count-not-reached = لم يصله { $total }
 presence-app-count-handed-over = سُلِّم { $total }
@@ -4735,7 +4873,7 @@ behaviour-compose-recipients = { $count ->
        *[other] { $count } وليّ أمر
     }
 behaviour-compose-no-recipient = لا يصل هذا التلميذ إلى أي وليّ أمر؛ ستصل الملاحظة إلى الإدارة فقط إن اخترتها.
-behaviour-compose-push-line = يصل إلى الأسرة تنبيه عام دون اسم أو نص: «لديك تنبيه جديد من (اسم المدرسة).»
+behaviour-compose-push-line = يصل إلى الأسرة تنبيه عام دون اسم أو نص: «لديك تنبيه جديد من { $school }.»
 behaviour-compose-next = التالي
 behaviour-compose-back = رجوع
 behaviour-compose-send = إرسال
@@ -4743,6 +4881,7 @@ behaviour-compose-sent = أُرسلت الملاحظة.
 behaviour-compose-queued = حُفظت الملاحظة وستُرسل مع السجلّ عند عودة الاتصال.
 behaviour-compose-refused = لم تُرسل الملاحظة: { $reason }
 behaviour-error-motives = اختر سببًا واحدًا على الأقل.
+behaviour-error-kind = اختر النوع.
 behaviour-error-body = النص مطلوب مع «أخرى»، وبحدّ أقصى 280 حرفًا.
 behaviour-error-reach = لم تعد تدرّس هذا التلميذ.
 behaviour-error-reason = اكتب السبب (280 حرفًا على الأكثر).
@@ -4761,6 +4900,11 @@ behaviour-family-from =
         [female] من المعلّمة { $name }
        *[male] من المعلّم { $name }
     }
+behaviour-family-from-director =
+    { $gender ->
+        [female] من المديرة { $name }
+       *[male] من المدير { $name }
+    }
 behaviour-family-acknowledge = أؤكّد الاطّلاع
 behaviour-family-acknowledged = تمّ تأكيد الاطّلاع
 behaviour-family-reply = ردّ خاص
@@ -4770,6 +4914,11 @@ behaviour-family-withdrawn =
     { $gender ->
         [female] سحبت المعلّمة هذه الملاحظة
        *[male] سحب المعلّم هذه الملاحظة
+    }
+behaviour-family-withdrawn-director =
+    { $gender ->
+        [female] سحبت المديرة هذه الملاحظة
+       *[male] سحب المدير هذه الملاحظة
     }
 behaviour-family-direction-word = كلمة الإدارة
 ## Direction (FR-019 to FR-023)
@@ -4784,7 +4933,7 @@ behaviour-filter-all = الكل
 behaviour-filter-unread = غير مقروءة
 behaviour-filter-kind = النوع
 behaviour-filter-follow-up = متابعة
-behaviour-filter-group = الفوج
+behaviour-filter-group = المجموعة
 behaviour-filter-teacher = المعلّم
 behaviour-col-pupil = التلميذ
 behaviour-col-kind = النوع
@@ -4813,6 +4962,8 @@ behaviour-action-reply-author = ردّ على الكاتب
 behaviour-action-forward = إحالة إلى الأسرة
 behaviour-action-call = اتصال بوليّ الأمر
 behaviour-action-follow-up = متابعة
+behaviour-action-follow-up-done = تمّت المتابعة
+behaviour-action-follow-up-change = تغيير التاريخ
 behaviour-action-follow-up-clear = إلغاء المتابعة
 behaviour-action-correct = تصحيح
 behaviour-action-withdraw = سحب
@@ -4822,10 +4973,14 @@ behaviour-detail-history = السجلّ
 behaviour-detail-staff-thread = بين الإدارة والكاتب
 behaviour-detail-staff-placeholder = اكتب رسالة
 behaviour-detail-send = إرسال
+behaviour-notice-follow-up-set = حُفظ تاريخ المتابعة.
+behaviour-notice-message-sent = أُرسلت الرسالة.
+behaviour-notice-call-saved = سُجّلت المكالمة.
 behaviour-event-direction-acknowledged = اطّلعت الإدارة
 behaviour-event-forwarded = أُحيلت إلى الأسرة
 behaviour-event-called = اتصال: { $outcome }
 behaviour-event-follow-up-set = متابعة في { $date }
+behaviour-event-follow-up-done = تمّت المتابعة
 behaviour-event-follow-up-cleared = أُلغيت المتابعة
 behaviour-event-withdrawn = سُحبت: { $reason }
 behaviour-event-written = كُتبت
@@ -4838,6 +4993,7 @@ behaviour-forward-unchanged = يصل نصّ الكاتب كما هو.
 behaviour-forward-send = إحالة
 behaviour-follow-up-title = تاريخ المتابعة
 behaviour-follow-up-hint = تذكير للإدارة فقط؛ لا يُعلَم به أحد.
+behaviour-follow-up-clear-warning = تُلغى المتابعة دون تسجيلها منجزة.
 behaviour-correct-title = تصحيح الملاحظة
 behaviour-correct-original = النسخة الحالية
 behaviour-correct-reason = سبب التصحيح
@@ -4863,7 +5019,7 @@ behaviour-card-open = فتح الملاحظة
 creation-invite-guardian = إرسال دعوة للدخول بصفة وليّ أمر
 creation-invite-teacher = إرسال دعوة للدخول بصفة أستاذ
 creation-invite-staff = إرسال دعوة للدخول إلى التطبيق
-students-invite-submitted = تم تسجيل التلميذ وقُبلت دعوات أولياء الأمور للمعالجة.
+students-invite-submitted = سُجّل التلميذ وأُرسلت دعوات أولياء الأمور.
 students-invite-held = تم تسجيل التلميذ. تأجّل إرسال بعض الدعوات بسبب الحد اليومي للبريد.
 students-invite-unconfirmed = تم تسجيل التلميذ، وتعذّر تأكيد إرسال إحدى الدعوات. راجع الدعوات قبل إعادة الإرسال.
 students-invite-replayed = التلميذ مسجّل بالفعل. راجع الدعوات قبل إعادة الإرسال.
@@ -4920,14 +5076,14 @@ spotlight-page = صفحة
 spotlight-kind-student = تلميذ
 spotlight-kind-guardian = ولي
 spotlight-kind-staff = موظف
-spotlight-kind-group = فوج
+spotlight-kind-group = مجموعة
 spotlight-kind-session = حصة
 spotlight-kind-receipt = وصل
 spotlight-kind-notice = إعلان
 spotlight-choose-student = اختيار تلميذ
 spotlight-choose-guardian = اختيار ولي
 spotlight-choose-staff = اختيار موظف
-spotlight-choose-group = اختيار فوج
+spotlight-choose-group = اختيار مجموعة
 spotlight-choose-session = اختيار حصة
 spotlight-task-register = أخذ الحضور
 spotlight-alias-register = سجل حضور غياب تسجيل register appel
@@ -4941,10 +5097,14 @@ spotlight-task-receipts = عرض الإيصالات
 spotlight-alias-receipts = وصل وصولات ايصال دفع recu
 spotlight-task-child-progress = عرض تقدّم الحفظ
 spotlight-alias-child-progress = حفظ قرآن متابعة تقدم
-spotlight-task-child-attendance = حضور ابني
+spotlight-task-child-attendance = الحضور
 spotlight-alias-child-attendance = غياب حضور absence
-spotlight-task-child-timetable = جدول ابني
+spotlight-task-child-timetable = جدول الحصص
 spotlight-alias-child-timetable = جدول حصص emploi temps
+spotlight-task-child-enquiry = مراسلة المدرسة
+spotlight-alias-child-enquiry = اتصال رسالة سؤال الإدارة contact message
+spotlight-task-statement = كشف الحساب
+spotlight-alias-statement = رسوم وصل دفعات ديون relevé paiement
 spotlight-task-enrol = تسجيل تلميذ جديد
 spotlight-alias-enrol = تسجيل إدراج إضافة تلميذ inscription
 spotlight-task-presence = طلب حضور الولي
@@ -4963,13 +5123,13 @@ spotlight-task-write-guardian = مراسلة الوليّ
 spotlight-alias-write-guardian = مراسلة رسالة خاصة ولي
 spotlight-task-write-staff = مراسلة الموظف
 spotlight-alias-write-staff = مراسلة رسالة خاصة زميل
-spotlight-task-roster = قائمة الفوج
+spotlight-task-roster = قائمة المجموعة
 spotlight-alias-roster = تلاميذ فوج قسم classe
-spotlight-task-my-roster = قائمة الفوج
+spotlight-task-my-roster = قائمة المجموعة
 spotlight-alias-my-roster = تلاميذ فوج قسم classe
 spotlight-task-extra-session = إضافة حصة استثنائية
 spotlight-alias-extra-session = حصة موعد إضافية seance
-spotlight-task-group-presence = طلبات حضور أولياء الفوج
+spotlight-task-group-presence = طلبات حضور أولياء المجموعة
 spotlight-alias-group-presence = استدعاء أولياء رسالة
 spotlight-alias-page-inbox = رسالة مراسلة إعلان messages
 spotlight-alias-page-profile = ملفي
@@ -5009,7 +5169,7 @@ spotlight-task-cover-lesson = تعويض حصة
 spotlight-alias-cover-lesson = تعويض بديل استخلاف تغطية حصة remplacement remplacer cover
 spotlight-task-teacher-absence = الإبلاغ عن غياب معلّم
 spotlight-alias-teacher-absence = غياب غائب معلم أستاذ أستاذة شيخ absence enseignant teacher
-spotlight-task-group-notice = إعلان لفوج أو مستوى
+spotlight-task-group-notice = إعلان لمجموعة أو مستوى
 spotlight-alias-group-notice = إعلان رسالة تبليغ إشعار مستوى فوج أفواج annonce message notice
 spotlight-task-pupil-message = رسالة بخصوص تلميذ
 spotlight-alias-pupil-message = رسالة مراسلة تبليغ اتصال ولي message parent
@@ -5050,7 +5210,7 @@ spotlight-problem-recipients-missing = اختر من تصله الرسالة.
 spotlight-problem-recipients-unused = هذا الإجراء لا يأخذ مستلمين.
 # Choices and rows the stage 2 answer adds.
 spotlight-choice-record = رقم التلميذ { $value }
-spotlight-groups-all = كل الأفواج المطابقة
+spotlight-groups-all = كل المجموعات المطابقة
 spotlight-recipients-guardians = أولياء التلاميذ
 spotlight-recipients-students = التلاميذ
 spotlight-recipients-both = التلاميذ وأولياؤهم
@@ -5076,6 +5236,7 @@ ops-metric-pdf-refused = مستندات رُفضت لنفاد الحصة
 ops-metric-emails-skipped = رسائل تنبيه أُسقطت لنفاد الحصة
 pdf-busy = تعذّر تجهيز المستند الآن. أعد المحاولة بعد قليل.
 pdf-footer = وثيقة داخلية · طبعها: { $name } · { $at }
+pdf-footer-family = طبعها: { $name } · { $at }
 pdf-page = صفحة
 pdf-receipt-school-copy = نسخة للمدرسة
 pdf-signature = التوقيع
@@ -5208,7 +5369,7 @@ contact-col-followup = المتابعة
 contact-absent-search = الطالب أو المجموعة
 cover-view-to-decide = تنتظر القرار
 cover-view-decided = تم القرار
-cover-search = ابحث عن قسم أو أستاذ
+cover-search = ابحث عن مجموعة أو أستاذ
 absence-view-past = السابقة
 absence-search = ابحث عن أستاذ
 absence-action-open = افتح الغياب
@@ -5218,6 +5379,7 @@ presence-view-coming = قادمون
 presence-search = ابحث عن تلميذ أو ولي
 presence-remind = تذكير
 presence-open = افتح الطلب
+presence-manage-guardians = إدارة أولياء الأمور
 inbox-drafts-col-text = الإعلان
 inbox-drafts-search = ابحث في المسودات
 inbox-drafts-open = افتح المسودة
@@ -5229,7 +5391,7 @@ inbox-drafts-audience-all-guardians = كل الأولياء
 inbox-drafts-audience-all-staff = كل الموظفين
 inbox-drafts-audience-teachers-only = المعلمون فقط
 inbox-drafts-audience-selected-staff = موظفون محددون
-inbox-drafts-audience-groups = لم يُختر قسم
+inbox-drafts-audience-groups = لم تُختر مجموعة
 inbox-drafts-audience-pupils = تلاميذ محددون
 tuition-view-month = مستحقة هذا الشهر
 tuition-col-due = تاريخ الاستحقاق
@@ -5269,6 +5431,7 @@ register-view-late = المتأخرون
 calendar-room-in-use = مستعملة
 calendar-room-archive-title = أرشفة القاعة
 calendar-room-archive-body = لن تُعرض القاعة للحصص الجديدة، وتحتفظ الحصص السابقة بها.
+calendar-room-archive-used = { $count } من الحصص القادمة تُعقد في هذه القاعة وتبقى فيها حتى تُغيَّر. لن تُعرض القاعة للحصص الجديدة.
 extra-types-empty = لا توجد أنواع بعد.
 grant-reason-role-default = من صلاحيات الدور
 grant-col-granted = مُنحت
@@ -5377,10 +5540,12 @@ activities-answer-none = بلا ردّ
 activities-answer-agree = يشارك
 activities-answer-decline = لا يشارك
 activities-no-students = لا يوجد طلاب.
-activities-no-guardian = لا وليّ أمر مرتبط
+activities-no-guardian = لا وليّ أمر موثّق
 activities-adult = طالب راشد
 activities-call = اتصال بـ { $name }
 activities-record = تسجيل ردّ
+activities-record-agree = سجّل موافقة
+activities-record-decline = سجّل رفضًا
 activities-current-answer = الردّ الحالي
 activities-channel = وصل الردّ عبر
 activities-channel-phone = الهاتف
@@ -5406,6 +5571,9 @@ activities-print-invited = كل المدعوين
 activities-print-phones = إضافة أرقام أولياء الأمور
 activities-print-supervisors = المشرفون المؤكّدون
 activities-error-check = راجع الحقول المشار إليها.
+activities-leave-title = هل تريد تجاهل ما كتبته؟
+activities-leave-discard = تجاهل
+activities-leave-keep = متابعة الكتابة
 activities-error-name = اكتب اسما للنشاط، 120 حرفا على الأكثر.
 activities-error-place = اكتب المكان، 120 حرفا على الأكثر.
 activities-error-description = الوصف أطول من 2000 حرف.
@@ -5496,7 +5664,6 @@ place-attendance-hint = المهل والتذكير وأنواع الحصص ال
 place-group-roster = الطلاب
 place-group-progress = متابعة الحفظ
 place-waiting = بانتظارك
-menu-note = أصبحت القائمة أقصر. كل صفحة في تبويب داخل أحد أقسامها، والإعدادات في «إدارة المدرسة»، ويمكنك البحث بالاسم القديم.
 spotlight-alias-page-absent = الغائبون غياب التلاميذ
 spotlight-alias-page-cover = تعويض غياب المعلمين غياب الموظفين
 spotlight-alias-page-release = إصدار الحضور للأسر
@@ -5583,6 +5750,7 @@ notify-cover-cancelled = أُلغي التعويض: حصة { $name } { $date } {
 notify-absence = تم تأكيد غيابكم يوم { $date }
 notify-absence-withdrawn = سُحب غيابكم المسجّل يوم { $date }
 notify-office-session-cancelled = ألغت الإدارة حصتكم مع { $name } { $date } { $time }
+notify-office-session-changed = غيّرت الإدارة حصتكم مع { $name } { $date } { $time }
 notify-office-session-restored = أعادت الإدارة حصتكم مع { $name } { $date } { $time }
 notify-register = تذكير: سجل حضور { $name } لم يُملأ بعد
 notify-extra-teacher = أضافت الإدارة حصة إضافية لكم: { $date } { $time }
@@ -5688,7 +5856,7 @@ notify-label-from = من
 notify-label-activity = النشاط
 notify-label-was = كان
 notify-label-now = صار
-notify-label-group = الفوج
+notify-label-group = المجموعة
 notify-label-date = التاريخ
 notify-label-room = القاعة
 notify-label-status = الحالة
@@ -5753,7 +5921,7 @@ voice-empty-group = لا طلاب في هذه المجموعة الآن.
 voice-pupils = الطلاب
 voice-no-pupils = لا أحد في الحصّة الآن.
 voice-audience = من سيحضر الحصّة؟
-voice-whole = القسم كاملًا
+voice-whole = المجموعة كاملة
 voice-selected = طلاب أختارهم
 voice-search = ابحث عن طالب
 voice-no-match = لا يوجد طالب بهذا الاسم.
@@ -5877,6 +6045,669 @@ email-operator-person = الشخص
 problem-support-grants-removed = لم تعد المدارس تمنح دخولاً للدعم
 support-col-impersonated = باسم
 ops-access-app-empty = لا يوجد وصول مفتوح. افتح وصولاً من لوحة التحكم على الويب.
+
+## 061 paper teachers
+paper-title = المتابعة الورقية
+paper-none-on-paper = لا يوجد معلّم يعمل على الورق.
+paper-print-week = طباعة أوراق الأسبوع
+paper-week-of = أسبوع يوم
+paper-print = طباعة
+paper-sheets = الأوراق المطبوعة
+paper-sheets-empty = لم تُطبع ورقة بعد.
+paper-number = الرقم
+paper-teacher = المعلّم
+paper-group = القسم
+paper-dates = التواريخ
+paper-state = الحالة
+paper-state-unprinted = غير مطبوعة
+paper-state-with-teacher = عند المعلّم
+paper-state-not-returned = لم تُعد
+paper-state-returned = أُعيدت
+paper-state-entered = أُدخلت
+paper-state-replaced = عُوّضت
+paper-way-of-working = طريقة العمل
+paper-on-paper = على الورق
+paper-use-app = يعمل بالتطبيق
+paper-use-paper = يعمل على الورق
+paper-sheet = ورقة رقم
+paper-sheet-attendance = ورقة الحضور
+paper-how-attendance = ضع علامة على الدائرة. لا تضع شيئًا للتلميذ الحاضر. بعد كل حصة، ضع العلامة في آخر سطر.
+paper-pupil = التلميذ
+paper-taken = سجّلتُ حضور هذه الحصة
+paper-return = تُعاد إلى الإدارة في نهاية كل يوم.
+paper-signature = توقيع المعلّم
+paper-mark-present = حاضر
+paper-mark-absent = غائب
+paper-mark-late = متأخر
+paper-mark-excused = بعذر
+paper-review = مراجعة
+paper-confirm = تأكيد وإرسال
+paper-review-counts = حاضرون: { $present } · غير ذلك: { $others }
+paper-review-alerts = سيُخطَر الأولياء بالغيابات.
+paper-review-quiet = إدخال متأخر: لن يُخطَر الأولياء.
+paper-day-sent = أُرسل حضور هذه الحصة.
+paper-notice-sent = سُجّل الحضور باسم المعلّم.
+paper-error-nothing = لم تُدخل أي حصة.
+paper-error-not-allowed = لا يمكن إدخال هذه الحصة من هذه الورقة.
+paper-error-cancelled = أُلغيت هذه الحصة.
+paper-error-upcoming = لم يحن يوم هذه الحصة بعد.
+paper-error-sent = حضور هذه الحصة مسجّل من قبل.
+paper-error-not-taken = ضع علامة «سجّلتُ حضور هذه الحصة» كما في الورقة.
+paper-error-roster = أحد التلاميذ ليس في القسم يومها.
+paper-error-register = تعذّر تسجيل الحضور.
+audit-action-paper-mode-set = طريقة عمل معلّم
+audit-action-paper-sheets-printed = طباعة ورقة
+audit-action-paper-returned = استلام ورقة
+audit-action-paper-entered = إدخال ورقة
+audit-action-paper-choices-changed = اختيارات ورقية
+audit-field-on-paper = على الورق
+spotlight-alias-page-sheets = أوراق المعلمين على الورق
+paper-check-in = استلام الأوراق
+paper-check-in-field = رقم الورقة أو رابطها
+paper-check-in-add = استلام
+paper-check-in-undo = تراجع
+paper-check-in-expected = لم تُعد بعد
+paper-check-in-count = أُعيدت { $returned } من { $expected }
+paper-warning-replaced = عُوّضت هذه الورقة بأخرى.
+paper-warning-entered = أُدخلت هذه الورقة.
+paper-warning-next-week = هذه الورقة لأسبوع قادم.
+paper-warning-page-missing = تنقص صفحة من هذه الورقة.
+paper-error-unknown = ورقة غير معروفة.
+paper-check-in-scan = مسح ورقة
+paper-kind-attendance = الحضور
+paper-this-week = هذا الأسبوع
+paper-next-week = الأسبوع القادم
+paper-chip-left = بقي يوم { $day }
+paper-chip-to-enter = بانتظار الإدخال
+paper-chip-back = عادت
+paper-views-waiting = لم تُدخل
+paper-views-unprinted = لم تُطبع
+paper-search = رقم الورقة أو المعلّم
+paper-scan-hint = وجّه الكاميرا إلى بطاقة طالب أو رمز ورقة
+paper-enter-day = إدخال حضور { $day }
+paper-enter = إدخال
+paper-scanned-back = { $name }: عادت
+paper-returned-count = عادت { $returned } من { $expected }
+paper-undo-last = تراجع عن الأخيرة
+paper-done = تمّ
+paper-review-send = مراجعة وإرسال
+paper-print-title = طباعة أوراق الأسبوع
+paper-week = الأسبوع
+paper-teachers = المعلّمون
+paper-all-teachers = الكل ({ $count })
+paper-part-attendance-hint = ورقة لكل مجموعة
+paper-print-pages =
+    { $count ->
+        [zero] طباعة
+        [one] طباعة صفحة واحدة
+        [two] طباعة صفحتين
+        [few] طباعة { $count } صفحات
+        [many] طباعة { $count } صفحة
+   *[other] طباعة { $count } صفحة
+    }
+
+# 171: notices reach people, private threads read as conversations (005 FR-037 to FR-044, 054 FR-017).
+inbox-audience-nobody = لا يوجد من يستلم هذا الإعلان.
+inbox-excluded-unverified =
+    { $count ->
+        [zero] كل الأولياء مشمولون.
+        [one] وليّ أمر واحد غير مشمول لأن صلته بالتلميذ لم تُوثَّق بعد.
+        [two] وليّا أمر غير مشمولين لأن صلتهما بالتلميذ لم تُوثَّق بعد.
+        [few] { $count } من الأولياء غير مشمولين لأن صلتهم بالتلميذ لم تُوثَّق بعد.
+        [many] { $count } من الأولياء غير مشمولين لأن صلتهم بالتلميذ لم تُوثَّق بعد.
+       *[other] { $count } من الأولياء غير مشمولين لأن صلتهم بالتلميذ لم تُوثَّق بعد.
+    }
+inbox-verify-guardians = توثيق الأولياء
+inbox-choose-audience = اختر من يستلم الإعلان.
+inbox-choose-one-class = اختر مجموعة واحدة على الأقل.
+inbox-current-assignee = المكلّف الحالي: { $name }
+inbox-thread-reassigned = أُسندت المحادثة إلى { $name }.
+inbox-open-thread = فتح المحادثة
+inbox-thread-kind-enquiry = استفسار
+inbox-thread-kind-reply = ردّ خاص
+inbox-thread-kind-contact = رسالة خاصة
+inbox-thread-guardian-of = وليّ { $child }
+inbox-thread-sent-office = أُرسلت إلى الإدارة
+inbox-thread-sent-person = أُرسلت إلى { $name }
+inbox-thread-about = بخصوص { $child }
+inbox-thread-from-notice = الإعلان: { $subject }
+inbox-thread-col-about = الموضوع
+inbox-thread-older = رسائل أقدم
+inbox-sent-to =
+    { $count ->
+        [zero] نُشر الإعلان ولم يستلمه أحد.
+        [one] أُرسل الإعلان إلى شخص واحد.
+        [two] أُرسل الإعلان إلى شخصين.
+        [few] أُرسل الإعلان إلى { $count } أشخاص.
+        [many] أُرسل الإعلان إلى { $count } شخصًا.
+       *[other] أُرسل الإعلان إلى { $count } شخص.
+    }
+inbox-draft-kept = حُفظ الإعلان في المسودات.
+inbox-remind-unopened = تذكير من لم يطّلع بعد
+inbox-reminder-sent =
+    { $count ->
+        [zero] لم يبق من يحتاج إلى تذكير.
+        [one] أُرسل التذكير إلى شخص واحد.
+        [two] أُرسل التذكير إلى شخصين.
+        [few] أُرسل التذكير إلى { $count } أشخاص.
+        [many] أُرسل التذكير إلى { $count } شخصًا.
+       *[other] أُرسل التذكير إلى { $count } شخص.
+    }
+inbox-correct-short = تصحيح
+inbox-archive-short = أرشفة
+inbox-written-by = بقلم { $name }
+inbox-notice-to-class = إعلان لهذه المجموعة
+inbox-student-ages-error = اكتب الأعمار على شكل 12-14، 16-18.
+inbox-col-pupil = التلميذ
+
+# 059 announced absence
+absence-notice-action = إبلاغ عن غياب
+absence-notice-title = إبلاغات الغياب
+absence-notice-days = أيام الغياب
+absence-notice-today = اليوم
+absence-notice-tomorrow = غدًا
+absence-notice-other-days = أيام أخرى
+absence-notice-from = من يوم
+absence-notice-until = إلى يوم
+absence-notice-range = من { $from } إلى { $to }
+absence-notice-reason = السبب
+absence-notice-category-illness = مرض
+absence-notice-category-appointment = موعد
+absence-notice-category-family = ظرف عائلي
+absence-notice-category-travel = سفر
+absence-notice-category-other = سبب آخر
+absence-notice-hint = يصل الإبلاغ إلى المدرسة، وهي التي تقرّر إن كان الغياب بعذر.
+absence-notice-send = إرسال الإبلاغ
+absence-notice-sent = وصل الإبلاغ إلى المدرسة.
+absence-notice-recorded = سُجّل الإبلاغ.
+absence-notice-change = تغيير
+absence-notice-change-title = تغيير الإبلاغ
+absence-notice-save = حفظ التغيير
+absence-notice-changed = تغيّر الإبلاغ.
+absence-notice-cancel = إلغاء الإبلاغ
+absence-notice-cancel-body = لن يظهر هذا الغياب بعد الآن عند المعلمين والإدارة.
+absence-notice-cancel-started = بدأ هذا الغياب. ينتهي الإبلاغ أمس، وتبقى الأيام الماضية.
+absence-notice-cancelled = أُلغي الإبلاغ.
+absence-notice-first-fixed = بدأ الغياب { $date }، ولا يتغيّر يومه الأول.
+absence-notice-not-sent = لم يُرسل الإبلاغ. تحقّق من الاتصال.
+absence-notice-empty = لا توجد إبلاغات غياب.
+absence-notice-history = سجل الإبلاغ
+absence-notice-state-active = قائم
+absence-notice-state-over = انتهى
+absence-notice-state-cancelled = أُلغي
+absence-notice-event-reported = إبلاغ
+absence-notice-event-changed = تغيير
+absence-notice-event-cancelled = إلغاء
+absence-notice-by-you = أنت
+absence-notice-by-guardian = وليّ أمر آخر
+absence-notice-by-office = الإدارة
+absence-notice-office-record = تسجيل إبلاغ من الأسرة
+absence-notice-office-reason = سبب التغيير أو الإلغاء
+absence-notice-channel = كيف أبلغت الأسرة؟
+absence-notice-channel-app = التطبيق
+absence-notice-channel-web = الموقع
+absence-notice-channel-phone = الهاتف
+absence-notice-channel-desk = الحضور إلى المكتب
+absence-notice-channel-assistant = المساعد
+absence-notice-register-mark = أبلغت الأسرة بالغياب
+absence-notice-problem-overlap = يوجد إبلاغ لهذه الأيام. غيّره بدل إضافة آخر.
+absence-notice-problem-past = اختر يوم اليوم أو بعده.
+absence-notice-problem-order = اليوم الأخير قبل اليوم الأول.
+absence-notice-problem-too-long = المدة أطول من 14 يومًا.
+absence-notice-problem-too-far = اختر يومًا خلال 60 يومًا من اليوم.
+absence-notice-problem-stale = تغيّر هذا الإبلاغ قبل حفظك. هذه حالته الآن.
+absence-notice-problem-category = اختر السبب.
+absence-notice-problem-channel = اختر كيف أبلغت الأسرة.
+absence-notice-problem-reason = اكتب سبب التغيير أو الإلغاء.
+contact-view-announced = مُبلَّغ عنهم
+contact-announced = أبلغت الأسرة
+contact-not-marked = لم يُسجَّل بعد
+home-info-announced = غيابات مُبلَّغ عنها اليوم: { $count }
+home-info-announced-action = عرض القائمة
+notification-center-pupil-absence = إبلاغ أسرة عن غياب
+audit-action-pupil-absence-reported = إبلاغ عن غياب تلميذ
+audit-action-pupil-absence-changed = تغيير إبلاغ عن غياب تلميذ
+audit-action-pupil-absence-cancelled = إلغاء إبلاغ عن غياب تلميذ
+audit-field-first-day = أول يوم
+audit-field-last-day = آخر يوم
+audit-field-channel = طريقة الإبلاغ
+
+## 002 and 003: groups where the office works, one record per parent (issue 170)
+
+problem-no-payer-left = لن يبقى دافع لهذا الطالب. اختر الدافع الجديد أو «لا دافع حاليًا».
+problem-merge-flags-differ = وليّا الأمر مرتبطان بالطالب نفسه بصلاحيات مختلفة. اختر هل تُجمع الصلاحيات.
+problem-guardian-merged = هذا السجل مدموج مع وليّ أمر آخر.
+links-field-new-payer = من يدفع بعدها؟
+links-new-payer-help = من التاريخ نفسه. يرى الدافع الجديد الرسوم، وتبقى الرسوم السابقة على الدافع السابق.
+links-payer-none = لا دافع حاليًا
+students-filter-no-group = بلا مجموعة
+students-filter-import = استيراد
+groups-places = { $count }/{ $capacity }
+groups-error-nobody-chosen = لم تختر أي طالب.
+groups-override-help = المجموعة ممتلئة. يُحفظ السبب مع العضوية.
+groups-add-from-help = اليوم أو تاريخ لاحق.
+groups-add-search-hint = اكتب اسمًا أو رقمًا مدرسيًا للبحث، ثم حدّد من تريد إضافتهم.
+groups-already-member = في المجموعة
+groups-notice-added-count =
+    { $count ->
+        [zero] لم يُضف أحد إلى المجموعة.
+        [one] أُضيف طالب واحد إلى المجموعة.
+        [two] أُضيف طالبان إلى المجموعة.
+        [few] أُضيف { $count } طلاب إلى المجموعة.
+        [many] أُضيف { $count } طالبًا إلى المجموعة.
+       *[other] أُضيف { $count } طالب إلى المجموعة.
+    }
+groups-notice-already =
+    { $count ->
+        [zero] لا أحد كان فيها من قبل.
+        [one] طالب واحد كان فيها من قبل.
+        [two] طالبان كانا فيها من قبل.
+        [few] { $count } طلاب كانوا فيها من قبل.
+        [many] { $count } طالبًا كانوا فيها من قبل.
+       *[other] { $count } طالب كانوا فيها من قبل.
+    }
+students-grouped-count =
+    { $count ->
+        [zero] لم يُضف أحد إلى { $group }.
+        [one] أُضيف طالب واحد إلى { $group }.
+        [two] أُضيف طالبان إلى { $group }.
+        [few] أُضيف { $count } طلاب إلى { $group }.
+        [many] أُضيف { $count } طالبًا إلى { $group }.
+       *[other] أُضيف { $count } طالب إلى { $group }.
+    }
+students-grouped = أُضيف إلى المجموعة.
+students-selected-count =
+    { $count ->
+        [zero] لا أحد محدّد
+        [one] طالب واحد محدّد
+        [two] طالبان محدّدان
+        [few] { $count } طلاب محدّدون
+        [many] { $count } طالبًا محدّدًا
+       *[other] { $count } طالب محدّد
+    }
+students-add-to-group = إضافة إلى مجموعة
+students-field-group = المجموعة (اختياري)
+students-group-help = بلا مجموعة لن يظهر في أي كشف حضور.
+students-accept = قبول
+students-decline = رفض
+students-photo-again = أعد اختيار الصورة: لا تُحفظ مع نموذج لم يُقبل.
+students-link-same-person =
+    { $gender ->
+        [female] هي نفس الشخص، اربطها
+       *[male] هو نفس الشخص، اربطه
+    }
+status-reason-optional = السبب (اختياري)
+guardians-in-school = موجود في المدرسة
+guardians-pick = اختيار
+guardians-children-names = الأبناء: { $names }
+guardians-children-more = و{ $count } غيرهم
+link-verified = صلة موثّقة
+link-unverified = صلة غير موثّقة
+number-verified = رقم موثّق
+number-unverified = رقم غير موثّق
+guardians-verify-now = توثيق الآن
+presence-guardians-unverified = لـ{ $name } وليّ أمر لم تُوثَّق صلته بعد. لا تُرسل الطلبات إلا إلى صلة موثّقة.
+import-field-student-group = المجموعة
+import-issue-group-unknown = لا توجد مجموعة نشطة بهذا الاسم. يُنشأ الطالب بلا مجموعة.
+import-issue-group-ambiguous = أكثر من مجموعة بهذا الاسم. يُنشأ الطالب بلا مجموعة.
+import-issue-group-full = المجموعة ممتلئة. أُنشئ الطالب بلا مجموعة.
+import-issue-group-archived = أُرشفت المجموعة قبل التطبيق. أُنشئ الطالب بلا مجموعة.
+import-left-out-download = تنزيل الصفوف التي لن تُنشأ
+import-left-out-note = تُمحى الأسماء عند انتهاء الاستيراد. نزّل القائمة الآن إن أردت تصحيحها.
+import-left-out-why = سبب عدم الإنشاء
+import-left-out-skipped = اخترت تخطّي هذا الصف.
+import-left-out-undecided = لم يُتخذ قرار في هذا الصف.
+import-view-created = عرض التلاميذ المستوردين
+import-guardians-note = أولياء الأمور المستوردون لا تصلهم الإشعارات قبل توثيقهم، ولا يدخلون التطبيق قبل دعوتهم.
+import-guardians-verify = توثيقهم
+audit-action-import-left-out-exported = تنزيل الصفوف التي لم تُنشأ
+audit-action-guardian-merged = دمج وليّ أمر مكرّر
+students-first-guardian = وليّ الأمر
+guardians-none = لا يوجد وليّ أمر
+guardians-view-identity = الهوية غير موثّقة
+guardians-verify-next = توثيق والتالي
+guardians-verified-next = تم التوثيق. هذا هو التالي.
+guardians-merge-section = سجلّ مكرّر
+guardians-merge-hint = هل سُجّل هذا الشخص مرتين؟ ادمج هذه النسخة مع السجل الذي تُبقيه.
+guardians-merge-action = دمج مع وليّ أمر آخر
+guardians-merge-title = دمج النسخة: { $name }
+guardians-merge-intro = لا يُحذف شيء. تنتقل الصلات الحالية اليوم إلى السجل الذي تُبقيه، وتبقى الرسوم والمدفوعات والسجلات السابقة على هذه النسخة.
+guardians-merge-search = ابحث عن السجل الذي تُبقيه
+guardians-merge-keep = السجل الباقي
+guardians-merge-other = اختيار سجل آخر
+guardians-merge-children = الصلات التي تنتقل
+guardians-merge-no-children = ليس لهذه النسخة أي صلة حالية. يُخفى السجل من البحث فقط.
+guardians-merge-shared = مرتبط بالسجلين: تنتهي صلة النسخة فقط
+guardians-merge-unite = للنسخة صلاحيات ليست للسجل الباقي. ماذا تفعل بها؟
+guardians-merge-unite-yes = تُضاف إلى السجل الباقي (تلقي الحضور، رؤية الرسوم، الدفع)
+guardians-merge-unite-no = تبقى صلاحيات السجل الباقي كما هي، وقد يبقى طالب بلا دافع
+guardians-merge-verify = تحققتُ الآن من وثيقة وليّ الأمر
+guardians-merge-verify-help = بدون هذا التحقّق تكون الصلات الجديدة غير موثّقة، ولا تصله إشعارات الأبناء ورسائلهم قبل توثيقها.
+guardians-merge-account = لهذه النسخة حساب: يفقد الاطّلاع على الأبناء، ويجب دعوة صاحب السجل الباقي.
+guardians-merge-invitation = تُلغى الدعوة المعلّقة لهذه النسخة.
+guardians-merge-balance = يبقى المبلغ المستحق على هذه النسخة: { $amount }.
+guardians-merge-confirm = دمج السجلين
+guardians-merged = تم الدمج. هذا هو السجل الباقي.
+guardians-merge-final = لا يمكن التراجع عن الدمج من التطبيق.
+guardians-merge-sure = دمج { $from } في { $to }؟
+invite-guardians-action = دعوة أولياء الأمور
+invite-missing-action = دعوة من ليس لهم حساب
+invite-guardians-of = أولياء أمور { $name }
+invite-guardians-all = دعوة الجميع
+invite-bulk-title = مراجعة الدعوات
+invite-bulk-intro = لم تُرسل أي دعوة بعد.
+invite-bulk-now = تُرسل دعوتهم اليوم
+invite-bulk-later = تُرسل دعوتهم غدًا لأن حدّ الرسائل اليومي بُلغ
+invite-bulk-no-email = لا دعوة لهم: بلا بريد إلكتروني
+invite-bulk-already = لا دعوة لهم: دعوتهم السابقة ما زالت قائمة
+invite-bulk-account = لا دعوة لهم: لديهم حساب
+invite-bulk-unverified =
+    { $count ->
+        [zero] صلات جميع المدعوّين موثّقة.
+        [one] صلة أحد المدعوّين بالطالب غير موثّقة: لا تصله الإشعارات قبل توثيقها.
+        [two] صلة اثنين من المدعوّين بالطلاب غير موثّقة: لا تصلهما الإشعارات قبل توثيقها.
+        [few] صلة { $count } من المدعوّين بالطلاب غير موثّقة: لا تصلهم الإشعارات قبل توثيقها.
+        [many] صلة { $count } من المدعوّين بالطلاب غير موثّقة: لا تصلهم الإشعارات قبل توثيقها.
+       *[other] صلة { $count } من المدعوّين بالطلاب غير موثّقة: لا تصلهم الإشعارات قبل توثيقها.
+    }
+invite-bulk-confirm =
+    { $count ->
+        [zero] لا دعوة للإرسال
+        [one] إرسال دعوة واحدة
+        [two] إرسال دعوتين
+        [few] إرسال { $count } دعوات
+        [many] إرسال { $count } دعوة
+       *[other] إرسال { $count } دعوة
+    }
+invite-bulk-none = لا أحد في هذا الاختيار يمكن دعوته الآن.
+invite-bulk-sending = جارٍ إرسال الدعوات
+invite-bulk-left = بقي
+invite-bulk-done = نتيجة الدعوات
+invite-bulk-sent = أُرسلت دعوتهم
+
+## 001 FR-020a: the audit log in words
+audit-action-other = إجراء آخر
+audit-action-school-created = إنشاء المدرسة
+audit-action-school-activated = تفعيل المدرسة
+audit-action-activity-created = إنشاء نشاط
+audit-action-activity-updated = تعديل نشاط
+audit-action-activity-published = نشر نشاط
+audit-action-activity-discarded = حذف مسودّة نشاط
+audit-action-activity-invited = دعوة أسر إلى نشاط
+audit-action-activity-reminded = تذكير أسر بنشاط
+audit-action-activity-answer-recorded = تسجيل ردّ أسرة على نشاط
+audit-action-activity-supervisors-asked = طلب مرافقة نشاط
+audit-action-activity-supervisor-replied = ردّ مرافق على نشاط
+audit-action-activity-printed = طباعة قائمة المشاركين في نشاط
+audit-action-activity-cancelled = إلغاء نشاط
+audit-action-extra-session-added = إضافة حصة إضافية
+audit-action-extra-session-edited = تعديل حصة إضافية
+audit-action-extra-session-cancelled = إلغاء حصة إضافية
+audit-action-extra-session-seen = الاطّلاع على حصة إضافية
+audit-action-extra-session-type-added = إضافة نوع حصة إضافية
+audit-action-extra-session-type-changed = تعديل نوع حصة إضافية
+audit-action-behaviour-note-sent = إرسال ملاحظة معلّم
+audit-action-behaviour-note-corrected = تصحيح ملاحظة معلّم
+audit-action-behaviour-note-exported = تصدير ملاحظات المعلّمين
+audit-action-conversation-reviewed = مراجعة محادثة مباشرة
+audit-action-thread-assigned = إسناد محادثة خاصة
+audit-action-thread-resolved = إغلاق محادثة خاصة
+audit-action-notification-center-read = تعليم إشعار كمقروء عبر مساعد
+audit-action-notification-center-read-all = تعليم كل الإشعارات كمقروءة عبر مساعد
+audit-action-tuition-receipt-issued = إصدار وصل دفع
+audit-action-tuition-receipt-printed = طباعة وصل دفع
+audit-action-tuition-receipt-downloaded = تنزيل وصل دفع
+audit-action-voice-policy-changed = تغيير إتاحة الدروس الصوتية
+audit-action-voice-lesson-prepared = تحضير درس صوتي
+audit-action-voice-lesson-started = بدء درس صوتي
+audit-action-voice-lesson-action = إجراء في درس صوتي
+audit-action-voice-lesson-ended = انتهاء درس صوتي
+audit-action-mcp-token-created = إنشاء رمز وصول لمساعد
+audit-action-mcp-token-revoked = إبطال رمز وصول لمساعد
+audit-action-support-entered = دخول المشغّل إلى المدرسة
+audit-action-support-impersonation-started = بدأ المشغّل العمل باسم عضو
+audit-action-support-members-listed = اطّلع المشغّل على قائمة الأعضاء
+audit-field-student = التلميذ
+audit-field-other-student = التلميذ الآخر
+audit-field-archived-student = السجل المؤرشف
+audit-field-guardian = وليّ الأمر
+audit-field-payer = الدافع
+audit-field-staff-member = الموظف
+audit-field-teacher = المعلّم
+audit-field-substitute = البديل
+audit-field-moderator = المشرف
+audit-field-assignee = المكلَّف
+audit-field-supervisor = المرافق
+audit-field-group = المجموعة
+audit-field-programme = البرنامج
+audit-field-term = الفصل الدراسي
+audit-field-academic-year = السنة الدراسية
+audit-field-campus = الفرع
+audit-field-session = الحصة
+audit-field-name = الاسم
+audit-field-title = المسمّى الوظيفي
+audit-field-name-ar = الاسم بالعربية
+audit-field-name-latin = الاسم بالحروف اللاتينية
+audit-field-start-time = وقت البداية
+audit-field-end-time = وقت النهاية
+audit-field-month = الشهر
+audit-field-archived = مؤرشف
+audit-field-active = متاح
+audit-field-enabled = مفعّل
+audit-field-level = مستوى الدخول
+audit-field-page = الصفحة
+audit-field-relationship = الصلة
+audit-field-priority = ترتيب الاتصال
+audit-field-receives-attendance = يتلقى أخبار الحضور
+audit-field-can-see-charges = يرى الرسوم
+audit-field-is-payer = يدفع الرسوم
+audit-field-left-without-guardian = بقي التلميذ بلا وليّ
+audit-field-contact-language = لغة التواصل
+audit-field-has-email = له بريد إلكتروني
+audit-field-email = البريد الإلكتروني
+audit-field-number-verified = رقم الهاتف موثّق
+audit-field-document = وثيقة التحقق
+audit-field-links = الصلات الموثّقة
+audit-field-self = تلميذ راشد مسؤول عن نفسه
+audit-field-school-number = الرقم المدرسي
+audit-field-sex = الجنس
+audit-field-date-of-birth = تاريخ الميلاد
+audit-field-insured = مؤمَّن
+audit-field-purpose = الغرض
+audit-field-source-format = نوع الملف
+audit-field-rows = عدد الأسطر
+audit-field-rows-to-create = أسطر ستُضاف
+audit-field-rows-skipped = أسطر متروكة
+audit-field-rows-failed = أسطر بها أخطاء
+audit-field-students-created = تلاميذ أُضيفوا
+audit-field-guardians-created = أولياء أُضيفوا
+audit-field-guardians-linked = أولياء رُبطوا
+audit-field-teaching = يدرّس
+audit-field-assignments-ended = إسنادات انتهت
+audit-field-windows = أوقات التفرّغ
+audit-field-capacity = السعة
+audit-field-teaching-days = أيام التدريس
+audit-field-slots = خانات الجدول
+audit-field-sessions-created = حصص أُضيفت
+audit-field-sessions-updated = حصص عُدّلت
+audit-field-sessions-withdrawn = حصص سُحبت
+audit-field-sessions-cancelled = حصص أُلغيت
+audit-field-sessions-returned = حصص أُعيدت
+audit-field-cancel-reason = سبب الإلغاء
+audit-field-mark = العلامة
+audit-field-on-behalf = أبلغت عنه الإدارة
+audit-field-entered-after-start = أُبلغ عنه بعد بدايته
+audit-field-mark-labels = تسميات علامات الحضور
+audit-field-duties = المكلَّفون بمتابعة الرسائل
+audit-field-student-question-ages = أعمار التلاميذ المسموح لهم بالأسئلة
+audit-field-sender-corrections = تصحيح المرسل لإعلانه
+audit-field-recipient-count = عدد المستلمين
+audit-field-group-chat-enabled = محادثات المجموعات
+audit-field-notice-discussions-enabled = النقاش تحت الإعلانات
+audit-field-staff = الموظفون
+audit-field-guardians = أولياء الأمور
+audit-field-answer = الردّ
+audit-field-accepted = قَبِل
+audit-field-supervisors = عدد المرافقين
+audit-field-new-target = هدف الحفظ الجديد
+audit-field-revision-target = هدف المراجعة
+audit-field-amount = المبلغ
+audit-field-approval-limit = سقف التعديل دون موافقة
+audit-field-method = طريقة الدفع
+audit-field-posted = مستحقات أُنشئت
+audit-field-legal-identifiers = البيانات القانونية على الوصل
+audit-field-directory = القائمة
+audit-status-pending = بانتظار القبول
+audit-status-accepted = مقبولة
+audit-status-expired = منتهية الصلاحية
+audit-status-revoked = مُبطلة
+audit-status-invited = مدعوّ
+audit-status-active = نشِط
+audit-status-ended = منتهٍ
+audit-status-provisioning = قيد التهيئة
+audit-status-draft = مسودّة
+audit-status-published = منشور
+audit-status-withdrawn = مسحوب
+audit-status-discarded = محذوف
+audit-status-reported = مُبلَّغ عنه
+audit-status-confirmed = مؤكَّد
+audit-status-in-progress = قيد الإعداد
+audit-status-submitted = مُرسَل
+audit-status-scheduled = مجدول
+audit-status-changed = معدَّل
+audit-status-taught = منجز
+audit-status-cancelled = ملغى
+audit-status-uploading = قيد الرفع
+audit-status-analysed = للمراجعة
+audit-status-applying = قيد التطبيق
+audit-status-applicant = قيد التسجيل
+audit-status-enrolled = مسجَّل
+audit-status-student-withdrawn = منسحب
+audit-status-graduated = متخرّج
+audit-status-distinct = شخصان مختلفان
+audit-status-duplicate-archived = سجلّ مكرّر أُرشف
+audit-kind-staff-regular = دائم
+audit-kind-staff-occasional = عرضي
+audit-kind-staff-external = خارجي
+audit-kind-holiday = عطلة
+audit-kind-closure = إغلاق
+audit-kind-timetable-regular = عادي
+audit-kind-timetable-special = فترة خاصة
+audit-kind-cover-assigned = تكليف بديل
+audit-kind-cover-cancelled = إلغاء الحصة
+audit-kind-cover-uncovered = بلا بديل
+audit-kind-session-change-room = تغيير القاعة
+audit-kind-session-change-time = تغيير الوقت
+audit-kind-session-change-teacher = تغيير المعلّم
+audit-kind-session-change-cancel = إلغاء الحصة
+audit-kind-session-change-restore = إعادة الحصة
+audit-kind-session-change-add = حصة إضافية
+audit-kind-tuition-tuition = رسوم دراسية
+audit-kind-tuition-opening-balance = رصيد افتتاحي
+audit-kind-tuition-other = رسوم أخرى
+audit-kind-tuition-discount = تخفيض
+audit-kind-tuition-waiver = إعفاء
+audit-kind-tuition-cancellation = إلغاء
+audit-kind-tuition-correction = تصحيح
+audit-kind-tuition-original = أصل
+audit-kind-tuition-copy = نسخة
+audit-level-read = اطّلاع فقط
+audit-level-act = اطّلاع وإجراءات
+audit-relationship-self = التلميذ نفسه
+audit-purpose-absence-follow-up = متابعة غياب
+audit-purpose-other = غرض آخر
+audit-cancel-holiday = عطلة
+audit-cancel-closure = إغلاق المدرسة
+audit-cancel-office = قرار الإدارة
+audit-cancel-teacher-absence = غياب المعلّم
+audit-cancel-school-circumstance = ظرف في المدرسة
+audit-cancel-too-few-pupils = عدد التلاميذ قليل
+audit-cancel-other = سبب آخر
+audit-answer-agree = يشارك
+audit-answer-decline = لا يشارك
+audit-reason-kept = السبب محفوظ مع سجل الحضور أو الغياب
+audit-reason-added = أُضيفت صلة جديدة
+audit-reason-reorder = تغيّر ترتيب الاتصال
+audit-reason-enrolment = عند التسجيل
+audit-reason-confirmed-distinct-at-enrolment = أُكّد عند التسجيل أنهما شخصان مختلفان
+audit-reason-confirmed-distinct-at-import = أُكّد عند الاستيراد أنهما شخصان مختلفان
+audit-reason-duplicate = سجلّ مكرّر
+audit-reason-role-default = صلاحية تأتي مع الدور
+audit-reason-operator-access = دخول المشغّل
+audit-reason-sign-out-all = خروج من كل الأجهزة
+audit-reason-assigned-by-office = أسندتها الإدارة
+audit-reason-resolved-by-assignee = أغلقها المكلَّف بها
+audit-reason-enabled = تفعيل
+audit-reason-disabled = إيقاف
+audit-reason-teacher-prepared = حضّره المعلّم
+audit-reason-teacher-started = بدأه المعلّم
+audit-reason-teacher-ended = أنهاه المعلّم
+audit-reason-opted-out = أوقفت المدرسة الدروس الصوتية
+audit-reason-deadline = انتهى الوقت المحدّد
+audit-reason-host-absent = غادر المعلّم الدرس
+audit-reason-authority-lost = لم يعد المعلّم مخوّلًا
+audit-reason-withdrawn = سُحب الدرس
+audit-reason-provider-inactive = انقطعت الخدمة الصوتية
+audit-reason-joined = انضمام تلميذ
+audit-reason-left = مغادرة تلميذ
+audit-reason-host-rejoined = عودة المعلّم
+audit-reason-host-left = مغادرة المعلّم
+audit-reason-offered-turn = إعطاء الدور
+audit-reason-ended-turn = انتهاء الدور
+audit-reason-removed = إخراج تلميذ
+audit-directory-students = التلاميذ
+audit-directory-guardians = أولياء الأمور
+audit-directory-staff = الموظفون
+audit-directory-student-cards = بطاقات التلاميذ
+audit-directory-class-roster = تلاميذ المجموعة
+audit-directory-groups = المجموعات
+audit-directory-payers = الدافعون
+audit-directory-payer-account = حساب دافع
+audit-directory-audit = سجلّ التدقيق
+audit-directory-grants = الصلاحيات
+audit-directory-inventory = الجرد
+audit-directory-timetables = الجداول الأسبوعية
+audit-directory-campuses = الفروع
+audit-directory-people = الأشخاص
+audit-directory-class-progress = تقدّم المجموعة
+audit-directory-fee-schedules = جداول الرسوم
+audit-directory-reconciliation = المقبوضات
+audit-directory-statement = كشف الحساب
+audit-directory-charge = مستحَق
+audit-directory-notice-recipients = مستلمو إعلان
+audit-directory-support-grants = دخول المشغّل
+audit-directory-extra-session-types = أنواع الحصص الإضافية
+audit-directory-my-groups = مجموعات معلّم
+audit-directory-my-details = بيانات موظف
+
+## 008 FR-011, FR-012: the setup checklist and what a form still needs
+setup-title = إعداد المدرسة
+setup-progress = { $done } من { $total }
+setup-done = تمّ
+setup-step-details = بيانات المدرسة وأيام العطلة
+setup-step-year = السنة الدراسية
+setup-step-programme = البرنامج
+setup-step-rooms = القاعات (اختياري)
+setup-step-teacher = المعلّمون
+setup-step-group = المجموعات
+setup-step-students = التلاميذ
+setup-step-timetable = الجدول الأسبوعي
+setup-step-fees = رسوم الدراسة (اختياري)
+setup-import = استيراد من ملف
+setup-web-only = على الويب فقط
+missing-year = لا توجد سنة دراسية بعد.
+missing-year-add = إضافة سنة دراسية
+missing-programme = لا يوجد برنامج بعد.
+missing-programme-add = إضافة برنامج
+missing-group = لا توجد مجموعة بعد.
+missing-group-add = إضافة مجموعة
+missing-fee-schedule = لا يوجد جدول رسوم بعد.
+missing-fee-schedule-add = إضافة جدول رسوم
+audit-field-merged-from = النسخة المدموجة
+audit-field-merged-into = السجل المحتفظ به
+audit-field-flags-united = جُمعت الصلاحيات
+audit-field-on = التاريخ
+
 
 links-order-current = الترتيب الحالي
 links-order-proposed = الترتيب الذي اقترحته

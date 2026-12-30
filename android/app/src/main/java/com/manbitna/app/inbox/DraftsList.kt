@@ -2,7 +2,6 @@ package com.manbitna.app.inbox
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -19,6 +18,7 @@ import com.manbitna.app.followup.QueueSource
 import com.manbitna.app.ui.LocalMbDigits
 import com.manbitna.app.ui.components.MbBottomSheet
 import com.manbitna.app.ui.components.MbButton
+import com.manbitna.app.ui.components.MbButtonRow
 import com.manbitna.app.ui.components.MbButtonVariant
 import com.manbitna.app.ui.components.MbDataAction
 import com.manbitna.app.ui.components.MbDataRow
@@ -32,12 +32,12 @@ private const val MAX_BULK = 10
 /** A chosen draft as the confirmation shows it; [publish] is null when it cannot be sent as it is. */
 internal data class CheckedDraft(val id: String, val label: String, val reach: Int = 0, val publish: Publish? = null)
 
-/** Previews each of the first ten; a failed preview or a pupil nobody can be reached for leaves it unready. */
+/** Previews each of the first ten; a failed preview, an empty audience (FR-037) or a pupil nobody can be reached for leaves it unready. */
 internal suspend fun checkDrafts(membership: InboxApi.Membership, chosen: List<Pair<String, String>>): List<CheckedDraft> =
     chosen.take(MAX_BULK).map { (id, label) ->
         try {
             val preview = membership.preview(id)
-            if (preview.pupils.orEmpty().any { it.flagged }) CheckedDraft(id, label)
+            if (preview.recipientCount == 0 || preview.pupils.orEmpty().any { it.flagged }) CheckedDraft(id, label)
             else CheckedDraft(id, label, preview.recipientCount, Publish(preview.draftRevision, preview.audienceDigest))
         } catch (cancelled: CancellationException) {
             throw cancelled
@@ -122,7 +122,8 @@ internal fun DraftsList(
             onDismiss = { checked = null },
             title = stringResource(R.string.inbox_drafts_confirm_title),
             footer = {
-                Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(space.s2)) {
+                MbButtonRow { button ->
+                    MbButton(stringResource(R.string.action_cancel), { checked = null }, button, MbButtonVariant.Secondary)
                     if (drafts.any { it.publish != null }) {
                         MbButton(stringResource(R.string.inbox_publish), {
                             checked = null
@@ -131,9 +132,8 @@ internal fun DraftsList(
                                 finish()
                                 publishedRuns++
                             }
-                        }, Modifier.fillMaxWidth())
+                        }, button)
                     }
-                    MbButton(stringResource(R.string.action_cancel), { checked = null }, Modifier.fillMaxWidth(), MbButtonVariant.Secondary)
                 }
             },
         ) {

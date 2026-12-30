@@ -289,6 +289,61 @@ pub async fn set_retired(req: &Request<'_>, id: Uuid, retire: bool, reason: &str
     Ok(())
 }
 
+/// One change to many items (FR-013).
+#[derive(Clone, Copy, Debug)]
+pub enum Many<'a> {
+    /// To a room, or to none.
+    Move(Option<Uuid>),
+    /// Whether they need a repair.
+    Condition(bool),
+    /// With one reason for all.
+    Retire(&'a str),
+}
+
+/// Applies `change` to the items of `ids`, all or none, with one history entry each, in a fixed number of
+/// statements. Items already retired, and those the change does not alter, are left as they are. An id
+/// that is not an item of the school refuses everything. Returns how many changed.
+pub async fn change_many(req: &Request<'_>, ids: &[Uuid], change: Many<'_>) -> std::result::Result<usize, Refusal> {
+    let ids: Vec<Uuid> = ids.iter().copied().collect::<std::collections::BTreeSet<_>>().into_iter().collect();
+    let rows = req.tx.query_typed(&format!("{SELECT}{FROM} WHERE i.id = ANY($1) ORDER BY i.id FOR UPDATE OF i"), &[(&ids, Type::UUID_ARRAY)]).await?;
+    if rows.len() != ids.len() {
+        return Err(Refusal::NotFound);
+    }
+    let mut items = rows.iter().map(from_row).collect::<Result<Vec<_>>>()?;
+    items.retain(|i| {
+        !i.retired
+            && match change {
+                Many::Move(room) => i.room_id != room,
+                Many::Condition(repair) => i.needs_repair != repair,
+                Many::Retire(_) => true,
+            }
+    });
+    let room = if let Many::Move(room) = change { open_room(&req.tx, room).await? } else { None };
+    let changed: Vec<Uuid> = items.iter().map(|i| i.id).collect();
+    if changed.is_empty() {
+        return Ok(0);
+    }
+    match change {
+        Many::Move(room) => {
+            req.tx.execute_typed("UPDATE inventory_items SET room_id = $2 WHERE id = ANY($1)", &[(&changed, Type::UUID_ARRAY), (&room, Type::UUID)]).await?
+        }
+        Many::Condition(repair) => {
+            req.tx.execute_typed("UPDATE inventory_items SET needs_repair = $2 WHERE id = ANY($1)", &[(&changed, Type::UUID_ARRAY), (&repair, Type::BOOL)]).await?
+        }
+        Many::Retire(_) => req.tx.execute_typed("UPDATE inventory_items SET retired_at = now() WHERE id = ANY($1)", &[(&changed, Type::UUID_ARRAY)]).await?,
+    };
+    let events: Vec<AuditEvent> = items
+        .iter()
+        .map(|i| match change {
+            Many::Move(_) => AuditEvent::new(actions::UPDATED, ENTITY, i.id).change("room", json!(i.room), json!(room)),
+            Many::Condition(repair) => AuditEvent::new(actions::UPDATED, ENTITY, i.id).change("needs_repair", json!(i.needs_repair), json!(repair)),
+            Many::Retire(reason) => AuditEvent::new(actions::RETIRED, ENTITY, i.id).reason(reason),
+        })
+        .collect();
+    audit_many(&req.tx, req, req.request_id, &events).await?;
+    Ok(changed.len())
+}
+
 /// One entry of an item's history.
 #[derive(Clone, Debug)]
 pub struct HistoryRow {

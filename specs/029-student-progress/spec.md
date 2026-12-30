@@ -1,6 +1,6 @@
 # Feature 029: Student progress and Qur’an learning
 
-Production specification · first drafted 15 December 2026, amended 16 December 2026 ·
+Production specification · first drafted 15 December 2026, amended 16, 19 and 29 December 2026 ·
 [Design walkthrough](../../design/mockups/029-student-progress/index.html)
 
 Teachers choose a learning unit for each pupil. Families can follow the same
@@ -10,8 +10,8 @@ screens. This specification governs the product, and where the two differ this
 document wins.
 
 The first release is on the web, on phone and desktop widths. The Android and
-iPhone apps show the same report, absences and maps read only (amended 19 December 2026); recording
-stays on the web.
+iPhone apps show the same report, absences and maps (19 December 2026), and an assigned teacher records there too
+(29 December 2026, issue #175). Notes, goals, learning units and homework stay on the web.
 
 ## Clarifications
 
@@ -32,11 +32,23 @@ stays on the web.
   destinations, the period switch, the month navigator and the printable report. Recording, correcting, practice,
   learning units, goals, notes and homework stay on the web.
 
+### Session 2026-12-29 (issue #175)
+
+- Q: Do teachers record on the phones? → A: Yes: lessons, corrections, voids and practice, one pupil at a time or on
+  a class sheet. This replaces the read-only answer of 19 December for assigned teachers only.
+- Q: What happens without a connection? → A: Online only. The typed values stay on screen and can be sent again; a
+  client id makes the second send safe. No offline queue.
+- Q: Which passage does the class sheet propose? → A: The next learning unit after the pupil’s latest new passage, in
+  the direction of their last two new passages; forward when there is one, nothing when there is none.
+- Q: What does the absence tile show? → A: The number of absent days, with the deduction under it when there is one.
+  The breakdown is on الغياب.
+
 ## User scenarios and testing
 
 | Story | Priority | Acceptance scenario |
 |---|---|---|
 | US5 · Daily recitation | P1 | An assigned teacher assesses a passage or records repetitions alone. The guardian sees the result at once. |
+| US9 · Class recitation sheet | P1 | An assigned teacher opens the sheet of a group, marks 16 pupils one after the other and never leaves it. An absent pupil is skipped and a wrong mark is refused at its field. |
 | US8 · Individual learning units | P1 | A teacher assigns a few verses to one pupil and an eighth of a hizb to another. Each family sees the correct default and can preview another grouping. |
 | US7 · Paired maps | P1 | A family switches maps on the same passage. A teacher records outstanding repetitions against the original assignment. |
 | US1 · Family report | P1 | A guardian selects a linked child and a month, term or year, then opens the absences and sees what to practise at home. |
@@ -72,15 +84,39 @@ Stories are listed in build order. Each is demonstrable on its own with the demo
 
 ### Apps
 
-- **FR-031** The Android and iPhone apps show a pupil’s progress read only, with the same four destinations
+- **FR-031** The Android and iPhone apps show a pupil’s progress as the web does, and an assigned teacher records
+  there too (FR-032 to FR-036). Correcting, voiding and practice follow the web rules. Notes, goals, learning units
+  and homework stay on the web. The pages have the same four destinations
   (FR-014), the month, term and year switch with previous and next period (FR-001), the three results and their
   comparison (FR-010), the dated absences, both maps with the juz ring, the hizb list and its states (FR-006,
   FR-015), the unit in use (FR-018), the licence notice (FR-019) and the printable report (FR-004, SC-003). The
   server computes and words every value, so web and apps agree (SC-006). The apps follow the web page’s layout
   and draw the maps’ night-sky medallion from the very markup and stylesheets of the web map (`artHtml`), so the
   artwork is identical everywhere. Entry points: the pupil record for teachers and the office, the child profile
-  and the family home (for the chosen child) for a guardian, the own profile for a student. Access is the web’s,
-  checked by the server on every read (FR-020 to FR-023).
+  and the family home (for the chosen child) for a guardian, the own profile and the learner’s Home for a student.
+  The learner’s tile appears once the app knows their own pupil record; when that read fails the tile is left out
+  and the profile still leads there. Access is the web’s, checked by the server on every read and write (FR-020 to
+  FR-023).
+
+### Recording for a class
+
+- **FR-032** An assigned teacher opens a class recitation sheet from a group on web, Android and iPhone. It lists the
+  group’s pupils enrolled today, each with the proposed passage, what was already recorded on the chosen date, and
+  fields for a mark (0 to 20), errors, prompts and repetitions. The date is today unless changed, never in the
+  future. The kind is new memorization unless changed.
+- **FR-033** Saving a pupil on the sheet moves to the next pupil. Each pupil is saved on its own; one refusal never
+  loses or blocks another. A refused pupil keeps the typed values and shows the message at its field. A pupil
+  recorded absent that day, in every submitted register, is shown as absent and cannot be assessed.
+- **FR-034** The sheet proposes the next passage in the pupil’s learning unit after their latest new passage. The
+  direction is that of their last two different new passages, so a pupil who memorises the short surahs backwards is
+  offered the surah before. With one new passage it goes forward; with none, or at the end of the mushaf, nothing is
+  proposed. The teacher can step to the previous or next unit or choose any other passage.
+- **FR-035** Every write from an app or the sheet carries a client id. Repeating it with the same content returns the
+  first result and creates nothing, even if the lesson was corrected or voided since. The same id with other content,
+  or for another pupil, is refused (409).
+- **FR-036** Without a connection the apps keep the typed values on the sheet, say they are not saved and offer to
+  send again. Nothing is queued in the background.
+- **FR-037** A teacher reaches a pupil’s progress from a group and returns to that group.
 
 ### Access
 
@@ -99,6 +135,8 @@ Stories are listed in build order. Each is demonstrable on its own with the demo
 
 - **FR-010** Show only the following three grading criteria on the report, roster and printout.
   Never combine them into one grade. Homework, study skills, behaviour and awards do not contribute.
+  At the head of a report the absence figure is the number of absent days, with the deduction on a second line when
+  it is above zero. Lists, the comparison and the printout keep the full sentence.
 - **FR-011 · الغياب** Count excused and unexcused days from submitted registers, after corrections
   and only once visible to families under the school’s attendance setting (004 FR-022). With a
   daily register, the day’s mark decides. With per-session registers, a day counts only when the
@@ -176,7 +214,7 @@ Stories are listed in build order. Each is demonstrable on its own with the demo
   health details. A newer note replaces the shown one and the earlier one stays in history.
 - **FR-029** An assigned teacher, director or administrator may set, per pupil and period kind,
   target numbers of new passages and revision passages. Each recitation is marked as new
-  memorization, recent review or distant review, and progress is counted from these.
+  memorization, recent review or distant review, and progress is counted from these. A goal reached or passed says so.
 - **FR-030** Recognition is earned per pupil and period, and recomputed from the records: نجم
   المواظبة (attended at least 90% of recorded days), حافظ الجزء (every passage of a juz memorized or
   mastered), بطل المراجعة (revision target reached), إتقان بلا أخطاء (a mark of 18 or more with no
@@ -227,9 +265,13 @@ needed to produce the report each story describes.
 - **SC-010** The same journeys pass in a second school with different weekend days, terms, attendance
   mode, deduction and branding.
 
+- **SC-011** A teacher records a mark for 16 pupils without leaving the sheet, in at most three actions per pupil
+  when the proposed passage is right.
+
 ## Assumptions and scope
 
-Out of scope for this release: recording from the Android and iPhone apps (they read only, FR-031), file uploads, importing
+Out of scope for this release: an offline queue for recitations, notes, goals, learning units and homework in the
+apps (FR-031), file uploads, importing
 past Qur’an history, MCP tools (026), readings other than Warsh, and whole-school statistics. Season
 means academic term.
 
@@ -244,3 +286,15 @@ FR-007, FR-008 and SC-004 are retired; FR-010–013 and SC-006 replace them. See
 
 Since [feature 045](../045-printable-documents/spec.md) the progress report and certificate are printed from a PDF the server builds, not from
 a web page. Where this spec describes a printable web page or HTML document, 045 applies.
+
+## Amendment (2026-12-29): teachers on paper
+
+Takes effect when [061](../061-paper-teachers/spec.md) is built.
+
+- **FR-017**: a pupil with no setting no longer uses صفحة. The unit is shown as not set and no passage is
+  suggested until someone chooses one (061 FR-031 to FR-034).
+- **FR-022**: directors and administrators may also record and correct teaching records in the name of a teacher
+  assigned on that date, from a paper sheet or otherwise (061 FR-022, FR-036). On the phone apps this
+  recording is for the office only.
+- **FR-028**: the term note may be made of ready-made choices (061 FR-028, FR-029).
+- **FR-012** is unchanged in the app. A word crossed on paper is saved as a mark (061 FR-024).

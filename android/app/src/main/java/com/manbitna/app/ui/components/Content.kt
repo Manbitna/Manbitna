@@ -36,7 +36,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.compositeOver
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.CustomAccessibilityAction
@@ -73,7 +72,7 @@ fun MbListRow(
     chevron: Boolean = false,
     danger: Boolean = false,
     onClick: (() -> Unit)? = null,
-    /** 046 list row: one line each, 72 dp at the default text size, growing with larger text. */
+    /** 046 list row: 72 dp or more, two lines at most for the name and for the text under it (009 FR-040). */
     dataRow: Boolean = false,
     onLongClick: (() -> Unit)? = null,
     accessibilityActions: List<CustomAccessibilityAction> = emptyList(),
@@ -87,8 +86,6 @@ fun MbListRow(
     val pressed by interactionSource.collectIsPressedAsState()
 
     val inCard = LocalMbInCard.current
-    // A phone number or id cut off at large text is lost, so a data row wraps once instead.
-    val dataLines = if (LocalDensity.current.fontScale > 1.3f) 2 else 1
     val bg = when {
         selected -> colors.mainTint
         pressed && onClick != null && enabled -> colors.surface
@@ -149,14 +146,14 @@ fun MbListRow(
                 BasicText(
                     text = primary,
                     style = type.bodyStrong.copy(color = if (!enabled) colors.stone else if (danger) colors.absent else colors.fg),
-                    maxLines = if (dataRow) dataLines else 2,
+                    maxLines = 2,
                     overflow = TextOverflow.Ellipsis,
                 )
                 if (!secondary.isNullOrEmpty()) {
                     BasicText(
                         text = secondary,
                         style = type.small.copy(color = if (enabled) colors.fg2 else colors.stone),
-                        maxLines = if (dataRow) dataLines else 4,
+                        maxLines = if (dataRow) 2 else 4,
                         overflow = TextOverflow.Ellipsis,
                     )
                 }
@@ -280,6 +277,8 @@ fun MbStatusChip(
     label: String,
     modifier: Modifier = Modifier,
     showIcon: Boolean = true,
+    /** A mark of its own when [kind] only gives the colour (061 «عند المعلّم»). */
+    @DrawableRes icon: Int? = null,
 ) {
     val colors = LocalMbColors.current
     val type = LocalMbType.current
@@ -307,7 +306,7 @@ fun MbStatusChip(
         // A plain tag (028) says its meaning in words; the icon is for statuses that need telling apart.
         if (showIcon) {
             Icon(
-                painter = painterResource(statusIconRes(kind)),
+                painter = painterResource(icon ?: statusIconRes(kind)),
                 contentDescription = null,
                 tint = statusColor,
                 modifier = Modifier.size(15.dp),

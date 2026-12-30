@@ -14,7 +14,9 @@ extension SchoolPage {
         case .Suggestions: "suggestions-title"
         case .Conversations, .ConversationDetail: "conversations-title"
         case .StudentProgress: "progress-open"
+        case .Recitation: "recitation-title"
         case .ChildItem: "child-items-title"
+        case .PupilAbsences: "absence-notice-title"
         case .BehaviourNotes: "behaviour-feed-title" // 040 behaviour notes
         case .MyBehaviourNotes: "behaviour-mine-title" // 040 behaviour notes
         case .Registers: "nav-registers"
@@ -35,12 +37,13 @@ extension SchoolPage {
         case .AbsentPupils: "contact-absent-title"
         case .Outstanding: "outstanding-title"
         case .ReleaseQueue: "release-queue-title"
+        case .Paper: "paper-title"
         case .Students: "students-directory-title"
         case .Guardians: "guardians-directory-title"
         case .Staff: "teachers-directory-title"
         case .Employees: "employees-directory-title"
         case .Groups: role == "teacher" ? "groups-teacher-title" : "groups-title"
-        case .Week: "week-schedule-title"
+        case .Week: role == "teacher" ? "schedule-teacher-title" : "week-schedule-title"
         case .Scan: "scan-attendance"
         case .Timetables: "timetable-title"
         case .Calendar: "calendar-title"
@@ -107,7 +110,7 @@ enum HomeLinks {
             candidates = [
                 Group(titleKey: nil, pages: [.Inbox, .Conversations, .Suggestions]),
                 Group(titleKey: "daily-ops-nav-label", pages: [
-                    .Today, .OfficeAbsences, .CoverDesk, .AbsentPupils, .Outstanding, .ReleaseQueue,
+                    .Today, .OfficeAbsences, .CoverDesk, .AbsentPupils, .Outstanding, .ReleaseQueue, .Paper,
                 ]),
                 Group(titleKey: "nav-section-community", pages: [.Students, .Guardians, .Staff, .Groups]),
                 Group(titleKey: "nav-section-today", pages: [.Timetables, .Calendar, .Changes, .AttendanceSettings]),
@@ -170,6 +173,8 @@ struct RoleHomeView: View {
     @Environment(\.scenePhase) private var scenePhase
     @State private var teacherStaffId: String?
     @State private var supervisions: SupervisionsModel?
+    /// How many times the home was pulled: the teacher's blocks load themselves again.
+    @State private var pulls = 0
 
     var body: some View {
         if let role = app.context?.role, role == "guardian" || role == "student" {
@@ -186,7 +191,8 @@ struct RoleHomeView: View {
         let colors = theme.colors
         let access = app.access
         ScrollView {
-            LazyVStack(alignment: .leading, spacing: 0) {
+            // Not lazy: near its end a lazy stack kept swapping its measured height for an estimate, for ever, and froze.
+            VStack(alignment: .leading, spacing: 0) {
                 // The office home draws its own hero card (028 M02).
                 if officeHome == nil {
                     MbHeaderBand(stretches: true) {
@@ -211,20 +217,19 @@ struct RoleHomeView: View {
                 if let officeHome {
                     OfficeHomeView(
                         model: officeHome, money: SchoolMoney(school: app.context?.school),
-                        monthNames: app.context?.school.monthNames, greeting: greeting, identity: officeIdentity, scanEntrance: scanEntrance, open: open,
+                        monthNames: app.context?.school.monthNames, greeting: greeting, identity: officeIdentity, duties: supervisions, scanEntrance: scanEntrance, open: open,
                         openWeb: { if let url = API.webURL(path: $0) { openURL(url) } }
                     )
                     // Without an answer from the school the old shortcuts stay, so nobody is stranded.
                     if officeHome.summary == nil, officeHome.failure != nil, let access { links(access) }
-                    supervisionCards
                 } else if app.context?.role == "teacher" {
-                    MenuNote().padding(.horizontal, Tokens.Space.s4)
-                    teacherLead
+                    // 012 FR-022: what is due first, then the next session and the unread announcements.
                     supervisionCards
+                    TeacherRegistersDue(app: app, pulls: pulls, open: open)
+                    teacherNext
+                    TeacherAnnouncements(app: app, open: open, pulls: pulls)
                     if let access { links(access) }
-                    if let content = home.content {
-                        ForEach(content.sections.filter { $0.id != "next_session" }) { section in sectionView(section) }
-                    }
+                    teacherWeek
                 } else {
                     supervisionCards
                     if let access { links(access) }
@@ -244,6 +249,7 @@ struct RoleHomeView: View {
         .refreshable {
             // Its own task: SwiftUI cancels the pull's task when the page redraws, which failed the load as offline.
             await Task {
+                pulls += 1
                 await home.load()
                 await officeHome?.load()
             }.value
@@ -277,18 +283,20 @@ struct RoleHomeView: View {
         }
     }
 
-    // MARK: - Teacher lead
+    // MARK: - Teacher
 
-    @ViewBuilder private var teacherLead: some View {
-        let next = home.content?.section("next_session")?.items.compactMap { item -> HomeSession? in
-            if case .session(let session) = item { session } else { nil }
-        }.first
-        let opens = next?.id != nil && next?.cancelled == false && app.access?.allows(.Register) == true
+    private var teacherNext: some View {
+        let next = home.content?.nextSession
+        let opens = next?.id != nil && app.access?.allows(.Register) == true
+        return TeacherNextSessionCard(
+            session: next, monthNames: app.context?.school.monthNames,
+            onOpen: opens ? { if let id = next?.id { open(SchoolRoute(.Register, id: id, date: next?.date)) } } : nil
+        )
+        .padding(.vertical, Tokens.Space.s3)
+    }
+
+    private var teacherWeek: some View {
         VStack(alignment: .leading, spacing: Tokens.Space.s3) {
-            TeacherNextSessionCard(
-                session: next, monthNames: app.context?.school.monthNames,
-                onOpen: opens ? { if let id = next?.id { open(SchoolRoute(.Register, id: id)) } } : nil
-            )
             if let weekend = app.weekendDays {
                 TeacherWeekSelector(
                     today: FamilyClock.today(zone: app.context?.school.timezone), weekendDays: weekend,
@@ -423,7 +431,7 @@ struct RoleHomeView: View {
         if let iso = session.date, let date = LocalDate(iso: iso) {
             when.append(formatDayDate(date, language: language, monthNames: monthNames, digits: digits))
         }
-        when.append(isolate(digits.format("\(session.start)–\(session.end)")))
+        when.append(timeRange(session.start, session.end, digits))
         let where_ = [session.room, session.teacher].compactMap { $0 }.joined(separator: " · ")
         let secondary = ([when.joined(separator: " · "), where_]).filter { !$0.isEmpty }.joined(separator: " · ")
         let opens = app.access?.role == "teacher" && app.access?.allows(.Register) == true

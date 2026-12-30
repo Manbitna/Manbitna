@@ -113,6 +113,14 @@ pub async fn home_json(req: &Request<'_>) -> db::Result<Value> {
             }
         }
     }
+    // 005 FR-017: the phones offer «مراسلة المدرسة» only when this is true.
+    if matches!(req.actor.role, Role::Guardian | Role::Student) {
+        let children = db::inbox::question_children(req).await.map_err(|e| match e {
+            db::inbox::Refusal::Db(e) => e,
+            _ => db::Error::Data("question children refused".into()),
+        })?;
+        body["can_message_school"] = json!(!children.is_empty());
+    }
     Ok(body)
 }
 

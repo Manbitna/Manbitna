@@ -137,7 +137,7 @@ test('V10: the preview flags the duplicate and the dates, links the shared guard
     // The counts: 8 ready, 3 to review (both duplicate rows and the ambiguous date), 1 error (the invalid date).
     await expect(page.locator('html')).toHaveAttribute('dir', 'rtl');
     await expect(page.locator('#import-summary')).toContainText('8 جاهز · 3 للمراجعة · 1 بها أخطاء');
-    await expect(page.locator('#import-summary')).toContainText('لا يزال 3 صفًا بحاجة إلى قرار');
+    await expect(page.locator('#import-summary')).toContainText('بقيت 3 صفوف تحتاج إلى قرار');
     await expect(page.getByText('لم يُنشأ أي سجل بعد')).toBeVisible();
     await noHorizontalScroll(page);
 
@@ -163,21 +163,21 @@ test('V10: the preview flags the duplicate and the dates, links the shared guard
     // A row with an error takes no decision; a flagged one takes one, and the page counts down.
     await expect(decision(page, info, 7)).toHaveCount(0);
     await decision(page, info, 4).selectOption('create');
-    await expect(page.locator('#import-summary')).toContainText('لا يزال 2 صفًا بحاجة إلى قرار');
+    await expect(page.locator('#import-summary')).toContainText('بقي صفّان يحتاجان إلى قرار');
     await settled(page);
     await decision(page, info, 6).selectOption('skip');
     // Each decision redraws the rows: wait for it before the next one.
-    await expect(page.locator('#import-summary')).toContainText('لا يزال 1 صفًا بحاجة إلى قرار');
+    await expect(page.locator('#import-summary')).toContainText('بقي صف واحد يحتاج إلى قرار');
     await settled(page);
     await decision(page, info, 8).selectOption('skip');
-    await expect(page.locator('#import-summary')).not.toContainText('لا يزال');
+    await expect(page.locator('#import-summary')).not.toContainText('إلى قرار');
     await expect(decision(page, info, 4)).toHaveValue('create');
 
     // The confirm dialog states the counts; backing out creates nothing.
     await page.getByRole('button', { name: 'تأكيد الاستيراد' }).first().click();
     const dialog = page.locator('#import-confirm');
     await expect(dialog).toBeVisible();
-    await expect(dialog).toContainText('سيُنشأ 9 طالبًا ويُتخطّى 3 صفًا');
+    await expect(dialog).toContainText('عدد الطلاب الذين سيُنشؤون: 9. عدد الصفوف المتخطّاة: 3.');
     await dialog.getByRole('button', { name: 'رجوع' }).click();
     await expect(dialog).toBeHidden();
 
@@ -258,7 +258,7 @@ test('V11 and V12: confirm, apply in chunks, close the tab halfway and resume fr
     let calls = 0;
     await page.route('**/import/*/apply', (route) => (++calls === 1 ? route.continue() : route.abort()));
     await page.getByRole('button', { name: 'تأكيد الاستيراد' }).first().click();
-    await expect(page.locator('#import-confirm')).toContainText('سيُنشأ ٦٠ طالبًا ويُتخطّى ٠ صفًا');
+    await expect(page.locator('#import-confirm')).toContainText('عدد الطلاب الذين سيُنشؤون: ٦٠. عدد الصفوف المتخطّاة: ٠.');
     await page.locator('#import-confirm [data-confirm]').click();
     await expect(page.locator('[data-import-error]')).toBeVisible();
     expect(calls).toBeGreaterThanOrEqual(2);

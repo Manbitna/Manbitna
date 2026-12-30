@@ -313,6 +313,7 @@ async fn a_discounted_charge_is_due_net_with_its_approver_and_reason() {
         )
         .await;
     assert_eq!(r.status, StatusCode::UNPROCESSABLE_ENTITY);
+    assert!(r.body.contains("data-testid=\"charge-instalments\" open") && !r.body.contains("data-testid=\"charge-source\" open"), "what was filled is open");
     assert_eq!(site.count("charges").await, 0);
 
     let r = new_charge(&site, &finance, &fin("/charges/new"), "12000", "2026-10", "2026-10-05").await;
@@ -372,6 +373,9 @@ async fn the_director_sets_the_limit_and_above_it_only_the_director_adjusts() {
     let over = [("kind", "discount"), ("amount", "2000"), ("reason", "خصم الأخوة")];
     let r = site.form(&fin(&format!("/charges/{charge}/adjustments")), &finance, &over).await;
     assert_eq!(r.status, StatusCode::FORBIDDEN);
+    // The refusal says which limit and offers to ask the director, with the values typed (FR-004).
+    assert!(r.body.contains("المبلغ فوق حدّ الموافقة (") && r.body.contains("value=\"2000\"") && r.body.contains("خصم الأخوة"), "{}", r.body);
+    assert!(r.body.contains("data-testid=\"write-director\"") && r.body.contains("&#38;as=staff&#38;draft="), "{}", r.body);
     let within = [("kind", "discount"), ("amount", "500"), ("reason", "خصم التسجيل المبكر")];
     assert_eq!(site.form(&fin(&format!("/charges/{charge}/adjustments")), &finance, &within).await.status, StatusCode::SEE_OTHER);
     // The administrator with the grant adjusts within the limit, like the finance officer.
@@ -417,6 +421,10 @@ async fn a_month_is_previewed_posted_once_and_a_changed_preview_is_refused() {
     assert!(preview.body.contains(&format!("data-testid=\"preview-{orphan}\" data-state=\"no_payer\"")), "the child without a payer is marked");
     assert!(preview.body.contains("data-state=\"new\""));
     assert!(preview.body.contains("12\u{202F}000.00"));
+    // The run says how many and how much, and who is left out, with the way to fix it (FR-003).
+    let sum = preview.body.split("data-testid=\"generate-sum\"").nth(1).unwrap().split("</p>").next().unwrap();
+    assert!(sum.contains("سيُضاف بمجموع"), "{sum}");
+    assert!(preview.body.contains("1 بلا وليّ أمر دافع") && preview.body.contains(&format!("/students/{orphan}?tab=guardians")), "{}", preview.body);
     let hash = hash_of(&preview.body);
 
     // A stale hash is refused, and the page shows the preview again with a notice.
@@ -436,6 +444,11 @@ async fn a_month_is_previewed_posted_once_and_a_changed_preview_is_refused() {
     assert_eq!(r.status, StatusCode::SEE_OTHER, "{}", r.body);
     let posted: i64 = site.db.owner.query_one("SELECT count(*) FROM charges WHERE fee_schedule_id = $1", &[&schedule]).await.unwrap().get(0);
     assert!(posted > 0);
+    let done = r.header("location");
+    assert!(done.ends_with(&format!("&count={posted}&total={}", posted * 1_200_000)), "{done}");
+    assert!(site.get(&done, &finance).await.body.contains("أُضيفت رسوم الشهر: "));
+    let today: NaiveDate = site.db.owner.query_one("SELECT (now() AT TIME ZONE timezone)::date FROM schools WHERE id = $1", &[&ids::SIDR]).await.unwrap().get(0);
+    assert!(site.get(&fin("/generate"), &finance).await.body.contains(&format!("value=\"{}\"", month_str(today))), "the current month is chosen");
     // Posting the same preview again charges nobody twice.
     assert_eq!(post(hash).await.status, StatusCode::CONFLICT);
     let again: i64 = site.db.owner.query_one("SELECT count(*) FROM charges WHERE fee_schedule_id = $1", &[&schedule]).await.unwrap().get(0);

@@ -24,6 +24,12 @@ class OfflineHousekeeping(
     suspend fun unsentMarks(accountKey: String): Int = store.allMarks().count { it.accountKey == accountKey } +
         store.allNotes().count { it.accountKey == accountKey } // 040 behaviour notes: a note is unsent work too
 
+    /** Of those, marks of registers sent elsewhere that differ from the school's: they cannot be sent any more (004 FR-030). */
+    suspend fun differingMarks(accountKey: String): Int {
+        val superseded = store.allBatches().filter { it.state == BatchState.SUPERSEDED }.mapTo(mutableSetOf()) { it.batchId }
+        return store.allMarks().count { it.accountKey == accountKey && it.batchId in superseded }
+    }
+
     /**
      * The school verified [accountKey] holding [membershipIds]: drops rosters of other accounts,
      * of ended roles and past their limit (keeping unsent marks), re-queues marks an expired

@@ -2,7 +2,7 @@ package com.manbitna.app.home
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
@@ -32,6 +32,7 @@ internal fun SchoolHubScreen(
     val space = LocalMbSpacing.current
     LazyColumn(
         modifier.fillMaxSize().background(LocalMbColors.current.bg),
+        contentPadding = PaddingValues(vertical = space.s4),
         verticalArrangement = Arrangement.spacedBy(space.s3),
     ) {
         item(key = "people") {
@@ -69,6 +70,5 @@ internal fun SchoolHubScreen(
                 }
             }
         }
-        item(key = "end") { Spacer(Modifier.padding(bottom = space.s4)) }
     }
 }

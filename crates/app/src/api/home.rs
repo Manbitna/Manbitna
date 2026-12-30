@@ -44,7 +44,7 @@ pub fn routes() -> Router<Config> {
 /// The fee block's data: the same two reads as the web finance block.
 pub struct Fees {
     pub summary: reads::Summary,
-    pub recent: Vec<reads::Recent>,
+    pub payments: reads::HomePayments,
 }
 
 /// openapi `Attention`: the cards as they are ordered, or `null` when there is none (a teacher, a
@@ -112,7 +112,16 @@ pub fn summary_json(
     o.insert("attention".into(), attention_json(attention));
 
     if access.decisions_shown() {
-        let items: Vec<Value> = decision_rows(data, access)
+        let mut rows = decision_rows(data, access);
+        // Its own field, not a new `Decision.id`: an installed iPhone app would no longer read the summary.
+        rows.retain(|row| {
+            if row.id == "absent" {
+                o.insert("absentToContact".into(), json!(row.count));
+            }
+            row.id != "absent"
+        });
+        let calm = rows.is_empty() && !o.contains_key("absentToContact") && attention.is_empty();
+        let items: Vec<Value> = rows
             .into_iter()
             .map(|row| {
                 let mut d = json!({ "id": row.id, "count": row.count, "tone": if row.late { "overdue" } else { "waiting" }, "primary": row.primary });
@@ -145,7 +154,6 @@ pub fn summary_json(
                 d
             })
             .collect();
-        let calm = items.is_empty();
         o.insert("decisions".into(), json!({ "items": items, "calm": calm }));
     }
     if access.cover {
@@ -235,10 +243,12 @@ pub fn summary_json(
             json!({
                 "outstanding": f.summary.outstanding, "overdue": f.summary.overdue, "collectedThisMonth": f.summary.collected_month,
                 "overdueCharges": f.summary.overdue_charges, "overduePayers": f.summary.overdue_payers,
-                "recentPayments": f.recent.iter().map(|p| json!({
+                "recentPayments": f.payments.recent.iter().map(|p| json!({
                     "payerId": p.payer_guardian_id, "payerName": p.payer, "kind": p.kind, "amount": p.amount, "receivedOn": p.received_on.to_string(),
                     "target": target("payer", Some(p.payer_guardian_id), &[], format!("{base}/payers/{}", p.payer_guardian_id)),
                 })).collect::<Vec<_>>(),
+                "todayByMethod": f.payments.today.iter().map(|(method, amount)| json!({ "method": method, "amount": amount })).collect::<Vec<_>>(),
+                "recordTarget": may(actor, Action::RecordTuition).then(|| target("payers", None, &[], format!("{base}/payers"))),
                 "target": target("tuition_follow_up", None, &[], base.clone()),
                 "overdueTarget": target("tuition_follow_up", None, &[("status", "overdue".into())], format!("{base}?status=overdue")),
             }),
@@ -266,7 +276,7 @@ async fn summary(auth: Auth, State(config): State<Config>, Extension(db): Extens
     let fees = if may(&actor, Action::ViewTuition) {
         Some(Fees {
             summary: reads::summary(&req.tx, actor.school.today).await.map_err(|e| auth.internal(e))?,
-            recent: reads::recent_payments(&req.tx, 5).await.map_err(|e| auth.internal(e))?,
+            payments: reads::home_payments(&req.tx, actor.school.today, crate::web::finance::follow_up::RECENT).await.map_err(|e| auth.internal(e))?,
         })
     } else {
         None
@@ -278,11 +288,22 @@ async fn summary(auth: Auth, State(config): State<Config>, Extension(db): Extens
     } else {
         None
     };
+    // 059 FR-010: its own field, because an installed app takes an unknown `info` line for a contract.
+    let announced = if access.registers { db::pupil_absences::count(&req.tx, today).await.map_err(|e| auth.internal(e))? } else { 0 };
+    let setup = crate::setup::of(&req, tr).await.map_err(|e| auth.internal(e))?;
     req.commit().await.map_err(|e| auth.internal(e))?;
     let fmt = SchoolFormat::new(&actor.school, tr);
     let mut summary = summary_json(&actor, &data, access, fees.as_ref(), today, now, &fmt, &cards);
     if let Some(badge) = badge {
         summary["notificationUnreadBadge"] = json!(badge);
+    }
+    if announced > 0 {
+        let root = school_path(&actor.school.slug, format_args!("/{}", actor.role.as_str()));
+        let target = target("absent_today", None, &[("view", "announced".into())], format!("{root}/attendance/absent?view=announced"));
+        summary["announcedAbsences"] = json!({ "count": announced, "target": target });
+    }
+    if let Some(setup) = setup {
+        summary["setup"] = crate::setup::json(&setup);
     }
     Ok(reply(StatusCode::OK, &summary))
 }
@@ -341,7 +362,7 @@ async fn search(auth: Auth, Extension(db): Extension<Db>, Query(query): Query<st
 
 /// `GET /spotlight` (044): the ranked rows of the field, for the apps and the director's MCP.
 async fn spotlight(auth: Auth, State(config): State<Config>, Extension(db): Extension<Db>, Query(query): Query<std::collections::HashMap<String, String>>) -> Result<Response, Problem> {
-    let params = crate::spotlight::Params::read(&query);
+    let params = crate::spotlight::Params { no_receipts: true, ..crate::spotlight::Params::read(&query) };
     let mut conn = db.lease().await.map_err(|e| auth.internal(e))?;
     let req = auth.begin(&mut conn).await?;
     let hash = auth.token.hash();
@@ -454,11 +475,12 @@ mod tests {
             applicant_names: vec!["بلال".into()],
             applicants_unverified: 1,
             uncovered: 1,
+            absent_to_contact: 4,
             first_uncovered: Some(SessionRef { group: "B2".into(), start: "14:00".into(), end: "15:00".into() }),
             reach: Some(NoticeReach { notice_id: Uuid::from_u128(9), published_at: Utc::now(), archived: false, body: Some("نص".into()), families: 10, opened: 4 }),
             contracts: vec![ContractEnd { staff_id: Uuid::nil(), name: "سمير".into(), kind: "regular".into(), ends_on: NaiveDate::from_ymd_opt(2027, 1, 5).unwrap() }],
             contracts_total: 1,
-            upcoming: vec![DaySession { id: Uuid::from_u128(7), start: "16:00".into(), end: "17:00".into(), group: "C3".into(), room: None, teacher: None }],
+            upcoming: vec![DaySession { id: Uuid::from_u128(7), group_id: Uuid::nil(), cancelled: false, start: "16:00".into(), end: "17:00".into(), group: "C3".into(), room: None, teacher: None }],
             upcoming_total: 1,
             day: vec![],
             day_total: 0,
@@ -475,7 +497,7 @@ mod tests {
         let fmt = SchoolFormat::new(&a.school, tr);
         let today = a.school.today;
         let now = today.and_hms_opt(9, 0, 0).unwrap().and_utc();
-        let view = office_view(home, access, "x", "/s/x/director", today, now, &fmt, tr);
+        let view = office_view(home, &Default::default(), access, "x", "/s/x/director", today, now, &fmt, tr);
         (view, summary_json(&a, home, access, None, today, now, &fmt, &[]))
     }
 
@@ -486,10 +508,13 @@ mod tests {
     #[test]
     fn the_summary_lists_the_web_decisions_in_the_web_order() {
         // FR-045, FR-052: one builder decides rows, order, the filled action and the calm state.
-        for home in [busy(), OfficeHome::default(), OfficeHome { applicants: 1, ..OfficeHome::default() }] {
+        for home in [busy(), OfficeHome::default(), OfficeHome { applicants: 1, ..OfficeHome::default() }, OfficeHome { absent_to_contact: 2, ..OfficeHome::default() }] {
             let (view, json) = both(Role::Director, &home);
             let web: Vec<_> = view.decisions.iter().map(|d| (d.id.to_string(), d.primary)).collect();
             let api: Vec<_> = json["decisions"]["items"].as_array().unwrap().iter().map(|d| (d["id"].as_str().unwrap().to_string(), d["primary"].as_bool().unwrap())).collect();
+            // The pupils to contact are the web's row and a field of the summary (FR-021).
+            assert_eq!(web.iter().filter(|(id, _)| id == "absent").count(), usize::from(json.get("absentToContact").is_some()));
+            let web: Vec<_> = web.into_iter().filter(|(id, _)| id != "absent").collect();
             assert_eq!(web, api);
             assert_eq!(json["decisions"]["calm"].as_bool().unwrap(), !view.calm.is_empty());
             let web_info: Vec<_> = view.info.iter().map(|i| i.id.to_string()).collect();
@@ -497,6 +522,7 @@ mod tests {
         }
         let (_, json) = both(Role::Director, &busy());
         assert_eq!(ids(&json["decisions"]["items"], "id"), ["uncovered", "registers", "enrolment"]);
+        assert_eq!(json["absentToContact"], 4);
         assert_eq!(json["decisions"]["items"][0]["primary"], true);
         assert_eq!(json["decisions"]["items"][1]["primary"], false);
         assert_eq!(json["decisions"]["items"][1]["remindSessionId"], json!(Uuid::from_u128(7)));
@@ -514,13 +540,15 @@ mod tests {
         let now = today.and_hms_opt(9, 0, 0).unwrap().and_utc();
         let fees = Fees {
             summary: reads::Summary { outstanding: 5, overdue: 3, overdue_charges: 2, overdue_payers: 1, collected_month: 9 },
-            recent: Vec::new(),
+            payments: reads::HomePayments { today: vec![("cash".into(), 700)], ..Default::default() },
         };
         let json = summary_json(&a, &OfficeHome::default(), OfficeAccess::default(), Some(&fees), today, now, &fmt, &[]);
         let keys: std::collections::BTreeSet<_> = json.as_object().unwrap().keys().map(String::as_str).collect();
         let expected = ["role", "date", "weekday", "now", "refreshSeconds", "quickActions", "attention", "fees"].into_iter().collect();
         assert_eq!(keys, expected, "no decision, info, attendance, timeline, group or notice key: {json}");
         assert_eq!(json["fees"]["overdueCharges"], 2);
+        assert_eq!(json["fees"]["todayByMethod"], json!([{ "method": "cash", "amount": 700 }]));
+        assert!(json["fees"]["recordTarget"].is_null(), "no payment to record without the grant");
         assert_eq!(json["quickActions"], json!([]));
         assert!(json["attention"].is_null());
     }

@@ -4,6 +4,7 @@
 //! - [`drafts`]: draft, list and discard a change of room, time or teacher, a cancel, a restore, or an extra
 //!   one-off session, with the validation of data-model.md `Session change`; a draft touches no session.
 //! - [`exceptions`]: withdraw a published holiday or closure (reason); the sessions it cancelled return.
+//! - [`notices`]: who is told of a publication: teachers at once, families from the queue (FR-025).
 //! - [`publish`]: the preview and the publish of any mix of drafts as **one** publication of kind
 //!   `changes`, in one transaction: the pins (`overridden`), the cancels through `db::sessions::cancel`, the
 //!   exceptions through `reconcile_window`, and the audit events. The preview is the same code inside a
@@ -13,6 +14,7 @@ use chrono::NaiveDate;
 
 pub mod drafts;
 pub mod exceptions;
+pub mod notices;
 pub mod publish;
 
 /// The audit actions of the changes (research R16).

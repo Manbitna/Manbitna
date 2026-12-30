@@ -29,6 +29,7 @@ pub mod attendance;
 pub mod auth;
 pub mod calendar;
 pub mod check_in;
+pub mod paper;
 pub mod changes;
 pub mod context;
 pub mod conversations;
@@ -55,6 +56,8 @@ pub mod presence;
 pub mod session_cancel;
 // 040 behaviour notes
 pub mod behaviour;
+// 059 announced absence
+pub mod pupil_absences;
 // 053 operator access
 pub mod operator;
 
@@ -85,6 +88,7 @@ pub fn routes() -> Router<Config> {
         .merge(schedule::routes())
         .merge(registers::routes())
         .merge(check_in::routes())
+        .merge(paper::routes())
         .merge(absences::routes())
         .merge(cover::routes())
         .merge(attendance::routes())
@@ -96,6 +100,8 @@ pub fn routes() -> Router<Config> {
         .merge(session_cancel::routes())
         // 040 behaviour notes
         .merge(behaviour::routes())
+        // 059 announced absence
+        .merge(pupil_absences::routes())
 }
 
 /// A JSON answer.

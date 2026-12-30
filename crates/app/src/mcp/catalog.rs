@@ -146,8 +146,8 @@ pub const TOOLS: &[ToolDef] = &[
         "students_list",
         "/students",
         [],
-        ["q", "view", "status", "group", "guardian", "sort", "cursor", "limit", "insurance"],
-        "List or search students in the school directory with optional Arabic-tolerant query `q`. `view` is enrolled, attention, applicant or archived; `group` is a group id; `guardian` is none or unverified; `sort` is name or -name; `insurance` is insured or not-insured. Answers the count of each view and the total."
+        ["q", "view", "status", "group", "guardian", "sort", "cursor", "limit", "insurance", "import"],
+        "List or search students in the school directory with optional Arabic-tolerant query `q`. `view` is enrolled, attention, applicant or archived; `group` is a group id, or none for students of no group; `import` is an import batch id; `guardian` is none or unverified; `sort` is name or -name; `insurance` is insured or not-insured. Answers the count of each view and the total."
     ),
     // 049 insurance status
     write_tool!(
@@ -171,7 +171,7 @@ pub const TOOLS: &[ToolDef] = &[
         "/students",
         [],
         false,
-        "Enrol a new student in the active school. Pass student profile fields (e.g. `name_ar`, `name_latin`, `birth_date`, `guardian`, etc.) as JSON."
+        "Enrol a new student in the active school. Pass student profile fields (e.g. `name_ar`, `name_latin`, `birth_date`, `guardian`, etc.) as JSON. An optional `group_id` puts them in a group from today; a full group needs `capacity_override_reason`."
     ),
     write_tool!(
         "students_update",
@@ -187,7 +187,7 @@ pub const TOOLS: &[ToolDef] = &[
         "/students/{studentId}/status",
         ["studentId"],
         true,
-        "Transition a student's lifecycle status (e.g. withdraw, transfer, graduate, archive, re-enrol) with effective date and audit reason."
+        "Transition a student's lifecycle status (e.g. withdraw, transfer, graduate, archive, re-enrol) with effective date and audit reason. Approving an applicant needs no reason. With `to` = enrolled, an optional `group_id` puts them in a group from today."
     ),
     read_tool!(
         "students_get_history",
@@ -201,7 +201,7 @@ pub const TOOLS: &[ToolDef] = &[
         "/guardians",
         [],
         ["q", "view", "sort", "cursor", "limit"],
-        "List or search guardians in the active school. `view` is all or unverified (number not verified); `sort` is name or -name. Answers the count of each view and the total."
+        "List or search guardians in the active school. `view` is all, identity (identity not verified) or unverified (number not verified); `sort` is name or -name. Answers the count of each view and the total."
     ),
     read_tool!(
         "guardians_get",
@@ -235,6 +235,21 @@ pub const TOOLS: &[ToolDef] = &[
         "Record desk verification of a guardian's identity/relationship."
     ),
     read_tool!(
+        "guardians_merge_review",
+        "/guardians/{guardianId}/merge",
+        ["guardianId"],
+        ["into"],
+        "What merging this duplicate guardian into another (`into`) would move: the children, whether flags differ, the account, the pending invitation."
+    ),
+    write_tool!(
+        "guardians_merge",
+        Post,
+        "/guardians/{guardianId}/merge",
+        ["guardianId"],
+        true,
+        "Merge this duplicate guardian into `into_guardian_id`, today, with a `reason`: links pass to the kept guardian, history and charges stay. `unite_flags` (true or false) is needed when a shared child's flags differ."
+    ),
+    read_tool!(
         "student_guardians_list",
         "/students/{studentId}/guardians",
         ["studentId"],
@@ -255,7 +270,7 @@ pub const TOOLS: &[ToolDef] = &[
         "/students/{studentId}/guardians/{guardianId}/change",
         ["studentId", "guardianId"],
         false,
-        "Update an active guardian-student link's flags or relationship effective from a date."
+        "Update an active guardian-student link's flags or relationship effective from a date. Taking the payer flag from the only payer needs `new_payer_id` or `confirmations.leave_without_payer`."
     ),
     write_tool!(
         "student_guardians_end",
@@ -263,7 +278,7 @@ pub const TOOLS: &[ToolDef] = &[
         "/students/{studentId}/guardians/{guardianId}/end",
         ["studentId", "guardianId"],
         true,
-        "End a guardian-student link effective from a date with a reason (preserves historical relationship)."
+        "End a guardian-student link effective from a date with a reason (preserves historical relationship). Ending the only payer needs `new_payer_id` or `confirmations.leave_without_payer`."
     ),
     write_tool!(
         "student_guardians_reorder",
@@ -460,6 +475,14 @@ pub const TOOLS: &[ToolDef] = &[
         ["groupId"],
         [],
         "Get a group's details, assigned teachers, and enrolment counts."
+    ),
+    write_tool!(
+        "students_add_to_group",
+        Post,
+        "/students/groups",
+        [],
+        false,
+        "Add one or more students (`student_ids`) to a group (`group_id`) from a date (`starts_on`, today when left out). Students already in it are skipped; over the capacity needs `capacity_override_reason`."
     ),
     write_tool!(
         "groups_create",
@@ -881,7 +904,7 @@ pub const TOOLS: &[ToolDef] = &[
         "/changes/publish",
         [],
         true,
-        "Publish pending schedule changes and calendar exceptions."
+        "Publish pending schedule changes and calendar exceptions. The teachers concerned are always told; the guardians of the affected groups get a notice unless `notify_families` is false."
     ),
 
     // -------------------------------------------------------------------------
@@ -907,7 +930,7 @@ pub const TOOLS: &[ToolDef] = &[
         "/absences",
         [],
         false,
-        "Report a teacher absence (date range, reason/kind, affected sessions)."
+        "Report a teacher absence (`staff_id`, `starts_at`, `ends_at`, optional `reason`). Entered on a teacher's behalf it is confirmed at once and its sessions can be decided; `late_reason` is needed when one of them has already started."
     ),
     write_tool!(
         "absences_update",
@@ -997,7 +1020,7 @@ pub const TOOLS: &[ToolDef] = &[
         "/sessions/{sessionId}/register/sync",
         ["sessionId"],
         false,
-        "Mark or submit attendance entries for an open session register."
+        "Mark or submit attendance entries for an open session register. Changing a mark the school already holds needs `from_mark`, the current mark, on that op; otherwise the op comes back in `conflicts` and nothing is submitted."
     ),
     write_tool!(
         "register_correct",
@@ -1042,7 +1065,39 @@ pub const TOOLS: &[ToolDef] = &[
         "/attendance/absent-pupils",
         [],
         ["date", "group_id", "view", "q", "sort", "group"],
-        "List absent pupils for follow-up (with guardian contact reachability if `contact_visibility` is granted). With view (tocall, called, all), the count of every view too."
+        "List absent pupils for follow-up (with guardian contact reachability if `contact_visibility` is granted). With view (tocall, called, all, announced), the count of every view too. `announced` answers in its own field the pupils whose family announced an absence for the day, with or without a register; the family's reason is never given."
+    ),
+    // 059 announced absence. Not the `absences_*` tools, which are about teachers.
+    read_tool!(
+        "pupil_absence_notices_list",
+        "/children/{studentId}/absence-notices",
+        ["studentId"],
+        [],
+        "List the absences a pupil's family announced, with their versions, who made them and what can be done. The reason of the absence is private and is never included."
+    ),
+    write_tool!(
+        "pupil_absence_notice_report",
+        Post,
+        "/children/{studentId}/absence-notices",
+        ["studentId"],
+        false,
+        "Record an absence a family announced to the office: `clientId` (a new UUID), `firstDay` and `lastDay` (YYYY-MM-DD, 14 days at most, up to 60 days ahead), `category` (illness, appointment, family, travel, other) and `channel` (phone or desk). It marks nothing on a register. The result does not repeat the category."
+    ),
+    write_tool!(
+        "pupil_absence_notice_change",
+        Put,
+        "/absence-notices/{noticeId}",
+        ["noticeId"],
+        false,
+        "Change the days or the category of an announced absence: `version` as listed, `firstDay`, `lastDay`, `category` and a `reason` for the change (no health details). A `stale_version` answer carries the newer state."
+    ),
+    write_tool!(
+        "pupil_absence_notice_cancel",
+        Post,
+        "/absence-notices/{noticeId}/cancel",
+        ["noticeId"],
+        true,
+        "Cancel an announced absence with a `reason` (no health details) and its `version`. One that already started ends yesterday and keeps its past days."
     ),
     read_tool!(
         "student_attendance_get",
@@ -1312,8 +1367,8 @@ pub const TOOLS: &[ToolDef] = &[
         "tuition_charges_list",
         "/tuition/charges",
         [],
-        ["status", "payer_id", "student_id", "month", "q", "cursor", "limit", "view", "sort", "group"],
-        "List tuition charges with optional status, payer, student, month, and search filters. With view (overdue, month, paid, all) the count of every view and the totals too; month is then YYYY-MM and payer_id and student_id are not read. Requires `tuition` permission."
+        ["status", "payer_id", "student_id", "month", "q", "cursor", "limit", "view", "sort", "group", "by"],
+        "List tuition charges with optional status, payer, student, month, and search filters. With view and by=family, one row per payer with their overdue total and months. With view (overdue, month, paid, all) the count of every view and the totals too; month is then YYYY-MM and payer_id and student_id are not read. Requires `tuition` permission."
     ),
     read_tool!(
         "tuition_charge_get",
@@ -1377,6 +1432,13 @@ pub const TOOLS: &[ToolDef] = &[
         "Generate monthly tuition charges for a billing period."
     ),
     read_tool!(
+        "tuition_student_balance_get",
+        "/tuition/students/{studentId}",
+        ["studentId"],
+        [],
+        "Get what is owed for one student, per payer, in integer minor units. Requires `tuition` permission."
+    ),
+    read_tool!(
         "tuition_payer_get",
         "/tuition/payers/{payerId}",
         ["payerId"],
@@ -1389,7 +1451,7 @@ pub const TOOLS: &[ToolDef] = &[
         "/tuition/payments",
         [],
         false,
-        "Record a desk tuition payment (cash/transfer, integer minor-unit amount) with explicit charge allocations or unapplied credit."
+        "Record a desk tuition payment (cash/transfer, integer minor-unit amount) with explicit charge allocations or unapplied credit. Send a new uuid as `requestId`: the same one again records nothing twice."
     ),
     write_tool!(
         "tuition_payment_allocate",
@@ -1477,6 +1539,14 @@ pub const TOOLS: &[ToolDef] = &[
         ["itemId"],
         false,
         "Move an equipment item to a room or update its condition/details (preserves history)."
+    ),
+    write_tool!(
+        "inventory_change_many",
+        Post,
+        "/inventory/bulk",
+        [],
+        true,
+        "Move to a room, set the condition of, or retire several equipment items at once, all or none (ids, or all with the list's filters)."
     ),
     write_tool!(
         "inventory_retire",
@@ -1651,6 +1721,17 @@ pub const TOOLS: &[ToolDef] = &[
         false,
         "Invite a person to a role in the school (in demo schools, lands in the demo mailbox)."
     ),
+    ToolDef {
+        query_params: &["preview"],
+        ..write_tool!(
+            "admin_invitation_bulk",
+            Post,
+            "/admin/invitations/bulk",
+            [],
+            false,
+            "Invite many guardians at once and email each of them. Give exactly one of person_ids, student_ids (their current guardians) or group_id (the guardians of its pupils). Call with preview=true first: it sends nothing and counts who is invited today, held until tomorrow by the daily email limit, or skipped and why. Show that to the user and send only after they confirm. A call invites at most 50: pass `remaining` back as person_ids until it is empty."
+        )
+    },
     write_tool!(
         "admin_invitation_resend",
         Post,
@@ -1906,7 +1987,7 @@ pub const TOOLS: &[ToolDef] = &[
         "/presence-requests/{requestId}/reminders",
         ["requestId"],
         false,
-        "Remind the guardians of a presence request who have not answered."
+        "Remind the guardians of a presence request who have not answered. Answers how many were reminded and how many are unreachable and must be called; when nobody can be reached nothing is recorded."
     ),
     write_tool!(
         "presence_handover_record",
@@ -2067,7 +2148,7 @@ pub const TOOLS: &[ToolDef] = &[
         "/behaviour-notes/{noteId}/follow-up",
         ["noteId"],
         false,
-        "Set (`on`: YYYY-MM-DD) or clear (`on`: null) a follow-up date on a note. A reminder for the direction only."
+        "Set (`on`: YYYY-MM-DD), close as done (`done`: true) or cancel (neither) the follow-up of a note. A reminder for the direction only."
     ),
     write_tool!(
         "record_behaviour_contact_outcome",

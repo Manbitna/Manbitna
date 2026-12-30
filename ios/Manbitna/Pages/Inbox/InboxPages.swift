@@ -59,7 +59,9 @@ enum InboxPages: PageArea {
         case .FamilyThread:
             AnyView(InboxPageHost(app: context.app) { env in
                 if let id = context.route.id {
-                    ThreadView(env: env, id: id, review: false, initialCanAssign: false, onBack: context.back)
+                    ThreadView(env: env, id: id, review: false, initialCanAssign: false, onBack: context.back) { notice in
+                        context.open(SchoolRoute(env.role == "guardian" ? .ChildItem : .Inbox, id: notice))
+                    }
                 }
             })
         default:
@@ -138,18 +140,24 @@ struct InboxView: View {
     @ViewBuilder private var screen: some View {
         switch route {
         case .list:
-            InboxListView(env: env, view: $view) { go($0) }
+            InboxListView(
+                env: env, view: $view, verify: { onOpen(SchoolRoute(.Students, prefill: ["attention": "unverified_link"])) },
+                onOpenCoverDesk: { onOpen(SchoolRoute(.CoverDesk, date: $0)) }
+            ) { go($0) }
         case .drafts:
             DraftsView(env: env, onOpen: { go(.compose($0)) })
         case .compose(let id):
-            ComposeNoticeView(env: env, routeId: id, initial: NoticeDraftContent.spotlight(prefill), onBack: onExit) { sent in
+            ComposeNoticeView(
+                env: env, routeId: id, initial: NoticeDraftContent.spotlight(prefill), onBack: onExit,
+                onVerify: { onOpen(SchoolRoute(.Students, prefill: ["attention": "unverified_link"])) }
+            ) { sent in
                 onExit()
                 go(.notice(sent))
             }
         case .notice(let id):
             NoticeView(
                 env: env, id: id, onBack: onExit, onHistory: { go(.history(id)) }, onStatus: { go(.status(id)) },
-                onThread: { go(.thread($0, review: false, canAssign: false)) }
+                onThread: { go(.thread($0, review: false, canAssign: false)) }, onOpenCoverDesk: { onOpen(SchoolRoute(.CoverDesk, date: $0)) }
             )
         case .history(let id):
             NoticeHistoryView(env: env, id: id, onBack: onExit)
@@ -160,7 +168,7 @@ struct InboxView: View {
                 go(.thread(id, review: review, canAssign: canAssign))
             }
         case .thread(let id, let review, let canAssign):
-            ThreadView(env: env, id: id, review: review, initialCanAssign: canAssign, onBack: onExit)
+            ThreadView(env: env, id: id, review: review, initialCanAssign: canAssign, onBack: onExit, onNotice: { go(.notice($0)) })
         case .preferences:
             NotificationPreferencesView(env: env, onBack: onExit)
         case .settings:
@@ -212,6 +220,9 @@ extension InboxRoute {
 private struct InboxListView: View {
     let env: InboxEnv
     @Binding var view: InboxNoticeView
+    /// The pupils with a guardian nobody verified (FR-037).
+    let verify: () -> Void
+    let onOpenCoverDesk: (_ date: String) -> Void
     let open: (InboxRoute) -> Void
 
     @Environment(\.l10n) private var l10n
@@ -220,6 +231,7 @@ private struct InboxListView: View {
     /// Bumped when a sheet closes after a change of the app's own, so the folder shows what it changed.
     @State private var refresh = 0
     @State private var revisionAtOpen = 0
+    @State private var choosingFolder = false
 
     private enum ListSheet: Identifiable, Hashable {
         case notice(String)
@@ -239,7 +251,25 @@ private struct InboxListView: View {
         if env.canCompose {
             all += [MbOption(id: "sent", label: l10n.t("inbox-sent")), MbOption(id: "drafts", label: l10n.t("inbox-drafts"))]
         }
+        // 054 FR-016: private threads are in the conversation list; a student has none, so keeps them here.
+        if env.role == "student" { all.append(MbOption(id: "threads", label: l10n.t("inbox-threads"))) }
         return all
+    }
+
+    private var folder: String { showsDrafts ? "drafts" : view.rawValue }
+
+    private func choose(_ id: String) {
+        choosingFolder = false
+        if id == "threads" { open(.threads); return }
+        drafts = id == "drafts"
+        if let choice = InboxNoticeView(rawValue: id) { view = choice }
+    }
+
+    /// FR-041: the office mostly writes; its announcements open on what was sent when nothing was received.
+    private func startFolder() async {
+        guard !started else { return }
+        if env.office, let page = try? await env.service.notices(view: .received, childId: nil, cursor: nil), page.items.isEmpty { view = .sent }
+        started = true
     }
 
     var body: some View {
@@ -247,32 +277,45 @@ private struct InboxListView: View {
             InboxSheetFrame(onClose: { sheet = nil }) { sheetContent(item) }.mbSheetRoot()
         }
         .onChange(of: sheet) { old, new in if old == nil, new != nil { revisionAtOpen = DataRevision.current } }
+        .task { await startFolder() }
+        .mbBottomSheet(isPresented: $choosingFolder, title: l10n.t("nav-messages")) {
+            MbListCard {
+                ForEach(folders) { choice in
+                    MbListRow(
+                        primary: choice.label, selected: choice.id == folder, showDivider: choice.id != folders.last?.id,
+                        onTap: { choose(choice.id) },
+                        leading: { MbIconTile(icon: ["sent": "send", "drafts": "pencil", "threads": "mail"][choice.id] ?? "inbox") },
+                        trailing: { EmptyView() }
+                    )
+                }
+            }
+            .padding(Tokens.Space.s4)
+        }
     }
 
     private var list: some View {
         VStack(spacing: 0) {
-            // The segment row above is the only header; the folders, settings and create sit in one row as on التواصل (028 FR-033).
-            MessagesFilterBar(
-                chips: folders + [MbOption(id: "threads", label: l10n.t("inbox-threads"))],
-                selectedId: showsDrafts ? "drafts" : view.rawValue,
-                onSelect: { id in
-                    if id == "threads" { open(.threads); return }
-                    drafts = id == "drafts"
-                    if let choice = InboxNoticeView(rawValue: id) { view = choice }
-                },
-                createLabel: env.canCompose ? l10n.t("inbox-new-notice") : nil,
-                onCreate: env.canCompose ? { sheet = .compose(nil) } : nil
+            // One row of tabs (DESIGN.md): the folders are a menu on the title they change.
+            let folders = folders
+            MessagesBar(
+                folder: folders.count > 1 ? folders.first { $0.id == folder }?.label : nil,
+                onFolder: folders.count > 1 ? { choosingFolder = true } : nil
             ) {
                 // Alert preferences live in حسابي (028 FR-032), so the gear is the inbox settings, for editors only.
                 if env.canEditSettings {
-                    Button { open(.settings) } label: { MessagesSettingsIcon() }
-                        .buttonStyle(.plain)
-                        .accessibilityLabel(l10n.t("inbox-settings"))
+                    MbIconButton(icon: "settings", label: l10n.t("inbox-settings")) { open(.settings) }
                         .accessibilityIdentifier("inbox.settings")
+                }
+                if env.canCompose {
+                    MbIconButton(icon: "plus", label: l10n.t("inbox-new-notice")) { sheet = .compose(nil) }
+                        .accessibilityIdentifier("messages.create")
                 }
             }
             MbHairline()
-            if showsDrafts {
+            if env.office && !started {
+                MbSkeleton(rows: 4).padding(Tokens.Space.s4)
+                Spacer(minLength: 0)
+            } else if showsDrafts {
                 // The data view scrolls by itself.
                 DraftsList(env: env, refresh: refresh) { sheet = .compose($0) }
             } else {
@@ -288,6 +331,7 @@ private struct InboxListView: View {
     }
 
     @MbKept("inbox.drafts") private var drafts = false
+    @MbKept("inbox.started") private var started = false
 
     @ViewBuilder private func sheetContent(_ item: ListSheet) -> some View {
         switch item {
@@ -295,10 +339,18 @@ private struct InboxListView: View {
             NoticeView(
                 env: env, id: id, onBack: { sheet = nil },
                 onHistory: { sheet = nil; open(.history(id)) }, onStatus: { sheet = nil; open(.status(id)) },
-                onThread: { thread in sheet = nil; open(.thread(thread, review: false, canAssign: false)) }
+                onThread: { thread in sheet = nil; open(.thread(thread, review: false, canAssign: false)) },
+                onOpenCoverDesk: { sheet = nil; onOpenCoverDesk($0) }
             )
         case .compose(let id):
-            ComposeNoticeView(env: env, routeId: id, onBack: { sheet = nil }) { sent in sheet = .notice(sent) }
+            ComposeNoticeView(
+                env: env, routeId: id, onBack: { sheet = nil },
+                onVerify: { sheet = nil; verify() }, onKept: { refresh += 1 }
+            ) { _ in
+                // The list shows it, and the message that says to how many is not hidden by another sheet (FR-040).
+                sheet = nil
+                choose("sent")
+            }
         }
     }
     private var showsDrafts: Bool { drafts && env.canCompose }

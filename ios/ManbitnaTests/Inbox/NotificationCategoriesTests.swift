@@ -31,6 +31,14 @@ import Testing
         func sessionRejected() async {}
     }
 
+    /// 037 FR-002: a mandatory switch is locked and still reads as on.
+    @Test func aLockedSwitchThatIsOnKeepsTheSchoolsColour() {
+        let colors = MbTheme.fallback.colors
+        #expect(mbSwitchTrack(on: true, enabled: false, colors) == colors.main.opacity(0.5))
+        #expect(mbSwitchTrack(on: false, enabled: false, colors) == colors.line)
+        #expect(mbSwitchTrack(on: true, enabled: true, colors) == colors.main.opacity(1))
+    }
+
     @Test func categoriesUseAuthenticatedMembershipAndRetryKey() async throws {
         Transport.requests = []
         Transport.bodies = []

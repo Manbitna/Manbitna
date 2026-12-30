@@ -113,7 +113,7 @@ async fn detail(auth: Auth, Path(params): Path<HashMap<String, String>>, Extensi
     let (tr, layout, shell) = chrome(&req, &auth, &title).await?;
     let fmt = SchoolFormat::new(&actor.school, tr);
     let root = office_root(actor);
-    let date = fmt.date(view.date);
+    let date = fmt.session_day(view.date);
     let group_href = format!("{root}/groups/{}/timetable?week={}", view.group_id, view.date);
     let teacher_href = view.teacher_id.map_or_else(String::new, |id| format!("{root}/staff/{id}/timetable?week={}", view.date));
     let room_href = view.room_id.map_or_else(String::new, |id| format!("{root}/rooms/{id}?week={}", view.date));
@@ -147,7 +147,9 @@ pub(crate) fn shown(failed: Failed, tr: Translator, auth: &Auth) -> Result<Shown
         Failed::Refused(Refused::NotFound) => return Err(auth.problem(ProblemCode::NotFound)),
         Failed::Refused(Refused::Internal(cause)) => return Err(auth.internal(cause)),
         Failed::Refused(Refused::Invalid(errors)) => {
-            s.banner = tr.t("problem-validation-failed");
+            // A refusal of the whole form has no field to stand next to: the banner says it.
+            let whole = errors.values().find(|k| matches!(**k, "changes-error-nothing" | "changes-error-empty"));
+            s.banner = tr.t(whole.copied().unwrap_or("problem-validation-failed"));
             s.errors = errors.iter().map(|(f, k)| ((*f).to_string(), tr.t(k))).collect();
         }
         Failed::Refused(Refused::Code { code, field }) => {
@@ -194,7 +196,7 @@ async fn load_choices(req: &Request<'_>, today: NaiveDate, on: NaiveDate, blank:
     let [bg, bt, br] = blank;
     Ok(Choices {
         groups: with_blank(bg, groups.iter().filter(|g| !g.archived).map(|g| Choice::new(g.id.to_string(), format!("{} · {}", g.label, g.period_label()))).collect()),
-        teachers: with_blank(bt, teachers.iter().map(|t| Choice::new(t.id.to_string(), t.name())).collect()),
+        teachers: with_blank(bt, crate::staff::choices(&teachers, crate::page::translator_for_actor(&req.actor))),
         rooms: with_blank(br, rooms.iter().map(|r| Choice::new(r.id.to_string(), r.name.clone())).collect()),
     })
 }
@@ -213,6 +215,7 @@ struct ListPage {
     date_label: String,
     /// The entrances of today, when the list shows today: `None` hides them, empty means no scanner.
     recent_href: Option<String>,
+    recent: Option<super::scan::RecentView>,
     notice: Option<String>,
     banners: Vec<String>,
     list: DataView,
@@ -383,7 +386,13 @@ pub(super) async fn list(
         Some(_) => format!("{}/recent", super::scan::entrance_href(actor)),
         None => String::new(),
     });
+    // Drawn with the page, so the panel is never blank (027 FR-023); the panel then refreshes itself.
+    let recent = match &recent_href {
+        Some(href) if !href.is_empty() => Some(super::scan::entrance_now(&req, crate::web::attendance_ui::now_utc(&config), tr, &fmt).await.map_err(internal)?),
+        _ => None,
+    };
     let page = ListPage {
+        recent,
         layout,
         tr,
         shell,
@@ -396,7 +405,7 @@ pub(super) async fn list(
                 HeaderAction { icon: "calendar-days".into(), label: tr.t("sessions-week-view"), href: format!("{root}/sessions/week") },
             ])
             .collect(),
-        date_label: if days.single { fmt.date(days.from) } else { String::new() },
+        date_label: if days.single { fmt.session_day(days.from) } else { String::new() },
         recent_href,
         notice: query
             .iter()
@@ -466,29 +475,24 @@ struct DialogPage {
     problem: Option<String>,
     session: Option<Row>,
     session_label: String,
-    no_kinds: bool,
+    /// Its room, time and teacher can no longer change.
+    closed: bool,
     /// 038 FR-047: the one confirmation, in place of a cancel option here.
     cancel_href: String,
     adding: bool,
     form_title: String,
     form: FormView,
     date_cfg: DateCfg,
-    kinds: Vec<Choice>,
     groups: Vec<Choice>,
     teachers: Vec<Choice>,
     rooms: Vec<Choice>,
     /// What the page showed when it opened: a write against another state is refused (FR-009).
     seen: String,
     can_apply: bool,
+    /// «إشعار أولياء الأمور», ticked until the person unticks it (FR-025).
+    notify: bool,
     /// Where "save as a draft" posts, to be published with other changes in one go.
     draft_action: String,
-}
-
-/// The kinds a session can be given now: the three field changes, while it has not started. Cancelling and
-/// restoring are on the session's page, with what families are told (038 FR-047, FR-059).
-fn kinds_for(state: &db::sessions::SessionState, tr: Translator) -> Vec<Choice> {
-    let pick = |k: &str| Choice::new(k, tr.t(&format!("changes-kind-{k}")));
-    if state.editable() && state.not_started { vec![pick("room"), pick("time"), pick("teacher")] } else { Vec::new() }
 }
 
 #[allow(clippy::too_many_arguments)]
@@ -517,10 +521,12 @@ async fn build_dialog(
         None => (None, None),
     };
     let on = view.as_ref().map_or(today, |v| v.date);
-    let choices = load_choices(req, today, on, [tr.t("changes-choose-group"), tr.t("changes-no-teacher"), tr.t("changes-no-room")]).await.map_err(internal)?;
-    let kinds = state.as_ref().map(|s| kinds_for(s, tr)).unwrap_or_default();
+    let mut choices = load_choices(req, today, on, [tr.t("changes-choose-group"), tr.t("changes-no-teacher"), tr.t("changes-no-room")]).await.map_err(internal)?;
+    if let Some(v) = &view {
+        crate::ui_forms::keep_current(&mut choices.rooms, v.room_id, || tr.t_args("choice-room-archived", &i18n::Args::new().str("name", v.room_name.clone().unwrap_or_default())));
+        crate::ui_forms::keep_current(&mut choices.teachers, v.teacher_id, || tr.t_args("choice-teacher-left", &i18n::Args::new().str("name", v.teacher_name.clone().unwrap_or_default())));
+    }
     let defaults: Vec<(&str, String)> = vec![
-        ("kind", kinds.first().map(|k| k.value.clone()).unwrap_or_else(|| "add".into())),
         ("room_id", view.as_ref().and_then(|v| v.room_id).map(|r| r.to_string()).unwrap_or_default()),
         ("start_time", view.as_ref().map(|v| domain::timetable::format_time(v.start)).unwrap_or_default()),
         ("end_time", view.as_ref().map(|v| domain::timetable::format_time(v.end)).unwrap_or_default()),
@@ -536,6 +542,7 @@ async fn build_dialog(
         None => format!("{root}/sessions/new"),
     };
     let mut form = FormView::new("", action, &defaults);
+    let notify = typed.as_ref().is_none_or(|(f, _)| f.get("notify").is_some());
     if let Some((typed_form, errors)) = typed {
         form = FormView::new(
             "",
@@ -556,9 +563,10 @@ async fn build_dialog(
         draft_action: session_id.map(|id| format!("{root}/sessions/{id}/changes")).unwrap_or_default(),
         seen: view.as_ref().map(seen_of).unwrap_or_default(),
         can_apply,
-        session_label: view.as_ref().map(|v| format!("{} · {}", fmt.date(v.date), v.group_label)).unwrap_or_default(),
+        notify,
+        session_label: view.as_ref().map(|v| format!("{} · {}", fmt.session_day(v.date), v.group_label)).unwrap_or_default(),
         session: row,
-        no_kinds: !adding && kinds.is_empty(),
+        closed: state.as_ref().is_some_and(|s| !(s.editable() && s.not_started)),
         cancel_href: match (session_id, &state) {
             (Some(id), Some(s)) if s.editable() => crate::session_cancel::cancel_href(actor, id),
             _ => String::new(),
@@ -567,7 +575,6 @@ async fn build_dialog(
         form_title: tr.t(if adding { "changes-new-title" } else { "changes-form-title" }),
         form,
         date_cfg: date_cfg(actor, tr),
-        kinds,
         groups: choices.groups,
         teachers: choices.teachers,
         rooms: choices.rooms,
@@ -587,6 +594,7 @@ async fn apply(
     Path(params): Path<HashMap<String, String>>,
     Extension(db): Extension<Db>,
     Extension(queue): Extension<crate::jobs::TimetableQueue>,
+    events: Option<Extension<crate::jobs::EventsQueue>>,
     body: Bytes,
 ) -> Result<Response, Problem> {
     let session_id = id_of(&params, "id", &auth)?;
@@ -603,18 +611,21 @@ async fn apply(
         req.rollback().await.map_err(|e| auth.internal(e))?;
         Some((StatusCode::CONFLICT, BTreeMap::new(), tr.t("session-stale")))
     } else {
-        let id = uuid_v7(now);
-        let input = change_form_of(&form, &form.text("kind"), session_id.to_string());
-        match changes::draft(&req, id, &input).await {
+        match draft_changed(&req, &view, &form, now).await {
             Err(failed) => {
                 req.rollback().await.map_err(|e| auth.internal(e))?;
                 let s = shown(failed, tr, &auth)?;
                 Some((s.status, s.errors, s.banner))
             }
-            Ok(_) => {
-                let set = changes::SetForm { session_change_ids: vec![id.to_string()], calendar_exception_ids: Vec::new() };
+            Ok(session_change_ids) => {
+                let set = changes::SetForm { session_change_ids, calendar_exception_ids: Vec::new(), notify_families: form.get("notify").is_some() };
+                let school = req.actor.school_id;
                 match changes::publish(req, queue.as_ref(), uuid_v7(now + 1), &set).await {
-                    Ok(_) => return Ok(see_other(&done_to)),
+                    Ok((_, pending)) => {
+                        drop(conn);
+                        changes::announce(&db, events.as_ref().map(|q| &q.0), school, pending, now).await;
+                        return Ok(see_other(&done_to));
+                    }
                     Err(failed) => {
                         let s = shown(failed, tr, &auth)?;
                         let req = auth.begin(&mut conn).await?;
@@ -638,28 +649,55 @@ async fn change_form(auth: Auth, Path(params): Path<HashMap<String, String>>, Ex
     Ok(no_store(render(StatusCode::OK, &page, &HeaderMap::new())?))
 }
 
-fn change_form_of(form: &Form, kind: &str, session_id: String) -> ChangeForm {
-    ChangeForm {
-        kind: kind.to_string(),
-        session_id,
-        reason: form.text("reason"),
-        room_id: form.get("room_id").map(|v| v.trim().to_string()),
-        start_time: form.text("start_time"),
-        end_time: form.text("end_time"),
-        teacher_id: form.get("teacher_id").map(|v| v.trim().to_string()),
-        group_id: form.text("group_id"),
-        session_date: form.text("session_date"),
+/// Every value of the form that differs from the session as the person saw it, one change each (FR-024).
+fn changed(view: &SessionView, form: &Form) -> Vec<ChangeForm> {
+    let id = |v: Option<Uuid>| v.map(|v| v.to_string()).unwrap_or_default();
+    let base = |kind: &str| ChangeForm { kind: kind.into(), session_id: view.id.to_string(), reason: form.text("reason"), ..ChangeForm::default() };
+    let mut out = Vec::new();
+    let (start_time, end_time) = (form.text("start_time"), form.text("end_time"));
+    if form.get("start_time").is_some() && (start_time.trim(), end_time.trim()) != (&*domain::timetable::format_time(view.start), &*domain::timetable::format_time(view.end)) {
+        out.push(ChangeForm { start_time, end_time, ..base("time") });
     }
+    if let Some(room) = form.get("room_id").map(str::trim).filter(|r| *r != id(view.room_id)) {
+        out.push(ChangeForm { room_id: Some(room.into()), ..base("room") });
+    }
+    if let Some(teacher) = form.get("teacher_id").map(str::trim).filter(|t| *t != id(view.teacher_id)) {
+        out.push(ChangeForm { teacher_id: Some(teacher.into()), ..base("teacher") });
+    }
+    out
 }
 
-/// Drafts the change in its own request; a refusal comes back on the dialog with the messages next to the fields.
-async fn submit(auth: Auth, db: Db, session_id: Option<Uuid>, id: Uuid, input: ChangeForm, form: Form) -> Result<Response, Problem> {
+/// Drafts them all and returns their ids; nothing differs: refused.
+async fn draft_changed(req: &Request<'_>, view: &SessionView, form: &Form, now_ms: u64) -> crate::timetable::Outcome<Vec<String>> {
+    let wanted = changed(view, form);
+    if wanted.is_empty() {
+        return Err(Failed::Refused(Refused::Invalid(BTreeMap::from([("kind", "changes-error-nothing")]))));
+    }
+    let mut ids = Vec::new();
+    for change in &wanted {
+        ids.push(changes::draft(req, uuid_v7(now_ms), change).await?.id.to_string());
+    }
+    Ok(ids)
+}
+
+/// «احفظ كمسودة»: the same changes, waiting on the drafts page. A refusal comes back on the dialog with the messages
+/// next to the fields.
+async fn draft_change(
+    auth: Auth,
+    State(config): State<Config>,
+    Path(params): Path<HashMap<String, String>>,
+    Extension(db): Extension<Db>,
+    body: Bytes,
+) -> Result<Response, Problem> {
+    let session_id = id_of(&params, "id", &auth)?;
+    let form = Form::parse(&body);
     let mut conn = db.lease().await.map_err(|e| auth.internal(e))?;
     let req = auth.begin(&mut conn).await?;
     allow(&auth, &req.actor, Action::ManageSessionChanges)?;
     let tr = crate::page::translator_for_actor(&req.actor);
     let root = office_root(&req.actor);
-    match changes::draft(&req, id, &input).await {
+    let view = db::timetable::reads::office_session(&req.tx, session_id).await.map_err(|e| auth.internal(e))?.ok_or_else(|| auth.problem(ProblemCode::NotFound))?;
+    match draft_changed(&req, &view, &form, (config.now_ms)()).await {
         Ok(_) => {
             req.commit().await.map_err(|e| auth.internal(e))?;
             Ok(see_other(&format!("{root}/changes?notice=drafted")))
@@ -668,21 +706,8 @@ async fn submit(auth: Auth, db: Db, session_id: Option<Uuid>, id: Uuid, input: C
             req.rollback().await.map_err(|e| auth.internal(e))?;
             let s = shown(failed, tr, &auth)?;
             let req = auth.begin(&mut conn).await?;
-            let page = build_dialog(&req, &auth, session_id, Some((&form, s.errors)), Some(s.banner)).await?;
+            let page = build_dialog(&req, &auth, Some(session_id), Some((&form, s.errors)), Some(s.banner)).await?;
             Ok(no_store(render(s.status, &page, &HeaderMap::new())?))
         }
     }
-}
-
-async fn draft_change(
-    auth: Auth,
-    axum::extract::State(config): axum::extract::State<Config>,
-    Path(params): Path<HashMap<String, String>>,
-    Extension(db): Extension<Db>,
-    body: Bytes,
-) -> Result<Response, Problem> {
-    let session_id = id_of(&params, "id", &auth)?;
-    let form = Form::parse(&body);
-    let input = change_form_of(&form, &form.text("kind"), session_id.to_string());
-    submit(auth, db, Some(session_id), uuid_v7((config.now_ms)()), input, form).await
 }

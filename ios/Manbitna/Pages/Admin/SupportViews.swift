@@ -10,6 +10,7 @@ struct SupportView: View {
     @State private var endTarget: Admin.SchoolAccess?
     @State private var ending = false
 
+    @WrittenDates private var dates
     @Environment(\.l10n) private var l10n
 
     init(kit: AdminKit) {
@@ -42,7 +43,7 @@ struct SupportView: View {
     private func row(_ access: Admin.SchoolAccess) -> MbDataRow {
         // Already on the school's clock.
         let times = [access.openedAt, access.endedAt].compactMap { $0 }
-            .map { String($0.replacingOccurrences(of: "T", with: " ").prefix(16)) }
+            .map { "\(dates.day(String($0.prefix(10)))) \(isolate(dates.digits.format(String($0.dropFirst(11).prefix(5)))))" }
             .joined(separator: " – ")
         let detail = [
             l10n.t(access.level == "read" ? "support-level-read" : "support-level-act"), times, access.operatorEmail,

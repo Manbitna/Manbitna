@@ -32,7 +32,7 @@
       <tbody>
       {% for c in changes %}
       <tr data-testid="change-row" data-kind="{{ c.kind }}">
-        <td>{% call choices::checkbox("session_change_ids", c.label, false, false, false, "", c.id) %}{% endcall %}</td>
+        <td>{% call choices::checkbox("session_change_ids", c.label, true, false, false, "", c.id) %}{% endcall %}</td>
         <td data-label="{{ tr.t("ui-col-details") }}">{{ c.summary }}</td>
         <td data-label="{{ tr.t("field-reason-required") }}">{{ c.reason }}</td>
         <td data-label="{{ tr.t("ui-col-status") }}">{{ content::status("neutral", c.kind_label) }}</td>
@@ -59,7 +59,7 @@
       <tbody>
       {% for e in exceptions %}
       <tr data-testid="exception-draft-row">
-        <td>{% call choices::checkbox("calendar_exception_ids", e.label, false, false, false, "", e.id) %}{% endcall %}</td>
+        <td>{% call choices::checkbox("calendar_exception_ids", e.label, true, false, false, "", e.id) %}{% endcall %}</td>
         <td data-label="{{ tr.t("ui-col-period") }}"><span class="sched-range">{{ e.range }}</span></td>
         <td data-label="{{ tr.t("ui-col-details") }}">{{ e.kind }}</td>
         <td data-label="{{ tr.t("ui-col-programme") }}">{{ e.programme }}</td>

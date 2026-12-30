@@ -25,6 +25,7 @@ fn payment(payer: Uuid, amount: i64, allocations: Vec<Allocation>) -> NewPayment
         amount,
         allocations,
         replaces_id: None,
+        request_id: None,
     }
 }
 
@@ -360,4 +361,61 @@ async fn legal_identifiers_are_validated_and_frozen_into_the_receipt() {
     let req = db.act_as(&mut conn, finance).await;
     let r = receipts::receipt(&req.tx, receipt_id).await.unwrap().unwrap();
     assert_eq!(r.identity["legal_identifiers"].as_array().unwrap().len(), 2, "as at issue");
+}
+
+/// FR-018: the same request from two connections at once is one payment and one set of receipts, with one
+/// audit row; the second waits for the first, then finds it. The numbers stay gap-free.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn a_repeated_request_returns_the_first_payment_and_burns_no_number() {
+    let Some(Setup { db, sidr, nour, finance }) = setup().await else { return };
+    let request = new_id();
+    let same = |amount: i64| {
+        let mut p = payment(sidr.payer, amount, vec![Allocation { charge_id: sidr.charge, amount: 60_000 }]);
+        p.request_id = Some(request);
+        p
+    };
+    let audited = || async { db.owner.query_one("SELECT count(*) FROM audit_events WHERE action = 'tuition.payment.recorded'", &[]).await.unwrap().get::<_, i64>(0) };
+    let mut one = db.app().await;
+    let first = db.act_as(&mut one, finance).await;
+    assert_eq!(writes::record_payment(&first, &same(100_000)).await.unwrap(), request);
+    // The second sends the same while the first is not committed.
+    let mut two = db.app().await;
+    let second = db.act_as(&mut two, finance).await;
+    let p = same(100_000);
+    {
+        let waiting = writes::record_payment(&second, &p);
+        tokio::pin!(waiting);
+        assert!(tokio::time::timeout(std::time::Duration::from_millis(300), &mut waiting).await.is_err(), "it waits for the payer lock");
+        first.commit().await.unwrap();
+        assert_eq!(waiting.await.unwrap(), request);
+    }
+    second.commit().await.unwrap();
+    assert_eq!(audited().await, 1);
+
+    // The rest of its credit is allocated later: the first request is still the same request.
+    let mut conn = db.app().await;
+    let req = db.act_as(&mut conn, finance).await;
+    writes::allocate(&req, request, &[Allocation { charge_id: sidr.charge, amount: 40_000 }]).await.unwrap();
+    req.commit().await.unwrap();
+    let (again, _, number) = record(&db, finance, same(100_000)).await;
+    assert_eq!((again, number, audited().await), (request, 2, 1));
+
+    // Other content under the same id is refused, for this payer, another one and another school.
+    let nour_finance = member(&db.owner, ids::NOUR, ids::MEMBERSHIP_NOUR_DIRECTOR, "finance_officer", &["tuition"]).await;
+    let leila_payer = db.owner.query_one("SELECT payer_guardian_id FROM charges WHERE id = $1", &[&sidr.other_charge.unwrap()]).await.unwrap().get::<_, Uuid>(0);
+    let mut others = vec![(finance, same(110_000))];
+    for (who, payer) in [(finance, leila_payer), (nour_finance, nour.payer)] {
+        let mut p = payment(payer, 100_000, vec![]);
+        p.request_id = Some(request);
+        others.push((who, p));
+    }
+    for (who, p) in others {
+        let mut conn = db.app().await;
+        let req = db.act_as(&mut conn, who).await;
+        let refused = writes::record_payment(&req, &p).await;
+        assert!(matches!(&refused, Err(TuitionError::Rule(code)) if code == "validation_failed"), "{refused:?}");
+    }
+    let (_, _, next) = record(&db, finance, payment(sidr.payer, 1_000, vec![])).await;
+    // The first payment left 40,000 as credit when recorded, so it has two receipts: 2 and 3.
+    assert_eq!(next, 4, "no number burned by a repeat or a refusal");
 }

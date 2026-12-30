@@ -52,6 +52,7 @@ pub(crate) async fn items(
     Option<String>,
     Vec<Item>,
     Vec<SessionView>,
+    schedule::RegisterIndex,
 )> {
     let actor = &req.actor;
     let fmt = SchoolFormat::new(&actor.school, tr);
@@ -96,7 +97,7 @@ pub(crate) async fn items(
     let banner = schedule::today_of(&views)
         .closure
         .map(|(kind, label)| schedule::holiday_banner(tr, &kind, &label));
-    Ok((date, banner, items, views))
+    Ok((date, banner, items, views, registers))
 }
 
 /// The one query of the office's day: every session of the date.
@@ -115,7 +116,7 @@ pub(crate) async fn print_list(
     begin!(auth, db, conn, req, Action::ViewSchedule);
     let tr = crate::page::translator_for_actor(&req.actor);
     let state = ListState::parse(DEF, form.pairs());
-    let (_, _, items, _) = items(&req, config, tr, &state)
+    let (_, _, items, ..) = items(&req, config, tr, &state)
         .await
         .map_err(|e| auth.internal(e))?;
     queue::print(

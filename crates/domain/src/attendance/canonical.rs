@@ -14,6 +14,7 @@ pub struct CanonicalMarkOp {
     pub op_id: Uuid,
     pub student_id: Uuid,
     pub mark: Option<Mark>,
+    pub from_mark: Option<Mark>,
     pub marked_at: DateTime<Utc>,
 }
 
@@ -37,7 +38,12 @@ pub fn canonical_sync_bytes(
     out.push_str(&format!("marks|{session_id}|{batch_id}|"));
     for op in sorted {
         let m = op.mark.map_or("_", Mark::as_str);
-        out.push_str(&format!("{}:{}:{}:{};", op.op_id, op.student_id, m, op.marked_at.timestamp_millis()));
+        out.push_str(&format!("{}:{}:{}:{}", op.op_id, op.student_id, m, op.marked_at.timestamp_millis()));
+        // Only when it names a mark: batches sealed before `from_mark` existed keep their hash.
+        if let Some(from) = op.from_mark {
+            out.push_str(&format!(":{}", from.as_str()));
+        }
+        out.push(';');
     }
     if let Some(sub) = submit {
         let mut ids: Vec<Uuid> = sub.student_ids.to_vec();

@@ -111,6 +111,8 @@ test('the phone bar never covers the last row of a long list, and the page still
   await page.goto('/s/sidr/director/students');
   const rows = page.locator('.app-page .dv tbody tr');
   expect(await rows.count(), 'a long list').toBeGreaterThan(10);
+  // Phone rows take the lines their text needs (009 FR-040), so the page grows when its fonts arrive.
+  await page.evaluate(() => document.fonts.ready);
   await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight));
   const bar = (await page.locator('.bottom-bar').boundingBox())!;
   const last = (await rows.last().boundingBox())!;

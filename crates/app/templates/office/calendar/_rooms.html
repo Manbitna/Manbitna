@@ -8,7 +8,7 @@
 {% call fb::sheet(edit.sheet(), tr.t("action-edit"), tr.t("action-close"), "action", edit.open, sheet_close_href) %}
   {% call forms::room_form(edit, tr, campus_choices, has_campuses, tr.t("action-save"), true, sheet_close_href) %}{% endcall %}
 {% endcall %}
-{{ sheets::confirm(tr, r.archive_id, tr.t("calendar-room-archive-title"), tr.t("calendar-room-archive-body"), r.archive_action, tr.t("action-archive"), sheet_close_href) }}
+{{ sheets::confirm(tr, r.archive_id, tr.t("calendar-room-archive-title"), r.archive_body, r.archive_action, tr.t("action-archive"), sheet_close_href, "", "", r.sessions_href, tr.t("staff-left-sessions-show")) }}
 {% endif %}
 {% endfor %}
 {% if manage %}

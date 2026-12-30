@@ -207,3 +207,9 @@ Progress = checked boxes / all boxes in this file.
 Arabic copy review; push on physical devices; CPU on staging Workers; Law 18-07 retention decision;
 SC-001 (a teacher adds on a phone in under 1 minute, observed with a school user) and SC-004 (notice within
 1 minute, measured on staging queues); the demo-mailbox test covers SC-004's audience locally.
+
+## Amendment 2026-12-29 (issue 169)
+
+- [x] T1691 The Home card opens the unseen view; the teacher's week opens on the added session's day (FR-045, FR-006)
+- [x] T1692 The office picker preselects the group's teacher and refuses none; the notice omits a missing teacher (FR-014, FR-029)
+- [x] T1693 [P] Android and iPhone: time control, no past day, preselected teacher (FR-008, FR-014)

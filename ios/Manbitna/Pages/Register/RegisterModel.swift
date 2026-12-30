@@ -43,7 +43,7 @@ final class RegisterModel {
     private(set) var savedCopyAt: Date?
     /// Pupils the school still needs before it accepts the submission (004 R3 `roster_incomplete`).
     private(set) var missingStudentIds: [String] = []
-    /// Marks the school changed while this phone's were on their way; the school's marks were adopted.
+    /// Changes the school refused (004 FR-026): its marks were adopted, and the person has not marked these pupils again.
     private(set) var conflicts: [SyncConflict] = []
     /// Some unsent marks are older than 72 hours: send them or discard them (004 R4).
     private(set) var staleUnsent = false
@@ -56,12 +56,12 @@ final class RegisterModel {
     private(set) var isSubmitting = false
     let owner: OfflineScope
     private let offline: OfflineWork
-    private let reader: RegisterReader
+    private let reader: any RegisterReading
     private let draftDelay: Duration
     private var openedSessionId: String?
     private var draftTask: Task<Void, Never>?
 
-    init(owner: OfflineScope, offline: OfflineWork, reader: RegisterReader, draftDelay: Duration = .seconds(2)) {
+    init(owner: OfflineScope, offline: OfflineWork, reader: any RegisterReading, draftDelay: Duration = .seconds(2)) {
         self.owner = owner
         self.offline = offline
         self.reader = reader
@@ -76,19 +76,19 @@ final class RegisterModel {
 
     // MARK: The list
 
-    /// Loads the owner's registers; without a connection the list saved on this phone. Returns false
-    /// (with `problem`) when there is nothing to show.
+    /// Loads the owner's registers; without a connection the list saved on this phone, as it reads at `now`
+    /// (school time, `yyyy-MM-dd HH:mm`). Returns false (with `problem`) when there is nothing to show.
     @discardableResult
-    func loadMine(from: String, to: String) async -> Bool {
+    func loadMine(now: String) async -> Bool {
         problem = nil
         isLoading = true
         defer { isLoading = false }
         let items: [RegisterListing]
         do throws(APIError) {
-            items = try await reader.mine(from: from, to: to)
+            items = try await reader.mine(from: nil, to: nil)
         } catch {
             if error.isRetryable {
-                let saved = await store.cachedList(owner, from: from, to: to)
+                let saved = await store.cachedList(owner).map { $0.at(now) }
                 if !saved.isEmpty {
                     myRegisters = saved
                     listFromSavedCopy = true
@@ -202,6 +202,19 @@ final class RegisterModel {
     func refreshState(_ sessionId: String? = nil) async {
         guard let id = sessionId ?? register?.session.id else { return }
         apply(await engine.state(owner, id))
+        await adoptConflicts(id)
+    }
+
+    /// Shows the school's mark where it refused this phone's, unless a newer tap is on its way (FR-026).
+    private func adoptConflicts(_ sessionId: String) async {
+        guard !conflicts.isEmpty else { return }
+        let pending = await store.pendingMarks(owner, sessionId)
+        guard let reg = register, reg.session.id == sessionId else { return }
+        let onRoster = Set(reg.roster.map(\.studentId))
+        for conflict in conflicts where onRoster.contains(conflict.studentId) && !pending.keys.contains(conflict.studentId) {
+            marks[conflict.studentId] = conflict.serverMark
+            undoIds.removeAll { $0 == conflict.studentId }
+        }
     }
 
     private func apply(_ outcome: FlushOutcome) {
@@ -210,7 +223,7 @@ final class RegisterModel {
         proposedCorrections = outcome.proposedCorrections
         staleUnsent = outcome.hasStaleUnsent
         unsentMarks = outcome.unsentMarks
-        if !outcome.conflicts.isEmpty { conflicts = outcome.conflicts }
+        conflicts = outcome.conflicts
         guard let status = outcome.schoolStatus else { return }
         schoolStatus = status
         // Only the school's acceptance of the final register makes it read-only (FR-024).
@@ -227,15 +240,18 @@ final class RegisterModel {
 
     func setMark(_ studentId: String, _ mark: RegisterMark) async {
         guard let sid = register?.session.id else { return }
+        let shown = marks[studentId]
         marks[studentId] = mark
+        conflicts.removeAll { $0.studentId == studentId }
         syncState = .savedLocal
-        await persist(sid, [studentId: mark])
+        await persist(sid, [studentId: mark], shown: shown.map { [studentId: $0] } ?? [:])
     }
 
-    /// "Mark remaining present" touches only unmarked pupils and remembers them for undo (FR-014).
+    /// "Mark remaining present" touches only unmarked pupils and remembers them for undo (FR-014). A pupil whose
+    /// family announced the absence stays unmarked for the teacher to choose (059 FR-008).
     func markRemainingPresent() async {
         guard let reg = register else { return }
-        let unmarked = reg.roster.map(\.studentId).filter { marks[$0] == nil }
+        let unmarked = reg.roster.filter { $0.announced != true }.map(\.studentId).filter { marks[$0] == nil }
         guard !unmarked.isEmpty else { return }
         for id in unmarked { marks[id] = .present }
         undoIds = unmarked
@@ -258,7 +274,7 @@ final class RegisterModel {
         undoIds = []
         guard !ids.isEmpty else { return }
         syncState = .savedLocal
-        await persist(reg.session.id, reverted)
+        await persist(reg.session.id, reverted, shown: Dictionary(uniqueKeysWithValues: ids.map { ($0, .present) }))
     }
 
     /// The pupils of the last "mark remaining" that still hold the present it set.
@@ -267,9 +283,9 @@ final class RegisterModel {
         return ids.filter { marks[$0] == .present && !lost.contains($0) }
     }
 
-    private func persist(_ sessionId: String, _ taps: [String: RegisterMark?]) async {
+    private func persist(_ sessionId: String, _ taps: [String: RegisterMark?], shown: [String: RegisterMark] = [:]) async {
         do {
-            try await store.recordMarks(owner, sessionId, taps)
+            try await store.recordMarks(owner, sessionId, taps, shown: shown)
             storageFailed = false
         } catch {
             storageFailed = true
@@ -308,7 +324,8 @@ final class RegisterModel {
     // MARK: Submitting, retrying, discarding
 
     /// Submits the register: one sealed batch with every waiting mark and the roster, sent at once. True
-    /// only when the school accepted it (004 R3).
+    /// only when the school accepted it (004 R3): a refused change the person has not seen yet is shown
+    /// instead, and nothing is submitted (FR-026).
     func submit(lateReason: String? = nil) async -> Bool {
         guard let reg = register else { return false }
         TelemetryHub.current.action("register_save")
@@ -325,11 +342,13 @@ final class RegisterModel {
         defer { isSubmitting = false }
         do {
             let outcome = try await engine.submit(
-                owner, reg.session.id, rosterIds: reg.roster.map(\.studentId), baseRevision: reg.revision, lateReason: lateReason
+                owner, reg.session.id, rosterIds: reg.roster.map(\.studentId), baseRevision: reg.revision, lateReason: lateReason,
+                seen: conflicts
             )
             storageFailed = false
             offline.marksWaiting()
-            return await handle(outcome, reg.session.id)
+            let sent = await handle(outcome, reg.session.id)
+            return sent && outcome.schoolStatus == "submitted" && outcome.lastProblem == nil
         } catch {
             storageFailed = true
             await refreshState(reg.session.id)
@@ -356,6 +375,17 @@ final class RegisterModel {
         offline.registersChanged()
     }
 
+    /// The school answered for some register: shows what that changed in the open one, without a tap.
+    func answered() async {
+        guard let open = register else { return await refreshState(openedSessionId) }
+        let status = await engine.state(owner, open.session.id).schoolStatus
+        if status == "submitted", open.status != "submitted" {
+            await self.open(open.session.id)
+        } else {
+            await refreshState(open.session.id)
+        }
+    }
+
     /// The app is in the foreground again: sends the open register's waiting marks, refreshes its state.
     func onResume() async {
         guard let sid = register?.session.id else { return }
@@ -372,7 +402,7 @@ final class RegisterModel {
     private func handle(_ outcome: FlushOutcome, _ sessionId: String) async -> Bool {
         guard register?.session.id == sessionId else { return outcome.indicator == .sent }
         apply(outcome)
-        conflicts = outcome.conflicts
+        await adoptConflicts(sessionId)
         if !outcome.missing.isEmpty {
             await showSchoolRoster(from: outcome, sessionId)
             missingStudentIds = outcome.missing
@@ -381,11 +411,9 @@ final class RegisterModel {
             problem = outcome.lastProblem ?? .unauthenticated
         } else if outcome.indicator == .needsDiscardConfirm {
             problem = outcome.lastProblem ?? .problem(APIProblem(status: 403, code: outcome.problemCode ?? "forbidden", title: "", errors: nil))
-        } else if !outcome.proposedCorrections.isEmpty {
-            // Submitted elsewhere: show the school's register; this phone's marks are proposals.
-            let proposals = outcome.proposedCorrections
+        } else if outcome.lastProblem?.problemCode == "register_submitted" || !outcome.proposedCorrections.isEmpty {
+            // Submitted elsewhere: show the school's register; this phone's marks that differ are proposals.
             await open(sessionId)
-            proposedCorrections = proposals
             problem = outcome.lastProblem ?? .problem(APIProblem(status: 409, code: "register_submitted", title: "", errors: nil))
         }
         return outcome.indicator == .sent
@@ -399,7 +427,9 @@ final class RegisterModel {
         if !schoolRoster.isEmpty, var current = register {
             var known: [String: RegisterMark?] = [:]
             for pupil in current.roster { known.updateValue(pupil.mark, forKey: pupil.studentId) }
-            current.roster = schoolRoster.map { RosterPupil(studentId: $0.studentId, name: $0.name, mark: known[$0.studentId] ?? nil) }
+            current.roster = schoolRoster.map {
+                RosterPupil(studentId: $0.studentId, name: $0.name, mark: known[$0.studentId] ?? nil, activity: $0.activity, announced: $0.announced)
+            }
             await show(OpenedRegister(snapshot: current, corrected: corrected, room: room), savedAt: savedCopyAt)
         } else if let cached = await store.cachedView(owner, sessionId) {
             await show(OpenedRegister(snapshot: cached.view, corrected: corrected, room: room), savedAt: savedCopyAt)

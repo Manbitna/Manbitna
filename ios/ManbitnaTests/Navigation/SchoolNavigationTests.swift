@@ -101,7 +101,8 @@ struct SchoolNavigationTests {
         // + BehaviourNotes, MyBehaviourNotes (040 behaviour notes).
         // + NotificationCenter (041).
         // + SessionCancellation (038).
-        #expect(SchoolPage.allCases.count == 87)
+        // + Paper (061), Recitation (029 FR-032).
+        #expect(SchoolPage.allCases.count == 90)
     }
 
     /// 028 T015: back from a dated register returns to the screen it came from, after a process restart too.
@@ -111,5 +112,23 @@ struct SchoolNavigationTests {
         let restored = SchoolNavigation.restore(scope: "scope", from: register.save())
         #expect(restored == register)
         #expect(restored.pop().current == origin.current)
+    }
+
+    /// 051 US3 scenario 4: back from a page of «المدرسة», after a change of its tab too, returns to the same «المدرسة»;
+    /// a tab of the bar starts again at Home (022 FR-003).
+    @Test func backFromAPageOfTheSchoolTabReturnsToIt() {
+        let school = SchoolNavigation(scope: "scope").jump(SchoolRoute(.School), overSchool: false)
+        #expect(school.isTop(school.current))
+        let students = school.jump(SchoolRoute(.Students), overSchool: true)
+        let guardians = students.jump(SchoolRoute(.Guardians), overSchool: true)
+        #expect(guardians.path.map(\.route.page) == [.School, .Guardians])
+        #expect(guardians.isTop(guardians.current), "its tabs still show")
+        #expect(guardians.pop().current == school.current, "the same entry, so its scroll position stays")
+        let record = guardians.push(SchoolRoute(.GuardianRecord, id: "g-1"))
+        #expect(!record.isTop(record.current))
+        #expect(SchoolNavigation.restore(scope: "scope", from: record.save()) == record)
+
+        #expect(guardians.jump(SchoolRoute(.Today), overSchool: false).path.map(\.route.page) == [.Today])
+        #expect(SchoolNavigation(scope: "scope").jump(SchoolRoute(.Tuition), overSchool: true).path.map(\.route.page) == [.Tuition])
     }
 }

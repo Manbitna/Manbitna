@@ -396,10 +396,12 @@ All views are `WITH (security_invoker = true)` and all functions are `SECURITY I
 1. **Roster** for a register = pupils with a `group_enrolments` row current on `register_date`
    (`starts_on <= register_date AND (ends_on IS NULL OR register_date < ends_on)`) for the register's
    group whose 002 status is `enrolled`, in the school's name order.
-2. **Apply** (in-progress register): for each op, `effective_time = min(marked_at, received_at)`; apply if
-   the pupil is on the roster and `effective_time` is later than the stored `(marked_at)` or equal with a
+2. **Apply** (in-progress register): the pupil is on the roster, and the stored mark is absent, cleared, equal
+   to the new one or equal to the op's `from_mark` (missing means `null`, unmarked); otherwise a conflict
+   (FR-026). Then `effective_time = min(marked_at, received_at)`; apply if `effective_time` is later than the stored `(marked_at)` or equal with a
    greater `batch_id`. Otherwise report a conflict with the stored mark.
-3. **Submit**: succeeds only if every roster pupil has a non-null mark after applying; calls
+3. **Submit**: ignored when rule 2 left a conflict (the ops are applied, the register stays in progress).
+   Otherwise succeeds only if every roster pupil has a non-null mark after applying; calls
    `app.lock_session(session_id, true)`, sets `status`,
    `submitted_*`, `roster_size`, `released_at` (policy `on_submission`) and writes `register.submitted`
    (with counts per mark) and, if released, the `attendance.visible` outbox rows, in one statement.

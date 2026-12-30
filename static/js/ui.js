@@ -41,7 +41,7 @@
     if (ok) ok.disabled = area.value.trim().length < 3;
   };
   const init = (root) => {
-    root.querySelectorAll("dialog.sheet[open], dialog.sheet:target").forEach((d) =>
+    root.querySelectorAll("dialog:is(.sheet, [data-modal])[open], dialog.sheet:target").forEach((d) =>
       modal(d, document.querySelector(`[href="#${CSS.escape(d.id)}"]`)),
     );
     root.querySelectorAll("[data-reason]").forEach(gate);
@@ -209,6 +209,11 @@
     if (d) modal(d);
   });
   init(document);
+
+  // A portrait that cannot be loaded leaves the initial under it (the CSP refuses inline handlers).
+  const broken = (img) => img.matches?.(".profile-avatar img") && img.remove();
+  document.addEventListener("error", (e) => broken(e.target), true);
+  document.querySelectorAll(".profile-avatar img").forEach((img) => img.complete && !img.naturalWidth && broken(img));
 
   // A form names the page it was sent from, so a list keeps its filters even after a refusal, whose page
   // has the form's address and not the list's (013 FR-036, http.rs `sent_from`). Attributes, not properties:

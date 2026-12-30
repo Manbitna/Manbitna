@@ -121,6 +121,7 @@ pub fn group_preview_json(
         "pupilCount": included.len(),
         "recipientCount": included.iter().map(|p| p.recipients).sum::<i64>(),
         "withoutAppCount": included.iter().map(|p| p.without_app).sum::<i64>(),
+        "withoutRecipient": included.iter().filter(|p| p.recipients == 0).count(),
         "excluded": pupils.iter().filter_map(|p| p.excluded.map(|e| json!({
             "studentId": p.student_id, "name": p.name, "cause": e.json(), "causeLabel": tr.t(e.label_key()),
         }))).collect::<Vec<_>>(),
@@ -134,7 +135,7 @@ pub fn group_json(tr: Translator, fmt: &SchoolFormat, g: &presence::GroupView, n
     let escalated_to = None::<String>;
     json!({
         "groupId": g.id,
-        "sessionLabel": format!("{} · {}–{}", g.group_label, fmt.digits(&g.start_time.format("%H:%M").to_string()), fmt.digits(&g.end_time.format("%H:%M").to_string())),
+        "sessionLabel": format!("{} · {}", g.group_label, fmt.time_range(g.start_time, g.end_time)),
         "waitingPlace": words::waiting_place(tr, g.waiting_place.as_deref()),
         "counts": counts.json(),
         "repliesLabel": words::replies_label(tr, counts.answered, counts.total),
@@ -286,6 +287,7 @@ pub fn recipients_json(tr: Translator, r: &presence::Recipients, urgent: bool, s
             "selected": g.default_selected(urgent, first), "receivesAttendance": g.receives_attendance,
             "numberVerified": g.number_verified, "appActive": g.app_active,
         })).collect::<Vec<_>>(),
+        "unverifiedGuardians": r.unverified.iter().map(|(id, name)| json!({ "guardianId": id, "name": name })).collect::<Vec<_>>(),
         "escalationMinutes": r.escalation_minutes,
         "openUrgentRequestId": r.open_urgent,
         "pushPreview": tr.t_args(if urgent { "push-urgent-request" } else { "push-neutral" }, &i18n::Args::new().str("school", school)),
@@ -349,7 +351,7 @@ async fn group_rows(auth: Auth, State(config): State<Config>, Extension(db): Ext
     let g = presence::group(&req, id).await.map_err(|r| problem(&auth, r))?;
     let state = crate::data_view::ListState::parse(lists::GROUP, q.iter().map(|(k, v)| (k.as_str(), v.as_str())));
     let now = now(&config);
-    let items = lists::group_items(&req, tr, &g.rows, now);
+    let items = lists::group_items(&req, tr, &g.rows, now, None);
     req.commit().await.map_err(|e| auth.internal(e))?;
     let body = crate::queue::answer(&state, &lists::group_spec(tr, String::new()), &items, &q, |id| g.rows.iter().find(|s| s.request.id == id).map(|s| words::row_json(tr, &fmt, s, now)));
     Ok(reply(StatusCode::OK, &body))
@@ -375,8 +377,10 @@ async fn group(
     let tr = translator_for_actor(&req.actor);
     let fmt = SchoolFormat::new(&req.actor.school, tr);
     let g = presence::group(&req, id).await.map_err(|r| problem(&auth, r))?;
+    let mut body = group_json(tr, &fmt, &g, now(&config));
+    body["canCall"] = json!(req.actor.has_permission(Permission::ContactVisibility));
     req.commit().await.map_err(|e| auth.internal(e))?;
-    Ok(reply(StatusCode::OK, &group_json(tr, &fmt, &g, now(&config))))
+    Ok(reply(StatusCode::OK, &body))
 }
 
 async fn detail(
@@ -464,11 +468,11 @@ async fn remind(
     let id = param(&p, "requestId", &auth)?;
     let mut conn = db.lease().await.map_err(|e| auth.internal(e))?;
     let req = auth.begin(&mut conn).await?;
-    let (intent, count) = presence::remind(&req, id).await.map_err(|r| problem(&auth, r))?;
+    let (intent, told) = presence::remind(&req, id).await.map_err(|r| problem(&auth, r))?;
     let school = req.actor.school_id;
     req.commit().await.map_err(|e| auth.internal(e))?;
     delivery::announce(queue.as_ref().map(|q| &q.0), school, intent).await;
-    Ok(reply(StatusCode::ACCEPTED, &json!({"reminded": count})))
+    Ok(reply(StatusCode::ACCEPTED, &json!({"reminded": told.reminded, "unreachable": told.unreachable})))
 }
 
 #[derive(Deserialize)]

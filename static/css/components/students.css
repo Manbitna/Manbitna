@@ -193,6 +193,10 @@ dialog.sheet:not([open]):target {
   max-inline-size: 42rem;
 }
 
+.student-form > * + fieldset {
+  margin-block-start: var(--mb-space-4);
+}
+
 /* One guardian section: a bordered group so the three sections read as three, on a phone too. */
 .guardian-fields {
   margin: 0;
@@ -494,7 +498,7 @@ dialog.sheet:not([open]):target {
     text-align: center;
   }
 
-  .record-hero .header-action:has(use[href="#i-message-circle"], use[href="#i-user-plus"]) {
+  .record-hero .header-action:has(use[href="#i-message-circle"], use[href="#i-user-plus"], use[href="#i-pencil"]) {
     display: none;
   }
 
@@ -605,4 +609,76 @@ dialog.sheet:not([open]):target {
 }
 @media (min-width: 860px) {
   .guardian-inline-actions > .btn { white-space: nowrap; }
+}
+
+/* 002 FR-024, FR-028 — a reason and a new payer are asked for as soon as the choice needs them. Without
+   :has() both are always visible, and the server asks either way. */
+@supports selector(:has(a)) {
+  .group-pick:not(:has(option[data-full]:checked)):not(:has(.group-full [data-invalid])) .group-full,
+  .link-fields:has(input[name="payer"]:checked) .next-payer {
+    display: none;
+  }
+}
+
+/* A list row that ends with a labelled button: a match to link, a guardian to verify. */
+.row:has(> .btn, > form > .btn) {
+  align-items: center;
+  gap: var(--mb-space-3);
+  padding-inline-end: var(--mb-space-4);
+}
+
+.first-guardian .guardian-row {
+  grid-template-columns: 1fr auto;
+}
+
+.pupil-choices {
+  gap: 0;
+  min-inline-size: 0;
+  max-block-size: 40vh;
+  margin: 0;
+  padding: 0;
+  overflow: hidden auto;
+  border: 0;
+}
+
+/* 038 FR-022: the urgent request stays the first action of the pupil page, but the filled one is «تعديل»
+   or, for a pupil with no group, «إضافة إلى مجموعة». */
+.record-hero .band-actions .header-action {
+  background-color: transparent;
+  color: var(--mb-on-main);
+}
+
+.record-hero .band-actions .header-action:has(use[href="#i-pencil"], use[href="#i-plus"]) {
+  background-color: var(--mb-on-main);
+  color: var(--mb-main);
+}
+
+/* 057 FR-010: the counts of a bulk invitation, one line each. */
+.invite-counts {
+  margin: 0;
+}
+
+.invite-counts > div {
+  display: flex;
+  justify-content: space-between;
+  gap: var(--mb-space-4);
+  padding-block: var(--mb-space-3);
+  border-block-end: var(--mb-hair) solid var(--mb-line);
+}
+
+.invite-counts dd {
+  margin: 0;
+  font-weight: 700;
+}
+
+/* 057 FR-006: inviting never takes the filled place of a page header. */
+.band-actions .header-action:has(use[href="#i-mail"]) {
+  background-color: transparent;
+  color: var(--mb-on-main);
+}
+
+@media (max-width: 599px) {
+  .band-actions .header-action:has(use[href="#i-mail"]) {
+    color: var(--mb-main-text);
+  }
 }

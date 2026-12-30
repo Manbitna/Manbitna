@@ -10,6 +10,10 @@ struct SubjectWeekView: View {
     let onOpenSubject: (WeekSubject) -> Void
     /// 039 FR-006: «+» on a teacher's own week; the day in focus, if any, is prefilled.
     var onAddExtra: ((String?) -> Void)?
+    /// The office fills an empty week from it: the open draft, or none yet.
+    var onAddLesson: ((_ draftId: String?) -> Void)?
+    /// The teacher's own tab keeps the shell's name, «جدولي».
+    var namesItself = true
 
     @Environment(\.mbTheme) private var theme
     @Environment(\.l10n) private var l10n
@@ -17,12 +21,15 @@ struct SubjectWeekView: View {
     @State private var choosing = false
 
     init(
-        model: SubjectWeekModel, monthNames: String?, onAddExtra: ((String?) -> Void)? = nil,
+        model: SubjectWeekModel, monthNames: String?, onAddExtra: ((String?) -> Void)? = nil, namesItself: Bool = true,
+        onAddLesson: ((_ draftId: String?) -> Void)? = nil,
         onOpenSubject: @escaping (WeekSubject) -> Void
     ) {
         _model = State(initialValue: model)
         self.monthNames = monthNames
         self.onAddExtra = onAddExtra
+        self.namesItself = namesItself
+        self.onAddLesson = onAddLesson
         self.onOpenSubject = onOpenSubject
     }
 
@@ -49,7 +56,7 @@ struct SubjectWeekView: View {
             }
             otherWeeks
         }
-        .mbPageTitle(title)
+        .mbPageTitle(namesItself ? title : nil)
         .preference(key: MbTitleMenuKey.self, value: menu)
         .mbBottomSheet(isPresented: $choosing, title: l10n.t("subject-week-versions")) { versions }
         .toolbar {
@@ -122,7 +129,8 @@ struct SubjectWeekView: View {
     @ViewBuilder private func table(days: [LocalDate]) -> some View {
         let week = model.sessions.map(\.week)
         let lessons = FamilyWeekLogic.lessons(
-            sessions: week, days: days, l10n: l10n, digits: digits, overlapping: SubjectWeekLogic.overlapping(week)
+            sessions: week, days: days, l10n: l10n, digits: digits, overlapping: SubjectWeekLogic.overlapping(week),
+            marksDeparted: model.office
         )
         if !lessons.isEmpty {
             MbWeekTable(
@@ -136,7 +144,13 @@ struct SubjectWeekView: View {
         } else {
             switch model.answer {
             case .received:
-                MbEmptyState(text: l10n.t("subject-week-empty"), icon: "calendar-days").frame(maxWidth: .infinity, minHeight: 240)
+                let add = [.group, .teacher].contains(model.subject.kind) && model.heading?.active != false ? onAddLesson : nil
+                MbEmptyState(
+                    text: l10n.t("subject-week-empty"), detail: add.map { _ in l10n.t("subject-week-add-help") }, icon: "calendar-days",
+                    actionLabel: add.map { _ in l10n.t("timetable-slot-add") },
+                    onAction: add.map { open in { open(model.draftId ?? model.drafts.first?.id) } }
+                )
+                .frame(maxWidth: .infinity, minHeight: 240)
             case .unavailable:
                 MbEmptyState(text: l10n.t("android-schedule-unavailable"), icon: "calendar-days").frame(maxWidth: .infinity, minHeight: 240)
             case .waiting:

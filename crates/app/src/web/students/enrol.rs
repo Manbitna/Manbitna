@@ -23,8 +23,8 @@ use i18n::Translator;
 use uuid::Uuid;
 
 use super::common::{
-    ConflictView, FormErrors, GuardianBlock, allow, base_path, block_of, chosen_note, chrome, code_text, conflict_view, date_cfg, empty_block,
-    read_guardians, record_path, warn_param,
+    ConflictView, FormErrors, GroupField, GuardianBlock, allow, base_path, block_of, children_line, chosen_note, chrome, code_text, conflict_view, date_cfg,
+    empty_block, full_error, link_existing, read_guardians, read_pick, record_path, warn_param,
 };
 use crate::Config;
 use crate::auth::Auth;
@@ -36,6 +36,7 @@ use crate::students::{Code, EnrolInput, EnrolOutcome, GUARDIAN_SLOTS, GuardianIn
 use crate::ui::HeaderAction;
 use crate::ui_forms::{Choice, DateCfg};
 use crate::web::{no_store, render, see_other};
+use crate::render::SchoolFormat;
 
 pub fn routes() -> Router<Config> {
     let base = "/s/{slug}/{role}/students";
@@ -81,6 +82,7 @@ pub struct StudentForm {
     pub school_number: String,
     pub adult_learner: bool,
     pub status: String,
+    pub group: crate::groups::GroupPick,
 }
 
 #[derive(Template)]
@@ -102,11 +104,24 @@ struct NewPage {
     form: StudentForm,
     errors: FormErrors,
     guardians: Vec<GuardianBlock>,
+    /// Which spare guardian sections are open: they hold something, or an error.
+    g2_open: bool,
     g3_open: bool,
+    gf: GroupField,
+    /// A portrait was sent with the refused form: a file input cannot be filled again.
+    photo_again: bool,
     conflict: Option<ConflictView>,
     sexes: Vec<Choice>,
     statuses: Vec<Choice>,
     date_cfg: DateCfg,
+}
+
+/// Why the form is shown again, beside its errors.
+#[derive(Default)]
+struct Again {
+    conflict: Option<ConflictView>,
+    problem: Option<String>,
+    photo: bool,
 }
 
 #[derive(Template)]
@@ -153,6 +168,7 @@ async fn search(req: &Request<'_>, tr: Translator, q: &str, students_only: bool,
         return Ok(None);
     }
     let actor = &req.actor;
+    let fmt = SchoolFormat::new(&actor.school, tr);
     let students = if guardians_only { Vec::new() } else { db::students::search_brief(&req.tx, q, 10).await? };
     let people = if students_only {
         Vec::new()
@@ -165,7 +181,7 @@ async fn search(req: &Request<'_>, tr: Translator, q: &str, students_only: bool,
             .iter()
             .map(|s| HitStudent {
                 name: crate::students::brief_name(s),
-                secondary: format!("{} · {}", arabic::digits::localise_digits(&s.school_number, tr.digits), super::common::day(s.date_of_birth, tr)),
+                secondary: format!("{} · {}", arabic::digits::localise_digits(&s.school_number, tr.digits), fmt.date(s.date_of_birth)),
                 status: status_word(tr, s.status, s.sex),
                 href: record_path(actor, s.student_id),
                 action_label: if s.status.is_archived() {
@@ -183,7 +199,7 @@ async fn search(req: &Request<'_>, tr: Translator, q: &str, students_only: bool,
                 let roles = p.roles.iter().filter_map(|r| domain::Role::parse(r)).map(|r| tr.t(r.message_key())).collect::<Vec<_>>().join("، ");
                 let mut secondary = Vec::new();
                 if p.guardian_id.is_some() {
-                    secondary.push(tr.t_args("guardians-children-count", &i18n::Args::new().num("count", p.children)));
+                    secondary.push(children_line(tr, &p.children_names, p.children));
                 } else {
                     secondary.push(tr.t("guardians-same-person"));
                 }
@@ -253,7 +269,7 @@ async fn new_form(
         }
     }
     let form = StudentForm { submission_id: auth.request_id.to_string(), sex: String::new(), status: "enrolled".into(), ..StudentForm::default() };
-    let page = build(&req, &auth, tr, &q, hits, form, FormErrors::default(), guardians, None, None).await?;
+    let page = build(&req, &auth, tr, &q, hits, form, FormErrors::default(), guardians, Again::default()).await?;
     Ok(no_store(render(StatusCode::OK, &page, &headers)?))
 }
 
@@ -267,8 +283,7 @@ async fn build(
     form: StudentForm,
     errors: FormErrors,
     mut guardians: Vec<GuardianBlock>,
-    conflict: Option<ConflictView>,
-    problem: Option<String>,
+    again: Again,
 ) -> Result<NewPage, Problem> {
     let actor = &req.actor;
     let (tr, layout, shell) = chrome(req, auth, &tr.t("students-new-title")).await?;
@@ -284,7 +299,10 @@ async fn build(
             }
         }
     }
-    let g3_open = guardians.get(2).is_some_and(guardian_has_values);
+    let open = |i: usize| guardians.get(i).is_some_and(guardian_has_values);
+    let (g2_open, g3_open) = (open(1), open(2));
+    let groups = crate::groups::open_groups(req).await.map_err(|e| auth.internal(e))?;
+    let gf = GroupField::new(tr, &groups, &form.group, &errors);
     Ok(NewPage {
         layout,
         tr,
@@ -292,7 +310,9 @@ async fn build(
         title: tr.t("students-new-title"),
         no_actions: Vec::new(),
         back_href: base_path(actor),
-        problem,
+        problem: again.problem,
+        photo_again: again.photo,
+        gf,
         action: base_path(actor),
         search_action: format!("{}/new", base_path(actor)),
         guardian_slot: None,
@@ -301,8 +321,9 @@ async fn build(
         form,
         errors,
         guardians,
+        g2_open,
         g3_open,
-        conflict,
+        conflict: again.conflict,
         sexes: sex_choices(tr),
         statuses: status_choices(tr),
         date_cfg: date_cfg(actor, tr),
@@ -319,7 +340,12 @@ fn read_student(form: &Form) -> EnrolInput {
         adult_learner: form.get("adult_learner").is_some(),
         status: form.text("status"),
         enrolled_on: String::new(),
-        guardians: read_guardians(form),
+        group: read_pick(form),
+        guardians: {
+            let mut guardians = read_guardians(form);
+            link_existing(form, &mut guardians);
+            guardians
+        },
         distinct_from: Vec::new(),
         all_distinct: form.get("confirm_distinct").is_some(),
         shared_phone: form.get("confirm_phone").is_some(),
@@ -372,7 +398,10 @@ async fn create(
         school_number: input.school_number.clone(),
         adult_learner: input.adult_learner,
         status: if input.status.is_empty() { "enrolled".into() } else { input.status.clone() },
+        group: input.group.clone(),
     };
+    let sent_photo = photo.is_some();
+    let again = |conflict, problem| Again { conflict, problem, photo: sent_photo };
     let blocks = || -> Vec<GuardianBlock> {
         input.guardians.iter().enumerate().map(|(i, g)| block_of(i, g, notes[i].clone(), tr, with_phone)).collect()
     };
@@ -389,7 +418,7 @@ async fn create(
                     for (field, message) in problem.errors {
                         errors.put(&field, message);
                     }
-                    let page = build(&req, &auth, tr, "", None, student_form, errors, blocks(), None, None).await?;
+                    let page = build(&req, &auth, tr, "", None, student_form, errors, blocks(), again(None, None)).await?;
                     return Ok(no_store(render(StatusCode::UNPROCESSABLE_ENTITY, &page, &HeaderMap::new())?));
                 }
                 Err(problem) => return Err(problem),
@@ -414,9 +443,18 @@ async fn create(
             Ok(see_other(&to))
         }
         EnrolOutcome::Forbidden => Err(auth.problem(ProblemCode::Forbidden)),
+        EnrolOutcome::GroupFull(_) => {
+            // The student was written before the group refused: nothing of it stays.
+            req.rollback().await.map_err(|e| auth.internal(e))?;
+            let req = auth.begin(&mut conn).await?;
+            let page = build(&req, &auth, tr, "", None, student_form, full_error(tr), blocks(), again(None, None)).await?;
+            Ok(no_store(render(StatusCode::CONFLICT, &page, &HeaderMap::new())?))
+        }
         EnrolOutcome::Invalid(errors) => {
+            req.rollback().await.map_err(|e| auth.internal(e))?;
+            let req = auth.begin(&mut conn).await?;
             let errors = FormErrors::from_errors(&errors, tr);
-            let page = build(&req, &auth, tr, "", None, student_form, errors, blocks(), None, None).await?;
+            let page = build(&req, &auth, tr, "", None, student_form, errors, blocks(), again(None, None)).await?;
             Ok(no_store(render(StatusCode::UNPROCESSABLE_ENTITY, &page, &HeaderMap::new())?))
         }
         EnrolOutcome::Problem(code) => {
@@ -427,13 +465,13 @@ async fn create(
             } else {
                 Some(code_text(code, tr))
             };
-            let page = build(&req, &auth, tr, "", None, student_form, errors, blocks(), None, problem).await?;
+            let page = build(&req, &auth, tr, "", None, student_form, errors, blocks(), again(None, problem)).await?;
             Ok(no_store(render(code.status(), &page, &HeaderMap::new())?))
         }
         EnrolOutcome::Conflict(findings) => {
-            let view = conflict_view(&findings, &req.actor, tr);
+            let view = conflict_view(&findings, &input.guardians, &req.actor, tr);
             let code = Code::of_findings(&findings);
-            let page = build(&req, &auth, tr, "", None, student_form, FormErrors::default(), blocks(), Some(view), None).await?;
+            let page = build(&req, &auth, tr, "", None, student_form, FormErrors::default(), blocks(), again(Some(view), None)).await?;
             Ok(no_store(render(code.status(), &page, &HeaderMap::new())?))
         }
     }

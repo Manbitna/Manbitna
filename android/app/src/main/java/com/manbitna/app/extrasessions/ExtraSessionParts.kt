@@ -34,10 +34,10 @@ import com.manbitna.app.api.CheckResult
 import com.manbitna.app.api.ExtraSession
 import com.manbitna.app.ui.LocalMbDigits
 import com.manbitna.app.ui.formatDayDate
-import com.manbitna.app.ui.isolate
 import com.manbitna.app.ui.theme.LocalMbColors
 import com.manbitna.app.ui.theme.LocalMbSpacing
 import com.manbitna.app.ui.theme.LocalMbType
+import com.manbitna.app.ui.timeRange
 import com.manbitna.app.ui.uiLanguage
 import java.time.LocalDate
 
@@ -126,7 +126,7 @@ internal fun ExtraCheckBlock(check: CheckResult?, roomChosen: Boolean, modifier:
 internal fun extraWhenLine(group: String?, date: String, start: String, end: String, room: String?, monthNames: String?): String {
     val digits = LocalMbDigits.current
     val day = runCatching { LocalDate.parse(date) }.getOrNull()?.let { formatDayDate(it, uiLanguage(), monthNames, digits) } ?: date
-    return listOfNotNull(group, day, isolate(digits.format("${start.take(5)} – ${end.take(5)}")), room).joinToString(" · ")
+    return listOfNotNull(group, day, timeRange(start, end, digits), room).joinToString(" · ")
 }
 
 @StringRes

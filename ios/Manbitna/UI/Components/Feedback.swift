@@ -301,9 +301,11 @@ struct MbDialog: View {
                 .mbText(theme.type.title)
                 .foregroundStyle(colors.fg)
                 .accessibilityAddTraits(.isHeader)
-            Text(verbatim: message)
-                .mbText(theme.type.body)
-                .foregroundStyle(colors.fg)
+            if !message.isEmpty {
+                Text(verbatim: message)
+                    .mbText(theme.type.body)
+                    .foregroundStyle(colors.fg)
+            }
             if reasonRequired, let reason {
                 MbTextArea(label: reasonLabel ?? l10n.t("field-reason-required"), text: reason, required: true)
             }
@@ -450,12 +452,15 @@ struct MbBottomSheet<SheetContent: View, Footer: View>: ViewModifier {
     /// Nil fits the content. Name them for a sheet whose content keeps changing height, such as a live search.
     var detents: Set<PresentationDetent>?
     var hasFooter: Bool
+    /// The content draws its own `MbBottomSheetSurface`, for a footer that follows the content's state.
+    var ownSurface = false
     let sheetContent: SheetContent
     let footer: Footer
 
     @Environment(\.mbTheme) private var theme
     @Environment(\.l10n) private var l10n
     @Environment(\.schoolDigits) private var digits
+    @Environment(\.schoolCalendar) private var calendar
     @State private var height: CGFloat = 0
 
     /// The height of a sheet that fits its content: at most 90% of the screen, as the contract says.
@@ -468,20 +473,27 @@ struct MbBottomSheet<SheetContent: View, Footer: View>: ViewModifier {
     }
 
     init(
-        isPresented: Binding<Bool>, title: String?, detents: Set<PresentationDetent>?, hasFooter: Bool,
+        isPresented: Binding<Bool>, title: String?, detents: Set<PresentationDetent>?, hasFooter: Bool, ownSurface: Bool = false,
         sheetContent: SheetContent, footer: Footer
     ) {
         _isPresented = isPresented
         self.title = title
         self.detents = detents
         self.hasFooter = hasFooter
+        self.ownSurface = ownSurface
         self.sheetContent = sheetContent
         self.footer = footer
     }
 
     func body(content: Content) -> some View {
         content.sheet(isPresented: $isPresented) {
-            MbBottomSheetSurface(title: title, hasFooter: hasFooter) { height = $0 } content: { sheetContent } footer: { footer }
+            Group {
+                if ownSurface {
+                    sheetContent.environment(\.mbSheetSurface, MbSheetSurface(title: title) { height = $0 })
+                } else {
+                    MbBottomSheetSurface(title: title, hasFooter: hasFooter) { height = $0 } content: { sheetContent } footer: { footer }
+                }
+            }
                 .presentationDetents(detents ?? [Self.fitted(height, screen: screen)])
                 .presentationDragIndicator(.visible)
                 .presentationBackground(theme.colors.raised)
@@ -490,11 +502,37 @@ struct MbBottomSheet<SheetContent: View, Footer: View>: ViewModifier {
                 .environment(\.mbTheme, theme)
                 .environment(\.l10n, l10n)
                 .environment(\.schoolDigits, digits)
+                .environment(\.schoolCalendar, calendar)
         }
     }
 }
 
+/// What a sheet gives a content that draws its own surface: the title, and where to say how tall it is.
+struct MbSheetSurface {
+    var title: String?
+    var onHeight: (CGFloat) -> Void = { _ in }
+}
+
+private struct MbSheetSurfaceKey: EnvironmentKey { static var defaultValue: MbSheetSurface { MbSheetSurface() } }
+
+extension EnvironmentValues {
+    var mbSheetSurface: MbSheetSurface {
+        get { self[MbSheetSurfaceKey.self] }
+        set { self[MbSheetSurfaceKey.self] = newValue }
+    }
+}
+
 extension View {
+    /// A sheet whose content draws its own `MbBottomSheetSurface` from `mbSheetSurface`.
+    func mbBottomSheetForm<SheetContent: View>(
+        isPresented: Binding<Bool>, title: String?, @ViewBuilder content: () -> SheetContent
+    ) -> some View {
+        modifier(MbBottomSheet(
+            isPresented: isPresented, title: title, detents: nil, hasFooter: false, ownSurface: true,
+            sheetContent: content(), footer: EmptyView()
+        ))
+    }
+
     func mbBottomSheet<SheetContent: View>(
         isPresented: Binding<Bool>, title: String? = nil,
         detents: Set<PresentationDetent>? = nil,

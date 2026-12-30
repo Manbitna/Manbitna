@@ -10,6 +10,7 @@ import com.manbitna.app.api.CheckResult
 import com.manbitna.app.api.ExtraSession
 import com.manbitna.app.api.ExtraSessionInput
 import java.time.LocalDate
+import java.time.LocalTime
 
 /** The form's steps: when and where, then (direction only) the teacher, then the type and the why. */
 internal enum class ExtraStep { When, Teacher, Why }
@@ -38,6 +39,10 @@ internal class ExtraSessionFormState(
     /** Null is «بلا غرفة»: the room is optional for everyone. */
     var roomId by mutableStateOf<String?>(null)
     var teacherId by mutableStateOf<String?>(null)
+    /** The person chose the teacher: another group or date no longer replaces her (FR-014). */
+    private var teacherPicked = false
+    /** The person chose the end: another start no longer moves it. */
+    private var endPicked = false
     var typeId by mutableStateOf<String?>(null)
     var note by mutableStateOf("")
     var reason by mutableStateOf("")
@@ -52,6 +57,8 @@ internal class ExtraSessionFormState(
     /** The banner after a save; the form then shows it with the way back. */
     @get:StringRes
     var done by mutableStateOf<Int?>(null)
+    /** The session just added or changed, for the way to it. */
+    var saved by mutableStateOf<ExtraSession?>(null)
 
     val editing: Boolean get() = editingId != null
 
@@ -62,12 +69,40 @@ internal class ExtraSessionFormState(
         end = s.end.take(5)
         roomId = s.room?.id
         teacherId = s.teacher.id.takeIf { office }
+        teacherPicked = true
+        endPicked = true
         typeId = s.type.id
         note = s.note.orEmpty()
         editable = s.editable && s.status != "cancelled"
         prefilled = true
     }
 
+    /** A start proposes an end one hour later, until the person picks the end. */
+    fun pickStart(clock: String) {
+        start = clock
+        if (endPicked) return
+        val from = LocalTime.parse(clock)
+        end = from.plusHours(1).takeIf { it > from }?.toString().orEmpty()
+    }
+
+    fun pickEnd(clock: String) {
+        end = clock
+        endPicked = true
+    }
+
+    fun pickTeacher(id: String) {
+        teacherId = id
+        teacherPicked = true
+    }
+
+    /** The school's answer; it proposes the group's teacher of that date until the person picks one. */
+    fun answered(result: CheckResult?) {
+        check = result
+        if (office && result != null && !teacherPicked) teacherId = result.freeTeachers.firstOrNull { it.groupTeacher }?.id
+    }
+
+    /** Both times are there and the end does not come after the start. */
+    val timeReversed: Boolean get() = CLOCK.matches(start) && CLOCK.matches(end) && start >= end
     val timeValid: Boolean get() = CLOCK.matches(start) && CLOCK.matches(end) && start < end
     private val dateValid: Boolean get() = runCatching { LocalDate.parse(date) }.isSuccess
     val whenComplete: Boolean get() = groupId.isNotBlank() && dateValid && timeValid

@@ -131,14 +131,20 @@ test('the views and the guardian filter list what the office has to do', async (
   if ((await rows(page).count()) === 0) await expect(list(page).locator('.dv-empty')).toBeVisible();
 });
 
-test('one row height: 56 px from 600 px, 72 px two-line rows below, the name always first', async ({ page }) => {
+test('one row height of 56 px from 600 px, rows of 72 px or more below, the name always first', async ({ page }) => {
   await page.context().addCookies(desk);
   await page.goto(SIDR);
   await expect(rows(page).first()).toBeVisible();
   const phone = page.viewportSize()!.width < 600;
   const heights = await rows(page).evaluateAll((all) => [...new Set(all.map((r) => Math.round(r.getBoundingClientRect().height)))]);
-  expect(heights).toHaveLength(1);
-  expect(Math.abs(heights[0] - (phone ? 72 : 56))).toBeLessThanOrEqual(1);
+  if (phone) {
+    // 009 FR-040: two lines of details, and the status and the button under them, but no more.
+    expect(Math.min(...heights)).toBeGreaterThanOrEqual(71);
+    expect(Math.max(...heights)).toBeLessThanOrEqual(119);
+  } else {
+    expect(heights).toHaveLength(1);
+    expect(Math.abs(heights[0] - 56)).toBeLessThanOrEqual(1);
+  }
   await expect(rows(page).first().locator('.dv-second')).toBeVisible({ visible: phone });
   await noHorizontalScroll(page);
 });

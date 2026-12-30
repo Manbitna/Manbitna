@@ -104,6 +104,33 @@
         ],
         "createdAt": "2026-12-27T17:23:50.051Z",
         "reason": "DESIGN.md: sand page is the shipped Waha product background; mockup reuses it"
+      },
+      {
+        "rule": "design-system-font",
+        "value": "noto kufi arabic\\",
+        "files": [
+          "design/mockups/060-sheet-photo-reading/index.html"
+        ],
+        "createdAt": "2026-12-29T21:36:36.348Z",
+        "reason": "agent: false positive, documented DESIGN.md font read from JSON-escaped CSS"
+      },
+      {
+        "rule": "design-system-font",
+        "value": "ibm plex sans arabic\\",
+        "files": [
+          "design/mockups/060-sheet-photo-reading/index.html"
+        ],
+        "createdAt": "2026-12-29T21:36:36.417Z",
+        "reason": "agent: false positive, documented DESIGN.md font read from JSON-escaped CSS"
+      },
+      {
+        "rule": "design-system-font",
+        "value": "decotype naskh",
+        "files": [
+          "design/mockups/060-sheet-photo-reading/index.html"
+        ],
+        "createdAt": "2026-12-29T21:36:36.491Z",
+        "reason": "agent: imitates a teacher's handwriting on a mock sheet, not product type"
       }
     ]
   }

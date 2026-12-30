@@ -128,4 +128,13 @@ class ImportWizardViewModelTest {
         assertEquals(ImportStep.Completed, vm.uiState.step)
         assertEquals(100, vm.uiState.batch?.rowsApplied)
     }
+
+    /** 002 FR-024: a group column is found by its header and sent with the pupil. */
+    @Test
+    fun aGroupColumnIsSentWithThePupil() {
+        val mapping = ImportMapper.suggest(listOf("الاسم", "القسم"))
+        assertEquals("s.group", mapping[1])
+        val row = ImportMapper.toCanonicalRows(listOf(RawGridRow(2, listOf("أمين", "الثالثة أ"))), mapping).single()
+        assertEquals("الثالثة أ", row.student.group)
+    }
 }

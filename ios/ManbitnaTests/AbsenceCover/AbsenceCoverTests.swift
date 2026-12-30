@@ -12,6 +12,8 @@ struct AbsenceCoverTests {
         private var _reports: [(staffId: String?, reason: String?, lateReason: String?)] = []
         private var _details = 0
         var confirmFailure: APIError?
+        var reportFailure: APIError?
+        private(set) var updated: [(id: String, endsAt: Date, reason: String?)] = []
         var stored = Absences.sample(status: "reported")
 
         var reports: [(staffId: String?, reason: String?, lateReason: String?)] { lock.withLock { _reports } }
@@ -28,6 +30,7 @@ struct AbsenceCoverTests {
 
         func report(staffId: String?, startsAt: Date, endsAt: Date, reason: String?, lateReason: String?) async throws(APIError) -> AbsenceRecord {
             lock.withLock { _reports.append((staffId, reason, lateReason)) }
+            if let reportFailure { throw reportFailure }
             return Absences.sample(status: "reported")
         }
 
@@ -44,6 +47,11 @@ struct AbsenceCoverTests {
         }
 
         func withdraw(id: String, reason: String) async throws(APIError) -> AbsenceRecord { Absences.sample(status: "withdrawn") }
+
+        func update(id: String, startsAt: Date, endsAt: Date, reason: String?) async throws(APIError) -> AbsenceRecord {
+            updated.append((id, endsAt, reason))
+            return Absences.sample(status: "reported")
+        }
     }
 
     private final class Cover: CoverService, @unchecked Sendable {
@@ -125,50 +133,65 @@ struct AbsenceCoverTests {
         #expect(absenceWindow(span: .allDay, startDate: nil, endDate: day, startTime: nil, endTime: nil, zone: Self.algiers) == nil)
     }
 
-    @Test func quarterHoursAreAllRealTimes() {
-        #expect(AbsenceClock.quarterHours.count == 96)
-        #expect(AbsenceClock.quarterHours.first?.text == "00:00")
-        #expect(AbsenceClock.quarterHours.last?.text == "23:45")
-        #expect(AbsenceClock("24:00") == nil)
-        #expect(AbsenceClock("8:00") == nil)
-    }
-
     // MARK: Report (004 US1, FR-011)
 
     private func window(starting offset: TimeInterval, now: Date) -> AbsenceWindow {
         AbsenceWindow(startsAt: now.addingTimeInterval(offset), endsAt: now.addingTimeInterval(offset + 3600))
     }
 
-    @Test func anOnBehalfEntryAfterTheStartNeedsALateReasonButASelfReportNeverDoes() async {
+    /// FR-011: only the school knows whether an affected session has started; the form asks once it says so.
+    @Test func theLateReasonIsAskedOnlyWhenTheSchoolSaysASessionHasStarted() async {
         let now = Date(timeIntervalSince1970: 1_800_000_000)
         let service = Absences()
-        let model = ReportAbsenceModel(service: service, now: { now })
-        let started = window(starting: -1800, now: now)
+        let model = ReportAbsenceModel(service: service)
+        let today = window(starting: -1800, now: now)
 
-        #expect(model.needsLateReason(onBehalf: true, startsAt: started.startsAt))
-        #expect(!model.needsLateReason(onBehalf: false, startsAt: started.startsAt))
-        #expect(!model.needsLateReason(onBehalf: true, startsAt: window(starting: 3600, now: now).startsAt))
+        service.reportFailure = .problem(APIProblem(status: 422, code: "late_reason_required", title: "", errors: nil))
+        #expect(!(await model.submit(staffId: "s1", window: today, reason: nil, lateReason: "")))
+        #expect(service.reports.count == 1 && model.lateReasonNeeded)
+        #expect(!(await model.submit(staffId: "s1", window: today, reason: nil, lateReason: " ab ")))
+        #expect(service.reports.count == 1, "the school is not asked again without a reason")
 
-        let sent = await model.submit(staffId: "s1", window: started, reason: nil, lateReason: " ab ")
-        #expect(!sent)
-        #expect(Self.code(model.problem) == "late_reason_required")
-        #expect(service.reports.isEmpty, "the school is not asked when the rule is already known to refuse")
-
-        #expect(await model.submit(staffId: "s1", window: started, reason: " flu ", lateReason: " phoned at 7 "))
-        #expect(service.reports.last?.staffId == "s1")
-        #expect(service.reports.last?.reason == "flu")
+        service.reportFailure = nil
+        #expect(await model.submit(staffId: "s1", window: today, reason: " flu ", lateReason: " phoned at 7 "))
+        #expect(service.reports.last?.staffId == "s1" && service.reports.last?.reason == "flu")
         #expect(service.reports.last?.lateReason == "phoned at 7")
+    }
 
-        #expect(await model.submit(staffId: nil, window: started, reason: "", lateReason: "ignored"))
-        #expect(service.reports.last?.staffId == nil)
-        #expect(service.reports.last?.reason == nil)
-        #expect(service.reports.last?.lateReason == nil, "a teacher reporting for herself sends no late reason")
+    /// FR-043: a teacher changes a report nobody confirmed, in place.
+    @Test func changingAReportAddsNone() async {
+        let now = Date(timeIntervalSince1970: 1_800_000_000)
+        let service = Absences()
+        let model = ReportAbsenceModel(service: service)
+        let later = window(starting: 0, now: now)
+        #expect(await model.submit(staffId: nil, window: later, reason: "", lateReason: nil, absenceId: "a1"))
+        #expect(service.reports.isEmpty)
+        #expect(service.updated.first?.id == "a1" && service.updated.first?.endsAt == later.endsAt && service.updated.first?.reason == nil)
+    }
+
+    /// FR-043: a whole day by its day, several by the first and the last, anything else with its times.
+    @Test func anAbsenceIsWrittenByItsDaysOrItsTimes() throws {
+        let l10n = L10n(.ar), digits = SchoolDigits(arabicIndic: false)
+        let setting = AbsencePageSetting(zone: Self.algiers, monthNames: "maghreb", showHijri: false, weekendDays: [])
+        func day(_ iso: String) throws -> String {
+            formatSessionDay(try #require(LocalDate(iso: iso)), language: "ar", monthNames: "maghreb", digits: digits)
+        }
+        func write(_ from: String, _ to: String, _ span: AbsenceSpan, _ clocks: (String, String)? = nil) throws -> String {
+            let w = try #require(absenceWindow(
+                span: span, startDate: LocalDate(iso: from), endDate: LocalDate(iso: to), startTime: clocks.flatMap { AbsenceClock($0.0) },
+                endTime: clocks.flatMap { AbsenceClock($0.1) }, zone: Self.algiers
+            ))
+            return AbsenceFormat.range(w.startsAt, w.endsAt, setting, l10n: l10n, digits: digits)
+        }
+        #expect(try write("2026-12-07", "2026-12-07", .allDay) == l10n.t("absence-whole-day", day("2026-12-07")))
+        #expect(try write("2026-12-07", "2026-12-09", .allDay) == l10n.t("absence-range", day("2026-12-07"), day("2026-12-09")))
+        #expect(try write("2026-12-07", "2026-12-07", .hours, ("10:00", "12:15")) == "\(day("2026-12-07")) \(timeRange("10:00", "12:15", digits))")
     }
 
     @Test func aWindowThatEndsBeforeItStartsIsRefusedBeforeTheCall() async {
         let now = Date(timeIntervalSince1970: 1_800_000_000)
         let service = Absences()
-        let model = ReportAbsenceModel(service: service, now: { now })
+        let model = ReportAbsenceModel(service: service)
         #expect(!(await model.submit(staffId: nil, window: AbsenceWindow(startsAt: now, endsAt: now), reason: nil, lateReason: nil)))
         #expect(Self.code(model.problem) == "validation_failed")
         #expect(service.reports.isEmpty)
@@ -235,23 +258,52 @@ struct AbsenceCoverTests {
         let model = CoverOptionsModel(service: cover)
         model.begin(with: Self.item(decision: CoverDecisionRecord(id: "d1", kind: "assigned", substituteName: "Yusuf")))
 
-        #expect(!(await model.close(sessionId: "sess", absenceId: "a1", kind: "uncovered", note: "nobody free", changeReason: "")))
+        #expect(!(await model.leaveUncovered(sessionId: "sess", absenceId: "a1", note: "nobody free", changeReason: "")))
         #expect(Self.code(model.problem) == "reason_required")
-        #expect(await model.close(sessionId: "sess", absenceId: "a1", kind: "uncovered", note: "nobody free", changeReason: "Yusuf is ill"))
+        #expect(await model.leaveUncovered(sessionId: "sess", absenceId: "a1", note: "nobody free", changeReason: "Yusuf is ill"))
         #expect(cover.requests.last?.expectedDecisionId == "d1")
         #expect(cover.requests.last?.changeReason == "Yusuf is ill")
     }
 
-    @Test func leavingUncoveredOrCancellingNeedsANote() async {
+    /// FR-011: a session that has started needs a reason, for a substitute and for leaving it uncovered.
+    @Test func aStartedSessionNeedsAReasonAndThenTakesASubstitute() async {
+        let cover = Cover()
+        cover.options = CoverOptionsData(free: [Self.free], override: [], blocked: [], absenceStatus: "confirmed", changeReasonRequired: true)
+        let model = CoverOptionsModel(service: cover)
+        model.begin(with: Self.item())
+        #expect(await model.loadOptions(sessionId: "sess"))
+        #expect(model.needsReason && !model.replacesDecision)
+        #expect(!(await model.leaveUncovered(sessionId: "sess", absenceId: "a1", note: "nobody free", changeReason: "")))
+        #expect(Self.code(model.problem) == "reason_required" && cover.requests.isEmpty)
+        #expect(await model.assign(sessionId: "sess", absenceId: "a1", candidate: Self.free, overrideReason: "", changeReason: "Called late", inviteEmail: "", allowAnnouncements: false))
+        #expect(cover.requests.last?.changeReason == "Called late")
+    }
+
+    /// FR-042: confirming reads the choices again.
+    @Test func confirmingTheAbsenceReadsTheChoicesAgain() async {
+        let cover = Cover()
+        cover.options = CoverOptionsData(free: [], override: [], blocked: [], absenceStatus: "confirmed", canCancel: true)
+        let model = CoverOptionsModel(service: cover)
+        #expect(await model.confirmAbsence("a1", sessionId: "sess", with: Absences()))
+        #expect(model.options?.absenceStatus == "confirmed")
+    }
+
+    @Test func leavingUncoveredNeedsANote() async {
         let cover = Cover()
         let model = CoverOptionsModel(service: cover)
         model.begin(with: Self.item())
-        #expect(!(await model.close(sessionId: "sess", absenceId: "a1", kind: "cancelled", note: " ", changeReason: "")))
+        #expect(!(await model.leaveUncovered(sessionId: "sess", absenceId: "a1", note: " ", changeReason: "")))
         #expect(Self.code(model.problem) == "reason_required")
         #expect(cover.requests.isEmpty)
-        #expect(await model.close(sessionId: "sess", absenceId: "a1", kind: "cancelled", note: "Trip", changeReason: ""))
-        #expect(cover.requests.last?.kind == "cancelled")
-        #expect(cover.requests.last?.note == "Trip")
+        #expect(await model.leaveUncovered(sessionId: "sess", absenceId: "a1", note: "Trip", changeReason: ""))
+        #expect(cover.requests.last?.kind == "uncovered" && cover.requests.last?.note == "Trip")
+    }
+
+    /// FR-010, 038 FR-048: the row of a covered session leads to the composer addressed to its group's guardians.
+    @Test func theFamiliesRouteAddressesTheGroupsGuardians() {
+        let route = CoverQueueItem.familiesRoute(group: "g1")
+        #expect(route.page == .Inbox && route.relatedId == "compose")
+        #expect(route.prefill == ["groups": "g1", "recipients": "guardians"])
     }
 
     @Test func aConflictShowsTheDecisionNowInForceAndTheNextTryExpectsIt() async {
@@ -283,7 +335,7 @@ struct AbsenceCoverTests {
         cover.decideFailure = .problem(APIProblem(status: 409, code: "cover_conflict", title: "", errors: nil))
         let model = CoverOptionsModel(service: cover)
         model.begin(with: Self.item())
-        _ = await model.close(sessionId: "sess", absenceId: "a1", kind: "uncovered", note: "none", changeReason: "")
+        _ = await model.leaveUncovered(sessionId: "sess", absenceId: "a1", note: "none", changeReason: "")
         #expect(model.conflictDecision?.id == "d7")
         #expect(model.expectedDecisionId == "d7")
     }

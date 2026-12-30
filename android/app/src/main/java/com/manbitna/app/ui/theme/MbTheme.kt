@@ -28,7 +28,9 @@ import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.LayoutDirection
+import com.manbitna.app.ui.LocalMbDateSettings
 import com.manbitna.app.ui.LocalMbDigits
+import com.manbitna.app.ui.MbDateSettings
 import com.manbitna.app.ui.MbDigits
 
 /** Person's appearance preference (accounts.appearance, 009 FR-019). */
@@ -246,6 +248,7 @@ fun MbTheme(
     reducedMotion: Boolean? = null,
     layoutDirection: LayoutDirection = LayoutDirection.Rtl,
     digitSystem: String? = null,
+    dates: MbDateSettings = MbDateSettings(),
     content: @Composable () -> Unit,
 ) {
     val context = LocalContext.current
@@ -265,6 +268,9 @@ fun MbTheme(
             primaryContainer = colors.mainTint,
             onPrimaryContainer = colors.mainText,
             secondary = colors.secondUi,
+            // Selected chips of the platform wear the school tint, not Material lavender.
+            secondaryContainer = colors.mainTint,
+            onSecondaryContainer = colors.mainText,
             surfaceContainerLowest = colors.raised,
             surfaceContainerLow = colors.raised,
             surfaceContainer = colors.raised,
@@ -289,6 +295,9 @@ fun MbTheme(
             primaryContainer = colors.mainTint,
             onPrimaryContainer = colors.mainText,
             secondary = colors.secondUi,
+            // Selected chips of the platform wear the school tint, not Material lavender.
+            secondaryContainer = colors.mainTint,
+            onSecondaryContainer = colors.mainText,
             surfaceContainerLowest = colors.raised,
             surfaceContainerLow = colors.raised,
             surfaceContainer = colors.raised,
@@ -328,6 +337,7 @@ fun MbTheme(
             LocalMbPaletteId provides paletteId,
             LocalMbStyle provides style,
             LocalMbDigits provides MbDigits.of(digitSystem),
+            LocalMbDateSettings provides dates,
             LocalLayoutDirection provides layoutDirection,
             LocalIndication provides NoRippleIndication,
             content = content,

@@ -312,7 +312,7 @@ async fn a_wrong_amount_is_reversed_and_replaced_and_both_stay_visible() {
     let next = r.header("location");
     assert!(next.ends_with(&format!("payments/new?replaces={original}")), "only the id travels: {next}");
     assert_eq!(outstanding(&site, amine).await, 1_000_000, "the reversal undoes the allocation");
-    let form = site.get(&next, &finance).await;
+    let form = open_form(&site, &next, &finance).await;
     assert_eq!(form.status, StatusCode::OK, "{}", form.body);
     assert!(form.body.contains(&format!("value=\"{original}\"")), "the form carries what it replaces");
     assert!(form.body.contains("value=\"4000.00\""), "the amount is filled from the original");
@@ -331,7 +331,7 @@ async fn a_wrong_amount_is_reversed_and_replaced_and_both_stay_visible() {
         .get(0);
     assert_eq!(replaced, Some(original));
     // A reversed payment is replaced once.
-    let r = pay(&site, &finance, sids::GUARDIAN_KARIM, "cash", "100", &[], &[("replaces", &original.to_string())]).await;
+    let r = pay(&site, &finance, sids::GUARDIAN_KARIM, "cash", "100", &[], &[("replaces", &original.to_string()), ("keep_credit", "1")]).await;
     assert_eq!(r.status, StatusCode::UNPROCESSABLE_ENTITY, "{}", r.body);
     let page = site.get(&account_url(sids::GUARDIAN_KARIM), &finance).await;
     assert!(page.body.contains(&format!("data-testid=\"payment-{original}\" data-state=\"reversed\"")), "the original stays, marked");
@@ -384,4 +384,46 @@ async fn credit_is_refunded_with_a_reason_and_every_correction_is_audited() {
         .collect();
     assert_eq!(reasons, [("tuition.refund.recorded", Some("إرجاع الفائض للأب")), ("tuition.payment.reversed", Some("دفعة مكررة"))]);
     assert!(events.iter().all(|e| e.2.is_some()), "every row names its actor");
+}
+
+/// GET a payment form: without a request id it answers one redirect that adds it (FR-018).
+async fn open_form(site: &Site, url: &str, cookie: &str) -> Reply {
+    let r = site.get(url, cookie).await;
+    assert_eq!(r.status, StatusCode::SEE_OTHER, "{}", r.body);
+    assert!(r.header("location").contains("request="), "{}", r.header("location"));
+    site.get(&r.header("location"), cookie).await
+}
+
+/// FR-010, FR-015: a refund and a reversal carry a minus, a reversed refund does not, and the money in is
+/// not called what was applied to charges.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn the_account_shows_corrections_with_their_sign() {
+    let Some(site) = site().await else { return };
+    let finance = finance_officer(&site).await;
+    let karim = sids::GUARDIAN_KARIM;
+    let amine = charge(&site, &finance, sids::STUDENT_AMINE, karim, "10000").await;
+    pay(&site, &finance, karim, "cash", "4000", &[(amine, "4000")], &[]).await;
+    let wrong = payments(&site, karim).await[0].0;
+    site.form(&reverse_url(wrong), &finance, &[("reason", "خطأ في المبلغ")]).await;
+    pay(&site, &finance, karim, "cash", "3500", &[(amine, "3000")], &[("keep_credit", "1")]).await;
+    let refund = [("received_on", "2026-10-04"), ("method", "cash"), ("amount", "200"), ("reason", "إرجاع جزء")];
+    let url = fin(&format!("/payers/{karim}/refunds/new"));
+    assert_eq!(site.form(&url, &finance, &refund).await.status, StatusCode::SEE_OTHER);
+
+    let page = site.get(&account_url(karim), &finance).await.body;
+    let row = |id: Uuid| page.split(&format!("data-testid=\"payment-{id}\"")).nth(1).unwrap().split("data-testid=\"payment-").next().unwrap().to_string();
+    let list = payments(&site, karim).await;
+    let of = |kind: &str| row(list.iter().find(|p| p.1 == kind).unwrap().0);
+    assert!(of("reversal").contains("-4\u{202F}000.00"), "{}", of("reversal"));
+    assert!(of("refund").contains("-200.00") && !row(wrong).contains("-4\u{202F}000.00"));
+    let totals = page.split("class=\"dv-totals\"").nth(1).unwrap().split("</p>").next().unwrap();
+    assert!(totals.contains("المقبوض") && totals.contains("3\u{202F}300.00"), "3,500 - 200: {totals}");
+    assert!(page.contains("المدفوع") && page.contains("3\u{202F}000.00"), "applied to charges");
+
+    let paid_back = list.iter().find(|p| p.1 == "refund").unwrap().0;
+    site.form(&reverse_url(paid_back), &finance, &[("reason", "إرجاع ملغى")]).await;
+    let page = site.get(&account_url(karim), &finance).await.body;
+    let last = payments(&site, karim).await.last().unwrap().0;
+    let row = page.split(&format!("data-testid=\"payment-{last}\"")).nth(1).unwrap().split("data-testid=\"payment-").next().unwrap();
+    assert!(row.contains("200.00") && !row.contains("-200.00"), "money back in");
 }

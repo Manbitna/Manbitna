@@ -1,0 +1,369 @@
+openapi: 3.0.3
+info:
+  title: Manbitna API, teachers on paper (061)
+  version: 1.0.0
+  description: >
+    Paths are under /api/v1 in the caller's current school context. Director and administrator only, except the
+    group unit, which an assigned teacher may also set. Unknown, foreign and forbidden sheets all answer 404.
+paths:
+  /paper/sheets:
+    get:
+      operationId: paperSheetsList
+      parameters:
+        - { name: view, in: query, schema: { type: string, enum: [waiting, not_returned, unprinted, entered], default: waiting } }
+        - { name: q, in: query, schema: { type: string, maxLength: 80 } }
+        - { name: teacher, in: query, schema: { type: string, format: uuid } }
+        - { name: kind, in: query, schema: { $ref: '#/components/schemas/SheetKind' } }
+        - { name: cursor, in: query, schema: { type: string } }
+      responses:
+        '200': { description: Sheets and the count of each view, content: { application/json: { schema: { $ref: '#/components/schemas/SheetPage' } } } }
+    post:
+      operationId: paperSheetCreate
+      description: One sheet to enter without printing.
+      requestBody:
+        required: true
+        content: { application/json: { schema: { $ref: '#/components/schemas/SheetRequest' } } }
+      responses:
+        '201': { description: Created, content: { application/json: { schema: { $ref: '#/components/schemas/SheetSummary' } } } }
+        '403': { description: The teacher does not hold the group or session on that date }
+  /paper/print/preview:
+    post:
+      operationId: paperPrintPreview
+      requestBody:
+        required: true
+        content: { application/json: { schema: { $ref: '#/components/schemas/PrintRequest' } } }
+      responses:
+        '200':
+          description: What would be printed; nothing is created
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [pages, batches]
+                properties:
+                  pages: { type: integer }
+                  batches: { type: integer }
+  /paper/print:
+    post:
+      operationId: paperPrint
+      requestBody:
+        required: true
+        content: { application/json: { schema: { $ref: '#/components/schemas/PrintRequest' } } }
+      responses:
+        '200': { description: The PDF of one batch, never stored, content: { application/pdf: { schema: { type: string, format: binary } } } }
+        '429': { description: The renderer is busy (045) }
+  /paper/sheets/resolve:
+    post:
+      operationId: paperSheetResolve
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              description: Exactly one of the two.
+              properties:
+                code: { type: string, maxLength: 200, description: The link as scanned }
+                number: { type: integer, minimum: 1 }
+      responses:
+        '200': { description: What the code opens, content: { application/json: { schema: { $ref: '#/components/schemas/Resolved' } } } }
+        '404': { description: Unknown here }
+  /paper/check-in:
+    post:
+      operationId: paperCheckIn
+      description: Marks one page returned. The same page twice changes nothing.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              description: Exactly one of the two. A number checks in every page.
+              properties:
+                code: { type: string, maxLength: 200 }
+                number: { type: integer, minimum: 1 }
+      responses:
+        '200': { description: The sheet and today's count, content: { application/json: { schema: { $ref: '#/components/schemas/CheckedIn' } } } }
+        '404': { description: Unknown here }
+        '422': { description: A slip or a request is not checked in }
+  /paper/sheets/{sheetId}:
+    parameters: [{ $ref: '#/components/parameters/SheetId' }]
+    get:
+      operationId: paperSheetGet
+      responses:
+        '200': { description: The entry screen's rows and columns, content: { application/json: { schema: { $ref: '#/components/schemas/SheetEntry' } } } }
+    put:
+      operationId: paperSheetSave
+      description: Recitation, start, exercises or term. Saved whole or not at all.
+      requestBody:
+        required: true
+        content: { application/json: { schema: { $ref: '#/components/schemas/SaveRequest' } } }
+      responses:
+        '200': { description: Saved, content: { application/json: { schema: { $ref: '#/components/schemas/SheetSummary' } } } }
+        '422': { description: Nothing saved, content: { application/json: { schema: { $ref: '#/components/schemas/RowErrors' } } } }
+  /paper/sheets/{sheetId}/print:
+    parameters: [{ $ref: '#/components/parameters/SheetId' }]
+    post:
+      operationId: paperSheetPrint
+      responses:
+        '200': { description: The PDF, content: { application/pdf: { schema: { type: string, format: binary } } } }
+  /paper/sheets/{sheetId}/attendance:
+    parameters: [{ $ref: '#/components/parameters/SheetId' }]
+    post:
+      operationId: paperAttendanceSend
+      requestBody:
+        required: true
+        content: { application/json: { schema: { $ref: '#/components/schemas/AttendanceRequest' } } }
+      responses:
+        '200':
+          description: With preview, what would be sent; otherwise the submitted register
+          content: { application/json: { schema: { $ref: '#/components/schemas/AttendanceResult' } } }
+        '409': { description: Already submitted elsewhere, or the session is cancelled }
+        '422': { description: Not confirmed as taken, or a pupil is not on the roster }
+  /paper/sheets/{sheetId}/undo-return:
+    parameters: [{ $ref: '#/components/parameters/SheetId' }]
+    post:
+      operationId: paperReturnUndo
+      responses: { '200': { description: No longer returned, content: { application/json: { schema: { $ref: '#/components/schemas/SheetSummary' } } } } }
+  /paper/sheets/{sheetId}/finish:
+    parameters: [{ $ref: '#/components/parameters/SheetId' }]
+    post:
+      operationId: paperSheetFinish
+      responses: { '200': { description: Closed, content: { application/json: { schema: { $ref: '#/components/schemas/SheetSummary' } } } } }
+  /groups/{groupId}/learning-unit:
+    parameters: [{ name: groupId, in: path, required: true, schema: { type: string, format: uuid } }]
+    post:
+      operationId: groupLearningUnitSet
+      description: For pupils of the group who have none. Office, or a teacher assigned to the group.
+      requestBody:
+        required: true
+        content: { application/json: { schema: { $ref: '#/components/schemas/Unit' } } }
+      responses:
+        '200':
+          description: How many pupils were set
+          content: { application/json: { schema: { type: object, required: [changed], properties: { changed: { type: integer } } } } }
+  /staff/{staffId}/work:
+    parameters: [{ name: staffId, in: path, required: true, schema: { type: string, format: uuid } }]
+    put:
+      operationId: staffWorkSet
+      requestBody:
+        required: true
+        content: { application/json: { schema: { type: object, required: [on_paper], properties: { on_paper: { type: boolean } } } } }
+      responses: { '204': { description: Set } }
+  /paper/choices:
+    get:
+      operationId: paperChoicesGet
+      responses: { '200': { description: The nine labels, content: { application/json: { schema: { $ref: '#/components/schemas/Choices' } } } } }
+    put:
+      operationId: paperChoicesSet
+      requestBody: { required: true, content: { application/json: { schema: { $ref: '#/components/schemas/Choices' } } } }
+      responses: { '204': { description: Set } }
+components:
+  parameters:
+    SheetId: { name: sheetId, in: path, required: true, schema: { type: string, format: uuid } }
+  schemas:
+    SheetKind: { type: string, enum: [attendance, recitation, start, exercises, term, availability] }
+    Part: { type: string, enum: [programme, attendance, recitation, start, exercises, term, availability, slips, request] }
+    Word: { type: string, enum: [mastered, memorized, revision] }
+    Mark: { type: string, enum: [absent, late, excused] }
+    Unit:
+      type: object
+      required: [unit]
+      properties:
+        unit: { type: string, enum: [surah, verses, page, eighth, quarter, half, hizb] }
+        size: { type: integer, minimum: 1, maximum: 286, description: Verses only }
+    Passage:
+      type: object
+      required: [surah, from, to]
+      properties:
+        surah: { type: integer, minimum: 1, maximum: 114 }
+        from: { type: integer, minimum: 1 }
+        to: { type: integer, minimum: 1 }
+    Grade:
+      type: object
+      description: Neither means recited without a grade.
+      properties:
+        word: { $ref: '#/components/schemas/Word' }
+        mark: { type: integer, minimum: 0, maximum: 20 }
+    SheetSummary:
+      type: object
+      required: [id, number, kind, title, teacher, period, state]
+      properties:
+        id: { type: string, format: uuid }
+        number: { type: integer }
+        kind: { $ref: '#/components/schemas/SheetKind' }
+        title: { type: string }
+        teacher: { type: string }
+        period: { type: string }
+        group: { type: string }
+        state_label: { type: string }
+        name: { type: string, description: 'Kind and class, as a list row names it' }
+        when: { type: string }
+        day: { type: string, description: The oldest day still to enter }
+        chip: { type: object, properties: { kind: { type: string, enum: [waiting, missing, with_teacher, done] }, label: { type: string } } }
+        state: { type: string, enum: [unprinted, with_teacher, not_returned, returned, entered, replaced] }
+        missing: { type: string, description: 'Worded by the server, e.g. «بقي يوم الثلاثاء»' }
+        replaced_by: { type: string, format: uuid }
+    Resolved:
+      type: object
+      description: A sheet with where to land, or a teacher's form.
+      properties:
+        sheet: { $ref: '#/components/schemas/SheetSummary' }
+        warnings: { type: array, items: { type: string }, description: Worded by the server }
+        session_id: { type: string, format: uuid, description: The column to open }
+        student_id: { type: string, format: uuid, description: The row to open }
+        form:
+          type: object
+          required: [kind]
+          properties:
+            kind: { type: string, enum: [behaviour_slip, request] }
+            staff_id: { type: string, format: uuid, description: Absent when the teacher has left }
+            teacher: { type: string }
+    CheckedIn:
+      type: object
+      required: [sheet, missing_pages, returned, expected]
+      properties:
+        sheet: { $ref: '#/components/schemas/SheetSummary' }
+        missing_pages: { type: array, items: { type: integer } }
+        warnings: { type: array, items: { type: string } }
+        returned: { type: integer }
+        expected: { type: integer }
+        still_expected: { type: array, items: { $ref: '#/components/schemas/SheetSummary' } }
+    SheetPage:
+      type: object
+      required: [items, counts]
+      properties:
+        items: { type: array, items: { $ref: '#/components/schemas/SheetSummary' } }
+        counts:
+          type: object
+          required: [waiting, not_returned, unprinted, entered]
+          properties: { waiting: { type: integer }, not_returned: { type: integer }, unprinted: { type: integer }, entered: { type: integer } }
+        teachers:
+          type: array
+          items: { type: object, required: [staff_id, name, on_paper], properties: { staff_id: { type: string, format: uuid }, name: { type: string }, on_paper: { type: boolean } } }
+        next_cursor: { type: string }
+    SheetRequest:
+      type: object
+      required: [kind, staff_id, on]
+      properties:
+        kind: { $ref: '#/components/schemas/SheetKind' }
+        staff_id: { type: string, format: uuid }
+        group_id: { type: string, format: uuid }
+        session_id: { type: string, format: uuid }
+        on: { type: string, format: date, description: A day of the period }
+    PrintRequest:
+      type: object
+      required: [week, parts]
+      properties:
+        week: { type: string, format: date, description: Any day of the week }
+        staff_ids: { type: array, items: { type: string, format: uuid }, description: Empty means every paper teacher }
+        parts: { type: array, minItems: 1, items: { $ref: '#/components/schemas/Part' } }
+        batch: { type: integer, minimum: 1, default: 1 }
+    SheetEntry:
+      type: object
+      required: [sheet, students]
+      properties:
+        sheet: { $ref: '#/components/schemas/SheetSummary' }
+        students:
+          type: array
+          items:
+            type: object
+            required: [id, name, open]
+            properties:
+              id: { type: string, format: uuid }
+              name: { type: string }
+              open: { type: boolean }
+              note: { type: string, description: 'Why closed, e.g. absent that day, left the group, already entered' }
+              row: { $ref: '#/components/schemas/Row' }
+              suggested:
+                type: object
+                properties:
+                  new: { $ref: '#/components/schemas/Passage' }
+                  review: { $ref: '#/components/schemas/Passage' }
+                  owed: { type: integer }
+        sessions:
+          type: array
+          items:
+            type: object
+            required: [id, label, state]
+            properties:
+              id: { type: string, format: uuid }
+              label: { type: string }
+              state: { type: string, enum: [open, sent, upcoming, cancelled] }
+              alerts: { type: boolean, description: Sending alerts families }
+              landing: { type: boolean, description: The column a scan opens on }
+              students: { type: array, items: { type: string, format: uuid }, description: The roster that day }
+              marks: { type: object, additionalProperties: { type: string } }
+        exercises:
+          type: array
+          items: { type: object, required: [id, title, due], properties: { id: { type: string, format: uuid }, title: { type: string }, due: { type: string, format: date } } }
+        labels: { type: array, items: { type: string } }
+    Row:
+      type: object
+      required: [student_id]
+      description: Only the fields of the sheet's kind.
+      properties:
+        student_id: { type: string, format: uuid }
+        done: { type: integer, minimum: 0, maximum: 999 }
+        new: { $ref: '#/components/schemas/Grade' }
+        review: { $ref: '#/components/schemas/Grade' }
+        repeat: { type: integer, minimum: 0, maximum: 999 }
+        others:
+          type: array
+          maxItems: 5
+          items:
+            type: object
+            required: [passage, kind]
+            properties:
+              passage: { $ref: '#/components/schemas/Passage' }
+              kind: { type: string, enum: [new, recent, distant] }
+              grade: { $ref: '#/components/schemas/Grade' }
+        unit: { $ref: '#/components/schemas/Unit' }
+        start: { type: object, required: [surah, verse], properties: { surah: { type: integer }, verse: { type: integer } } }
+        handed_in: { type: array, items: { type: string, format: uuid } }
+        choices: { type: array, items: { type: integer, minimum: 0, maximum: 8 } }
+        feedback: { type: string, maxLength: 280 }
+        home_activity: { type: string, maxLength: 280 }
+        goal_new: { type: integer, minimum: 0 }
+        goal_review: { type: integer, minimum: 0 }
+    SaveRequest:
+      type: object
+      required: [batch_id, rows]
+      properties:
+        batch_id: { type: string, format: uuid }
+        keep_open: { type: boolean, default: false }
+        rows: { type: array, maxItems: 100, items: { $ref: '#/components/schemas/Row' } }
+        new_exercises:
+          type: array
+          maxItems: 5
+          items: { type: object, required: [title, subject, due], properties: { title: { type: string, maxLength: 120 }, subject: { type: string, maxLength: 60 }, due: { type: string, format: date } } }
+    RowErrors:
+      type: object
+      required: [errors]
+      properties:
+        errors:
+          type: array
+          items: { type: object, required: [field, message], properties: { student_id: { type: string, format: uuid }, field: { type: string }, message: { type: string } } }
+    AttendanceRequest:
+      type: object
+      required: [batch_id, session_id, taken, exceptions]
+      properties:
+        batch_id: { type: string, format: uuid }
+        session_id: { type: string, format: uuid }
+        taken: { type: boolean, description: The last row of the column was crossed }
+        preview: { type: boolean, default: false }
+        exceptions:
+          type: array
+          items: { type: object, required: [student_id, mark], properties: { student_id: { type: string, format: uuid }, mark: { $ref: '#/components/schemas/Mark' } } }
+    AttendanceResult:
+      type: object
+      required: [present, exceptions, alerts, sent]
+      properties:
+        present: { type: integer }
+        exceptions: { type: integer }
+        alerts: { type: boolean, description: Families are alerted }
+        sent: { type: boolean }
+    Choices:
+      type: object
+      required: [labels]
+      properties: { labels: { type: array, minItems: 9, maxItems: 9, items: { type: string, minLength: 1, maxLength: 30 } } }

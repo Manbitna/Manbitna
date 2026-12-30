@@ -12,14 +12,12 @@
 //! messages are read through the persona's own request context, so row-level security keeps the list
 //! to the copy.
 
-use arabic::digits::localise_digits;
 use askama::Template;
 use axum::extract::Path;
 use axum::http::{HeaderMap, StatusCode};
 use axum::response::Response;
 use axum::Extension;
 use chrono::Utc;
-use chrono_tz::Tz;
 use db::context::{Entry, Request, begin_request_diagnosed, my_memberships};
 use db::demo::MailboxMessage;
 use db::tokio_postgres::Client;
@@ -33,6 +31,7 @@ use crate::http::{Db, Problem, ProblemCode};
 use crate::layout::Layout;
 use crate::ui::HeaderAction;
 use crate::page::{Shell, layout_for_actor, translator_for_actor};
+use crate::render::SchoolFormat;
 use crate::web::{no_store, render};
 
 /// The persona's own request: the one usable membership of its account in the copy.
@@ -115,10 +114,9 @@ fn kind_label(tr: Translator, kind: &str) -> String {
     if text == key { kind.to_string() } else { text }
 }
 
-/// The time as the school reads it: its zone, its digits.
+/// The time as the school reads it (009 FR-036).
 fn time_text(tr: Translator, zone: &str, at: chrono::DateTime<Utc>) -> String {
-    let local = zone.parse::<Tz>().map_or_else(|_| at.format("%Y-%m-%d %H:%M").to_string(), |z| at.with_timezone(&z).format("%Y-%m-%d %H:%M").to_string());
-    localise_digits(&local, tr.digits)
+    SchoolFormat::of(tr, "", "", zone).datetime(at)
 }
 
 fn voice_invitation_link(line: &str, school_slug: &str) -> bool {

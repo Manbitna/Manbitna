@@ -84,6 +84,7 @@ paths:
       - {name: view, in: query, schema: {type: string}, description: 'overdue, month, paid or all (046): the answer is then the data view, with views, total and totals. month is then YYYY-MM.'}
       - {name: sort, in: query, schema: {type: string}, description: 'student or amount.'}
       - {name: group, in: query, schema: {type: string}, description: 'Class id, with view.'}
+      - {name: by, in: query, schema: {type: string, enum: [family]}, description: 'With view: one row per payer (FR-014). Then id is the payer, studentName the children, months the months behind the amounts. A filter like the others: also in filters of the print body.'}
       - {name: cursor, in: query, schema: {type: string}}
       responses:
         '200':
@@ -218,6 +219,16 @@ paths:
       responses:
         '201': {description: Posted, content: {application/json: {schema: {type: object, required: [posted], properties: {posted: {type: integer}}}}}}
         '409': {$ref: '#/components/responses/Problem'}
+  /m/{membershipId}/tuition/students/{studentId}:
+    get:
+      operationId: getStudentBalance
+      tags: [tuition]
+      summary: What is owed for a student, per payer, for the student's record (FR-019)
+      parameters: [{$ref: '#/components/parameters/membershipId'}, {name: studentId, in: path, required: true, schema: {type: string, format: uuid}}]
+      responses:
+        '200': {description: Balance, content: {application/json: {schema: {$ref: '#/components/schemas/StudentBalance'}}}}
+        '403': {$ref: '#/components/responses/Problem'}
+        '404': {$ref: '#/components/responses/Problem'}
   /m/{membershipId}/tuition/payers/{payerId}:
     get:
       operationId: getPayerAccount
@@ -256,6 +267,10 @@ paths:
       operationId: recordPayment
       tags: [tuition]
       summary: Record a payment with allocations to charges billed to the payer or of a child they are a current payer of; the remainder becomes credit (FR-006, FR-007)
+      description: |
+        Send one `requestId` per form (FR-018): the same request again answers 201 with the payment already
+        recorded and writes nothing. The same `requestId` with another payer, amount, date, method, reference or
+        allocations answers 422 `validation_failed`.
       parameters: [{$ref: '#/components/parameters/membershipId'}]
       requestBody:
         required: true
@@ -366,7 +381,7 @@ paths:
       summary: The guardian's own payer account (FR-012)
       parameters:
         - {$ref: '#/components/parameters/membershipId'}
-        - {name: view, in: query, schema: {type: string, enum: [outstanding, paid, all]}, description: 'charges of one view; without it, all (046)'}
+        - {name: view, in: query, schema: {type: string, enum: [outstanding, paid, all]}, description: 'charges of one view; without it, all (046). outstanding lists no payment'}
         - {name: child, in: query, schema: {type: string, format: uuid}, description: 'one child; payments are the payer''s, so none is listed (046)'}
         - {name: month, in: query, schema: {type: string, pattern: '^[0-9]{4}-[0-9]{2}$'}}
         - {name: sort, in: query, schema: {type: string}, description: 'amount, outstanding, date or paid; a leading - reverses'}
@@ -487,6 +502,27 @@ components:
         overdueAmount: {type: integer, format: int64}
         nextDueOn: {type: [string, 'null'], format: date}
         status: {$ref: '#/components/schemas/Status'}
+        months: {type: array, items: {type: string, format: date}, description: 'With by=family: the months behind the amounts'}
+        payerPhone: {type: string, description: 'E.164, finance only. Absent without contact_visibility or without a number'}
+        payerPersonId: {type: string, format: uuid, description: 'Person to pass to openDirectConversation as guardian. Absent when the caller may not write to the payer or the payer has not joined'}
+        reminder: {type: string, description: 'Draft in the school language naming the overdue amount and months, to put in the conversation field. Never sent by itself. Absent without payerPersonId or when nothing is overdue'}
+    StudentBalance:
+      type: object
+      required: [outstanding, overdue, payers]
+      properties:
+        outstanding: {type: integer, format: int64}
+        overdue: {type: integer, format: int64}
+        payers:
+          type: array
+          description: Those who owe, then the current payers who owe nothing
+          items:
+            type: object
+            required: [payerId, payerName, outstanding, overdue]
+            properties:
+              payerId: {type: string, format: uuid}
+              payerName: {type: string}
+              outstanding: {type: integer, format: int64}
+              overdue: {type: integer, format: int64}
     Instalment:
       type: object
       required: [amount, dueOn]
@@ -573,6 +609,7 @@ components:
         amount: {type: integer, format: int64, minimum: 1}
         allocations: {type: array, items: {$ref: '#/components/schemas/Allocation'}}
         replacesId: {type: [string, 'null'], format: uuid, description: A reversed payment this one corrects}
+        requestId: {type: string, format: uuid, description: 'Made by the client once per form (FR-018)'}
     Payment:
       type: object
       required: [id, kind, payerId, receivedOn, method, amount, unapplied]
@@ -583,7 +620,7 @@ components:
         receivedOn: {type: string, format: date}
         method: {$ref: '#/components/schemas/Method'}
         reference: {type: [string, 'null']}
-        amount: {type: integer, format: int64}
+        amount: {type: integer, format: int64, description: 'Always positive. Show a refund, and a reversal of a payment, with a minus'}
         unapplied: {type: integer, format: int64}
         reason: {type: [string, 'null']}
         reversesId: {type: [string, 'null'], format: uuid}

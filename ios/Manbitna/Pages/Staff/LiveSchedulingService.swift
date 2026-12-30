@@ -148,7 +148,9 @@ struct LiveSchedulingService: StaffService, GroupsService, TimetableService, Cha
             phone: detail.contact.map { $0.phoneDisplay ?? $0.phoneE164 },
             availability: detail.availability.map { .init(weekday: $0.weekday, startTime: $0.startTime, endTime: $0.endTime) },
             photo: detail.photo, invitationStatus: detail.invitationStatus?.rawValue, insured: detail.insured, personId: detail.personId,
-            account: detail.account.flatMap { InviteAccount(state: $0.state, invitationId: $0.invitationId, role: $0.role) }
+            account: detail.account.flatMap { InviteAccount(state: $0.state, invitationId: $0.invitationId, role: $0.role) },
+            hasAccount: detail.hasAccount ?? true,
+            teaches: detail.roles?.contains("teacher") == true || !detail.assignments.isEmpty
         )
     }
 
@@ -187,12 +189,12 @@ struct LiveSchedulingService: StaffService, GroupsService, TimetableService, Cha
         }
     }
 
-    func groupFilters() async -> (programmes: [MbOption], years: [MbOption]) {
-        let programmes = (try? await self.programmes()) ?? []
-        let years = (try? await self.years()) ?? []
+    func groupFilters() async -> (programmes: [MbOption]?, years: [MbOption]?) {
+        let programmes = try? await self.programmes()
+        let years = try? await self.years()
         return (
-            programmes.filter(\.enabled).map { MbOption(id: $0.id, label: $0.name) },
-            years.map { MbOption(id: $0.id, label: $0.label) }
+            programmes?.filter(\.enabled).map { MbOption(id: $0.id, label: $0.name) },
+            years?.map { MbOption(id: $0.id, label: $0.label) }
         )
     }
 
@@ -285,11 +287,12 @@ struct LiveSchedulingService: StaffService, GroupsService, TimetableService, Cha
         ).ok
     }
 
-    func addStudent(groupId: String, studentId: String, startsOn: String, capacityOverrideReason: String?) async throws {
-        _ = try await scheduling.addStudentToGroup(
-            path: .init(membershipId: membershipId, groupId: groupId),
-            body: .json(.init(studentId: studentId, startsOn: startsOn, capacityOverrideReason: capacityOverrideReason))
-        ).created
+    func addStudents(groupId: String, studentIds: [String], startsOn: String, capacityOverrideReason: String?) async throws -> Sched.Placement {
+        let placed = try await scheduling.addStudentsToGroup(
+            path: .init(membershipId: membershipId),
+            body: .json(.init(groupId: groupId, studentIds: studentIds, startsOn: startsOn, capacityOverrideReason: capacityOverrideReason))
+        ).created.body.json
+        return .init(added: placed.added, already: placed.already)
     }
 
     func transferStudent(
@@ -416,12 +419,16 @@ struct LiveSchedulingService: StaffService, GroupsService, TimetableService, Cha
         try await scheduling.listGroups(path: .init(membershipId: membershipId)).ok.body.json.items.map { .init(id: $0.id, name: $0.label) }
     }
 
-    func teacherChoices() async throws -> [Sched.Ref] {
-        try await scheduling.listStaff(path: .init(membershipId: membershipId)).ok.body.json.items.map { .init(id: $0.id, name: $0.name) }
-    }
-
-    func roomChoices() async throws -> [Sched.Ref] {
-        try await scheduling.listRooms(path: .init(membershipId: membershipId)).ok.body.json.map { .init(id: $0.id, name: $0.name) }
+    func slotChoices() async throws -> SlotChoices {
+        // The two directories of 018 FR-002 are complementary.
+        func staff(_ directory: SC.StaffDirectory) async throws -> [Sched.Ref] {
+            try await scheduling.listStaff(path: .init(membershipId: membershipId), query: .init(directory: directory))
+                .ok.body.json.items.map { .init(id: $0.id, name: $0.name) }
+        }
+        let rooms = try await scheduling.listRooms(path: .init(membershipId: membershipId)).ok.body.json
+        return SlotChoices(
+            teachers: try await staff(.teachers), others: try await staff(.employees), rooms: rooms.map { .init(id: $0.id, name: $0.name) }
+        )
     }
 
     private static func mapTimetable(_ item: SC.Timetable) -> Sched.Timetable {
@@ -463,7 +470,8 @@ struct LiveSchedulingService: StaffService, GroupsService, TimetableService, Cha
                     id: $0.id, groupId: $0.group.id, groupLabel: $0.group.label, date: $0.sessionDate,
                     startTime: $0.startTime, endTime: $0.endTime, roomId: $0.room?.id, roomName: $0.room?.name,
                     teacherId: $0.teacher?.id, teacherName: $0.cover?.name ?? $0.teacher?.name,
-                    cancelled: $0.status == .cancelled, extra: $0.extraSession.map { ExtraMark(type: $0._type, note: $0.note) }
+                    cancelled: $0.status == .cancelled, extra: $0.extraSession.map { ExtraMark(type: $0._type, note: $0.note) },
+                    teacherLeft: $0.needsTeacher == .teacherEnded
                 )
             }
     }
@@ -506,10 +514,10 @@ struct LiveSchedulingService: StaffService, GroupsService, TimetableService, Cha
         )
     }
 
-    func publish(changeIds: [String], exceptionIds: [String]) async throws {
+    func publish(changeIds: [String], exceptionIds: [String], notifyFamilies: Bool) async throws {
         _ = try await scheduling.publishChanges(
             path: .init(membershipId: membershipId),
-            body: .json(.init(sessionChangeIds: changeIds, calendarExceptionIds: exceptionIds))
+            body: .json(.init(sessionChangeIds: changeIds, calendarExceptionIds: exceptionIds, notifyFamilies: notifyFamilies))
         ).ok
     }
 
@@ -541,7 +549,7 @@ struct LiveSchedulingService: StaffService, GroupsService, TimetableService, Cha
 
     func rooms() async throws -> [Sched.Room] {
         try await scheduling.listRooms(path: .init(membershipId: membershipId), query: .init(includeArchived: true))
-            .ok.body.json.map { .init(id: $0.id, name: $0.name, archived: $0.archived) }
+            .ok.body.json.map { .init(id: $0.id, name: $0.name, archived: $0.archived, futureSessions: $0.futureSessions ?? 0) }
     }
 
     func createYear(label: String, startsOn: String, endsOn: String) async throws {
@@ -569,8 +577,13 @@ struct LiveSchedulingService: StaffService, GroupsService, TimetableService, Cha
         ).created
     }
 
-    func createRoom(name: String) async throws {
-        _ = try await scheduling.createRoom(path: .init(membershipId: membershipId), body: .json(.init(name: name))).created
+    func campuses() async -> [Sched.Ref] {
+        let read = try? await workspace.listCampuses(path: .init(membershipId: membershipId)).ok.body.json
+        return (read ?? []).filter { $0.archivedAt == nil }.map { .init(id: $0.campusId, name: $0.name) }
+    }
+
+    func createRoom(name: String, campusId: String?) async throws {
+        _ = try await scheduling.createRoom(path: .init(membershipId: membershipId), body: .json(.init(name: name, campusId: campusId))).created
     }
 
     func archiveRoom(id: String) async throws {

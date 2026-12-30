@@ -62,7 +62,7 @@ pub fn call_sheet(tr: Translator, sex: Sex, region: &str, g: &GuardianLinkView) 
         number: arabic::digits::localise_digits(&domain::phone::display(&number.number_e164, region), tr.digits),
         tel: number.number_e164.clone(),
         verified,
-        verified_label: tr.t(if verified { "verified-chip-verified" } else { "verified-chip-unverified" }),
+        verified_label: tr.t(if verified { "number-verified" } else { "number-unverified" }),
         call_label: tr.t("call-action"),
         open_aria: tr.t_args("call-action-aria", &Args::new().str("name", name)),
         close_label: tr.t("call-sheet-close"),

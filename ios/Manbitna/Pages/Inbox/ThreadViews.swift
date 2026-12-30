@@ -100,55 +100,49 @@ struct ThreadView: View {
     let review: Bool
     let initialCanAssign: Bool
     let onBack: () -> Void
+    /// The notice this thread answers.
+    var onNotice: (String) -> Void = { _ in }
 
+    @State private var assigning = false
     @Environment(\.l10n) private var l10n
 
     var body: some View {
-        InboxPage(title: l10n.t("inbox-thread"), onBack: onBack) {
-            if review {
+        if review {
+            InboxPage(title: l10n.t("inbox-thread"), onBack: onBack) {
                 ThreadReview(env: env, id: id)
-                if initialCanAssign { AssignmentForm(env: env, id: id, onAssigned: onBack) }
-            } else {
-                ThreadConversation(env: env, id: id, onAssigned: onBack)
+                if initialCanAssign { InboxButton(l10n.t("inbox-assign")) { assigning = true } }
             }
+            .sheet(isPresented: $assigning) {
+                AssignSheet(env: env, id: id, current: nil) { assigning = false; onBack() }.mbSheetRoot()
+            }
+        } else {
+            ThreadConversation(env: env, id: id, onAssigned: onBack, onNotice: onNotice)
         }
     }
 }
 
-/// The entries of a thread: what was said, and what happened (reviewed, assigned, resolved).
+/// `entries` come newest first and read oldest first. What happened to the thread is a small line between the messages.
 private struct ThreadEntries: View {
     let entries: [InboxSchemas.ThreadEntry]
-    let timezone: String
 
+    @WrittenDates private var dates
     @Environment(\.l10n) private var l10n
-    @Environment(\.schoolDigits) private var digits
-    @Environment(\.mbTheme) private var theme
-    @Environment(\.layoutDirection) private var direction
 
     var body: some View {
-        let clock = InboxClock(zone: timezone, language: l10n.language, digits: digits)
-        let colors = theme.colors
-        let shape = RoundedRectangle(cornerRadius: theme.radius.control)
-        VStack(spacing: Tokens.Space.s3) {
-            ForEach(Array(entries.enumerated()), id: \.offset) { _, entry in
-                VStack(alignment: .leading, spacing: Tokens.Space.s1) {
-                    if let kind = kindLabel(entry.kind) {
-                        Text(verbatim: kind).mbText(theme.type.bodyStrong).foregroundStyle(colors.fg)
-                            .accessibilityAddTraits(.isHeader)
-                    }
-                    Text(verbatim: [entry.actor, clock.string(entry.at)].filter { !$0.isEmpty }.joined(separator: " · "))
-                        .mbText(theme.type.caption).foregroundStyle(colors.fg2)
-                    if let text = entry.text {
-                        Text(verbatim: text).mbText(theme.type.body).foregroundStyle(colors.fg)
-                            .frame(maxWidth: .infinity, alignment: .leading)
-                            .environment(\.layoutDirection, mbContentDirection(of: text, fallback: direction))
-                    }
-                }
-                .padding(Tokens.Space.s3)
-                .frame(maxWidth: .infinity, alignment: .leading)
-                .background(entry.kind == .message ? colors.surface : colors.mainTint, in: shape)
-                .overlay(shape.strokeBorder(colors.line, lineWidth: Tokens.Size.hair))
-                .accessibilityElement(children: .combine)
+        // The opening shares its moment with the first message.
+        let ordered = Array(entries.reversed().enumerated()).sorted {
+            ($0.element.at, $0.element.kind == .opened ? 0 : 1, $0.offset) < ($1.element.at, $1.element.kind == .opened ? 0 : 1, $1.offset)
+        }
+        ForEach(ordered, id: \.offset) { index, entry in
+            if let kind = kindLabel(entry.kind) {
+                InboxCaption(text: [kind, entry.actor, dates.moment(entry.at), entry.text ?? ""].filter { !$0.isEmpty }.joined(separator: " · "))
+            } else {
+                MbThread(
+                    messages: [MbThreadMessage(
+                        id: "\(index)", author: entry.actor, role: "", time: dates.moment(entry.at), body: entry.text ?? "", isMine: entry.mine == true
+                    )],
+                    notSentLabel: ""
+                )
             }
         }
     }
@@ -183,7 +177,7 @@ private struct ThreadReview: View {
 
     var body: some View {
         InboxFeedback(actions: actions)
-        if let page { ThreadEntries(entries: page.items, timezone: env.timezone) }
+        if let page { ThreadEntries(entries: page.items) }
         if page == nil || page?.nextCursor != nil {
             MbTextArea(label: l10n.t("inbox-review-reason"), text: $reason, maxChars: 500, enabled: !actions.busy)
             InboxButton(
@@ -199,118 +193,236 @@ private struct ThreadReview: View {
     }
 }
 
-private struct ThreadConversation: View {
-    let env: InboxEnv
-    let id: String
-    let onAssigned: () -> Void
+/// A thread and the message being written. The text leaves the box only once the school has it.
+@Observable @MainActor
+final class ThreadModel {
+    private(set) var detail: InboxSchemas.ThreadDetail?
+    private(set) var extras: [InboxSchemas.ThreadEntry] = []
+    private(set) var cursor: String?
+    var text = ""
+    /// Reading; said at the top, where the older messages are.
+    let actions: InboxActions
+    /// Writing; said beside the message field, as the page is scrolled to its end.
+    let writing: InboxActions
+    @ObservationIgnored private let id: String
+    @ObservationIgnored private let service: any InboxService
 
-    @State private var actions: InboxActions
-    @State private var detail: InboxSchemas.ThreadDetail?
-    @State private var extras: [InboxSchemas.ThreadEntry] = []
-    @State private var cursor: String?
-    @State private var text = ""
-    @State private var subject = ""
-    @Environment(\.l10n) private var l10n
-
-    init(env: InboxEnv, id: String, onAssigned: @escaping () -> Void) {
-        self.env = env
+    init(id: String, service: any InboxService, onFailure: @escaping @MainActor (APIError) -> Void = { _ in }) {
         self.id = id
-        self.onAssigned = onAssigned
-        _actions = State(initialValue: InboxActions(onFailure: env.onFailure))
+        self.service = service
+        actions = InboxActions(onFailure: onFailure)
+        writing = InboxActions(onFailure: onFailure)
     }
 
-    var body: some View {
-        VStack(alignment: .leading, spacing: Tokens.Space.s3) {
-            InboxFeedback(actions: actions, fallback: detail == nil ? { Task { await load() } } : nil)
-            if let detail {
-                let thread = detail.thread
-                InboxText(text: thread.state.title(l10n))
-                ThreadEntries(entries: detail.items + extras, timezone: env.timezone)
-                if let next = cursor {
-                    InboxButton(l10n.t("inbox-more"), enabled: !actions.busy) {
-                        actions.run { [env, id] in
-                            let page = try await env.service.thread(id, cursor: next)
-                            extras += page.items
-                            cursor = page.nextCursor
-                        }
-                    }
-                }
-                if thread.canReply {
-                    MbComposer(text: $text, label: l10n.t("inbox-post"), sendLabel: l10n.t("inbox-send"), enabled: !actions.busy) {
-                        let input = InboxSchemas.Message(body: text)
-                        actions.write { [env, id] key in
-                            _ = try await env.service.message(id, input, key: key)
-                            text = ""
-                            try await refresh()
-                        }
-                    }
-                }
-                if thread.canAssign && env.office { AssignmentForm(env: env, id: id, onAssigned: onAssigned) }
-                if thread.canResolve {
-                    InboxButton(l10n.t("inbox-resolve"), enabled: !actions.busy) {
-                        actions.write { [env, id] key in
-                            _ = try await env.service.resolve(id, key: key)
-                            try await refresh()
-                        }
-                    }
-                }
-            }
+    /// Newest first, as the school sends them.
+    var entries: [InboxSchemas.ThreadEntry] { (detail?.items ?? []) + extras }
+
+    func load() async { await actions.perform { [self] in try await refresh() } }
+
+    func older() async {
+        guard let next = cursor else { return }
+        await actions.perform { [self] in
+            let page = try await service.thread(id, cursor: next)
+            extras += page.items
+            cursor = page.nextCursor
         }
-        .mbLoad(owner: actions) { await load(); return actions.error == nil }
     }
 
-    private func load() async {
-        await actions.perform { try await refresh() }
+    func send() async {
+        let input = InboxSchemas.Message(body: text)
+        await writing.performWrite { [self] key in
+            _ = try await service.message(id, input, key: key)
+            text = ""
+            try await refresh()
+        }
+    }
+
+    func resolve() async {
+        await writing.performWrite { [self] key in
+            _ = try await service.resolve(id, key: key)
+            try await refresh()
+        }
     }
 
     private func refresh() async throws(APIError) {
-        let first = try await env.service.thread(id, cursor: nil)
+        let first = try await service.thread(id, cursor: nil)
         detail = first
         extras = []
         cursor = first.nextCursor
     }
 }
 
-/// Hands an office thread to another member of staff (director or administrator, triage or backup).
-private struct AssignmentForm: View {
+/// A thread as a conversation (005 FR-043): who it is with, the oldest message at the top, the message field at the foot.
+private struct ThreadConversation: View {
+    let env: InboxEnv
+    let onAssigned: () -> Void
+    let onNotice: (String) -> Void
+    private let id: String
+
+    @State private var model: ThreadModel
+    @State private var menu = false
+    @State private var assigning = false
+    @Environment(\.l10n) private var l10n
+    @Environment(\.mbTheme) private var theme
+
+    init(env: InboxEnv, id: String, onAssigned: @escaping () -> Void, onNotice: @escaping (String) -> Void) {
+        self.env = env
+        self.id = id
+        self.onAssigned = onAssigned
+        self.onNotice = onNotice
+        _model = State(initialValue: ThreadModel(id: id, service: env.service, onFailure: env.onFailure))
+    }
+
+    private var thread: InboxSchemas.ThreadSummary? { model.detail?.thread }
+
+    private var more: [MbDataAction] {
+        var all: [MbDataAction] = []
+        if thread?.canAssign == true, env.office { all.append(MbDataAction(label: l10n.t("inbox-assign"), icon: "users") { assigning = true }) }
+        if thread?.canResolve == true { all.append(MbDataAction(label: l10n.t("inbox-resolve"), icon: "check") { Task { await model.resolve() } }) }
+        return all
+    }
+
+    var body: some View {
+        VStack(spacing: 0) {
+            GeometryReader { page in
+                ScrollView {
+                    VStack(alignment: .leading, spacing: Tokens.Space.s3) {
+                        InboxFeedback(actions: model.actions, fallback: model.detail == nil ? { Task { await model.load() } } : nil)
+                        if let thread { header(thread) }
+                        ThreadEntries(entries: model.entries)
+                    }
+                    .padding(Tokens.Space.s4)
+                    // A short thread starts at the top.
+                    .frame(maxWidth: .infinity, minHeight: page.size.height, alignment: .topLeading)
+                }
+                // The newest message is what the person came for.
+                .defaultScrollAnchor(.bottom)
+                .scrollDismissesKeyboard(.interactively)
+            }
+            VStack(spacing: Tokens.Space.s2) {
+                InboxFeedback(actions: model.writing)
+                if thread?.canReply == true {
+                    MbComposer(text: $model.text, label: l10n.t("inbox-post"), sendLabel: l10n.t("inbox-send"), enabled: !model.writing.busy) {
+                        Task { await model.send() }
+                    }
+                }
+            }
+            .padding(.horizontal, Tokens.Space.s3).padding(.vertical, Tokens.Space.s2)
+        }
+        .background(theme.colors.bg)
+        .navigationBarTitleDisplayMode(.inline)
+        .toolbar {
+            ToolbarItem(placement: .principal) {
+                VStack(spacing: 0) {
+                    Text(verbatim: thread?.label ?? l10n.t("inbox-thread")).mbText(theme.type.bodyStrong).foregroundStyle(theme.colors.fg)
+                        .accessibilityAddTraits(.isHeader)
+                    if let detail = thread?.detail, !detail.isEmpty {
+                        Text(verbatim: detail).mbText(theme.type.caption).foregroundStyle(theme.colors.fg2)
+                    }
+                }
+                .lineLimit(1)
+            }
+            if !more.isEmpty {
+                ToolbarItem(placement: .topBarTrailing) {
+                    Button { menu = true } label: { MbIconImage(name: "ellipsis-vertical", color: theme.colors.mainText) }
+                        .accessibilityLabel(l10n.t("nav-more")).accessibilityIdentifier("thread.more")
+                }
+            }
+        }
+        .mbBottomSheet(isPresented: $menu, title: l10n.t("nav-more")) {
+            MbRowMenu(row: MbDataRow(id: "", title: "", menu: more)) { menu = false }
+        }
+        .sheet(isPresented: $assigning) {
+            AssignSheet(env: env, id: id, current: thread?.assignee) { assigning = false; onAssigned() }.mbSheetRoot()
+        }
+        .mbLoad(owner: model) { await model.load(); return model.actions.error == nil }
+    }
+
+    @ViewBuilder private func header(_ thread: InboxSchemas.ThreadSummary) -> some View {
+        if let notice = thread.noticeId {
+            MbLink(l10n.t("inbox-thread-from-notice", thread.subject ?? "")) { onNotice(notice) }
+        }
+        if thread.state != .open { InboxCaption(text: thread.state.title(l10n)) }
+        if model.cursor != nil {
+            InboxButton(l10n.t("inbox-thread-older"), enabled: !model.actions.busy) { Task { await model.older() } }
+        } else if thread.sentByViewer == true {
+            InboxCaption(text: thread.counterpart.map { l10n.t("inbox-thread-sent-person", $0) } ?? l10n.t("inbox-thread-sent-office"))
+        }
+    }
+}
+
+/// FR-015: who is in charge now, then the staff. Nobody is chosen before the person chooses, and the person already in
+/// charge is not a choice.
+private struct AssignSheet: View {
     let env: InboxEnv
     let id: String
+    let current: InboxSchemas.ThreadAssignee?
     let onAssigned: () -> Void
 
     @State private var actions: InboxActions
-    @State private var selecting = false
-    @State private var assignee: String?
+    @State private var assignee: (id: String, name: String)?
+    @Environment(\.dismiss) private var dismiss
+    @Environment(\.inviter) private var inviter
     @Environment(\.l10n) private var l10n
 
-    init(env: InboxEnv, id: String, onAssigned: @escaping () -> Void) {
+    init(env: InboxEnv, id: String, current: InboxSchemas.ThreadAssignee?, onAssigned: @escaping () -> Void) {
         self.env = env
         self.id = id
+        self.current = current
         self.onAssigned = onAssigned
         _actions = State(initialValue: InboxActions(onFailure: env.onFailure))
     }
 
     var body: some View {
-        InboxFeedback(actions: actions)
-        if !selecting {
-            InboxButton(l10n.t("inbox-assign"), enabled: !actions.busy) { selecting = true }
-        } else {
-            InboxHeading(text: l10n.t("inbox-assignee"))
+        InboxFormSheet(title: l10n.t("inbox-assignee")) {
+            if let current { InboxText(text: l10n.t("inbox-current-assignee", current.name)) }
+            InboxFeedback(actions: actions)
             InboxOptionsView(env: env, kind: .staff) { options in
-                ForEach(options.staff, id: \.membershipId) { member in
-                    InboxChoice(label: member.label, selected: assignee == member.membershipId, enabled: !actions.busy) {
-                        assignee = member.membershipId
+                ForEach(options.staff.filter { $0.membershipId != current?.membershipId }, id: \.membershipId) { member in
+                    InboxChoice(label: member.label, selected: assignee?.id == member.membershipId, enabled: !actions.busy) {
+                        assignee = (member.membershipId, member.label)
                     }
                 }
             }
-            InboxButton(l10n.t("inbox-assign"), enabled: assignee != nil && !actions.busy) {
+        } buttons: {
+            MbButton(l10n.t("action-cancel"), variant: .secondary, size: .wide) { dismiss() }
+            MbButton(l10n.t("inbox-assign"), size: .wide, enabled: assignee != nil && !actions.busy) {
                 guard let assignee else { return }
-                let input = InboxSchemas.Assignment(membershipId: assignee)
-                actions.write { [env, id, onAssigned] key in
-                    _ = try await env.service.assign(id, input, key: key)
+                actions.write { [env, id, inviter, l10n, onAssigned] key in
+                    _ = try await env.service.assign(id, InboxSchemas.Assignment(membershipId: assignee.id), key: key)
+                    inviter?.toast.show(l10n.t("inbox-thread-reassigned", assignee.name))
                     onAssigned()
                 }
             }
+            .accessibilityIdentifier("thread.assign")
         }
+    }
+}
+
+/// A form of the inbox in a sheet: its fields scroll, its buttons are one row at the foot.
+struct InboxFormSheet<Content: View, Buttons: View>: View {
+    let title: String
+    @ViewBuilder let content: Content
+    @ViewBuilder let buttons: Buttons
+    @Environment(\.mbTheme) private var theme
+
+    var body: some View {
+        NavigationStack {
+            VStack(spacing: 0) {
+                ScrollView {
+                    VStack(alignment: .leading, spacing: Tokens.Space.s3) { content }
+                        .padding(Tokens.Space.s4)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                }
+                .scrollDismissesKeyboard(.interactively)
+                MbHairline()
+                MbButtonRow { buttons }.padding(Tokens.Space.s4)
+            }
+            .background(theme.colors.raised)
+            .navigationTitle(title)
+            .navigationBarTitleDisplayMode(.inline)
+        }
+        .presentationDragIndicator(.visible)
     }
 }
 

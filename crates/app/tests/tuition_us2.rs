@@ -281,7 +281,7 @@ async fn a_partial_payment_leaves_the_rest_outstanding() {
     let amine = charge(&site, &finance, sids::STUDENT_AMINE, sids::GUARDIAN_KARIM, "10000").await;
 
     // The form lists the open charge; "fill" spreads 4,000 DA on it.
-    let r = site.get(&format!("{}?amount=4000", pay_url(sids::GUARDIAN_KARIM)), &finance).await;
+    let r = open_form(&site, &format!("{}?amount=4000", pay_url(sids::GUARDIAN_KARIM)), &finance).await;
     assert_eq!(r.status, StatusCode::OK, "{}", r.body);
     assert!(r.body.contains(&format!("name=\"alloc_{amine}\"")), "the open charge is a line");
     assert!(r.body.contains("value=\"4000.00\""), "the amount is spread on it");
@@ -315,10 +315,10 @@ async fn one_payment_covers_two_siblings_and_the_rest_is_credit_then_allocated()
     let amine = charge(&site, &finance, sids::STUDENT_AMINE, sids::GUARDIAN_KARIM, "10000").await;
     let leila = charge(&site, &finance, sids::STUDENT_LEILA, sids::GUARDIAN_FATIMA, "8000").await;
 
-    let form = site.get(&pay_url(sids::GUARDIAN_FATIMA), &finance).await;
+    let form = open_form(&site, &pay_url(sids::GUARDIAN_FATIMA), &finance).await;
     assert!(form.body.contains(&format!("alloc_{amine}")) && form.body.contains(&format!("alloc_{leila}")), "both siblings are lines");
 
-    let r = pay(&site, &finance, sids::GUARDIAN_FATIMA, "transfer", "15000", &[(leila, "8000"), (amine, "4000")], &[("reference", "VIR-2026-118")]).await;
+    let r = pay(&site, &finance, sids::GUARDIAN_FATIMA, "transfer", "15000", &[(leila, "8000"), (amine, "4000")], &[("reference", "VIR-2026-118"), ("keep_credit", "1")]).await;
     assert_eq!(r.status, StatusCode::SEE_OTHER, "{}", r.body);
     assert_eq!((outstanding(&site, leila).await, outstanding(&site, amine).await), (0, 600_000));
     assert_eq!(credit(&site, sids::GUARDIAN_FATIMA).await, 300_000, "the 3,000 DA left is credit");
@@ -356,7 +356,7 @@ async fn a_payers_account_never_lists_another_payers_charges() {
     let leila = charge(&site, &finance, sids::STUDENT_LEILA, sids::GUARDIAN_FATIMA, "8000").await;
     let page = site.get(&account_url(sids::GUARDIAN_KARIM), &finance).await;
     assert!(page.body.contains(&format!("charge-{amine}")) && !page.body.contains(&leila.to_string()));
-    let form = site.get(&pay_url(sids::GUARDIAN_KARIM), &finance).await;
+    let form = open_form(&site, &pay_url(sids::GUARDIAN_KARIM), &finance).await;
     assert!(!form.body.contains(&leila.to_string()), "كريم is no payer of ليلى");
     // A forged line for ليلى's charge is refused.
     let r = pay(&site, &finance, sids::GUARDIAN_KARIM, "cash", "1000", &[(leila, "1000")], &[]).await;
@@ -402,4 +402,130 @@ async fn the_payer_lists_take_views_filters_and_order_from_their_address() {
     assert!(!other.body.contains(&format!("charge-{amine}")), "another month shows none of October");
     let junk = site.get(&format!("{}?month=junk&sort=nope", account_url(sids::GUARDIAN_KARIM)), &finance).await;
     assert_eq!(junk.status, StatusCode::OK);
+}
+
+/// GET a payment form: without a request id it answers one redirect that adds it (FR-018).
+async fn open_form(site: &Site, url: &str, cookie: &str) -> Reply {
+    let r = site.get(url, cookie).await;
+    assert_eq!(r.status, StatusCode::SEE_OTHER, "{}", r.body);
+    assert!(r.header("location").contains("request="), "{}", r.header("location"));
+    site.get(&r.header("location"), cookie).await
+}
+
+/// FR-007, US2 scenario 4: money left over while a charge is open is confirmed, never kept silently.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn a_remainder_over_open_charges_is_confirmed_first() {
+    let Some(site) = site().await else { return };
+    let finance = finance_officer(&site).await;
+    let karim = sids::GUARDIAN_KARIM;
+    let old = charge(&site, &finance, sids::STUDENT_AMINE, karim, "8000").await;
+    let new = charge(&site, &finance, sids::STUDENT_AMINE, karim, "5000").await;
+
+    let r = pay(&site, &finance, karim, "cash", "8000", &[], &[]).await;
+    assert_eq!(r.status, StatusCode::UNPROCESSABLE_ENTITY, "{}", r.body);
+    assert!(r.body.contains("لم يُوزَّع كل المبلغ على المستحقات المفتوحة") && r.body.contains("name=\"keep_credit\""), "{}", r.body);
+    assert!(r.body.contains("value=\"8000.00\""), "the lines are filled to check");
+    assert!(payments(&site, karim).await.is_empty(), "nothing is recorded");
+
+    // Part of it on a line: the typed line stays, and the rest is still asked about.
+    let r = pay(&site, &finance, karim, "cash", "8000", &[(new, "1000")], &[]).await;
+    assert_eq!(r.status, StatusCode::UNPROCESSABLE_ENTITY);
+    assert!(r.body.contains("value=\"1000\"") && !r.body.contains("value=\"8000.00\""), "{}", r.body);
+
+    let r = pay(&site, &finance, karim, "cash", "8000", &[], &[("keep_credit", "1")]).await;
+    assert_eq!(r.status, StatusCode::SEE_OTHER, "{}", r.body);
+    assert_eq!((credit(&site, karim).await, outstanding(&site, old).await), (800_000, 800_000));
+}
+
+/// FR-007: from a fee row its charge is filled first; the form shows the total and pays it all; a line
+/// changed by hand stays while what is left is computed again.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn the_form_fills_from_the_amount_and_shows_what_is_open() {
+    let Some(site) = site().await else { return };
+    let finance = finance_officer(&site).await;
+    let karim = sids::GUARDIAN_KARIM;
+    let a = charge(&site, &finance, sids::STUDENT_AMINE, karim, "8000").await;
+    let b = charge(&site, &finance, sids::STUDENT_AMINE, karim, "5000").await;
+    let line = |body: &str, id: Uuid| {
+        let at = body.find(&format!("name=\"alloc_{id}\"")).unwrap();
+        body[at..].split("value=\"").nth(1).unwrap().split('"').next().unwrap().to_string()
+    };
+
+    let blank = open_form(&site, &pay_url(karim), &finance).await;
+    assert!(blank.body.contains("13\u{202F}000.00") && blank.body.contains("data-testid=\"pay-all\""), "{}", blank.body);
+    assert!(blank.body.contains("value=\"13000.00\""), "pay-all carries the total");
+    assert!(!blank.body.contains(&format!("href=\"{}\"", fin("/generate"))), "no header action leaves the form");
+
+    let row = open_form(&site, &format!("{}?charge={b}", pay_url(karim)), &finance).await;
+    assert_eq!((line(&row.body, a).as_str(), line(&row.body, b).as_str()), ("", "5000.00"));
+    // The amount typed after arriving from the row (the htmx request sends the whole form).
+    let request = row.body.split("name=\"request\" value=\"").nth(1).unwrap().split('"').next().unwrap().to_string();
+    let typed = site.get(&format!("{}?request={request}&charge={b}&amount=6000&alloc_{b}=5000.00", pay_url(karim)), &finance).await;
+    assert_eq!((line(&typed.body, a).as_str(), line(&typed.body, b).as_str()), ("1000.00", "5000.00"));
+    // An amount that cannot be read clears the lines.
+    let cleared = site.get(&format!("{}?request={request}&charge={b}&amount=&alloc_{b}=5000.00", pay_url(karim)), &finance).await;
+    assert_eq!((line(&cleared.body, a).as_str(), line(&cleared.body, b).as_str()), ("", ""));
+    let manual = site.get(&format!("{}?manual=1&request={request}&amount=6000&alloc_{b}=4500", pay_url(karim)), &finance).await;
+    assert_eq!(line(&manual.body, b), "4500");
+    assert!(manual.body.contains("1\u{202F}500.00"), "6,000 - 4,500 is left");
+}
+
+/// FR-018: one form records one payment, in sequence and at the same instant.
+#[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+async fn the_same_form_records_once_however_often_it_is_sent() {
+    let Some(site) = site().await else { return };
+    let finance = finance_officer(&site).await;
+    let karim = sids::GUARDIAN_KARIM;
+    let amine = charge(&site, &finance, sids::STUDENT_AMINE, karim, "8000").await;
+    let audited = || async { site.db.owner.query_one("SELECT count(*) FROM audit_events WHERE action = 'tuition.payment.recorded'", &[]).await.unwrap().get::<_, i64>(0) };
+
+    let request = new_id().to_string();
+    let line = [(amine, "3000")];
+    let extra = [("request", request.as_str())];
+    let send = || pay(&site, &finance, karim, "cash", "3000", &line, &extra);
+    let r = send().await;
+    assert_eq!(r.status, StatusCode::SEE_OTHER, "{}", r.body);
+    let receipts = site.count("receipts").await;
+    let again = send().await;
+    assert_eq!(again.status, StatusCode::SEE_OTHER, "{}", again.body);
+    assert!(again.header("location").ends_with(&format!("/payers/{karim}?notice=repeated")), "{}", again.header("location"));
+    assert!(site.get(&again.header("location"), &finance).await.body.contains("هذه الدفعة مسجَّلة من قبل."));
+    // Another amount under the used id writes nothing either.
+    pay(&site, &finance, karim, "cash", "500", &[(amine, "500")], &extra).await;
+    // Back asks for the same address again.
+    let back = site.get(&format!("{}?request={request}", pay_url(karim)), &finance).await;
+    assert!(back.status == StatusCode::SEE_OTHER && back.header("location").ends_with("notice=repeated"), "{}", back.header("location"));
+    assert_eq!((payments(&site, karim).await.len(), site.count("receipts").await, audited().await), (1, receipts, 1));
+
+    // Four at once.
+    let request = new_id().to_string();
+    let line = [(amine, "1000")];
+    let extra = [("request", request.as_str())];
+    let send = || pay(&site, &finance, karim, "cash", "1000", &line, &extra);
+    let (a, b, c, d) = tokio::join!(send(), send(), send(), send());
+    for r in [a, b, c, d] {
+        assert_eq!(r.status, StatusCode::SEE_OTHER, "{}", r.body);
+    }
+    assert_eq!((payments(&site, karim).await.len(), site.count("receipts").await, audited().await), (2, receipts + 1, 2));
+    assert_eq!(outstanding(&site, amine).await, 400_000);
+
+    // A second payment of the same amount from a fresh form is a payment.
+    let r = pay(&site, &finance, karim, "cash", "1000", &line, &[("request", &new_id().to_string())]).await;
+    assert!(r.header("location").contains("notice=payment"), "{}", r.header("location"));
+    assert_eq!(payments(&site, karim).await.len(), 3);
+}
+
+/// FR-012: the printed account says whose it is, with the totals, and is no internal document.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn the_printed_account_names_the_payer_and_the_children() {
+    let Some(site) = site().await else { return };
+    let finance = finance_officer(&site).await;
+    let amine = charge(&site, &finance, sids::STUDENT_AMINE, sids::GUARDIAN_KARIM, "10000").await;
+    pay(&site, &finance, sids::GUARDIAN_KARIM, "cash", "4000", &[(amine, "4000")], &[]).await;
+    let r = site.form(&format!("{}/print", account_url(sids::GUARDIAN_KARIM)), &finance, &[]).await;
+    assert_eq!(r.status, StatusCode::OK, "{}", r.body);
+    for text in ["كريم بن علي", "الأبناء: أمين بن علي", "المطلوب: ", "10\u{202F}000.00", "4\u{202F}000.00", "6\u{202F}000.00", "طبعها: "] {
+        assert!(r.body.contains(text), "{text}: {}", r.body.split("<body>").nth(1).unwrap());
+    }
+    assert!(!r.body.contains("وثيقة داخلية"));
 }

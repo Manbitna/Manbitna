@@ -98,7 +98,7 @@ async fn candidates(req: &Request<'_>, tr: Translator, student_id: Uuid, q: &str
             .map(|p| {
                 let roles = p.roles.iter().filter_map(|r| domain::Role::parse(r)).map(|r| tr.t(r.message_key())).collect::<Vec<_>>().join("، ");
                 let mut secondary = vec![if p.guardian_id.is_some() {
-                    tr.t_args("guardians-children-count", &i18n::Args::new().num("count", p.children))
+                    super::common::children_line(tr, &p.children_names, p.children)
                 } else {
                     tr.t("guardians-same-person")
                 }];
@@ -204,7 +204,8 @@ async fn add_save(
     allow(&auth, &req.actor, Action::WriteStudents)?;
     let tr = crate::page::translator_for_actor(&req.actor);
     let form = Form::parse(&body);
-    let input = read_guardian(&form, 0);
+    let mut input = read_guardian(&form, 0);
+    super::common::link_existing(&form, std::slice::from_mut(&mut input));
     let with_phone = crate::page::may(&req.actor, Action::ChangeContactNumber);
     let note = chosen_note(&req, &input, tr).await.map_err(|e| auth.internal(e))?;
     let shared_phone = form.get("confirm_phone").is_some();
@@ -237,7 +238,7 @@ async fn add_save(
             Ok(no_store(render(code.status(), &page, &HeaderMap::new())?))
         }
         AddOutcome::Conflict(findings) => {
-            let view = conflict_view(&findings, &req.actor, tr);
+            let view = conflict_view(&findings, std::slice::from_ref(&input), &req.actor, tr);
             let page = build(&req, &auth, student_id, "", None, block(), Some(view), None).await?;
             Ok(no_store(render(Code::PhoneInUse.status(), &page, &HeaderMap::new())?))
         }
@@ -261,6 +262,9 @@ pub struct ChangeFormView {
     pub attendance: bool,
     pub charges: bool,
     pub payer: bool,
+    /// Who may pay next, for the only payer (FR-028); empty otherwise.
+    pub payers: Vec<Choice>,
+    pub new_payer: String,
     pub effective_on: String,
     pub reason: String,
     pub errors: FormErrors,
@@ -279,12 +283,31 @@ pub struct EndFormView {
     /// The last current guardian of an enrolled minor: the confirmation box is shown.
     pub last_guardian: bool,
     pub confirmed: bool,
+    /// Who may pay next, for the only payer (FR-028); empty otherwise.
+    pub payers: Vec<Choice>,
+    pub new_payer: String,
     pub errors: FormErrors,
     pub date_cfg: DateCfg,
 }
 
+/// The choices of «who pays now?» when `g` is the only current payer: the other guardians, then
+/// nobody. Empty when somebody else pays.
+fn payers_after(tr: Translator, g: &db::relationships::GuardianLinkView, all: &[db::relationships::GuardianLinkView]) -> Vec<Choice> {
+    let others = || all.iter().filter(|o| o.guardian_id != g.guardian_id);
+    if !g.is_payer || others().any(|o| o.is_payer) {
+        return Vec::new();
+    }
+    let mut list = vec![Choice::new("", tr.t("action-choose"))];
+    list.extend(others().map(|o| {
+        let relationship = domain::students::Relationship::parse(&o.relationship).map_or("relationship-other", |r| r.message_key());
+        Choice::new(o.guardian_id.to_string(), format!("{} · {}", display_name(o.name_ar.as_deref(), o.name_latin.as_deref()), tr.t(relationship)))
+    }));
+    list.push(Choice::new("none", tr.t("links-payer-none")));
+    list
+}
+
 /// The change form of a current link, pre-filled with what is in force and today's date.
-pub fn change_form(tr: Translator, actor: &db::context::Actor, student_id: Uuid, g: &db::relationships::GuardianLinkView, today: chrono::NaiveDate) -> ChangeFormView {
+pub fn change_form(tr: Translator, actor: &db::context::Actor, student_id: Uuid, g: &db::relationships::GuardianLinkView, all: &[db::relationships::GuardianLinkView], today: chrono::NaiveDate) -> ChangeFormView {
     let name = display_name(g.name_ar.as_deref(), g.name_latin.as_deref());
     let id = g.guardian_id.simple().to_string();
     ChangeFormView {
@@ -298,6 +321,8 @@ pub fn change_form(tr: Translator, actor: &db::context::Actor, student_id: Uuid,
         attendance: g.receives_attendance,
         charges: g.can_see_charges,
         payer: g.is_payer,
+        payers: payers_after(tr, g, all),
+        new_payer: String::new(),
         effective_on: today.to_string(),
         reason: String::new(),
         errors: FormErrors::default(),
@@ -306,7 +331,7 @@ pub fn change_form(tr: Translator, actor: &db::context::Actor, student_id: Uuid,
 }
 
 /// The end form of a current link.
-pub fn end_form(tr: Translator, actor: &db::context::Actor, student_id: Uuid, g: &db::relationships::GuardianLinkView, today: chrono::NaiveDate) -> EndFormView {
+pub fn end_form(tr: Translator, actor: &db::context::Actor, student_id: Uuid, g: &db::relationships::GuardianLinkView, all: &[db::relationships::GuardianLinkView], today: chrono::NaiveDate) -> EndFormView {
     let name = display_name(g.name_ar.as_deref(), g.name_latin.as_deref());
     let id = g.guardian_id.simple().to_string();
     EndFormView {
@@ -318,6 +343,9 @@ pub fn end_form(tr: Translator, actor: &db::context::Actor, student_id: Uuid, g:
         reason: String::new(),
         last_guardian: false,
         confirmed: false,
+        // The last guardian has nobody to hand it to: that question is asked instead.
+        payers: if all.len() > 1 { payers_after(tr, g, all) } else { Vec::new() },
+        new_payer: String::new(),
         errors: FormErrors::default(),
         date_cfg: date_cfg(actor, tr),
     }
@@ -360,16 +388,16 @@ fn guardian_id_of(auth: &Auth, params: &HashMap<String, String>) -> Result<Uuid,
 
 /// The current link of a guardian to a student, for the form of a change or an end: 404 when the
 /// student, or a current link, is not there.
-async fn current_link(req: &Request<'_>, auth: &Auth, student_id: Uuid, guardian_id: Uuid) -> Result<(String, db::relationships::GuardianLinkView, chrono::NaiveDate), Problem> {
+async fn current_link(req: &Request<'_>, auth: &Auth, student_id: Uuid, guardian_id: Uuid) -> Result<(String, db::relationships::GuardianLinkView, Vec<db::relationships::GuardianLinkView>, chrono::NaiveDate), Problem> {
     let today = crate::students::today(req).await.map_err(|e| auth.internal(e))?;
     let Some(record) = db::students::get(&req.tx, student_id).await.map_err(|e| auth.internal(e))? else {
         return Err(auth.problem(ProblemCode::NotFound));
     };
     let links = db::relationships::guardians_of(&req.tx, student_id, today).await.map_err(|e| auth.internal(e))?;
-    let Some(link) = links.into_iter().find(|l| l.guardian_id == guardian_id) else {
+    let Some(link) = links.iter().find(|l| l.guardian_id == guardian_id).cloned() else {
         return Err(auth.problem(ProblemCode::NotFound));
     };
-    Ok((student_name(record.name_ar.as_deref(), record.name_latin.as_deref()), link, today))
+    Ok((student_name(record.name_ar.as_deref(), record.name_latin.as_deref()), link, links, today))
 }
 
 #[allow(clippy::too_many_arguments)]
@@ -409,9 +437,9 @@ async fn change_form_page(auth: Auth, headers: HeaderMap, Extension(db): Extensi
     let mut conn = db.lease().await.map_err(|e| auth.internal(e))?;
     let req = auth.begin(&mut conn).await?;
     allow(&auth, &req.actor, Action::WriteStudents)?;
-    let (student, link, today) = current_link(&req, &auth, student_id, guardian_id).await?;
+    let (student, link, all, today) = current_link(&req, &auth, student_id, guardian_id).await?;
     let tr = crate::page::translator_for_actor(&req.actor);
-    let form = change_form(tr, &req.actor, student_id, &link, today);
+    let form = change_form(tr, &req.actor, student_id, &link, &all, today);
     let page = op_page(&req, &auth, student_id, "links-change-page-title", &student, "change", Some(form), None, None, None).await?;
     Ok(no_store(render(StatusCode::OK, &page, &headers)?))
 }
@@ -448,13 +476,15 @@ async fn change_save(
         is_payer: if inline { flag("payer") } else { Some(f.get("payer").is_some()) },
         effective_on: f.text("effective_on"),
         reason: f.text("reason"),
+        payer: posted_payer(&f),
     };
     let outcome = crate::links::change_link(&req, student_id, guardian_id, &input, (config.now_ms)()).await.map_err(|e| auth.internal(e))?;
+    let new_payer = f.text("new_payer");
     let refuse = |errors: FormErrors, problem: Option<String>, status: StatusCode| {
-        let (req, auth, input) = (&req, &auth, &input);
+        let (req, auth, input, new_payer) = (&req, &auth, &input, &new_payer);
         async move {
-            let (student, link, today) = current_link(req, auth, student_id, guardian_id).await?;
-            let mut form = change_form(tr, &req.actor, student_id, &link, today);
+            let (student, link, all, today) = current_link(req, auth, student_id, guardian_id).await?;
+            let mut form = change_form(tr, &req.actor, student_id, &link, &all, today);
             form.guardian_page = guardian_page;
             form.relationship = if input.relationship.is_empty() { form.relationship } else { input.relationship.clone() };
             form.attendance = input.receives_attendance.unwrap_or(form.attendance);
@@ -462,6 +492,7 @@ async fn change_save(
             form.payer = input.is_payer.unwrap_or(form.payer);
             form.effective_on = input.effective_on.clone();
             form.reason = input.reason.clone();
+            form.new_payer = new_payer.clone();
             form.errors = errors;
             let mut page = op_page(req, auth, student_id, "links-change-page-title", &student, "change", Some(form), None, problem, None).await?;
             if guardian_page {
@@ -485,6 +516,7 @@ async fn change_save(
         }
         ChangeOutcome::NotFound => Err(auth.problem(ProblemCode::NotFound)),
         ChangeOutcome::Invalid(errors) => refuse(FormErrors::from_errors(&errors, tr), None, StatusCode::UNPROCESSABLE_ENTITY).await,
+        ChangeOutcome::Problem(code @ Code::NoPayerLeft) => refuse(payer_error(tr), None, code.status()).await,
         ChangeOutcome::Problem(code) => refuse(FormErrors::default(), Some(code_text(code, tr)), code.status()).await,
     }
 }
@@ -495,15 +527,28 @@ async fn end_form_page(auth: Auth, headers: HeaderMap, Extension(db): Extension<
     let mut conn = db.lease().await.map_err(|e| auth.internal(e))?;
     let req = auth.begin(&mut conn).await?;
     allow(&auth, &req.actor, Action::WriteStudents)?;
-    let (student, link, today) = current_link(&req, &auth, student_id, guardian_id).await?;
+    let (student, link, all, today) = current_link(&req, &auth, student_id, guardian_id).await?;
     let tr = crate::page::translator_for_actor(&req.actor);
-    let form = end_form(tr, &req.actor, student_id, &link, today);
+    let form = end_form(tr, &req.actor, student_id, &link, &all, today);
     let page = op_page(&req, &auth, student_id, "links-end-page-title", &student, "end", None, Some(form), None, None).await?;
     Ok(no_store(render(StatusCode::OK, &page, &headers)?))
 }
 
+/// The field `new_payer` of the change and end forms: a guardian, `none`, or not said.
+fn posted_payer(f: &Form) -> db::links::PayerChoice {
+    let text = f.text("new_payer");
+    crate::links::payer_choice(Uuid::parse_str(&text).ok(), text == "none")
+}
+
+fn payer_error(tr: Translator) -> FormErrors {
+    let mut errors = FormErrors::default();
+    errors.put("new_payer_id", tr.t(Code::NoPayerLeft.title_key()));
+    errors
+}
+
 async fn end_save(
     auth: Auth,
+    State(config): State<Config>,
     Extension(db): Extension<Db>,
     Path(params): Path<HashMap<String, String>>,
     body: Bytes,
@@ -518,17 +563,18 @@ async fn end_save(
     let ends_on = f.text("ends_on");
     let reason = f.text("reason");
     let confirmed = f.get("leave_without_guardian").is_some();
-    let outcome = crate::links::end_link(&req, student_id, guardian_id, &ends_on, &reason, confirmed).await.map_err(|e| auth.internal(e))?;
+    let outcome = crate::links::end_link(&req, student_id, guardian_id, &ends_on, &reason, confirmed, posted_payer(&f), (config.now_ms)()).await.map_err(|e| auth.internal(e))?;
     let refuse = |errors: FormErrors, problem: Option<String>, last: bool, status: StatusCode| {
-        let (req, auth, ends_on, reason) = (&req, &auth, &ends_on, &reason);
+        let (req, auth, ends_on, reason, f) = (&req, &auth, &ends_on, &reason, &f);
         async move {
-            let (student, link, today) = current_link(req, auth, student_id, guardian_id).await?;
-            let mut form = end_form(tr, &req.actor, student_id, &link, today);
+            let (student, link, all, today) = current_link(req, auth, student_id, guardian_id).await?;
+            let mut form = end_form(tr, &req.actor, student_id, &link, &all, today);
             form.ends_on = ends_on.clone();
             form.reason = reason.clone();
             form.errors = errors;
             form.last_guardian = last;
             form.confirmed = confirmed;
+            form.new_payer = f.text("new_payer");
             let warning = last.then(|| tr.t("links-last-guardian-banner"));
             let page = op_page(req, auth, student_id, "links-end-page-title", &student, "end", None, Some(form), problem, warning).await?;
             Ok::<Response, Problem>(no_store(render(status, &page, &HeaderMap::new())?))
@@ -542,6 +588,7 @@ async fn end_save(
         }
         EndOutcome::NotFound => Err(auth.problem(ProblemCode::NotFound)),
         EndOutcome::Invalid(errors) => refuse(FormErrors::from_errors(&errors, tr), None, false, StatusCode::UNPROCESSABLE_ENTITY).await,
+        EndOutcome::Problem(code @ Code::NoPayerLeft) => refuse(payer_error(tr), None, false, code.status()).await,
         EndOutcome::Problem(code) => refuse(FormErrors::default(), Some(code_text(code, tr)), false, code.status()).await,
         EndOutcome::LastGuardian => refuse(FormErrors::default(), None, true, StatusCode::CONFLICT).await,
     }

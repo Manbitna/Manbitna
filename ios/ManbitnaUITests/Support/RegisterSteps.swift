@@ -377,7 +377,8 @@ struct RegisterSteps {
     /// Every pupil of a register the school made read-only, as the screen shows it.
     func readOnlyPupils() throws -> [RegisterPupil] {
         try snapshot().filter { $0.identifier == "register-pupil" }.map { node in
-            let texts = flatten(node).filter { $0.elementType == .staticText }.map(\.label)
+            // One button per pupil, which opens the correction: "name, mark".
+            let texts = node.label.components(separatedBy: ", ")
             return RegisterPupil(name: texts.first ?? "", mark: texts.dropFirst().first ?? "")
         }
     }

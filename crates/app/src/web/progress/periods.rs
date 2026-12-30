@@ -33,6 +33,8 @@ pub(super) struct Periods {
     pub next: Option<NaiveDate>,
     /// The school's terms, oldest first.
     terms: Vec<terms::Term>,
+    /// The group a pupil's pages were opened from (FR-037), kept on every link.
+    pub group: Option<Uuid>,
 }
 
 impl Periods {
@@ -76,15 +78,20 @@ impl Periods {
             }
         };
         let next = next.filter(|d| *d <= today);
-        Ok(Periods { kind, on, today, current, previous, next, terms })
+        let group = query.get("group").and_then(|g| Uuid::parse_str(g).ok());
+        Ok(Periods { kind, on, today, current, previous, next, terms, group })
     }
 
-    /// The query that keeps this period on a link; empty for the current month.
+    /// The query that keeps this period and group on a link; empty for the current month of no group.
     pub(super) fn query(&self) -> String {
         match (self.kind, self.on == self.today) {
-            (PeriodKind::Month, true) => String::new(),
-            _ => format!("period={}&on={}", self.kind.as_str(), self.on),
+            (PeriodKind::Month, true) => self.with_group("").trim_start_matches('&').into(),
+            _ => self.with_group(&format!("period={}&on={}", self.kind.as_str(), self.on)),
         }
+    }
+
+    fn with_group(&self, link: &str) -> String {
+        self.group.map_or_else(|| link.into(), |g| format!("{link}&group={g}"))
     }
 
     /// Month, term and year, on the same date.
@@ -92,7 +99,7 @@ impl Periods {
         PeriodKind::ALL
             .map(|k| Tab {
                 label: tr.t(&format!("progress-period-{}", k.as_str())),
-                href: format!("{base}?period={}&on={}", k.as_str(), self.on),
+                href: self.with_group(&format!("{base}?period={}&on={}", k.as_str(), self.on)),
                 selected: k == self.kind,
                 badge: String::new(),
             })
@@ -101,7 +108,7 @@ impl Periods {
 
     /// The addresses of the previous and next period, empty when there is none.
     pub(super) fn around(&self, base: &str) -> (String, String) {
-        let to = |on: NaiveDate| format!("{base}?period={}&on={on}", self.kind.as_str());
+        let to = |on: NaiveDate| self.with_group(&format!("{base}?period={}&on={on}", self.kind.as_str()));
         (self.previous.as_ref().map(|p| to(p.range.from)).unwrap_or_default(), self.next.map(to).unwrap_or_default())
     }
 
@@ -190,6 +197,13 @@ impl Results {
             0 => days,
             n => tr.t_args("progress-absence-deducted", &Args::new().str("days", days).num("count", n.into()).str("shown", digits(n))),
         }
+    }
+
+    /// The absences at the head of a report (FR-010): the days, and what they cost.
+    pub(super) fn absence_tile(&self, tr: Translator, fmt: &SchoolFormat) -> (String, String) {
+        let shown = |n: u32| Args::new().num("count", n.into()).str("shown", fmt.digits(&n.to_string()));
+        let detail = if self.deducted == 0 { String::new() } else { tr.t_args("progress-absence-detail", &shown(self.deducted)) };
+        (tr.t_args("progress-absence-days", &shown(self.excused + self.unexcused)), detail)
     }
 
     pub(super) fn mark(&self, tr: Translator, fmt: &SchoolFormat) -> String {

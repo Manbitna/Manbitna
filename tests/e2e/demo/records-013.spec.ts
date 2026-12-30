@@ -168,6 +168,9 @@ test('013 populated records, corrections, family release, RTL/LTR and screenshot
   await shot('affected');
   await page.goto(`${base}/director/absences?view=past`);
   await page.locator('tbody .dv-r a.dv-id').last().click();
+  // 004 FR-041: with everything decided the page opens on the decided sessions; the other view says why it is empty.
+  await expect(page.getByTestId('affected-sessions').locator('tbody .dv-r').first()).toBeVisible();
+  await page.getByTestId('affected-sessions').locator('a[href*="view=todecide"]').click();
   await expect(page.getByTestId('affected-sessions')).toContainText('كل الحصص المتأثرة تم القرار بشأنها.');
   await page.getByTestId('affected-sessions').locator('a[href*="view=decided"]').click();
   await expect(page).toHaveURL(/view=decided/);

@@ -32,12 +32,10 @@ import com.manbitna.app.ui.components.MbButton
 import com.manbitna.app.ui.components.MbTopBar
 import com.manbitna.app.ui.components.MbButtonVariant
 import com.manbitna.app.ui.components.MbListRow
+import com.manbitna.app.ui.formatMoment
+import com.manbitna.app.ui.schoolDates
 import com.manbitna.app.ui.theme.LocalMbColors
 import com.manbitna.app.ui.theme.LocalMbType
-import java.time.OffsetDateTime
-import java.time.ZoneId
-import java.time.format.DateTimeFormatter
-import java.time.format.FormatStyle
 import java.util.UUID
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
@@ -127,6 +125,7 @@ internal fun <T> InboxLoad(
 /** A refusal the inbox words itself, by its code and not by the title the server localised (005 FR-030). */
 internal fun inboxProblemLabel(code: String): Int? = when (code) {
     "pupils_unconfirmed" -> R.string.inbox_publish_pupils_no_recipient
+    "no_recipients" -> R.string.inbox_audience_nobody
     else -> null
 }
 
@@ -204,6 +203,11 @@ internal fun InboxText(text: String) {
 }
 
 @Composable
+internal fun InboxCaption(text: String) {
+    Text(text, style = LocalMbType.current.caption, color = LocalMbColors.current.fg2)
+}
+
+@Composable
 internal fun InboxButton(@StringRes title: Int, enabled: Boolean = true, onClick: () -> Unit) {
     MbButton(
         stringResource(title), onClick, Modifier.fillMaxWidth(),
@@ -217,14 +221,5 @@ internal fun InboxChoice(label: String, selected: Boolean, onClick: () -> Unit) 
 }
 
 @Composable
-internal fun inboxDate(timestamp: String, zone: String): String {
-    val locale = androidx.compose.ui.platform.LocalConfiguration.current.locales[0]
-    val digits = com.manbitna.app.ui.LocalMbDigits.current
-    return runCatching {
-        digits.format(
-            DateTimeFormatter.ofLocalizedDateTime(FormatStyle.MEDIUM, FormatStyle.SHORT)
-                .withLocale(locale)
-                .format(OffsetDateTime.parse(timestamp).atZoneSameInstant(ZoneId.of(zone))),
-        )
-    }.getOrDefault(timestamp)
-}
+internal fun inboxDate(timestamp: String, zone: String): String =
+    schoolDates().run { formatMoment(timestamp, zone, language, settings.monthNames, digits) }

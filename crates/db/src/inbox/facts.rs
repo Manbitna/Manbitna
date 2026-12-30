@@ -218,7 +218,10 @@ const STAFF_SOURCES: &str = "CROSS JOIN LATERAL (
     UNION ALL
     SELECT CASE d.event WHEN 'extra_session_by_teacher' THEN 'extra-direction' WHEN 'extra_session_for_teacher' THEN 'extra-teacher'
                         WHEN 'session_cancelled_by_teacher' THEN 'teacher-cancel' ELSE 'office-session' END,
-           CASE WHEN d.event = 'session_changed_by_office' THEN CASE WHEN s.status = 'cancelled' THEN 'cancelled' ELSE 'restored' END
+           CASE WHEN d.event = 'session_changed_by_office' THEN CASE WHEN s.status = 'cancelled' THEN 'cancelled'
+                         -- 003 FR-025: a restoration writes its row in the alert's own transaction; anything else is a change.
+                         WHEN EXISTS (SELECT FROM session_cancellations r WHERE r.school_id = s.school_id AND r.session_id = s.id
+                                      AND r.kind = 'restored' AND r.created_at = d.created_at) THEN 'restored' ELSE 'changed' END
                 WHEN d.event IN ('extra_session_by_teacher', 'extra_session_for_teacher') THEN
                     CASE WHEN s.status = 'cancelled' THEN 'cancelled'
                          WHEN EXISTS (SELECT FROM extra_session_events e WHERE e.school_id = s.school_id AND e.session_id = s.id

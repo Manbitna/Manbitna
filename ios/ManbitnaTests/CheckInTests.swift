@@ -158,4 +158,17 @@ struct CheckInTests {
         )
         #expect(kept == ["a"])
     }
+
+    /// 028 FR-010: a refusal names the settings, at the entrance without a register to complete by hand; another try
+    /// puts the camera back.
+    @Test func aRefusedCameraStopsAndAnotherTryStartsItAgain() {
+        let model = CheckInModel(api: FakeAPI([]), mode: .entrance)
+        model.cameraProblem(.denied)
+        #expect(!model.capturing)
+        model.retryCamera()
+        #expect(model.state == .ready && model.capturing)
+        #expect(CameraProblem.denied.key(entrance: true) == "scan-camera-denied-entrance")
+        #expect(CameraProblem.denied.key(entrance: false) == "scan-camera-denied")
+        #expect(CameraProblem.failed.key(entrance: true) == "scan-camera-failed")
+    }
 }

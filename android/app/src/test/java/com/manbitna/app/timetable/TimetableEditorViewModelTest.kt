@@ -44,7 +44,6 @@ class TimetableEditorViewModelTest {
         assertEquals(7, vm.selectedWeekday)
         assertEquals(2, vm.slotsForSelectedDay.size)
         assertEquals(listOf(DayGap("09:00", "10:00")), vm.gapsForSelectedDay)
-        assertEquals("08:05", TimetableEditorViewModel.stepFiveMinutes("08:00", 5))
     }
 
     @Test

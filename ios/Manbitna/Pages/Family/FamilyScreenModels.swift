@@ -59,6 +59,8 @@ final class FamilySubjectModel {
                     children: children, route: routeChild, remembered: memory.chosen(in: membershipId)
                 )
                 subject = chosen.map { FamilySubject(id: $0.id, name: $0.trimmedName, isOwn: false) }
+                // A child opened from search or a link is the selected one everywhere (012 FR-023).
+                if let chosen { memory.choose(chosen.id, in: membershipId) }
             } else {
                 let own = try await reader.ownProfile()
                 subject = FamilySubject(id: own.studentId, name: own.displayName, isOwn: true)
@@ -69,6 +71,12 @@ final class FamilySubjectModel {
             onFailure(error)
         }
         settled = !Task.isCancelled
+    }
+
+    /// Follows a child chosen on Home or another family tab since this page loaded (012 FR-023).
+    func followChoice() {
+        guard isGuardian, let chosen = memory.chosen(in: membershipId), chosen != subject?.id else { return }
+        select(chosen)
     }
 
     /// The guardian picks another listed child; only a listed child can be picked.

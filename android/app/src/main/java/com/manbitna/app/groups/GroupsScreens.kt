@@ -1,20 +1,33 @@
 package com.manbitna.app.groups
 
+import com.manbitna.app.ui.components.MbFieldMessage
+import com.manbitna.app.ui.components.MbCheckbox
 import com.manbitna.app.home.DataListView
+import com.manbitna.app.ui.LocalMbDateSettings
+import com.manbitna.app.ui.SchoolDates
 import com.manbitna.app.ui.components.MbDataAction
 import com.manbitna.app.ui.components.MbDataChip
 import com.manbitna.app.ui.components.MbDataFilter
 import com.manbitna.app.ui.components.MbDataRow
+import com.manbitna.app.ui.components.MbDateField
 import com.manbitna.app.ui.components.MbViewTab
+import com.manbitna.app.ui.components.Needs
 import com.manbitna.app.home.LoadEffect
 import android.content.res.Resources
+import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.platform.LocalContext
 import java.time.LocalDate
+import com.manbitna.app.ui.schoolDates
 import com.manbitna.app.ui.theme.LocalMbType
 import com.manbitna.app.ui.components.MbListCard
 import com.manbitna.app.ui.foldedContains
 import com.manbitna.app.ui.LocalMbDigits
 import com.manbitna.app.api.GroupSummary
+import androidx.compose.foundation.ExperimentalFoundationApi
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.ime
+import androidx.compose.foundation.relocation.BringIntoViewRequester
+import androidx.compose.foundation.relocation.bringIntoViewRequester
 import androidx.compose.foundation.text.BasicText
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
@@ -38,6 +51,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import com.manbitna.app.ui.components.MbDatePicker
 import com.manbitna.app.ui.components.monthStyleOf
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
 import com.manbitna.app.R
 import com.manbitna.app.api.NamedRef
@@ -45,9 +59,9 @@ import com.manbitna.app.home.rememberScreenDraft
 import com.manbitna.app.ui.components.MbBanner
 import com.manbitna.app.ui.components.MbBannerKind
 import com.manbitna.app.ui.components.MbButton
+import com.manbitna.app.ui.components.MbButtonRow
 import com.manbitna.app.ui.components.MbButtonVariant
 import com.manbitna.app.ui.components.MbEmptyState
-import com.manbitna.app.ui.components.MbFieldKind
 import com.manbitna.app.ui.components.MbIconButton
 import com.manbitna.app.ui.components.MbListRow
 import com.manbitna.app.ui.components.MbOption
@@ -72,7 +86,13 @@ internal fun GroupsListScreen(
     modifier: Modifier = Modifier,
     print: suspend (path: String, body: org.json.JSONObject) -> ByteArray,
     onOpenWeek: ((String) -> Unit)? = null,
+    onAddMissing: (Needs) -> Unit = {},
 ) {
+    // 046: a teacher's classes are one data view.
+    if (teacherMode) {
+        MyGroupsScreen(vm, onOpenGroup, onBack, modifier)
+        return
+    }
     val colors = LocalMbColors.current
     val digits = LocalMbDigits.current
     val timetable = stringResource(R.string.staff_action_timetable)
@@ -104,12 +124,8 @@ internal fun GroupsListScreen(
         },
     )
     LaunchedEffect(vm) { vm.loadFilters() }
-
-    // 046: a teacher's classes are one data view.
-    if (teacherMode) {
-        MyGroupsScreen(vm, onOpenGroup, onBack, modifier)
-        return
-    }
+    val needs = vm.needs.takeIf { vm.data.state.view == null }
+    val webOnly = stringResource(R.string.setup_web_only)
 
     Column(modifier = modifier.fillMaxSize().background(colors.bg)) {
         MbTopBar(
@@ -122,7 +138,11 @@ internal fun GroupsListScreen(
             list = vm.data,
             rows = rows,
             printTitle = stringResource(if (teacherMode) R.string.groups_teacher_title else R.string.groups_title),
-            emptyText = stringResource(if (teacherMode) R.string.groups_teacher_empty else R.string.groups_no_match),
+            emptyText = stringResource(needs?.text ?: R.string.groups_no_match),
+            emptyAction = needs?.let {
+                val add = stringResource(it.add)
+                MbDataAction(if (it == Needs.Group) "$add ($webOnly)" else add, R.drawable.ic_plus) { onAddMissing(it) }
+            },
             print = { print("groups/print", it) },
             modifier = Modifier.weight(1f),
             views = views,
@@ -134,6 +154,7 @@ internal fun GroupsListScreen(
 }
 
 /** US3 Group detail screen: teachers, roster by date (names only), enrolment history, add/override/transfer. */
+@OptIn(ExperimentalFoundationApi::class)
 @Composable
 fun GroupDetailScreen(
     vm: GroupsViewModel,
@@ -147,6 +168,10 @@ fun GroupDetailScreen(
     monthNames: String? = null,
     /** 039 FR-006: «إضافة حصة إضافية» for this group, prefilled and locked in the form. */
     onAddExtra: (() -> Unit)? = null,
+    /** 054 FR-014: a notice to this class; null for whoever may not write one. */
+    onNotice: (() -> Unit)? = null,
+    /** 029 FR-032: the class recitation sheet; null for whoever does not teach. */
+    onRecite: (() -> Unit)? = null,
     // 040 behaviour notes: tick pupils and write one note for each (FR-004, FR-009); null hides the ticks.
     behaviour: com.manbitna.app.api.BehaviourNotesApi? = null,
     /** The office roster's print. */
@@ -154,7 +179,7 @@ fun GroupDetailScreen(
 ) {
     // 046: a teacher's class is one data view.
     if (teacherMode) {
-        ClassRosterScreen(vm, groupId, onBack, modifier, onOpenStudent, onOpenWeek, onAddExtra, behaviour)
+        ClassRosterScreen(vm, groupId, onBack, modifier, onOpenStudent, onOpenWeek, onAddExtra, onNotice, onRecite, behaviour)
         return
     }
     val colors = LocalMbColors.current
@@ -167,12 +192,16 @@ fun GroupDetailScreen(
     var query by rememberScreenDraft("group-student-search") { mutableStateOf("") }
     var studentChoices by remember { mutableStateOf<List<NamedRef>?>(emptyList()) }
     var searching by remember { mutableStateOf(false) }
-    var selectedStudentId by rememberSaveable { mutableStateOf<String?>(null) }
-    var startsOn by rememberSaveable { mutableStateOf("") }
+    // The ticked students stay while the search changes; the names make the sentence under the field.
+    var chosen by rememberScreenDraft("group-chosen") { mutableStateOf<List<NamedRef>>(emptyList()) }
+    val inviter = com.manbitna.app.ui.LocalInviter.current
+    val placedText = rememberPlacedText()
+    val schoolToday = LocalDate.now(LocalMbDateSettings.current.zoneId).toString()
+    var startsOn by rememberSaveable { mutableStateOf(schoolToday) }
     var overrideReason by rememberScreenDraft("group-override") { mutableStateOf("") }
     var transferStudentId by rememberSaveable { mutableStateOf<String?>(null) }
     var transferTargetId by rememberSaveable { mutableStateOf("") }
-    var transferDate by rememberSaveable { mutableStateOf("") }
+    var transferDate by rememberSaveable { mutableStateOf(schoolToday) }
     var transferReason by rememberScreenDraft("group-transfer") { mutableStateOf("") }
 
     LoadEffect("group", vm, groupId, teacherMode) {
@@ -199,7 +228,7 @@ fun GroupDetailScreen(
     var rosterOpen by rememberSaveable(groupId) { mutableStateOf(false) }
     var noted by remember { mutableStateOf<List<com.manbitna.app.behaviour.ComposePupil>>(emptyList()) }
     var ending by remember { mutableStateOf<com.manbitna.app.api.RosterEntry?>(null) }
-    var endOn by rememberSaveable { mutableStateOf("") }
+    var endOn by rememberSaveable { mutableStateOf(schoolToday) }
     var endReason by rememberScreenDraft("group-end") { mutableStateOf("") }
     val rosterList = remember(groupId) { vm.rosterList(groupId) }
     val rosterTitle = stringResource(R.string.groups_roster_title)
@@ -218,7 +247,7 @@ fun GroupDetailScreen(
                 transferStudentId = it.studentId
                 rosterOpen = false
             },
-            onEnd = { ending = it; endOn = ""; endReason = "" },
+            onEnd = { ending = it; endOn = schoolToday; endReason = "" },
             onNote = behaviour?.let { { entries -> noted = entries.map { com.manbitna.app.behaviour.ComposePupil(it.studentId, it.name) } } },
         )
         androidx.activity.compose.BackHandler { rosterOpen = false }
@@ -238,7 +267,7 @@ fun GroupDetailScreen(
             MbBottomSheet(onDismiss = { ending = null }, title = stringResource(R.string.groups_membership_end)) {
                 Column(Modifier.padding(horizontal = space.s4), verticalArrangement = Arrangement.spacedBy(space.s2)) {
                     BasicText(entry.name, style = LocalMbType.current.body.copy(color = colors.fg))
-                    MbTextField(endOn, { endOn = it }, label = stringResource(R.string.groups_end_from), kind = MbFieldKind.Ltr)
+                    MbDateField(endOn, { endOn = it }, label = stringResource(R.string.groups_end_from))
                     MbTextField(endReason, { endReason = it }, label = stringResource(R.string.groups_membership_reason))
                     MbButton(
                         text = stringResource(R.string.groups_membership_end),
@@ -298,11 +327,9 @@ fun GroupDetailScreen(
                 )
                 onOpenWeek?.let { MbButton(stringResource(R.string.subject_timetable_action), it, variant = MbButtonVariant.Secondary) }
             }
-            onAddExtra?.takeIf { group?.archived == false }?.let {
-                MbButton(
-                    stringResource(R.string.extra_add_action), it,
-                    Modifier.fillMaxWidth().padding(horizontal = space.s4), MbButtonVariant.Secondary, icon = R.drawable.ic_plus,
-                )
+            if (group?.archived == false && (onAddExtra != null || onNotice != null)) MbButtonRow(Modifier.padding(horizontal = space.s4)) { button ->
+                onAddExtra?.let { MbButton(stringResource(R.string.extra_add_action), it, button, MbButtonVariant.Secondary, icon = R.drawable.ic_plus) }
+                onNotice?.let { MbButton(stringResource(R.string.inbox_notice_to_class), it, button, MbButtonVariant.Secondary, icon = R.drawable.ic_pencil) }
             }
             if (!teacherMode) {
                 MbListCard(Modifier.padding(horizontal = space.s4)) {
@@ -317,14 +344,8 @@ fun GroupDetailScreen(
                         value = runCatching { LocalDate.parse(onDate) }.getOrNull(),
                         onChange = { onDate = it.toString(); scope.launch { vm.loadRoster(groupId, onDate) } },
                         monthStyle = monthStyleOf(monthNames),
+                        onClear = { onDate = ""; scope.launch { vm.loadRoster(groupId, null) } },
                     )
-                    if (onDate.isNotBlank()) {
-                        MbButton(
-                            text = stringResource(R.string.android_date_clear),
-                            onClick = { onDate = ""; scope.launch { vm.loadRoster(groupId, null) } },
-                            variant = MbButtonVariant.Quiet,
-                        )
-                    }
                 }
                 val entries = vm.roster?.entries.orEmpty()
                 // 040 behaviour notes: «ملاحظة سلوك للمحدَّدين (N)» once a pupil is ticked.
@@ -375,65 +396,88 @@ fun GroupDetailScreen(
                 MbSectionHeader(text = stringResource(R.string.groups_teachers_section))
                 if (vm.assignments.isNotEmpty()) MbListCard(Modifier.padding(horizontal = space.s4)) {
                     val res = LocalContext.current.resources
+                    val dates = schoolDates()
                     val write = com.manbitna.app.conversations.rememberWrite(vm.assignments.map { it.staffId }, "staff")
                     val writeLabel = stringResource(R.string.conversations_write)
                     vm.assignments.forEachIndexed { i, a ->
-                        MbListRow(primary = namedPeriod(res, a.staffName, a.startsOn, a.endsOn, R.string.groups_assignment_open, R.string.groups_assignment_range), trailing = write[a.staffId]?.let { open ->
+                        MbListRow(primary = namedPeriod(res, dates, a.staffName, a.startsOn, a.endsOn, R.string.groups_assignment_open, R.string.groups_assignment_range), trailing = write[a.staffId]?.let { open ->
                             { MbIconButton(R.drawable.ic_message_circle, writeLabel, open) }
                         }, showDivider = i < vm.assignments.lastIndex)
                     }
                 }
 
-                vm.capacityWarning?.let { w ->
-                    MbBanner(kind = MbBannerKind.Warning, text = w.title)
-                    MbTextField(
-                        value = overrideReason,
-                        onValueChange = { overrideReason = it },
-                        label = stringResource(R.string.groups_override_reason),
-                        required = true,
-                    )
-                }
                 if (searchStudents != null) {
                     MbSectionHeader(text = stringResource(R.string.groups_add_student_title))
                     Column(
                         modifier = Modifier.padding(horizontal = space.s4),
                         verticalArrangement = Arrangement.spacedBy(space.s2),
                     ) {
-                        MbSearchField(
-                            query = query,
-                            onQueryChange = { query = it; selectedStudentId = null },
-                            label = stringResource(R.string.students_directory_search_label),
-                            clearLabel = stringResource(R.string.action_close),
-                            loading = searching,
-                        )
                         val matches = studentChoices
-                        if (matches == null) {
-                            MbBanner(kind = MbBannerKind.Error, text = stringResource(R.string.android_school_work_unavailable))
-                        } else if (matches.isNotEmpty() && !searching) {
-                            MbSelect(
-                                options = matches.map { MbOption(it.id, it.name) },
-                                selectedId = selectedStudentId,
-                                onSelect = { selectedStudentId = it },
-                                label = stringResource(R.string.groups_student_field),
+                        // The field and what it found move above the keyboard together (009 FR-039).
+                        val found = remember { BringIntoViewRequester() }
+                        var typing by remember { mutableStateOf(false) }
+                        val keyboard = WindowInsets.ime.getBottom(LocalDensity.current)
+                        LaunchedEffect(typing, keyboard, matches, searching) { if (typing) found.bringIntoView() }
+                        Column(
+                            Modifier.bringIntoViewRequester(found).onFocusChanged { typing = it.hasFocus },
+                            verticalArrangement = Arrangement.spacedBy(space.s2),
+                        ) {
+                            MbSearchField(
+                                query = query,
+                                onQueryChange = { query = it },
+                                label = stringResource(R.string.students_directory_search_label),
+                                clearLabel = stringResource(R.string.action_close),
+                                loading = searching,
                             )
-                        } else if (query.isNotBlank() && !searching) {
-                            MbEmptyState(text = stringResource(R.string.students_empty_query, query))
+                            if (matches == null) {
+                                MbBanner(kind = MbBannerKind.Error, text = stringResource(R.string.android_school_work_unavailable))
+                            } else if (matches.isNotEmpty() && !searching) {
+                                val members = vm.enrolments.filter { it.endsOn == null }.map { it.studentId }.toSet()
+                                val already = stringResource(R.string.groups_already_member)
+                                matches.forEach { m ->
+                                    val inside = m.id in members
+                                    MbCheckbox(
+                                        checked = inside || chosen.any { it.id == m.id },
+                                        onCheckedChange = { on -> chosen = if (on) chosen + m else chosen.filterNot { it.id == m.id } },
+                                        label = if (inside) "${m.name} · $already" else m.name,
+                                        enabled = !inside,
+                                    )
+                                }
+                            } else if (query.isNotBlank() && !searching) {
+                                MbEmptyState(text = stringResource(R.string.students_empty_query, query))
+                            } else if (chosen.isEmpty()) {
+                                MbFieldMessage(stringResource(R.string.groups_add_search_hint))
+                            }
                         }
-                        MbTextField(startsOn, { startsOn = it }, label = stringResource(R.string.groups_add_from), kind = MbFieldKind.Ltr)
+                        if (chosen.isNotEmpty()) MbFieldMessage(
+                            digits.format(androidx.compose.ui.res.pluralStringResource(R.plurals.students_selected_count, chosen.size, chosen.size)) +
+                                ": " + chosen.joinToString("، ") { it.name.substringBefore(" · ") },
+                        )
+                        MbDateField(startsOn, { startsOn = it }, label = stringResource(R.string.groups_add_from), help = stringResource(R.string.groups_add_from_help))
+                        if (listOfNotNull(group).needsReason(groupId, chosen.size) || (vm.capacityWarning != null && transferStudentId == null)) {
+                            MbTextField(
+                                value = overrideReason,
+                                onValueChange = { overrideReason = it },
+                                label = stringResource(R.string.groups_override_reason),
+                                help = stringResource(R.string.groups_override_help),
+                                error = vm.capacityWarning?.title,
+                                required = true,
+                            )
+                        }
                         MbButton(
                             text = stringResource(R.string.groups_add_button),
                             onClick = {
-                                val student = matches?.firstOrNull { it.id == selectedStudentId } ?: return@MbButton
                                 scope.launch {
-                                    val reason = overrideReason.ifBlank { null }
-                                    if (vm.addStudent(groupId, student.id, startsOn, reason)) {
+                                    vm.addStudents(groupId, chosen.map { it.id }, startsOn, overrideReason.trim().ifEmpty { null })?.let { placed ->
+                                        inviter?.say(placedText(placed, group?.label.orEmpty()))
                                         query = ""
-                                        selectedStudentId = null
+                                        chosen = emptyList()
                                         overrideReason = ""
                                     }
                                 }
                             },
-                            enabled = !searching && startsOn.isNotBlank() && matches?.any { it.id == selectedStudentId } == true,
+                            modifier = Modifier.fillMaxWidth(),
+                            enabled = startsOn.isNotBlank() && chosen.isNotEmpty(),
                             loading = vm.loading,
                         )
                     }
@@ -445,7 +489,9 @@ fun GroupDetailScreen(
                     modifier = Modifier.padding(horizontal = space.s4),
                     verticalArrangement = Arrangement.spacedBy(space.s2),
                 ) {
-                    val otherGroups = vm.groups.filter { it.id != groupId && !it.archived }.map { MbOption(it.id, it.label) }
+                    val targets = vm.groups.filter { it.id != groupId && !it.archived }
+                    val fullChip = stringResource(R.string.groups_full_chip)
+                    val otherGroups = targets.map { MbOption(it.id, digits.format(groupChoiceLabel(it, targets, fullChip))) }
                     val eligibleStudents = vm.enrolments.filter { it.endsOn == null }.distinctBy { it.studentId }
                     if (otherGroups.isNotEmpty() && eligibleStudents.isNotEmpty()) {
                         MbSelect(
@@ -460,7 +506,13 @@ fun GroupDetailScreen(
                             onSelect = { transferTargetId = it },
                             label = stringResource(R.string.groups_transfer_to),
                         )
-                        MbTextField(transferDate, { transferDate = it }, label = stringResource(R.string.groups_transfer_date), kind = MbFieldKind.Ltr)
+                        MbDateField(transferDate, { transferDate = it }, label = stringResource(R.string.groups_transfer_date))
+                        if (targets.needsReason(transferTargetId, 1) || (vm.capacityWarning != null && transferStudentId != null)) {
+                            MbTextField(
+                                overrideReason, { overrideReason = it }, label = stringResource(R.string.groups_override_reason),
+                                help = stringResource(R.string.groups_override_help), error = vm.capacityWarning?.title, required = true,
+                            )
+                        }
                         MbTextField(transferReason, { transferReason = it }, label = stringResource(R.string.groups_membership_reason))
                         MbButton(
                             text = stringResource(R.string.groups_transfer_button),
@@ -475,6 +527,7 @@ fun GroupDetailScreen(
                             },
                             enabled = eligibleStudents.any { it.studentId == transferStudentId } &&
                                 otherGroups.any { it.id == transferTargetId } && transferDate.isNotBlank() && transferReason.trim().length >= 3,
+                            modifier = Modifier.fillMaxWidth(),
                             variant = MbButtonVariant.Secondary,
                             loading = vm.loading,
                         )
@@ -486,5 +539,5 @@ fun GroupDetailScreen(
 }
 
 /** «name: since date» or «name: from date to date», one line as on iPhone and the web; the strings take the name as %1$s. */
-internal fun namedPeriod(res: Resources, name: String, from: String, to: String?, openRes: Int, rangeRes: Int): String =
-    if (to == null) res.getString(openRes, name, from) else res.getString(rangeRes, name, from, to)
+internal fun namedPeriod(res: Resources, dates: SchoolDates, name: String, from: String, to: String?, openRes: Int, rangeRes: Int): String =
+    if (to == null) res.getString(openRes, name, dates.date(from)) else res.getString(rangeRes, name, dates.date(from), dates.date(to))

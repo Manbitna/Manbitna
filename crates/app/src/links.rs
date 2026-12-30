@@ -12,7 +12,8 @@
 
 use chrono::NaiveDate;
 use db::context::Request;
-use db::guardians::{DeskCheck, GuardianChanges, GuardianRow, NumberRow, PhoneMatch};
+use db::links::{MergeChild, MergeError, PayerChoice};
+use db::guardians::{DeskCheck, DeskVerification, GuardianChanges, GuardianRow, NumberRow, PhoneMatch};
 use db::numbers::RevealedNumber;
 use db::relationships::{GuardianChildLink, ScheduledLinkChange};
 use domain::Action;
@@ -43,6 +44,17 @@ pub struct ChangeInput {
     /// `YYYY-MM-DD`; today or later.
     pub effective_on: String,
     pub reason: String,
+    /// Who pays when this takes the flag from the only payer (FR-028).
+    pub payer: PayerChoice,
+}
+
+/// The answer to "who pays now?": a guardian, nobody on purpose, or not asked yet.
+pub fn payer_choice(new_payer: Option<Uuid>, nobody: bool) -> PayerChoice {
+    match new_payer {
+        Some(id) => PayerChoice::Guardian(id),
+        None if nobody => PayerChoice::Nobody,
+        None => PayerChoice::Ask,
+    }
 }
 
 /// How [`change_link`] ended. Nothing was written unless `Changed`.
@@ -111,6 +123,7 @@ pub async fn change_link(req: &Request<'_>, student_id: Uuid, guardian_id: Uuid,
             can_see_charges: input.can_see_charges,
             is_payer: input.is_payer,
         },
+        payer: input.payer,
         today,
     };
     let mut new_id = || uuid_v7(now_ms);
@@ -129,6 +142,8 @@ fn refuse_change(e: db::links::LinkOpError) -> db::Result<ChangeOutcome> {
         E::ReasonRequired => ChangeOutcome::Invalid(vec![("reason".into(), "validation-reason-required")]),
         E::NothingToChange => ChangeOutcome::Problem(Code::NothingToChange),
         E::PriorityNeedsToday => ChangeOutcome::Invalid(vec![("priority".into(), "links-priority-today")]),
+        E::NoPayerLeft => ChangeOutcome::Problem(Code::NoPayerLeft),
+        E::PayerInvalid => ChangeOutcome::Invalid(vec![("new_payer_id".into(), "validation-choice-invalid")]),
         E::LastGuardian | E::OrderMismatch => ChangeOutcome::Invalid(vec![("effective_on".into(), "validation-choice-invalid")]),
         E::Db(e) => return Err(e),
     })
@@ -146,7 +161,8 @@ pub enum EndOutcome {
 }
 
 /// Ends a guardian's link to a student from a date (US4-1), in the request's transaction. The
-/// caller has checked `WriteStudents`.
+/// caller has checked `WriteStudents`. `payer` answers who pays when this was the only payer.
+#[allow(clippy::too_many_arguments)]
 pub async fn end_link(
     req: &Request<'_>,
     student_id: Uuid,
@@ -154,6 +170,8 @@ pub async fn end_link(
     ends_on: &str,
     reason: &str,
     leave_without_guardian: bool,
+    payer: PayerChoice,
+    now_ms: u64,
 ) -> db::Result<EndOutcome> {
     let today = today(req).await?;
     let mut errors = Errors::new();
@@ -168,15 +186,18 @@ pub async fn end_link(
         errors.push(("reason".into(), "validation-reason-required"));
     }
     let Some(ends_on) = ends_on.filter(|_| errors.is_empty()) else { return Ok(EndOutcome::Invalid(errors)) };
-    let end = db::links::EndLink { student_id, guardian_id, ends_on, reason, leave_without_guardian, today };
+    let end = db::links::EndLink { student_id, guardian_id, ends_on, reason, leave_without_guardian, payer, today };
+    let mut new_id = || uuid_v7(now_ms);
     use db::links::LinkOpError as E;
-    match db::links::end_at(&req.tx, &req.actor, req.request_id, &end).await {
+    match db::links::end_at(&req.tx, &req.actor, req.request_id, &end, &mut new_id).await {
         Ok(ended) => Ok(EndOutcome::Ended(ended)),
         Err(E::StudentNotFound | E::LinkNotFound) => Ok(EndOutcome::NotFound),
         Err(E::NotOpen) => Ok(EndOutcome::Problem(Code::LinkEnded)),
         Err(E::Date(d)) => Ok(EndOutcome::Problem(link_error(d))),
         Err(E::ReasonRequired) => Ok(EndOutcome::Invalid(vec![("reason".into(), "validation-reason-required")])),
         Err(E::LastGuardian) => Ok(EndOutcome::LastGuardian),
+        Err(E::NoPayerLeft) => Ok(EndOutcome::Problem(Code::NoPayerLeft)),
+        Err(E::PayerInvalid) => Ok(EndOutcome::Invalid(vec![("new_payer_id".into(), "validation-choice-invalid")])),
         Err(E::NothingToChange | E::PriorityNeedsToday | E::OrderMismatch) => Ok(EndOutcome::Invalid(vec![("ends_on".into(), "validation-choice-invalid")])),
         Err(E::Db(e)) => Err(e),
     }
@@ -286,7 +307,7 @@ pub async fn change_number(req: &Request<'_>, guardian_id: Uuid, phone: &str, re
     let Some(number) = number.filter(|_| errors.is_empty()) else { return Ok(NumberOutcome::Invalid(errors)) };
     let Some(guardian) = db::guardians::get(&req.tx, guardian_id).await? else { return Ok(NumberOutcome::NotFound) };
     if !shared_phone {
-        let matches = db::guardians::phone_matches(&req.tx, &number, Some(guardian.person_id)).await?;
+        let matches = db::guardians::phone_matches(&req.tx, &number, Some(guardian.person_id), today).await?;
         if !matches.is_empty() {
             return Ok(NumberOutcome::Conflict(matches));
         }
@@ -350,6 +371,105 @@ pub async fn verify(req: &Request<'_>, guardian_id: Uuid, input: &VerifyInput) -
 }
 
 // ---------------------------------------------------------------------------------------------
+// Merge a duplicate guardian (FR-026)
+
+/// What the office reviews before merging: the children whose link moves and what else is concerned.
+pub struct MergeReview {
+    pub duplicate: GuardianRow,
+    pub keep: GuardianRow,
+    pub children: Vec<MergeChild>,
+    /// The duplicate can sign in today: they lose access, and the kept guardian has to be invited.
+    pub duplicate_has_account: bool,
+    /// A pending invitation of the duplicate will be revoked.
+    pub pending_invitation: bool,
+    /// What is still owed on the duplicate, where it stays; 0 for a caller without `tuition`.
+    pub outstanding: i64,
+}
+
+/// Reads the review. `None` when either is not a guardian of this school, is merged already, or both
+/// are the same. The caller has checked `WriteStudents`.
+pub async fn merge_review(req: &Request<'_>, duplicate_id: Uuid, keep_id: Uuid) -> db::Result<Option<MergeReview>> {
+    let (Some(duplicate), Some(keep)) = (db::guardians::get(&req.tx, duplicate_id).await?, db::guardians::get(&req.tx, keep_id).await?) else { return Ok(None) };
+    if duplicate_id == keep_id || duplicate.merged_into.is_some() || keep.merged_into.is_some() {
+        return Ok(None);
+    }
+    let children = db::links::merge_children(&req.tx, duplicate_id, keep_id, today(req).await?).await?;
+    let accounts = db::invitations::account_states(&req.tx, &[duplicate.person_id]).await?;
+    let account = accounts.get(&duplicate.person_id);
+    let outstanding = if may(&req.actor, Action::ViewTuition) {
+        let filter = db::tuition::reads::BalanceFilter { payer: Some(duplicate_id), ..Default::default() };
+        let charges = db::tuition::reads::balances(&req.tx, today(req).await?, filter).await.map_err(|e| match e {
+            db::tuition::TuitionError::Db(e) => e,
+            other => db::Error::Data(other.to_string()),
+        })?;
+        charges.iter().map(|b| b.outstanding.max(0)).sum()
+    } else {
+        0
+    };
+    Ok(Some(MergeReview {
+        children,
+        duplicate_has_account: account.is_some_and(|a| a.has_account),
+        pending_invitation: account.is_some_and(|a| a.pending.is_some()),
+        outstanding,
+        duplicate,
+        keep,
+    }))
+}
+
+/// A merge as submitted.
+#[derive(Clone, Debug, Default)]
+pub struct MergeInput {
+    pub into: Option<Uuid>,
+    pub reason: String,
+    pub unite_flags: Option<bool>,
+    /// `id_card` or `family_booklet` when a document was checked now; empty otherwise.
+    pub verification: String,
+}
+
+/// How [`merge_guardian`] ended. Nothing was written unless `Merged`.
+#[derive(Debug)]
+pub enum MergeOutcome {
+    Merged { into: Uuid, links: usize },
+    Invalid(Errors),
+    NotFound,
+    Problem(Code),
+}
+
+/// Merges a duplicate guardian into another (FR-026). The caller has checked `WriteStudents`.
+pub async fn merge_guardian(req: &Request<'_>, duplicate_id: Uuid, input: &MergeInput) -> db::Result<MergeOutcome> {
+    let mut errors = Errors::new();
+    if input.reason.trim().chars().count() < 3 {
+        errors.push(("reason".into(), "validation-reason-required"));
+    }
+    let verification = blank(&input.verification).map(VerificationDocument::parse);
+    if verification == Some(None) {
+        errors.push(("verification_document".into(), "validation-choice-invalid"));
+    }
+    if input.into.is_none() {
+        errors.push(("into_guardian_id".into(), "validation-required"));
+    }
+    let Some(keep_id) = input.into.filter(|_| errors.is_empty()) else { return Ok(MergeOutcome::Invalid(errors)) };
+    let merge = db::links::Merge {
+        duplicate_id,
+        keep_id,
+        reason: &input.reason,
+        unite_flags: input.unite_flags,
+        verification: verification.flatten().map(|document| DeskVerification { document }),
+        today: today(req).await?,
+    };
+    Ok(match db::links::merge(req, &merge).await {
+        Ok(links) => MergeOutcome::Merged { into: keep_id, links },
+        Err(MergeError::NotFound) => MergeOutcome::NotFound,
+        Err(MergeError::KeepInvalid) => MergeOutcome::Invalid(vec![("into_guardian_id".into(), "validation-choice-invalid")]),
+        Err(MergeError::AlreadyMerged) => MergeOutcome::Problem(Code::GuardianMerged),
+        Err(MergeError::ReasonRequired) => MergeOutcome::Invalid(vec![("reason".into(), "validation-reason-required")]),
+        Err(MergeError::SelfLink) => MergeOutcome::Problem(Code::SelfLinkInvalid),
+        Err(MergeError::FlagsDiffer) => MergeOutcome::Problem(Code::MergeFlagsDiffer),
+        Err(MergeError::Db(e)) => return Err(e),
+    })
+}
+
+// ---------------------------------------------------------------------------------------------
 // The guardian record
 
 /// A guardian with what the caller may see (US4; web-routes.md "Guardians").
@@ -381,7 +501,7 @@ pub async fn load_guardian(req: &Request<'_>, guardian_id: Uuid) -> db::Result<O
         let number = db::numbers::reveal_number(&req.tx, row.person_id, on).await?;
         let history = db::guardians::number_history(&req.tx, row.person_id).await?;
         let shared = match &number {
-            Some(n) => db::guardians::phone_matches(&req.tx, &n.number_e164, Some(row.person_id)).await?,
+            Some(n) => db::guardians::phone_matches(&req.tx, &n.number_e164, Some(row.person_id), on).await?,
             None => Vec::new(),
         };
         (number, history, shared)

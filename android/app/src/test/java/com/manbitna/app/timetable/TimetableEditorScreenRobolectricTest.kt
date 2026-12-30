@@ -1,5 +1,8 @@
 package com.manbitna.app.timetable
 
+import com.manbitna.app.api.TimetableWarning
+import com.manbitna.app.api.TimetableCheck
+import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
@@ -52,8 +55,7 @@ class TimetableEditorScreenRobolectricTest {
                     vm = vm,
                     timetableId = id,
                     groups = listOf(GroupRef("g-1", "الأولى أ")),
-                    teachers = listOf(NamedRef("st-1", "أمينة")),
-                    rooms = listOf(NamedRef("rm-1", "غرفة ١")),
+                    staff = SlotChoices(listOf(NamedRef("st-1", "أمينة")), rooms = listOf(NamedRef("rm-1", "غرفة ١"))),
                 )
             }
         }
@@ -61,7 +63,7 @@ class TimetableEditorScreenRobolectricTest {
         // First teaching day tab (الأحد) and both slots + gap between 09:00 and 10:00 are displayed.
         rule.onNodeWithText("الأحد").assertIsDisplayed()
         rule.onNodeWithText("الأولى أ").assertIsDisplayed()
-        rule.onNodeWithText("09:00–10:00").assertIsDisplayed()
+        rule.onNodeWithText("\u206609:00\u200E–\u200E10:00\u2069").assertIsDisplayed()
         rule.onNodeWithText("الثالثة أ").assertIsDisplayed()
 
         // Open slot sheet and trigger clash; localized server title appears inline.
@@ -71,5 +73,27 @@ class TimetableEditorScreenRobolectricTest {
         }
         rule.waitForIdle()
         assertTrue(rule.onAllNodesWithText("تعارض في القاعة").fetchSemanticsNodes().isNotEmpty())
+    }
+
+    /** 003 FR-024 and FR-028: a lesson keeps its archived room and departed teacher; a warning names its lesson. */
+    @Test
+    fun keepsAnArchivedRoomAndNamesTheLessonOfAWarning() {
+        val api = FakeSchedulingApi()
+        val id = "tt-1"
+        val summary = TimetableSummary(id, "regular", "الأسبوع العادي", "draft", "2026-12-06", null, null, 1, null, null)
+        val slot = TimetableSlot("sl-1", "sk-1", id, "g-1", "الأولى أ", 7, "08:00", "09:00", "st-9", "رشيد", "rm-9", "غرفة 5", 1)
+        api.timetables.add(summary)
+        api.timetableDetails[id] = TimetableDetail(summary, listOf(slot), weekOrder = listOf(7, 1, 2, 3, 4))
+        api.checkResult = TimetableCheck(emptyList(), listOf(TimetableWarning("outside_availability", "خارج أوقات التوفّر: 1", listOf("sl-1"))))
+        val vm = TimetableEditorViewModel(api)
+
+        rule.setContent {
+            MbTheme(paletteId = "sidr", appearance = MbAppearance.Light, reducedMotion = true) {
+                TimetableEditorScreen(vm, id, listOf(GroupRef("g-1", "الأولى أ")), SlotChoices(listOf(NamedRef("st-1", "أمينة")), rooms = listOf(NamedRef("rm-1", "غرفة 1"))))
+            }
+        }
+        rule.onNodeWithText("الأحد · \u206608:00\u200E–\u200E09:00\u2069 · رشيد").performScrollTo().performClick()
+        rule.onNodeWithText("غرفة 5 (مؤرشفة)").assertExists()
+        rule.onNodeWithText("رشيد (غادر)").assertExists()
     }
 }

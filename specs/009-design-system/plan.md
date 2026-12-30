@@ -183,3 +183,18 @@ tests/e2e/design/             # Playwright visual + axe suites for /design
 Hide web scrollbars in shared CSS, including the walkthrough; hide SwiftUI scroll indicators on
 scrollable surfaces. Compose scroll containers do not display scrollbars by default. Preserve
 scroll behavior and verify overflowing content remains reachable on web and native clients.
+
+### Dates, ranges, pickers and rows (FR-036 to FR-041)
+
+- **Web formatter**: `SchoolFormat` (`crates/app/src/render.rs`) stays the only one. `date` is the record date,
+  `session_day` and `datetime` are the two new forms, `time_range` is the isolated range (`schedule::span`
+  calls it). `new` knows the school's day and drops the current year; `of` (notices, emails) and
+  `console` do not, so stored notices keep the year; emails keep 050's wording, which the message date completes. Sorting reads a date without a year as the current year.
+- **Notices**: the facts queries already carry month names, calendar and zone where 050 needed them; the
+  others gain the same three columns. No migration.
+- **API**: contracts keep ISO dates and `HH:MM`. Only display strings (`second`, `sessionLabel`) change.
+- **Apps**: the same three forms and the same range in `SchoolDates.kt` and `SchoolDates.swift`; one date
+  picker with a month and year choice, one time picker, one button row.
+- **Lists**: the data view draws a table's declared percentages as they are when all its columns fit beside the
+  checkbox and actions columns, and scales them down when they do not (`DataView::fitted`), so a set of
+  columns a person chose (056) fits too. Cells clamp at two lines inside the 56 px row. Amends 046 FR-005 and 056 FR-009.

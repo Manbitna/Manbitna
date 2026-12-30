@@ -13,7 +13,7 @@ private struct StudentSheetModifier<Value: Sendable, Sheet: View>: ViewModifier 
             .onChange(of: value != nil, initial: true) { _, present in
                 if present { shown = value }
             }
-            .mbBottomSheet(
+            .mbBottomSheetForm(
                 isPresented: Binding(get: { value != nil }, set: { if !$0 { value = nil } }), title: shown.map(title)
             ) {
                 if let shown { sheet(shown) }
@@ -30,14 +30,31 @@ extension View {
     }
 }
 
-/// The inside of a student sheet: the body of a form, padded as the Android sheets are.
-struct StudentSheetBody<Content: View>: View {
+/// The inside of a student sheet: the body of a form, padded as the Android sheets are, and its buttons, which
+/// stay above the keyboard while the body scrolls under them.
+struct StudentSheetBody<Content: View, Footer: View>: View {
+    var refusal = MbRefusal()
     @ViewBuilder var content: Content
+    @ViewBuilder var footer: Footer
+
+    @Environment(\.mbSheetSurface) private var surface
 
     var body: some View {
-        VStack(alignment: .leading, spacing: Tokens.Space.s3) { content }
-            .padding(Tokens.Space.s4)
-            .frame(maxWidth: .infinity, alignment: .leading)
+        MbReveals(refusal: refusal) {
+            MbBottomSheetSurface(title: surface.title, hasFooter: Footer.self != EmptyView.self, onHeight: surface.onHeight) {
+                VStack(alignment: .leading, spacing: Tokens.Space.s3) { content }
+                    .padding(Tokens.Space.s4)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+            } footer: {
+                footer
+            }
+        }
+    }
+}
+
+extension StudentSheetBody where Footer == EmptyView {
+    init(@ViewBuilder content: () -> Content) {
+        self.init(content: content, footer: { EmptyView() })
     }
 }
 
@@ -61,6 +78,7 @@ func studentFieldError(_ raw: String?, _ l10n: L10n) -> String? {
     switch raw {
     case "validation_required": l10n.t("validation-required")
     case "validation_reason_required": l10n.t("validation-reason-required")
+    case "validation_name_required": l10n.t("validation-name-required")
     case let other: other
     }
 }

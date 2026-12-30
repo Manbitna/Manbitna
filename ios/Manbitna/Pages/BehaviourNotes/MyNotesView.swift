@@ -24,6 +24,7 @@ struct StudentBehaviourTab: View {
     @State private var failure: APIError?
     @State private var exporting = false
     @State private var composing: BehaviourComposeModel?
+    @Environment(\.inviter) private var inviter
     @Environment(\.mbTheme) private var theme
     @Environment(\.l10n) private var l10n
     @Environment(\.schoolDigits) private var digits
@@ -93,6 +94,7 @@ struct StudentBehaviourTab: View {
             if let composing {
                 ComposeSheet(model: composing) { _ in
                     self.composing = nil
+                    inviter?.toast.show(l10n.t("behaviour-compose-sent"))
                     Task { await load() }
                 }
             }

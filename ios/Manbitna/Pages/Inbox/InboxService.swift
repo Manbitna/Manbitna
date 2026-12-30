@@ -65,7 +65,7 @@ protocol InboxService: Sendable {
     /// The notice was displayed to its recipient.
     func opened(_ id: String, sequence: Int, key: String) async throws(APIError) -> InboxSchemas.Receipt
     func acknowledge(_ id: String, sequence: Int, key: String) async throws(APIError) -> InboxSchemas.Receipt
-    func recipients(_ id: String, cursor: String?, view: String?) async throws(APIError) -> InboxSchemas.StatusPage
+    func recipients(_ id: String, cursor: String?, view: String?, q: String) async throws(APIError) -> InboxSchemas.StatusPage
     /// The PDF of a list (046 FR-023).
     func pdf(_ list: InboxList, state: MbDataViewState) async throws(APIError) -> Data
     func remind(_ id: String, sequence: Int, key: String) async throws(APIError) -> InboxSchemas.ReminderResult
@@ -126,7 +126,7 @@ struct LiveInboxService: InboxService {
 
     func notice(_ id: String) async throws(APIError) -> InboxSchemas.NoticeDetail {
         try await API.run {
-            try await api.inbox.getInboxNotice(path: .init(membershipId: membershipId, noticeId: id)).ok.body.json
+            try await api.inbox.getInboxNotice(path: .init(membershipId: membershipId, noticeId: id), query: .init(actions: ._1)).ok.body.json
         }
     }
 
@@ -156,11 +156,11 @@ struct LiveInboxService: InboxService {
         }
     }
 
-    func recipients(_ id: String, cursor: String?, view: String?) async throws(APIError) -> InboxSchemas.StatusPage {
+    func recipients(_ id: String, cursor: String?, view: String?, q: String) async throws(APIError) -> InboxSchemas.StatusPage {
         try await API.run {
             try await api.inbox.listInboxRecipientStatus(
                 path: .init(membershipId: membershipId, noticeId: id),
-                query: .init(cursor: cursor, view: view.flatMap { .init(rawValue: $0) })
+                query: .init(cursor: cursor, view: view.flatMap { .init(rawValue: $0) }, q: q.isEmpty ? nil : q)
             ).ok.body.json
         }
     }

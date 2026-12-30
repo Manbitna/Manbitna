@@ -1,9 +1,9 @@
 package com.manbitna.app.activities
 
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.BasicText
@@ -23,12 +23,12 @@ import com.manbitna.app.api.ActivitiesApi
 import com.manbitna.app.api.FamilyActivity
 import com.manbitna.app.api.ProblemException
 import com.manbitna.app.home.LoadEffect
-import com.manbitna.app.home.dayText
 import com.manbitna.app.home.rememberKept
 import com.manbitna.app.ui.LocalMbDigits
 import com.manbitna.app.ui.components.MbBanner
 import com.manbitna.app.ui.components.MbBannerKind
 import com.manbitna.app.ui.components.MbButton
+import com.manbitna.app.ui.components.MbButtonRow
 import com.manbitna.app.ui.components.MbButtonVariant
 import com.manbitna.app.ui.components.MbDetailRow
 import com.manbitna.app.ui.components.MbDetails
@@ -39,10 +39,11 @@ import com.manbitna.app.ui.components.MbSkeleton
 import com.manbitna.app.ui.components.MbStatusChip
 import com.manbitna.app.ui.components.MbStatusKind
 import com.manbitna.app.ui.components.MbTextArea
-import com.manbitna.app.ui.isolate
+import com.manbitna.app.ui.schoolDates
 import com.manbitna.app.ui.theme.LocalMbColors
 import com.manbitna.app.ui.theme.LocalMbSpacing
 import com.manbitna.app.ui.theme.LocalMbType
+import com.manbitna.app.ui.timeRange
 import com.manbitna.app.ui.uiLanguage
 import java.util.UUID
 import kotlin.coroutines.cancellation.CancellationException
@@ -62,7 +63,7 @@ private fun chip(a: FamilyActivity): Pair<MbStatusKind, String> = when {
 @Composable
 private fun whenText(a: FamilyActivity, monthNames: String?): String {
     val digits = LocalMbDigits.current
-    return "${dayText(a.day, uiLanguage(), monthNames, digits)} · ${isolate(digits.format("${a.starts}–${a.ends}"))}"
+    return "${schoolDates().day(a.day)} · ${timeRange(a.starts, a.ends, digits)}"
 }
 
 /** The invitations of one child (or all); a failed read leaves what was there. */
@@ -106,34 +107,54 @@ private fun AnswerButtons(api: ActivitiesApi, a: FamilyActivity, note: String, o
     }
     Column(verticalArrangement = Arrangement.spacedBy(LocalMbSpacing.current.s2)) {
         failure?.let { MbBanner(MbBannerKind.Error, it) }
-        MbButton(stringResource(R.string.activities_family_agree), { say(true) }, Modifier.fillMaxWidth(), enabled = !sending)
-        MbButton(stringResource(R.string.activities_family_decline), { say(false) }, Modifier.fillMaxWidth(), variant = MbButtonVariant.Secondary, enabled = !sending)
+        MbButtonRow { button ->
+            MbButton(stringResource(R.string.activities_family_decline), { say(false) }, button, variant = MbButtonVariant.Secondary, enabled = !sending)
+            MbButton(stringResource(R.string.activities_family_agree), { say(true) }, button, enabled = !sending)
+        }
     }
 }
 
-/** Home (FR-009): one card per invitation to come, with the answer buttons while it has none. */
+/** Still waits for this guardian's answer. */
+private val FamilyActivity.asks: Boolean get() = canAnswer && answer == null
+
+/**
+ * Home (FR-009; 012 FR-023), into the caller's column: one card with the two answers per invitation that waits for
+ * one, [between], then the others as one line each.
+ */
 @Composable
-internal fun FamilyActivityCards(api: ActivitiesApi, monthNames: String?, onOpen: (String) -> Unit, modifier: Modifier = Modifier) {
+internal fun FamilyActivityCards(api: ActivitiesApi, monthNames: String?, onOpen: (String) -> Unit, between: @Composable () -> Unit) {
     val space = LocalMbSpacing.current
     var version by remember { mutableIntStateOf(0) }
-    val items = rememberInvitations(api, "family-activities", null, true, version)
-    if (items.isEmpty()) return
-    Column(modifier, verticalArrangement = Arrangement.spacedBy(space.s3)) {
-        items.forEach { a ->
-            MbListCard {
-                val (kind, label) = chip(a)
-                MbListRow(
-                    primary = a.title,
-                    secondary = listOf(a.childName, whenText(a, monthNames), a.place).filter(String::isNotBlank).joinToString(" · "),
-                    chevron = true,
-                    showDivider = false,
-                    onClick = { onOpen(a.noticeId) },
-                )
-                Column(Modifier.padding(start = space.s4, end = space.s4, bottom = space.s3), verticalArrangement = Arrangement.spacedBy(space.s2)) {
-                    MbStatusChip(kind, label)
-                    if (a.canAnswer && a.answer == null) AnswerButtons(api, a, a.note.orEmpty()) { version++ }
-                }
+    val (asking, answered) = rememberInvitations(api, "family-activities", null, true, version).partition { it.asks }
+    asking.forEach { a ->
+        MbListCard {
+            val (kind, label) = chip(a)
+            MbListRow(
+                primary = a.title,
+                secondary = listOf(a.childName, whenText(a, monthNames), a.place).filter(String::isNotBlank).joinToString(" · "),
+                chevron = true,
+                showDivider = false,
+                onClick = { onOpen(a.noticeId) },
+            )
+            Column(Modifier.padding(start = space.s4, end = space.s4, bottom = space.s3), verticalArrangement = Arrangement.spacedBy(space.s2)) {
+                MbStatusChip(kind, label)
+                AnswerButtons(api, a, a.note.orEmpty()) { version++ }
             }
+        }
+    }
+    between()
+    if (answered.isNotEmpty()) MbListCard {
+        answered.forEachIndexed { i, a ->
+            val (kind, label) = chip(a)
+            MbListRow(
+                primary = a.title,
+                secondary = "${a.childName} · ${schoolDates().day(a.day)}",
+                // Below the text: beside it the long answers squeeze it.
+                below = { MbStatusChip(kind, label) },
+                chevron = true,
+                showDivider = i < answered.lastIndex,
+                onClick = { onOpen(a.noticeId) },
+            )
         }
     }
 }
@@ -193,12 +214,14 @@ internal fun ActivityOrNotice(
 }
 
 @Composable
-private fun FamilyActivityPage(api: ActivitiesApi, a: FamilyActivity, monthNames: String?, modifier: Modifier, back: () -> Unit, onAnswered: () -> Unit) {
+internal fun FamilyActivityPage(api: ActivitiesApi, a: FamilyActivity, monthNames: String?, modifier: Modifier, back: () -> Unit, onAnswered: () -> Unit) {
     val space = LocalMbSpacing.current
     val digits = LocalMbDigits.current
     val language = uiLanguage()
     var note by rememberSaveable(a.noticeId) { mutableStateOf(a.note.orEmpty()) }
     var saved by rememberSaveable(a.noticeId) { mutableStateOf(false) }
+    // FR-032: an answered invitation asks again only when the person wants to change the answer.
+    var changing by rememberSaveable(a.noticeId) { mutableStateOf(false) }
     Column(modifier.fillMaxSize()) {
         com.manbitna.app.ui.components.MbTopBar(title = a.name, onBack = back)
         Column(Modifier.verticalScroll(rememberScrollState()).padding(space.s4), verticalArrangement = Arrangement.spacedBy(space.s3)) {
@@ -206,8 +229,8 @@ private fun FamilyActivityPage(api: ActivitiesApi, a: FamilyActivity, monthNames
             MbDetails(
                 listOfNotNull(
                     MbDetailRow(stringResource(R.string.activities_family_child), a.childName),
-                    MbDetailRow(stringResource(R.string.activities_day), dayText(a.day, language, monthNames, digits)),
-                    MbDetailRow(stringResource(R.string.activities_time), digits.format("${a.starts}–${a.ends}"), ltrValue = true),
+                    MbDetailRow(stringResource(R.string.activities_day), schoolDates().day(a.day)),
+                    MbDetailRow(stringResource(R.string.activities_time), timeRange(a.starts, a.ends, digits), ltrValue = true),
                     MbDetailRow(stringResource(R.string.activities_place), a.place),
                     a.description?.let { MbDetailRow(stringResource(R.string.activities_description), it) },
                     a.bring?.let { MbDetailRow(stringResource(R.string.activities_bring), it) },
@@ -219,17 +242,20 @@ private fun FamilyActivityPage(api: ActivitiesApi, a: FamilyActivity, monthNames
             if (a.consentRequired && a.cancelReason == null) {
                 val until = when {
                     !a.canAnswer -> stringResource(R.string.activities_family_closed)
-                    a.replyBy != null -> stringResource(R.string.activities_family_deadline, dayText(a.replyBy, language, monthNames, digits))
+                    a.replyBy != null -> stringResource(R.string.activities_family_deadline, schoolDates().day(a.replyBy))
                     else -> stringResource(R.string.activities_family_open_until)
                 }
                 BasicText(until, style = LocalMbType.current.small.copy(color = LocalMbColors.current.fg2))
             }
-            if (a.canAnswer) {
+            if (a.canAnswer && (a.answer == null || changing)) {
                 BasicText(stringResource(R.string.activities_family_question, a.childName), style = LocalMbType.current.bodyStrong.copy(color = LocalMbColors.current.fg))
                 MbTextArea(note, { note = it }, stringResource(R.string.activities_family_note), maxChars = 280)
-                AnswerButtons(api, a, note) { saved = true; onAnswered() }
+                AnswerButtons(api, a, note) { saved = true; changing = false; onAnswered() }
             } else {
                 a.note?.let { BasicText(it, style = LocalMbType.current.body.copy(color = LocalMbColors.current.fg)) }
+                if (a.canAnswer) {
+                    MbButton(stringResource(R.string.activities_family_change), { saved = false; changing = true }, Modifier.fillMaxWidth(), variant = MbButtonVariant.Secondary)
+                }
             }
         }
     }

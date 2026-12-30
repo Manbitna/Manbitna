@@ -16,7 +16,7 @@ import Testing
 
     @Test func theDirectorsEntriesAndTabsAreTheContracts() {
         #expect(ids(director) == ["notification-center", "today", "week", "students", "groups", "staff", "employees", "tuition"])
-        #expect(tabs(director, "today") == ["today", "late-registers", "absent", "cover", "release"])
+        #expect(tabs(director, "today") == ["today", "late-registers", "absent", "cover", "release", "sheets"])
         #expect(tabs(director, "week") == ["timetable", "activities", "closures", "changes"])
         #expect(tabs(director, "students") == ["students", "guardians", "behaviour-notes"])
         #expect(tabs(administrator, "students") == ["students", "guardians"])

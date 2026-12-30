@@ -77,4 +77,55 @@ class ProgressApiParseTest {
         assertNull(map.total)
         assertEquals("٤٢٪", map.center.value)
     }
+
+    /** FR-010, FR-031, FR-032: the tile's short figure, what a recording teacher gets, and older answers without them. */
+    @Test fun aRecordingTeacherGetsIdsValuesAndPassages() {
+        val report = parseProgressReport(
+            JSONObject(
+                """{"canRecord":true,"results":[{"key":"absence","label":"الغياب","value":"1 دون عذر · 1 بعذر","short":"يومان","detail":"الخصم: 2"},
+                     {"key":"memorization","label":"الحفظ","value":"15 من 20"}],
+                   "lessons":[{"passage":"صفحة 5","lessonId":"l1","values":{"date":"2026-12-29","kind":"new","passage":"5-9","mark":null,"errors":1,"prompts":0,"target":10,"done":4}},
+                     {"passage":"صفحة 4"}]}""",
+            ),
+        )
+        assertTrue(report.canRecord)
+        assertEquals(listOf("يومان" to "الخصم: 2", "15 من 20" to null), report.results.map { it.short to it.detail })
+        assertEquals(LessonValues("2026-12-29", "new", "5-9", null, 1, 0, 10, 4), report.lessons.first().values)
+        assertNull(report.lessons.last().lessonId)
+        assertFalse(parseProgressReport(JSONObject("{}")).canRecord)
+
+        val map = parseProgressMap(
+            JSONObject(
+                """{"canRecord":true,"map":"repetition","units":[{"at":1,"title":"صفحة 1","passage":"1-7","mark":{},
+                     "assignments":[{"lessonId":"l1","line":"29 ديسمبر · صفحة 1","label":"4 من 10","done":4,"target":10}]}],
+                   "plan":[{"title":"صفحة 2","label":"البقرة 1 – 5","hizb":1,"at":2,"passage":"8-12"}]}""",
+            ),
+        )
+        assertTrue(map.canRecord)
+        assertEquals("1-7" to "l1", map.units.single().let { it.passage to it.assignments.single().lessonId })
+        assertEquals("8-12", map.plan.single().passage)
+    }
+
+    @Test fun theClassSheetReadsEachPupil() {
+        val sheet = parseRecitationSheet(
+            JSONObject(
+                """{"date":"2026-12-28","today":"2026-12-29","groupLabel":"الأولى أ","absentLabel":"غائب","kinds":[{"key":"new","label":"الحفظ الجديد"}],
+                   "surahs":[{"number":1,"name":"الفاتحة","verses":7}],"pupils":[
+                   {"studentId":"p1","name":"إلياس","unitLabel":"صفحة","absent":false,"suggested":{"passage":"8-12","label":"صفحة 2","previous":{"passage":"1-7","label":"صفحة 1"},"next":null},
+                    "recorded":[{"lessonId":"l1","label":"صفحة 1","mark":null}]},
+                   {"studentId":"p2","name":"ريم","unitLabel":"صفحة","absent":true,"suggested":null,"recorded":[]}]}""",
+            ),
+        )
+        val (first, second) = sheet.pupils
+        assertEquals("1-7", first.suggested!!.previous!!.passage)
+        assertNull(first.suggested!!.next)
+        assertNull(first.recorded.single().mark)
+        assertTrue(second.absent && second.suggested == null)
+    }
+
+    /** FR-012, FR-035: a missing mark is unassessed, so it is left out and never sent as 0. */
+    @Test fun aLessonSendsOnlyWhatWasTyped() {
+        val body = LessonInput("2026-12-29", "new", passage = "8-12", errors = 2).json()
+        assertEquals(setOf("date", "kind", "passage", "errors"), body.keys().asSequence().toSet())
+    }
 }

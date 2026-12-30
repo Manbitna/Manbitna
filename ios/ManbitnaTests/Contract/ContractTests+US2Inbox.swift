@@ -72,12 +72,22 @@ extension ContractTests {
         let notices = try await read("listInboxNotices(reply)") {
             try await guardian.api.inbox.listInboxNotices(path: .init(membershipId: membershipId)).ok.body.json
         }
-        let notice = try #require(notices.items.first)
+        // A reply is about a child its notice concerns, as the app offers them; the newest notice may take none.
+        var about: (notice: String, children: [Wire.PersonOption])?
+        for item in notices.items where about == nil {
+            let detail = try await read("getInboxNotice(reply)") {
+                try await guardian.api.inbox.getInboxNotice(path: .init(membershipId: membershipId, noticeId: item.id)).ok.body.json
+            }
+            if !detail.replyChildren.isEmpty { about = (item.id, detail.replyChildren) }
+        }
+        let reply = try #require(about, "a notice that takes a private reply")
 
         // The school keeps one thread per kind, notice and child, and the demo seeds one for one of the
         // children: a second one for that child is refused (`409`), so a thread goes to the first child
         // without one.
-        func start(_ operation: String, _ input: @Sendable (Wire.PersonOption) -> Wire.ThreadInput) async throws -> Wire.ThreadRef {
+        func start(
+            _ operation: String, about children: [Wire.PersonOption], _ input: @Sendable (Wire.PersonOption) -> Wire.ThreadInput
+        ) async throws -> Wire.ThreadRef {
             for candidate in children {
                 do {
                     return try await guardian.api.inbox.createInboxThread(
@@ -93,10 +103,10 @@ extension ContractTests {
             }
             throw ContractError(description: "\(operation): every child already has such a thread")
         }
-        let started = try await start("createInboxThread(notice_reply)") {
-            .init(kind: .noticeReply, noticeId: notice.id, childId: $0.id, body: "contract test reply")
+        let started = try await start("createInboxThread(notice_reply)", about: reply.children) {
+            .init(kind: .noticeReply, noticeId: reply.notice, childId: $0.id, body: "contract test reply")
         }
-        let enquiry = try await start("createInboxThread(office_enquiry)") {
+        let enquiry = try await start("createInboxThread(office_enquiry)", about: children) {
             .init(kind: .officeEnquiry, childId: $0.id, body: "contract test enquiry")
         }
         #expect(started.id != enquiry.id)

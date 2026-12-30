@@ -29,6 +29,7 @@ use crate::page::{may, translator_for_actor};
 use crate::services::Services;
 use crate::web::activities::{field_of, print_list, print_listed, problem, send_invitations, invitation_body, NextChoices, run_next};
 use crate::web::listing::ApiPrint;
+use crate::render::SchoolFormat;
 
 pub fn routes() -> Router<Config> {
     const A: &str = "/api/v1/m/{membershipId}/activities";
@@ -90,6 +91,7 @@ fn summary(a: &Activity, today: chrono::NaiveDate) -> Value {
 /// openapi `Activity`: the summary, the details and the two lists, for the direction.
 async fn detail(auth: &Auth, req: &Request<'_>, id: Uuid) -> Result<Value, Problem> {
     let tr = translator_for_actor(&req.actor);
+    let fmt = SchoolFormat::new(&req.actor.school, tr);
     let a = activities::get(req, id).await.map_err(|r| problem(auth, r))?;
     let phones = req.actor.permissions.contains(&Permission::ContactVisibility);
     let pupils = activities::pupils(req, id, phones).await.map_err(|r| problem(auth, r))?;
@@ -123,7 +125,7 @@ async fn detail(auth: &Auth, req: &Request<'_>, id: Uuid) -> Result<Value, Probl
                 "reply": reply_word(s.accepted), "asked": s.asked,
                 "clashing_sessions": clashing.iter().map(|c| c.session_id).collect::<Vec<_>>(),
                 "clash_labels": clashing.iter()
-                    .map(|c| format!("{} {}–{}", c.group, c.starts.format("%H:%M"), c.ends.format("%H:%M")))
+                    .map(|c| format!("{} {}", c.group, fmt.time_range(c.starts, c.ends)))
                     .collect::<Vec<_>>(),
             })
         })

@@ -15,6 +15,7 @@ use tokio_postgres::types::Type;
 use uuid::Uuid;
 
 use super::name_of;
+use crate::staff::directory::TEACHING;
 use crate::Result;
 
 /// A free teacher.
@@ -26,16 +27,19 @@ pub struct FreeTeacher {
     /// `regular`, `occasional` or `external`.
     pub kind: String,
     pub title: Option<String>,
+    /// A teacher (018 FR-002); the other employees come after them (FR-026).
+    pub teaching: bool,
 }
 
-/// The staff free on `on` from `start` to `end`, by name.
+/// The staff free on `on` from `start` to `end`: teachers first, each by name.
 pub async fn free_teachers(tx: &impl GenericClient, on: NaiveDate, start: NaiveTime, end: NaiveTime) -> Result<Vec<FreeTeacher>> {
     let weekday = on.weekday().number_from_monday() as i16;
     let rows = tx
         .query_typed(
-            "SELECT st.id, st.person_id, pn.name_ar, pn.name_latin, st.kind::text, st.title \
+            &format!("SELECT st.id, st.person_id, pn.name_ar, pn.name_latin, st.kind::text, st.title, tt.teaching \
                FROM staff st \
                JOIN persons pn ON pn.school_id = st.school_id AND pn.id = st.person_id \
+              CROSS JOIN LATERAL (SELECT ({TEACHING}) AS teaching FROM staff s WHERE s.school_id = st.school_id AND s.id = st.id) tt \
               WHERE st.starts_on <= $1 AND (st.ends_on IS NULL OR $1 < st.ends_on) \
                 AND (NOT EXISTS (SELECT 1 FROM staff_availability av WHERE av.staff_id = st.id AND av.removed_at IS NULL) \
                      OR EXISTS (SELECT 1 FROM staff_availability av WHERE av.staff_id = st.id AND av.removed_at IS NULL \
@@ -45,7 +49,7 @@ pub async fn free_teachers(tx: &impl GenericClient, on: NaiveDate, start: NaiveT
                                  WHERE tor.staff_id = st.id AND se.session_date = $1 \
                                    AND se.status IN ('scheduled', 'changed', 'taught') \
                                    AND se.start_time < $3 AND $2 < se.end_time) \
-              ORDER BY pn.name_search, st.id",
+              ORDER BY tt.teaching DESC, pn.name_search, st.id"),
             &[(&on, Type::DATE), (&start, Type::TIME), (&end, Type::TIME), (&weekday, Type::INT2)],
         )
         .await?;
@@ -57,6 +61,7 @@ pub async fn free_teachers(tx: &impl GenericClient, on: NaiveDate, start: NaiveT
                 name: name_of(r.try_get(2)?, r.try_get(3)?),
                 kind: r.try_get(4)?,
                 title: r.try_get(5)?,
+                teaching: r.try_get(6)?,
             })
         })
         .collect()

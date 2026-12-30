@@ -16,10 +16,28 @@
 {% import "components/profile_photo.html" as portrait %}
 {% import "components/insurance.html" as insure %}
 {% import "components/invite.html" as invite %}
-{% block page_head %}<script src="/js/toast.js" defer></script><script src="/js/invite.js" defer></script><script src="/js/date-picker.js" defer></script>{% if manage %}<script src="/js/profile-photo.js" defer></script><script src="/js/availability.js" defer></script>{% endif %}{% endblock %}
+{% block page_head %}<script src="/js/toast.js" defer></script><script src="/js/invite.js" defer></script><script src="/js/date-picker.js" defer></script><script src="/js/data-view.js" defer></script>{% if manage %}<script src="/js/profile-photo.js" defer></script><script src="/js/availability.js" defer></script>{% endif %}{% endblock %}
 {% block page %}
-{{ nav::page_header(title, actions, back_href, tr.t("action-back"), job_title) }}
+<header class="page-header band lattice">
+  <a class="hdr-btn" href="{{ back_href }}" aria-label="{{ tr.t("action-back") }}"><svg class="icon icon-lg" aria-hidden="true" data-mirror="true"><use href="#i-arrow-left"/></svg></a>
+  <div class="page-titles band-titles">
+    <h1 class="page-title t-title">{{ title }}</h1>
+    {% if !job_title.is_empty() %}<p class="page-sub t-small">{{ job_title }}</p>{% endif %}
+  </div>
+  <div class="page-actions band-actions">
+    {% for a in actions %}{{ nav::header_action(a) }}{% endfor %}
+    {# Rare actions sit in the header's menu (048 FR-005). #}
+    {% if !absence_href.is_empty() || (manage && !ended) %}
+    <button type="button" class="hdr-btn" popovertarget="staff-more" aria-label="{{ tr.t("nav-more") }}" data-testid="staff-more"><svg class="icon icon-lg" aria-hidden="true"><use href="#i-ellipsis-vertical"/></svg></button>
+    <div class="dv-menu" id="staff-more" popover>
+      {% if !absence_href.is_empty() %}<a class="dv-mi" href="{{ absence_href }}" data-testid="staff-record-absence"><svg class="icon icon-md" aria-hidden="true"><use href="#i-user"/></svg><span>{{ tr.t("absence-record") }}</span></a>{% endif %}
+      {% if manage && !ended %}<button type="button" class="dv-mi" data-danger command="show-modal" commandfor="end-dialog" aria-haspopup="dialog" data-testid="staff-end"><svg class="icon icon-md" aria-hidden="true"><use href="#i-x"/></svg><span>{{ tr.t("staff-end") }}</span></button>{% endif %}
+    </div>
+    {% endif %}
+  </div>
+</header>
 {% if let Some(text) = notice %}{{ fb::banner("success", text, "", "", tr.t("action-close")) }}{% endif %}
+{% if let Some((text, href)) = left %}{{ fb::banner("warning", text, tr.t("staff-left-sessions-show"), href) }}{% endif %}
 {% if let Some(text) = invite_recovery %}
   {% if invite_recovery_href.is_empty() %}{{ fb::banner("warning", text) }}
   {% else %}{{ fb::banner("warning", text, tr.t("staff-invite-review"), invite_recovery_href) }}{% endif %}
@@ -39,6 +57,7 @@
   </dl>
 </section>
 {{ invite::record(invite) }}
+{% if invite_ask %}<p class="t-small" data-testid="staff-invite-ask">{{ tr.t("guardians-invitation-ask") }}</p>{% endif %}
 
 {% if manage %}
 <dialog class="dialog" id="edit-dialog" aria-labelledby="edit-dialog-title"{% if !change.e("title").is_empty() || !change.e("kind").is_empty() || !change.e("starts_on").is_empty() || contact_refused %} open{% endif %}>
@@ -66,7 +85,6 @@
     {% if let Some(i) = insurance %}{{ insure::toggle(i) }}{% endif %}
     <div class="dialog-actions">
       <form method="dialog"><button type="submit" class="btn" data-variant="secondary">{{ tr.t("action-close") }}</button></form>
-      {% if !ended %}{{ fb::dialog_open("end-dialog", tr.t("staff-end")) }}{% endif %}
     </div>
   </div>
 </dialog>
@@ -93,10 +111,25 @@
 
 <section class="stack" aria-labelledby="assignments-h" data-testid="staff-assignments">
   <h2 class="t-heading" id="assignments-h">{{ tr.t("staff-assignments") }}</h2>
-  {% if assignments.is_empty() %}{{ fb::empty(tr.t("sched-empty-assignments"), "", "", "", "users") }}{% else %}
+  {% if assignments.is_empty() %}{{ fb::empty(tr.t("staff-no-assignments"), "", "", "", "users") }}{% else %}
   <ul class="rows card staff-groups">
     {% for a in assignments %}{{ content::row(a.text, "", a.href, "users", "", "", "", "", !a.href.is_empty()) }}{% endfor %}
   </ul>{% endif %}
+  {% if let Some(f) = assign %}
+  <div>{{ fb::dialog_open("assign-dialog", tr.t("staff-assign-group")) }}</div>
+  <dialog class="dialog" id="assign-dialog" aria-labelledby="assign-dialog-title"{% if !f.e("group_id").is_empty() || !f.e("staff_id").is_empty() || !f.e("starts_on").is_empty() %} open{% endif %}>
+    <form class="dialog-form form-body" method="post" action="{{ f.action }}" novalidate data-testid="staff-assign-form">
+      <h2 class="dialog-title t-title" id="assign-dialog-title">{{ tr.t("staff-assign-group") }}</h2>
+      {% if !f.e("staff_id").is_empty() %}{{ fb::banner("error", f.e("staff_id")) }}{% endif %}
+      {% call inputs::select(f.name("group_id"), tr.t("changes-field-group"), groups, f.v("group_id"), "", f.e("group_id"), true) %}{% endcall %}
+      {% call dates::date(f.name("starts_on"), tr.t("groups-assign-from"), date_cfg, f.v("starts_on"), false, "", "", f.e("starts_on"), true) %}{% endcall %}
+      <div class="dialog-actions">
+        <button type="submit" class="btn" data-variant="secondary" formmethod="dialog" formnovalidate value="cancel">{{ tr.t("action-cancel") }}</button>
+        <button type="submit" class="btn" data-variant="primary">{{ tr.t("staff-assign-group") }}</button>
+      </div>
+    </form>
+  </dialog>
+  {% endif %}
 </section>
 
 <section class="stack" aria-labelledby="availability-h" data-testid="staff-availability">

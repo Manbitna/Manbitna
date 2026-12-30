@@ -124,6 +124,37 @@ import Testing
         model.end = "09:30"
     }
 
+    /// 039 FR-014: the group's teacher is proposed until the person chooses.
+    @Test func theGroupsTeacherIsProposedUntilOneIsChosen() async {
+        let stub = Stub()
+        let model = ExtraFormModel(service: stub, office: true)
+        await model.load()
+        filled(model)
+        func answer(_ id: String) { stub.checkResult = Extra.Check(findings: [], freeRooms: [], freeTeachers: [.init(id: "t-9", name: "رشيد", free: true), .init(id: id, name: "أمينة", free: true, groupTeacher: true)]) }
+        answer("t-1")
+        await model.runCheck()
+        #expect(model.teacherId == "t-1" && model.teacherName == "أمينة")
+        answer("t-2")
+        await model.runCheck()
+        #expect(model.teacherId == "t-2", "another group, another teacher")
+        model.pickTeacher(.init(id: "t-9", name: "رشيد", free: true))
+        await model.runCheck()
+        #expect(model.teacherId == "t-9")
+    }
+
+    @Test func aStartProposesAnEndOneHourLaterUntilTheEndIsPicked() {
+        let model = ExtraFormModel(service: Stub(), office: false)
+        model.pickStart("14:00")
+        model.pickStart("14:30")
+        #expect(model.end == "15:30" && model.timesValid)
+        model.pickEnd("15:00")
+        model.pickStart("15:15")
+        #expect(model.end == "15:00" && !model.timesValid)
+        let late = ExtraFormModel(service: Stub(), office: false)
+        late.pickStart("23:30")
+        #expect(late.end.isEmpty, "no end past midnight")
+    }
+
     @Test func aTeachersFormNeedsGroupDateTimeAndTypeButNoTeacher() async {
         let stub = Stub()
         let model = ExtraFormModel(service: stub, office: false)
@@ -234,7 +265,8 @@ import Testing
         let decision = try JSONDecoder().decode(
             HomeWire.AttentionAction.self, from: Data(#"{"label":"مراجعة","route":"extra_sessions","id":"s-9","presentation":"sheet"}"#.utf8)
         )
-        #expect(AttentionBlock.route(for: unseen) == SchoolRoute(.ExtraSessions))
+        // The card that counts new sessions opens the ones nobody reviewed (FR-045).
+        #expect(AttentionBlock.route(for: unseen) == SchoolRoute(.ExtraSessions, relatedId: "unseen"))
         #expect(AttentionBlock.route(for: decision) == SchoolRoute(.ExtraSessions, id: "s-9"))
         #expect(AttentionBlock.icon(kind: "extra_sessions_unseen") == "plus")
     }

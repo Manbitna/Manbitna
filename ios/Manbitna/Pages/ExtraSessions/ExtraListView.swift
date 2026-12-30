@@ -16,14 +16,16 @@ struct ExtraListView: View {
     let source: any QueueSource
     let monthNames: String?
     let open: (SchoolRoute) -> Void
+    var startView: String?
 
     @Environment(\.l10n) private var l10n
 
-    init(model: ExtraListModel, source: any QueueSource, monthNames: String?, open: @escaping (SchoolRoute) -> Void) {
+    init(model: ExtraListModel, source: any QueueSource, monthNames: String?, startView: String? = nil, open: @escaping (SchoolRoute) -> Void) {
         _model = State(initialValue: model)
         self.source = source
         self.monthNames = monthNames
         self.open = open
+        self.startView = startView
     }
 
     var body: some View {
@@ -65,6 +67,7 @@ struct ExtraListView: View {
             filters: [("date", l10n.t("ui-col-date")), ("group", l10n.t("extra-col-group")), ("filter", l10n.t("extra-filter-by"))],
             emptyText: l10n.t("extra-empty"), printName: l10n.t("extra-list-title"),
             onOpen: { item in Task { await model.open(item.session_id) } },
+            startView: startView,
             refresh: model.changes,
             row: { item, _ in
                 let id = item.session_id
@@ -87,23 +90,29 @@ struct ExtraListView: View {
             if let detail = model.detail {
                 ExtraDetailContent(detail: detail, format: format)
                 let s = detail.session
-                VStack(spacing: Tokens.Space.s2) {
-                    if s.seen == false {
-                        MbButton(l10n.t("extra-seen"), icon: "check", size: .wide) { Task { await model.markSeen(s.id) } }
-                    }
-                    if s.editable && !s.cancelled {
+                let openSession = {
+                    model.close()
+                    open(s.route)
+                }
+                let editable = s.editable && !s.cancelled
+                let unseen: [MbDataAction] = s.seen == false
+                    ? [MbDataAction(label: l10n.t("extra-open-session"), icon: "calendar-days", action: openSession)] : []
+                let cancel: [MbDataAction] = editable
+                    ? [MbDataAction(label: l10n.t("extra-cancel-session"), icon: "x", danger: true) {
+                        model.close()
+                        open(SchoolRoute(.SessionCancellation, id: s.id))
+                    }] : []
+                MbButtonRow(more: unseen + cancel) {
+                    if editable {
                         MbButton(l10n.t("extra-edit"), variant: .secondary, icon: "pencil", size: .wide) {
                             model.close()
                             open(SchoolRoute(.ExtraSessionForm, id: s.id))
                         }
-                        MbButton(l10n.t("extra-cancel-session"), variant: .danger, size: .wide) {
-                            model.close()
-                            open(SchoolRoute(.SessionCancellation, id: s.id))
-                        }
                     }
-                    MbButton(l10n.t("extra-open-session"), variant: .quiet, size: .wide) {
-                        model.close()
-                        open(s.route)
+                    if s.seen == false {
+                        MbButton(l10n.t("extra-seen"), icon: "check", size: .wide) { Task { await model.markSeen(s.id) } }
+                    } else {
+                        MbButton(l10n.t("extra-open-session"), size: .wide, action: openSession)
                     }
                 }
             } else {
@@ -134,6 +143,7 @@ struct ExtraDetailContent: View {
     let detail: Extra.Detail
     let format: PageFormat
 
+    @WrittenDates private var dates
     @Environment(\.mbTheme) private var theme
     @Environment(\.l10n) private var l10n
 
@@ -165,7 +175,7 @@ struct ExtraDetailContent: View {
 
     private func rows(_ s: Extra.Session) -> [MbDetailRow] {
         var rows = [
-            MbDetailRow(label: l10n.t("extra-col-when"), value: "\(format.date(s.date)) · \(format.time(s.from, s.to))"),
+            MbDetailRow(label: l10n.t("extra-col-when"), value: "\(format.day(s.date)) · \(format.time(s.from, s.to))"),
         ]
         if let room = s.room { rows.append(MbDetailRow(label: l10n.t("extra-field-room"), value: room.name)) }
         rows.append(MbDetailRow(label: l10n.t("extra-col-teacher"), value: s.teacher.name))
@@ -181,7 +191,7 @@ struct ExtraDetailContent: View {
         let parts: [String?] = [
             ExtraHistoryWords.text(ExtraHistoryWords.event(event.kind), l10n), event.actor,
             event.channel.flatMap { ExtraHistoryWords.text(ExtraHistoryWords.channel($0), l10n) },
-            event.at.map { format.digits.format(ExtraListText.stamp($0)) },
+            event.at.map(dates.moment),
         ]
         return VStack(alignment: .leading, spacing: 2) {
             Text(verbatim: parts.compactMap { $0 }.joined(separator: " · ")).mbText(theme.type.small).foregroundStyle(theme.colors.fg)
@@ -190,15 +200,5 @@ struct ExtraDetailContent: View {
             }
         }
         .accessibilityElement(children: .combine)
-    }
-}
-
-extension ExtraListText {
-    /// `2026-12-15 14:05` in the phone's zone: the history's moment, digits as the school writes them.
-    static func stamp(_ date: Date) -> String {
-        let f = DateFormatter()
-        f.locale = Locale(identifier: "en_US_POSIX")
-        f.dateFormat = "yyyy-MM-dd HH:mm"
-        return f.string(from: date)
     }
 }

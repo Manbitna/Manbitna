@@ -64,7 +64,7 @@ struct RegisterPage: View {
             if case .problem(let refusal) = model?.problem { return refusal.code == "session_in_future" }
             return model?.problem == nil
         }
-        .task(id: offline.stateRevision) { await model?.refreshState() }
+        .task(id: offline.stateRevision) { await model?.answered() }
         .onChange(of: scenePhase) { _, phase in
             if phase == .active { Task { await model?.onResume() } }
         }
@@ -125,10 +125,12 @@ private struct RegisterOfficeList: View {
             MbTopBar(title: title, onBack: context.back)
             ForEach(model.banners(
                 l10n: l10n, names: names,
-                onRetry: { Task { await model.retrySend() } }, onDiscard: { Task { await model.discardUnsent() } }
+                onRetry: { Task { await model.retrySend() } }, onDiscard: { Task { await model.discardUnsent() } },
+                onCorrect: { context.open(SchoolRoute(.Correction, id: register.session.id, relatedId: $0)) }
             )) { banner in
-                MbBanner(kind: banner.kind, text: banner.text, actionLabel: banner.actionLabel, onAction: banner.onAction)
+                RegisterBannerView(banner: banner)
                     .padding(.horizontal, Tokens.Space.s4)
+                    .padding(.top, Tokens.Space.s2)
             }
             MbDataListView(
                 list: list, rows: list.page.items.map { row($0, words) }, emptyText: l10n.t("records-no-pupils"),
@@ -154,17 +156,20 @@ private struct RegisterOfficeList: View {
             id: id, title: pupil.name,
             second: [
                 pupil.activity == true ? l10n.t("activities-register-mark") : nil,
+                pupil.announced == true ? l10n.t("absence-notice-register-mark") : nil,
                 model.corrected.contains(id) ? l10n.t("register-corrected-flag") : nil,
             ].compactMap { $0 }.joined(separator: " · "),
             chip: pupil.mark.map { MbDataChip(kind: MbStatusKind(mark: $0.uiMark), label: words.label(of: $0.uiMark)) },
-            button: register.can.correct ? MbDataAction(label: l10n.t("register-correct-action"), icon: "pencil") {
-                context.open(SchoolRoute(.Correction, id: register.session.id, relatedId: id))
-            } : nil,
-            menu: context.app.access?.allows(.PupilAttendance) == true
-                ? [MbDataAction(label: l10n.t("pupil-attendance-title"), icon: "clipboard-check") {
-                    context.open(SchoolRoute(.PupilAttendance, id: id))
-                }]
-                : []
+            // In the menu, so the whole name shows and namesakes can be told apart.
+            menu: [
+                register.can.correct ? MbDataAction(label: l10n.t("register-correct-action"), icon: "pencil") {
+                    context.open(SchoolRoute(.Correction, id: register.session.id, relatedId: id))
+                } : nil,
+                context.app.access?.allows(.PupilAttendance) == true
+                    ? MbDataAction(label: l10n.t("pupil-attendance-title"), icon: "clipboard-check") {
+                        context.open(SchoolRoute(.PupilAttendance, id: id))
+                    } : nil,
+            ].compactMap { $0 }
         )
     }
 }
@@ -240,13 +245,12 @@ private struct RegisterContent: View {
     var body: some View {
         let words = registerWords(register.labels, l10n)
         let counts = MbMarkCounts.of(register.roster.map { model.marks[$0.studentId].map(\.uiMark) })
-        let remaining = counts.unmarked > 0
-            ? l10n.t("register-remaining", digits.format(counts.unmarked)) : l10n.t("register-all-marked")
         let markedOfTotal = l10n.t("register-marked-of-total", digits.format(counts.marked), digits.format(counts.total))
         let names = Dictionary(register.roster.map { ($0.studentId, $0.name) }, uniquingKeysWith: { first, _ in first })
         let banners = model.banners(
             l10n: l10n, names: names,
-            onRetry: { Task { await model.retrySend() } }, onDiscard: { Task { await model.discardUnsent() } }
+            onRetry: { Task { await model.retrySend() } }, onDiscard: { Task { await model.discardUnsent() } },
+            onCorrect: { context.open(SchoolRoute(.Correction, id: sessionId, relatedId: $0)) }
         )
         let spotlight = RegisterSuggestion.of(
             prefill: context.route.prefill, names: names, marks: model.marks, canWrite: register.can.write,
@@ -260,30 +264,30 @@ private struct RegisterContent: View {
                 bandBottomPadding: Self.overlap + Tokens.Space.s3,
                 onBack: context.back
             ) {
+                if let onScanCard {
+                    MbBandButton(icon: "camera", label: l10n.t("scan-this-class")) { onScanCard(scanInfo) }
+                        .accessibilityIdentifier("register-show-code")
+                }
+                // 038 FR-052: cancelling is in the header's menu.
+                if model.savedCopyAt == nil { SessionCancelMenu(context: context, sessionId: sessionId) }
+            } bandExtras: {
                 MbChipFlowLayout(spacing: 6, lineSpacing: 6) { chips }
                     .padding(.top, Tokens.Space.s3)
             } content: {
                 MbRegisterProgress(
-                    counts: counts, markedOfTotal: markedOfTotal, remaining: counts.unmarked > 0 ? remaining : nil, words: words
+                    counts: counts, markedOfTotal: markedOfTotal, words: words // what is left is said once, above the action (028 FR-026)
                 )
                 .padding(.horizontal, Tokens.Space.s4)
                 .pullUp(Self.overlap)
                 .accessibilityIdentifier("register-progress")
                 EndedRoleNotice(offline: context.app.offline, monthNames: school?.monthNames)
-                // 038 FR-052. A lesson with a mark cannot be cancelled: nothing is offered, nor asked.
-                if model.savedCopyAt == nil && counts.marked == 0 {
-                    SessionCancelEntry(context: context, sessionId: sessionId)
-                        .padding(.horizontal, Tokens.Space.s4)
-                        .padding(.top, Tokens.Space.s3)
-                }
                 if model.extra != nil {
                     ExtraSessionPanel(context: context, sessionId: sessionId)
                         .padding(.horizontal, Tokens.Space.s4)
                         .padding(.top, Tokens.Space.s3)
                 }
-                if let onScanCard { scanAction(onScanCard) }
                 ForEach(banners) { banner in
-                    MbBanner(kind: banner.kind, text: banner.text, actionLabel: banner.actionLabel, onAction: banner.onAction)
+                    RegisterBannerView(banner: banner)
                         .padding(.horizontal, Tokens.Space.s4)
                         .padding(.top, Tokens.Space.s3)
                 }
@@ -326,32 +330,12 @@ private struct RegisterContent: View {
         if model.savedCopyAt == nil { await notes.prefetch(register.roster.map(\.studentId)) }
     }
 
-    // MARK: Scan action
-
-    /// The class scanner's entry (028 M04): a primary action while scanning is in its window; after the class
-    /// ended, the amber context first and the action secondary. Alerts are mentioned only past their deadline.
-    private func scanAction(_ onScanCard: @escaping (ScanClassInfo) -> Void) -> some View {
-        let info = scanInfo
-        return VStack(alignment: .leading, spacing: Tokens.Space.s2) {
-            switch info.late {
-            case .none: EmptyView()
-            case .afterClose: MbBanner(kind: .warning, text: l10n.t("scan-late", info.endTime))
-            case .noArrivalAlert: MbBanner(kind: .warning, text: l10n.t("scan-late-no-alert-manual"))
-            }
-            MbButton(
-                l10n.t("scan-this-class"), variant: info.late == .none ? .primary : .secondary, icon: "camera", size: .wide
-            ) { onScanCard(info) }
-            .accessibilityIdentifier("register-show-code")
-        }
-        .padding(.horizontal, Tokens.Space.s4)
-        .padding(.top, Tokens.Space.s3)
-    }
-
+    /// What the class scanner says about the lesson, with its late sentence (028 M05).
     private var scanInfo: ScanClassInfo {
         let day = LocalDate(iso: register.session.sessionDate).map {
             formatDayDate($0, language: l10n.language.rawValue, monthNames: school?.monthNames, digits: digits)
         } ?? register.session.sessionDate
-        let time = isolate(digits.format("\(register.session.startTime)–\(register.session.endTime)"))
+        let time = timeRange(register.session.startTime, register.session.endTime, digits)
         return ScanClassInfo(
             group: register.session.group.label,
             dateLine: [day, time, model.room].compactMap { $0 }.joined(separator: " · "),
@@ -368,7 +352,8 @@ private struct RegisterContent: View {
     private func footer(counts: MbMarkCounts) -> some View {
         let blank = counts.unmarked
         let done = counts.total > 0 ? Double(counts.marked) / Double(counts.total) : 0
-        let canMarkRest = register.can.write && blank > 0
+        // Only announced pupils left: nothing to fill, so sending says who still needs a mark (059 FR-008).
+        let canMarkRest = register.can.write && register.roster.contains { $0.announced != true && model.marks[$0.studentId] == nil }
         return VStack(alignment: .leading, spacing: Tokens.Space.s2) {
             GeometryReader { proxy in
                 Capsule().fill(theme.colors.line)
@@ -376,21 +361,22 @@ private struct RegisterContent: View {
             }
             .frame(height: 6)
             .accessibilityHidden(true)
-            Text(verbatim: blank > 0
-                ? l10n.t("register-remaining-of", digits.format(blank), digits.format(counts.total)) : l10n.t("register-all-marked"))
+            Text(verbatim: blank > 0 ? l10n.t("register-remaining", digits.format(blank)) : l10n.t("register-all-marked"))
                 .mbText(theme.type.bodyStrong).foregroundStyle(theme.colors.fg)
                 .lineLimit(largeText ? 3 : 1)
                 .accessibilityIdentifier("register-remaining")
             syncLine
-            if canMarkRest {
-                MbButton(l10n.t("register-mark-rest"), size: .wide) { Task { await model.markRemainingPresent() } }
-                    .accessibilityIdentifier("register-mark-remaining")
-            } else if register.can.submit {
-                submitButton(size: .wide)
-            }
-            if register.can.write && !model.undoIds.isEmpty {
-                MbButton(l10n.t("register-undo"), variant: .quiet, icon: "undo-2") { Task { await model.undoMarkRemaining() } }
-                    .accessibilityIdentifier("register-undo")
+            HStack(spacing: Tokens.Space.s2) {
+                if register.can.write && !model.undoIds.isEmpty {
+                    MbButton(l10n.t("register-undo"), variant: .quiet, icon: "undo-2") { Task { await model.undoMarkRemaining() } }
+                        .accessibilityIdentifier("register-undo")
+                }
+                if canMarkRest {
+                    MbButton(l10n.t("register-mark-rest"), size: .wide) { Task { await model.markRemainingPresent() } }
+                        .accessibilityIdentifier("register-mark-remaining")
+                } else if register.can.submit {
+                    submitButton(size: .wide)
+                }
             }
         }
         .frame(maxWidth: .infinity, alignment: .leading)
@@ -408,10 +394,8 @@ private struct RegisterContent: View {
         // 039 FR-017: the word and the plus, never colour alone; the type follows it.
         if let extra = model.extra { MbBandChip(text: "\(l10n.t("extra-mark")) · \(extra.type)", icon: "plus") }
         if let room = model.room { MbBandChip(text: room, icon: "school") }
-        MbBandChip(text: isolate(digits.format("\(register.session.startTime)–\(register.session.endTime)")), icon: "clock")
-        let count = register.roster.count
-        MbBandChip(text: l10n.t("register-pupil-count", count, isolate(digits.format(count))), icon: "users")
-        if register.scope == "day" { MbBandChip(text: l10n.t("register-scope-day"), icon: "calendar") }
+        MbBandChip(text: timeRange(register.session.startTime, register.session.endTime, digits), icon: "clock")
+        if register.scope == "day" { MbBandChip(text: l10n.t("register-scope-daily"), icon: "calendar") }
     }
 
     // MARK: Sticky bar
@@ -487,7 +471,7 @@ private struct RegisterContent: View {
         Color.clear.frame(height: Tokens.Space.s6)
     }
 
-    /// A section heading with its count and its action; the action wraps below at large text.
+    /// A section heading with its count and a hint, which wraps below at large text.
     private func sectionHead<Trailing: View>(title: String, count: Int?, @ViewBuilder trailing: () -> Trailing) -> some View {
         let colors = theme.colors
         return MbChipFlowLayout(spacing: Tokens.Space.s2, lineSpacing: Tokens.Space.s2) {
@@ -504,9 +488,16 @@ private struct RegisterContent: View {
             trailing()
         }
         .padding(.horizontal, Tokens.Space.s4)
-        .padding(.top, Tokens.Space.s5)
-        .padding(.bottom, Tokens.Space.s1)
-        .frame(maxWidth: .infinity, minHeight: Tokens.Size.touchTarget, alignment: .leading)
+        .padding(.top, Tokens.Space.s4)
+        .frame(maxWidth: .infinity, alignment: .leading)
+    }
+
+    /// What the school knows beside the mark, none of which marks the pupil: on an activity (047), announced absent (059).
+    private func flags(_ pupil: RosterPupil) -> [String] {
+        [
+            pupil.activity == true ? l10n.t("activities-register-mark") : nil,
+            pupil.announced == true ? l10n.t("absence-notice-register-mark") : nil,
+        ].compactMap { $0 }
     }
 
     /// `suggests`: 044 FR-014, the pupil Spotlight opened the register for; "absent" is outlined, never recorded.
@@ -520,8 +511,8 @@ private struct RegisterContent: View {
             VStack(alignment: .leading, spacing: 0) {
                 // A tap on the selected mark keeps it: clearing a mark is not a register action (004).
                 // Above the name: below the row's divider it would read as the next pupil's.
-                if pupil?.activity == true {
-                    Text(verbatim: l10n.t("activities-register-mark")).mbText(theme.type.caption).foregroundStyle(theme.colors.fg2).padding(.top, Tokens.Space.s2)
+                if let flags = pupil.map(flags), !flags.isEmpty {
+                    Text(verbatim: flags.joined(separator: " · ")).mbText(theme.type.caption).foregroundStyle(theme.colors.fg2).padding(.top, Tokens.Space.s2)
                 }
                 MbRegisterRow(
                     studentName: name, mark: mark?.uiMark, words: words, showDivider: !last,
@@ -541,30 +532,46 @@ private struct RegisterContent: View {
             }
             .padding(.horizontal, Tokens.Space.s4)
         } else {
-            MbChipFlowLayout(spacing: Tokens.Space.s2, lineSpacing: Tokens.Space.s2) {
-                Text(verbatim: name).mbText(theme.type.bodyStrong).foregroundStyle(theme.colors.fg)
-                MbStatusChip(kind: MbStatusKind(mark: mark?.uiMark), label: words.label(of: mark?.uiMark))
-                if pupil?.activity == true {
-                    MbStatusChip(kind: .neutral, label: l10n.t("activities-register-mark"))
+            // The row itself opens the correction (DESIGN.md «Lists»).
+            Button {
+                context.open(SchoolRoute(.Correction, id: sessionId, relatedId: id))
+            } label: {
+                HStack(spacing: Tokens.Space.s2) {
+                    readRow(name, mark: mark, pupil: pupil, scanned: scanned, corrected: model.corrected.contains(id), words: words)
+                    if register.can.correct { MbChevron() }
                 }
+                .padding(.horizontal, Tokens.Space.s4)
+                .padding(.vertical, Tokens.Space.s2)
+                .frame(maxWidth: .infinity, minHeight: 56, alignment: .leading)
+                .contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+            .allowsHitTesting(register.can.correct)
+            .accessibilityElement(children: .combine)
+            .accessibilityRemoveTraits(register.can.correct ? [] : .isButton)
+            .accessibilityHint(register.can.correct ? l10n.t("register-correct-action") : "")
+            .accessibilityIdentifier("register-pupil")
+        }
+    }
+
+    /// The name, whole, over its chips.
+    private func readRow(
+        _ name: String, mark: RegisterMark?, pupil: RosterPupil?, scanned: Bool, corrected: Bool, words: MbAttendanceWords
+    ) -> some View {
+        HStack(spacing: Tokens.Space.s2) {
+            Text(verbatim: name).mbText(theme.type.bodyStrong).foregroundStyle(theme.colors.fg)
+                .multilineTextAlignment(.leading)
+                .frame(maxWidth: .infinity, alignment: .leading)
+            VStack(alignment: .trailing, spacing: Tokens.Space.s1) {
+                MbStatusChip(kind: MbStatusKind(mark: mark?.uiMark), label: words.label(of: mark?.uiMark))
+                ForEach(pupil.map(flags) ?? [], id: \.self) { MbStatusChip(kind: .neutral, label: $0) }
                 if scanned {
                     MbStatusChip(kind: .neutral, label: l10n.t("register-scanned-flag"))
                 }
-                if model.corrected.contains(id) {
+                if corrected {
                     MbStatusChip(kind: .neutral, label: l10n.t("register-corrected-flag"))
                 }
-                if register.can.correct {
-                    MbButton(l10n.t("register-correct-action"), variant: .quiet) {
-                        context.open(SchoolRoute(.Correction, id: sessionId, relatedId: id))
-                    }
-                    .accessibilityIdentifier("register-correct")
-                }
             }
-            .padding(.horizontal, Tokens.Space.s4)
-            .padding(.vertical, Tokens.Space.s2)
-            .frame(maxWidth: .infinity, minHeight: 56, alignment: .leading)
-            .accessibilityElement(children: .contain)
-            .accessibilityIdentifier("register-pupil")
         }
     }
 }

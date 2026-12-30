@@ -1,0 +1,14 @@
+{# The setup checklist of a new school (008 FR-011), above the rest of an office Home while a required step
+   is missing. Variables: `setup` (setup::Setup), `tr`. #}
+<section class="of-panel" data-block="setup" aria-labelledby="home-setup">
+  <div class="of-panel-head"><h2 class="of-title" id="home-setup">{{ setup.title }}</h2><p class="t-small">{{ setup.progress }}</p></div>
+  <ol class="setup-steps">
+    {% for s in setup.steps %}
+    <li class="of-short" data-step="{{ s.id }}" data-done="{{ s.done }}">
+      <svg class="icon icon-lg" aria-hidden="true"><use href="#i-{% if s.done %}circle-check{% else %}circle-dashed{% endif %}"/></svg>
+      <span class="of-short-text">{% if s.done || s.href.is_empty() %}<span>{{ s.label }}{% if s.done %}<span class="visually-hidden"> · {{ tr.t("setup-done") }}</span>{% endif %}</span>{% else %}<a class="link" href="{{ s.href }}">{{ s.label }}</a>{% endif %}</span>
+      {% if !s.done %}{% if let Some((label, href)) = s.other %}<a class="btn" data-variant="secondary" data-size="small" href="{{ href }}">{{ label }}</a>{% endif %}{% endif %}
+    </li>
+    {% endfor %}
+  </ol>
+</section>

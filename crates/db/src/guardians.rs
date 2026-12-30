@@ -106,7 +106,7 @@ pub async fn resolve(
                     "SELECT g.id, g.person_id, g.contact_language::text, p.name_ar, p.name_latin \
                        FROM public.guardians g \
                        JOIN public.persons p ON p.school_id = g.school_id AND p.id = g.person_id \
-                      WHERE g.school_id = (SELECT app.current_school_id()) AND g.id = $1",
+                      WHERE g.school_id = (SELECT app.current_school_id()) AND g.id = $1 AND g.merged_into IS NULL",
                     &[(guardian_id, Type::UUID)],
                 )
                 .await?;
@@ -130,7 +130,8 @@ pub async fn resolve(
                     "SELECT p.id, p.name_ar, p.name_latin, g.id, g.contact_language::text \
                        FROM public.persons p \
                        LEFT JOIN public.guardians g ON g.school_id = p.school_id AND g.person_id = p.id \
-                      WHERE p.school_id = (SELECT app.current_school_id()) AND p.id = $1 AND p.archived_at IS NULL",
+                      WHERE p.school_id = (SELECT app.current_school_id()) AND p.id = $1 AND p.archived_at IS NULL \
+                        AND g.merged_into IS NULL",
                     &[(person_id, Type::UUID)],
                 )
                 .await?;
@@ -200,24 +201,42 @@ pub struct PhoneMatch {
     pub identity_verified: bool,
     pub name_ar: Option<String>,
     pub name_latin: Option<String>,
+    /// The names of current linked pupils, at most three: how the office recognises the person.
+    pub children: Vec<String>,
+    /// Which submitted guardian typed the number, from 0.
+    pub section: usize,
+}
+
+/// SQL: the names of at most three pupils currently linked to the guardian `g`, on the date parameter
+/// `on`. Never a number (FR-025).
+pub(crate) fn children_names(g: &str, on: &str) -> String {
+    format!(
+        "ARRAY(SELECT coalesce(cp.name_ar, cp.name_latin) FROM public.guardian_links cl \
+                 JOIN public.students cs ON cs.school_id = cl.school_id AND cs.id = cl.student_id \
+                 JOIN public.persons cp ON cp.school_id = cs.school_id AND cp.id = cs.person_id \
+                WHERE cl.school_id = {g}.school_id AND cl.guardian_id = {g}.id \
+                  AND cl.starts_on <= {on} AND (cl.ends_on IS NULL OR {on} < cl.ends_on) \
+                ORDER BY cp.name_search, cs.id LIMIT 3)"
+    )
 }
 
 /// The guardians whose **current** number is `e164` (a shared family number is allowed, but it is
 /// a confirmed action, research R3). `except_person` leaves out the person who is being given the
 /// number. Returns names, never numbers; the caller runs it only for someone who is entering a
 /// number (`contact_visibility`).
-pub async fn phone_matches(tx: &impl GenericClient, e164: &str, except_person: Option<Uuid>) -> Result<Vec<PhoneMatch>> {
+pub async fn phone_matches(tx: &impl GenericClient, e164: &str, except_person: Option<Uuid>, on: chrono::NaiveDate) -> Result<Vec<PhoneMatch>> {
+    let children = children_names("g", "$3");
     let rows = tx
         .query_typed(
-            "SELECT g.id, g.person_id, p.name_ar, p.name_latin, g.identity_verified_at IS NOT NULL \
+            &format!("SELECT g.id, g.person_id, p.name_ar, p.name_latin, g.identity_verified_at IS NOT NULL, {children} \
                FROM public.contact_numbers n \
                JOIN public.guardians g ON g.school_id = n.school_id AND g.person_id = n.person_id \
                JOIN public.persons p ON p.school_id = g.school_id AND p.id = g.person_id \
               WHERE n.school_id = (SELECT app.current_school_id()) AND n.number_e164 = $1 AND n.ends_on IS NULL \
-                AND ($2::uuid IS NULL OR n.person_id <> $2) \
+                AND ($2::uuid IS NULL OR n.person_id <> $2) AND g.merged_into IS NULL \
               ORDER BY p.name_search, g.id \
-              LIMIT 10",
-            &[(&e164, Type::TEXT), (&except_person, Type::UUID)],
+              LIMIT 10"),
+            &[(&e164, Type::TEXT), (&except_person, Type::UUID), (&on, Type::DATE)],
         )
         .await?;
     rows.iter()
@@ -228,6 +247,8 @@ pub async fn phone_matches(tx: &impl GenericClient, e164: &str, except_person: O
                 identity_verified: r.try_get(4)?,
                 name_ar: r.try_get(2)?,
                 name_latin: r.try_get(3)?,
+                children: r.try_get(5)?,
+                section: 0,
             })
         })
         .collect()
@@ -245,6 +266,8 @@ pub struct Candidate {
     pub roles: Vec<String>,
     /// Current links of the guardian.
     pub children: i64,
+    /// The names of at most three of them.
+    pub children_names: Vec<String>,
 }
 
 /// Escapes `%`, `_` and `\` for a `LIKE` pattern.
@@ -271,23 +294,24 @@ pub async fn candidates(tx: &impl GenericClient, q: &str, on: chrono::NaiveDate,
         return Ok(Vec::new());
     }
     let pattern = like_pattern(&key);
+    let children = children_names("g", "$2");
     let rows = tx
         .query_typed(
-            "SELECT p.id, g.id, p.name_ar, p.name_latin, \
+            &format!("SELECT p.id, g.id, p.name_ar, p.name_latin, \
                     coalesce((SELECT array_agg(DISTINCT m.role::text) FROM public.memberships m \
                                WHERE m.school_id = p.school_id AND m.person_id = p.id AND m.status <> 'ended'), \
                              ARRAY[]::text[]), \
                     (SELECT count(*) FROM public.guardian_links l \
                       WHERE l.school_id = p.school_id AND l.guardian_id = g.id \
-                        AND l.starts_on <= $2 AND (l.ends_on IS NULL OR $2 < l.ends_on)) \
+                        AND l.starts_on <= $2 AND (l.ends_on IS NULL OR $2 < l.ends_on)), {children} \
                FROM public.persons p \
                LEFT JOIN public.guardians g ON g.school_id = p.school_id AND g.person_id = p.id \
               WHERE p.school_id = (SELECT app.current_school_id()) AND p.archived_at IS NULL \
-                AND p.name_search LIKE $1 \
+                AND p.name_search LIKE $1 AND g.merged_into IS NULL \
                 AND (g.id IS NOT NULL OR NOT EXISTS ( \
                         SELECT 1 FROM public.students s WHERE s.school_id = p.school_id AND s.person_id = p.id)) \
               ORDER BY (g.id IS NULL), p.name_search, p.id \
-              LIMIT $3",
+              LIMIT $3"),
             &[(&pattern, Type::TEXT), (&on, Type::DATE), (&limit, Type::INT8)],
         )
         .await?;
@@ -301,6 +325,7 @@ pub async fn candidates(tx: &impl GenericClient, q: &str, on: chrono::NaiveDate,
                 name_latin: r.try_get(3)?,
                 roles: r.try_get(4)?,
                 children: r.try_get(5)?,
+                children_names: r.try_get(6)?,
             })
         })
         .collect()
@@ -365,6 +390,8 @@ pub struct GuardianRow {
     pub identity: Option<crate::relationships::DeskStamp>,
     /// The guardian's own sign-in: the membership with the role `guardian`, if any.
     pub account: Option<crate::students::AccountState>,
+    /// The guardian this duplicate was merged into (FR-026), with their names.
+    pub merged_into: Option<(Uuid, Option<String>, Option<String>)>,
 }
 
 /// The guardian row with the person's names, `None` for an unknown id and another school's.
@@ -372,11 +399,14 @@ pub async fn get(tx: &impl GenericClient, guardian_id: Uuid) -> Result<Option<Gu
     let rows = tx
         .query_typed(
             "SELECT g.id, g.person_id, p.name_ar, p.name_latin, p.email::text, g.contact_language::text, \
-                    g.identity_verified_at, g.identity_verification_document::text, vp.name_ar, vp.name_latin, m.id, m.status::text \
+                    g.identity_verified_at, g.identity_verification_document::text, vp.name_ar, vp.name_latin, m.id, m.status::text, \
+                    k.id, kp.name_ar, kp.name_latin \
                FROM public.guardians g \
                JOIN public.persons p ON p.school_id = g.school_id AND p.id = g.person_id \
                LEFT JOIN public.memberships vm ON vm.school_id = g.school_id AND vm.id = g.identity_verified_by \
                LEFT JOIN public.persons vp ON vp.school_id = vm.school_id AND vp.id = vm.person_id \
+               LEFT JOIN public.guardians k ON k.school_id = g.school_id AND k.id = g.merged_into \
+               LEFT JOIN public.persons kp ON kp.school_id = k.school_id AND kp.id = k.person_id \
                LEFT JOIN LATERAL ( \
                     SELECT m.id, m.status FROM public.memberships m \
                      WHERE m.school_id = g.school_id AND m.person_id = g.person_id AND m.role = 'guardian' \
@@ -408,6 +438,10 @@ pub async fn get(tx: &impl GenericClient, guardian_id: Uuid) -> Result<Option<Gu
         },
         account: match membership {
             Some(membership_id) => Some(crate::students::AccountState { membership_id, status: r.try_get(11)? }),
+            None => None,
+        },
+        merged_into: match r.try_get::<_, Option<Uuid>>(12)? {
+            Some(id) => Some((id, r.try_get(13)?, r.try_get(14)?)),
             None => None,
         },
     }))

@@ -1,0 +1,52 @@
+{% extends "layouts/app.html" %}
+{# Typing an attendance sheet, then the review before anything is sent (061 FR-018 to FR-021). #}
+{% import "components/navigation.html" as nav %}
+{% import "components/actions.html" as actions %}
+{% import "components/feedback.html" as fb %}
+{% block page %}
+<div class="stack">
+{{ nav::page_header(title, actions, back_href, tr.t("action-back"), "", false, true) }}
+<p><bdi>{{ subtitle }}</bdi> · {{ state }}</p>
+{% if !notice.is_empty() %}{{ fb::banner("success", notice, "", "", tr.t("action-close")) }}{% endif %}
+{% for w in warnings %}{{ fb::banner("warning", w, "", "", tr.t("action-close")) }}{% endfor %}
+{% if !error.is_empty() %}{{ fb::banner("danger", error, "", "", tr.t("action-close")) }}{% endif %}
+<form class="stack" method="post" action="{{ action }}">
+{% for d in days %}
+<fieldset class="card stack"{% if d.landing %} id="landing"{% endif %}>
+  <legend><b>{{ d.label }}</b></legend>
+  {% if !d.closed.is_empty() %}<p>{{ d.closed }}</p>
+  {% else %}
+  <input type="hidden" name="day" value="{{ d.id }}">
+  <input type="hidden" name="batch_{{ d.id }}" value="{{ d.batch }}">
+  {% if reviewing %}
+    <p>{{ d.summary }}</p>
+    <p>{% if d.alerts %}{{ tr.t("paper-review-alerts") }}{% else %}{{ tr.t("paper-review-quiet") }}{% endif %}</p>
+    <ul>{% for p in d.pupils %}{% if !p.mark.is_empty() %}<li><bdi>{{ p.name }}</bdi>: {{ tr.t(&format!("paper-mark-{}", p.mark)) }}</li>{% endif %}{% endfor %}</ul>
+    <input type="hidden" name="taken_{{ d.id }}" value="{% if d.taken %}1{% endif %}">
+    {% for p in d.pupils %}<input type="hidden" name="pupil_{{ d.id }}" value="{{ p.id }}"><input type="hidden" name="mark_{{ d.id }}_{{ p.id }}" value="{{ p.mark }}">{% endfor %}
+  {% else %}
+    <table class="table"><tbody>{% for p in d.pupils %}
+      <tr><td><bdi>{{ p.name }}</bdi></td><td>
+        <input type="hidden" name="pupil_{{ d.id }}" value="{{ p.id }}">
+        <select name="mark_{{ d.id }}_{{ p.id }}" aria-label="{{ p.name }}"{% if loop.first && d.landing %} autofocus{% endif %}>
+          <option value="">{{ tr.t("paper-mark-present") }}</option>
+          <option value="absent"{% if p.mark == "absent" %} selected{% endif %}>{{ tr.t("paper-mark-absent") }}</option>
+          <option value="late"{% if p.mark == "late" %} selected{% endif %}>{{ tr.t("paper-mark-late") }}</option>
+          <option value="excused"{% if p.mark == "excused" %} selected{% endif %}>{{ tr.t("paper-mark-excused") }}</option>
+        </select>
+      </td></tr>{% endfor %}
+    </tbody></table>
+    <label><input type="checkbox" name="taken_{{ d.id }}" value="1"{% if d.taken %} checked{% endif %}> {{ tr.t("paper-taken") }}</label>
+  {% endif %}
+  {% endif %}
+</fieldset>
+{% endfor %}
+{% if reviewing %}
+<input type="hidden" name="confirm" value="1">
+<div>{% call actions::button(tr.t("paper-confirm"), "primary", "submit") %}{% endcall %}</div>
+{% else %}
+<div>{% call actions::button(tr.t("paper-review"), "primary", "submit") %}{% endcall %}</div>
+{% endif %}
+</form>
+</div>
+{% endblock %}

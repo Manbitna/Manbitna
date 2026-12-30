@@ -19,6 +19,7 @@
 {{ dv::data_view(list) }}
 {% if manage %}
 {% call fb::sheet("new-group", tr.t("groups-add"), tr.t("action-close"), "action", create_open, search_action) %}
+    {% if let Some(m) = missing %}{{ fb::empty(m.text, "", m.action, m.href) }}{% else %}
     <form method="post" action="{{ create.action }}" class="stack" novalidate data-testid="group-create">
       <div class="form-section-body">
       {% call inputs::select(create.name("programme_id"), tr.t("groups-field-programme"), create_programmes, create.v("programme_id"), "", create.e("programme_id"), true) %}{% endcall %}
@@ -30,6 +31,7 @@
       </div>
       <div class="sheet-actions">{% call actions::button(tr.t("action-add"), "primary", "submit") %}{% endcall %}<a class="btn" data-variant="secondary" href="{{ search_action }}" data-sheet-close>{{ tr.t("action-cancel") }}</a></div>
     </form>
+    {% endif %}
 {% endcall %}
 {% endif %}
 {% endblock %}

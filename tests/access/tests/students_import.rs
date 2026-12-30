@@ -462,3 +462,96 @@ async fn without_contact_visibility_the_phone_column_is_ignored_and_nothing_of_i
     assert_eq!(apply_all(&db, ids::MEMBERSHIP_NOUR_DIRECTOR, batch).await.students_created, 1);
     let _ = new_id();
 }
+
+/// FR-027: a file without the Latin column still finds the pupils who have one, and a pupil of the
+/// same file entered once with it and once without.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn a_row_without_the_latin_name_is_flagged_against_a_record_that_has_one() {
+    let Some(db) = TestDb::start().await else { return };
+    let guardian = [("ليلى الزواوي", "mother", "")];
+    let mut first = row(2, "ريان الزواوي", "2013-05-05", "male", &guardian);
+    first.student.name_latin = "Rayan Zouaoui".into();
+    let batch = upload(&db, DIRECTOR, std::slice::from_ref(&first), DateFormat::Ymd, true).await;
+    confirm(&db, DIRECTOR, batch, true).await.unwrap();
+    apply_all(&db, DIRECTOR, batch).await;
+
+    let file = [row(2, "رَيّان الزواوي", "2013-05-05", "male", &guardian), row(3, "مصطفى بلقاسم", "2013-05-05", "male", &guardian), {
+        let mut again = first.clone();
+        again.row_no = 4;
+        again
+    }];
+    let batch = upload(&db, DIRECTOR, &file, DateFormat::Ymd, true).await;
+    let r = rows(&db, DIRECTOR, batch).await;
+    assert_eq!(codes(by_no(&r, 2)), ["duplicate_in_file", "possible_duplicate"]);
+    let match_ = by_no(&r, 2).issues.as_array().unwrap().iter().find(|i| i["code"] == "possible_duplicate").unwrap().clone();
+    assert_eq!(match_["related"]["basis"], "name_dob");
+    assert!(codes(by_no(&r, 3)).is_empty(), "another name without Latin: {:?}", codes(by_no(&r, 3)));
+}
+
+/// FR-024: the group column. A pupil never stops the batch: a group that is full or gone by the time the
+/// rows are applied leaves the pupil without one, and the row says so.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn imported_pupils_join_their_group_and_a_full_or_archived_one_never_stops_the_batch() {
+    use db::imports::{just_created_with_group, note_group};
+    let Some(db) = TestDb::start().await else { return };
+    let guardian = [("ليلى الزواوي", "mother", "")];
+    let file: Vec<_> = (2..=5).map(|n| row(n, &format!("تلميذ {n}"), &format!("2014-01-0{n}"), "male", &guardian)).collect();
+    let batch = imports::start(&db, DIRECTOR, 4, DateFormat::Ymd).await.unwrap();
+    // Two groups: one with a single place, one archived after the preview; the last row names none.
+    let (small, gone) = (new_id(), new_id());
+    for (id, label, capacity) in [(small, "مجموعة صغيرة", Some(1i32)), (gone, "مجموعة قديمة", None)] {
+        db.owner
+            .execute(
+                "INSERT INTO groups (id, school_id, programme_id, academic_year_id, active_from, active_until, label, capacity, created_by) \
+                 SELECT $1, g.school_id, g.programme_id, g.academic_year_id, g.active_from, g.active_until, $2, $3, $4 FROM groups g WHERE g.school_id = $5 LIMIT 1",
+                &[&id, &label, &capacity, &DIRECTOR, &ids::SIDR],
+            )
+            .await
+            .unwrap();
+    }
+    {
+        let mut conn = db.app().await;
+        let request = db.act_as(&mut conn, DIRECTOR).await;
+        let ctx = db::imports::chunk_context(&request.tx, batch).await.unwrap();
+        let check = domain::import::Context { today: ctx.today, date_format: DateFormat::Ymd, phone_region: "DZ", with_phone: true };
+        let groups = [Some(small), Some(small), Some(gone), None];
+        let staged: Vec<_> = file
+            .iter()
+            .zip(groups)
+            .map(|(r, group_id)| db::imports::StagedRow { group_id, ..db::imports::stage_row(&domain::import::check_row(r, &check)) })
+            .collect();
+        db::imports::put_chunk(&request.tx, &ctx, 0, &staged).await.unwrap();
+        request.commit().await.unwrap();
+    }
+    imports::analyse(&db, DIRECTOR, batch).await.unwrap();
+    confirm(&db, DIRECTOR, batch, true).await.unwrap();
+    db.owner.execute("UPDATE groups SET archived_at = now() WHERE id = $1", &[&gone]).await.unwrap();
+
+    let mut conn = db.app().await;
+    let request = db.act_as(&mut conn, DIRECTOR).await;
+    let done = db::imports::apply(&request.tx, batch).await.unwrap();
+    assert_eq!((done.status.as_str(), done.students_created, done.payload_purged), ("completed", 4, true));
+    let wanted = just_created_with_group(&request.tx, batch).await.unwrap();
+    assert_eq!(wanted.len(), 3);
+    let rows_: Vec<_> = wanted.iter().map(|(student, group)| (new_id(), *group, *student)).collect();
+    let placed = db::groups::place(&request, &rows_, request.actor.school.today).await.unwrap();
+    assert_eq!((placed.added.len(), placed.full.len(), placed.archived.len()), (1, 1, 1));
+    note_group(&request.tx, batch, &placed.full, domain::import::IssueCode::GroupFull).await.unwrap();
+    note_group(&request.tx, batch, &placed.archived, domain::import::IssueCode::GroupArchived).await.unwrap();
+    request.commit().await.unwrap();
+
+    let r = rows(&db, DIRECTOR, batch).await;
+    assert_eq!((codes(by_no(&r, 3)), codes(by_no(&r, 4))), (vec!["group_full".to_string()], vec!["group_archived".to_string()]));
+    // FR-031: the names come from the records, not from the erased payload.
+    assert_eq!(by_no(&r, 2).name_ar.as_deref(), Some("تلميذ 2"));
+    let left: i64 = db.owner.query_one("SELECT count(*) FROM import_rows WHERE batch_id = $1 AND (input IS NOT NULL OR student_name_key IS NOT NULL)", &[&batch]).await.unwrap().get(0);
+    assert_eq!(left, 0);
+    // The list of the import, and «بلا مجموعة».
+    let mut conn = db.app().await;
+    let request = db.act_as(&mut conn, DIRECTOR).await;
+    let search = db::search::StudentSearch { q: "", statuses: &[], attention: None, cursor: None, limit: 100, today: request.actor.school.today, scope: db::search::Scope::School, through_guardians: false };
+    let listed = |narrow| db::search::students_narrowed(&request.tx, &search, narrow);
+    let imported = db::search::Narrow { import: Some(batch), ..Default::default() };
+    assert_eq!(listed(&imported).await.unwrap().items.len(), 4);
+    assert_eq!(listed(&db::search::Narrow { ungrouped: true, ..imported }).await.unwrap().items.len(), 3);
+}

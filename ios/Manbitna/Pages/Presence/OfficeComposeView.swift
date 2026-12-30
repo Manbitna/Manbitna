@@ -6,8 +6,10 @@ import SwiftUI
 /// message, up to five times or "the guardian proposes", and a reply-by day.
 struct OfficeComposeView: View {
     @State var model: PresenceComposeModel
-    /// Opens the tracking of a request (the one sent, or the urgent one already open).
-    let showRequest: (String) -> Void
+    /// Opens the tracking of a request: the one just sent (true), or the urgent one already open.
+    let showRequest: (String, Bool) -> Void
+    /// 002 FR-030: the guardian's record, where the office verifies and calls.
+    var openGuardian: (String) -> Void = { _ in }
 
     @State private var confirmingNobody = false
     @Environment(\.mbTheme) private var theme
@@ -33,7 +35,7 @@ struct OfficeComposeView: View {
             if model.draft.urgency == .urgent, let open = model.preview?.openUrgentRequestId {
                 MbBanner(
                     kind: .warning, text: l10n.t("presence-app-open-urgent"), actionLabel: l10n.t("presence-app-open-existing"),
-                    onAction: { showRequest(open) }
+                    onAction: { showRequest(open, false) }
                 )
                 .padding(.horizontal, Tokens.Space.s4)
             } else {
@@ -44,7 +46,7 @@ struct OfficeComposeView: View {
         }
         // A request being written: no pull (028 FR-037).
         .mbLoad(owner: model, name: "recipients", refreshable: false) { await model.loadRecipients() }
-        .onChange(of: model.sent?.id) { _, id in if let id { showRequest(id) } }
+        .onChange(of: model.sent?.id) { _, id in if let id { showRequest(id, true) } }
         .mbDialog(
             isPresented: $confirmingNobody, title: l10n.t("presence-app-send"), message: l10n.t("presence-app-no-reachable"),
             confirmLabel: l10n.t("presence-app-confirm-send"), cancelLabel: l10n.t("action-cancel"),
@@ -97,7 +99,7 @@ struct OfficeComposeView: View {
                 ForEach($model.draft.slots) { $slot in
                     VStack(alignment: .leading, spacing: Tokens.Space.s2) {
                         MbDatePicker(label: l10n.t("presence-app-slots"), value: slot.day) { slot.day = $0 }
-                        MbTextField(label: l10n.t("presence-app-time"), text: $slot.time, kind: .time)
+                        MbTimePicker(label: l10n.t("presence-app-time"), time: $slot.time)
                         MbTextField(
                             label: l10n.t("presence-ios-slot-duration"),
                             text: Binding(get: { String(slot.durationMin) }, set: { slot.durationMin = Int($0) ?? 0 }), kind: .number
@@ -142,9 +144,31 @@ struct OfficeComposeView: View {
                 }
             }
             .padding(.horizontal, Tokens.Space.s4)
+            unverified
         } else if model.failure == nil {
             MbSkeleton().padding(.horizontal, Tokens.Space.s4)
         }
+    }
+
+    /// 002 FR-030: linked guardians whose relationship nobody checked are named, never asked; their record is where the
+    /// office verifies and calls.
+    @ViewBuilder private var unverified: some View {
+        let linked = model.preview?.unverifiedGuardians ?? []
+        VStack(alignment: .leading, spacing: Tokens.Space.s2) {
+            if linked.isEmpty && model.preview?.guardians.isEmpty == true {
+                MbFieldMessage(text: l10n.t("guardians-empty"))
+            }
+            if !linked.isEmpty {
+                MbFieldMessage(text: l10n.t("presence-guardians-unverified", model.preview?.studentName ?? ""))
+                ForEach(linked, id: \.guardianId) { g in
+                    MbListRow(
+                        primary: g.name, secondary: l10n.t("link-unverified"), trailingIsAction: true, onTap: { openGuardian(g.guardianId) },
+                        trailing: { MbButton(l10n.t("guardians-verify-now"), variant: .tinted) { openGuardian(g.guardianId) } }
+                    )
+                }
+            }
+        }
+        .padding(.horizontal, Tokens.Space.s4)
     }
 
     /// The 002 flags beside a guardian: attendance updates, verified number, app.

@@ -122,6 +122,50 @@ pub fn parse_after(s: &str) -> Option<(i64, Uuid, Uuid)> {
     parts.next().is_none().then_some(after)
 }
 
+/// What is owed for one student (FR-019).
+#[derive(Default)]
+pub struct StudentBalance {
+    pub outstanding: i64,
+    pub overdue: i64,
+    /// Those who owe, then the current payers who do not.
+    pub payers: Vec<StudentPayer>,
+}
+
+pub struct StudentPayer {
+    pub id: Uuid,
+    pub name: String,
+    pub outstanding: i64,
+    pub overdue: i64,
+}
+
+/// What is owed for `student`, per payer. The caller has checked `ViewTuition`.
+pub async fn student_balance(req: &Request<'_>, student: Uuid) -> TuitionResult<StudentBalance> {
+    let today = req.actor.school.today;
+    let charges = reads::balances(&req.tx, today, reads::BalanceFilter { student: Some(student), ..Default::default() }).await?;
+    let mut out = StudentBalance::default();
+    for c in charges.iter().filter(|c| c.outstanding > 0) {
+        out.outstanding += c.outstanding;
+        out.overdue += c.overdue_amount;
+        match out.payers.iter_mut().find(|p| p.id == c.payer_guardian_id) {
+            Some(p) => {
+                p.outstanding += c.outstanding;
+                p.overdue += c.overdue_amount;
+            }
+            None => out.payers.push(StudentPayer { id: c.payer_guardian_id, name: String::new(), outstanding: c.outstanding, overdue: c.overdue_amount }),
+        }
+    }
+    for l in reads::payer_links(&req.tx, student, today).await?.into_iter().filter(|l| l.is_payer) {
+        if !out.payers.iter().any(|p| p.id == l.guardian_id) {
+            out.payers.push(StudentPayer { id: l.guardian_id, name: String::new(), outstanding: 0, overdue: 0 });
+        }
+    }
+    let names = reads::names(&req.tx, &[], &out.payers.iter().map(|p| p.id).collect::<Vec<_>>()).await?;
+    for p in &mut out.payers {
+        p.name = names.get(&p.id).cloned().unwrap_or_default();
+    }
+    Ok(out)
+}
+
 /// What a guardian's statement holds, on the web and in the API (FR-012).
 pub struct Statement {
     pub guardian: Uuid,

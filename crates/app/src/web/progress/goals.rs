@@ -87,7 +87,8 @@ pub(super) fn section(tr: Translator, fmt: &SchoolFormat, earned: &Earned, perio
     let digits = |n: u32| fmt.digits(&n.to_string());
     let line = |key: &str, done: u32, target: u32| {
         (target > 0).then(|| {
-            tr.t_args("progress-goal-line", &Args::new().str("label", tr.t(key)).str("done", digits(done)).str("target", digits(target)))
+            let line = tr.t_args("progress-goal-line", &Args::new().str("label", tr.t(key)).str("done", digits(done)).str("target", digits(target)));
+            if done >= target { tr.t_args("progress-goal-reached", &Args::new().str("label", line)) } else { line }
         })
     };
     let kept = periods.query();

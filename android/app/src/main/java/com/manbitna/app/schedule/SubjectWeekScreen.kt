@@ -65,6 +65,8 @@ fun SubjectWeekScreen(
     loadHeading: suspend () -> SubjectHeading? = { null },
     onOpenSubject: (WeekSubject) -> Unit = {},
     onOpenSession: ((com.manbitna.app.api.SessionView) -> Unit)? = null,
+    /** The office fills an empty week from it: the open draft, or none yet. */
+    onAddLesson: ((draftId: String?) -> Unit)? = null,
     onBack: (() -> Unit)? = null,
     modifier: Modifier = Modifier,
 ) {
@@ -173,8 +175,17 @@ fun SubjectWeekScreen(
                     onOpenSession = onOpenSession.takeIf { draftId == null },
                     modifier = Modifier.padding(horizontal = space.s4),
                     selectedDay = week,
+                    markDeparted = office,
                 )
-                vm.answer == Answer.Received -> MbEmptyState(text = stringResource(R.string.subject_week_empty))
+                vm.answer == Answer.Received -> {
+                    val add = onAddLesson?.takeIf { office && heading?.active != false && subject.kind in setOf(SubjectKind.Group, SubjectKind.Teacher) }
+                    MbEmptyState(
+                        text = stringResource(R.string.subject_week_empty),
+                        detail = if (add == null) null else stringResource(R.string.subject_week_add_help),
+                        actionLabel = if (add == null) null else stringResource(R.string.timetable_slot_add),
+                        onAction = add?.let { open -> { open(draftId ?: vm.drafts.firstOrNull()?.id) } },
+                    )
+                }
                 vm.answer == Answer.Unavailable -> MbEmptyState(text = stringResource(R.string.android_schedule_unavailable))
                 else -> MbSkeleton(rows = 4, modifier = Modifier.padding(horizontal = space.s4))
             }

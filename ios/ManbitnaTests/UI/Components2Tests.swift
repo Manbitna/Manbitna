@@ -346,3 +346,39 @@ struct Components2Tests {
         #expect(weekdayKey(9) == "weekday-7")
     }
 }
+
+/// 009 FR-038: a date and a time are chosen, never typed.
+struct PickerLogicTests {
+    @Test func minutesAreFiveApartAndAStoredOneOffTheGridStays() {
+        #expect(MbTimeLogic.minutes(current: nil) == Array(stride(from: 0, through: 55, by: 5)))
+        #expect(MbTimeLogic.minutes(current: 7).prefix(4) == [0, 5, 7, 10])
+    }
+
+    @Test func aTimeIsReadFromItsTextAndNothingElse() {
+        #expect(MbTimeLogic.parts("08:10").map { [$0.hour, $0.minute] } == [8, 10])
+        #expect(MbTimeLogic.parts("") == nil)
+        #expect(MbTimeLogic.parts("24:00") == nil)
+        #expect(MbTimeLogic.text(8, 5) == "08:05")
+    }
+
+    @Test func yearsReachACenturyBackAndKeepAnOlderOne() {
+        let years = MbTimeLogic.years(today: 2026, shown: 2026)
+        #expect(years.first == 1926 && years.last == 2036)
+        #expect(MbTimeLogic.years(today: 2026, shown: 1920).first == 1920)
+    }
+
+    /// 009 FR-022: the school counts its weekend from Monday, the calendar from Sunday.
+    @Test func theWeekendOfTheSchoolIsFridayAndSaturdayInThePicker() {
+        #expect((1...7).filter { [5, 6].contains(MbCalendarLogic.isoWeekday($0)) } == [6, 7])
+        #expect(MbCalendarLogic.isoWeekday(1) == 7 && MbCalendarLogic.isoWeekday(2) == 1)
+    }
+
+    /// 009 FR-040: beside a chip and a button there is no room for the name.
+    @Test func aRowWithAChipAndAButtonMovesThemUnderTheName() {
+        let chip = MbDataChip(kind: .absent, label: "لم يُتّصل")
+        let button = MbDataAction(label: "اتصال", icon: "phone")
+        #expect(MbDataRow(id: "1", title: "إبراهيم", chip: chip, button: button).isCrowded)
+        #expect(!MbDataRow(id: "1", title: "إبراهيم", chip: chip).isCrowded)
+        #expect(!MbDataRow(id: "1", title: "إبراهيم", button: button).isCrowded)
+    }
+}

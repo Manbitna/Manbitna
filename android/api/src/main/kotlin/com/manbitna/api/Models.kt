@@ -85,6 +85,8 @@ data class MembershipSummary(
     val role: String,
     @SerialName("person_name") val personName: String,
     val school: SchoolIdentity,
+    /** 012 FR-019: `f` or `m`; null until set, which reads as the masculine form. */
+    @SerialName("form_of_address") val formOfAddress: String? = null,
 )
 
 @Serializable
@@ -174,6 +176,8 @@ data class HomeSection(
 data class Home(
     val role: String,
     val sections: List<HomeSection>,
+    /** 005 FR-017, guardians and students: false hides «مراسلة المدرسة». Null from older servers. */
+    @SerialName("can_message_school") val canMessageSchool: Boolean? = null,
 )
 
 @Serializable
@@ -276,6 +280,8 @@ data class PersonMembership(
     val status: String,
     @SerialName("starts_on") val startsOn: String? = null,
     @SerialName("ends_on") val endsOn: String? = null,
+    /** The permissions that mean something for this role (057 FR-016). */
+    @SerialName("applicable_permissions") val applicablePermissions: List<String> = emptyList(),
     val grants: List<Grant> = emptyList(),
 )
 
@@ -344,6 +350,26 @@ data class InvitationCreate(
     @SerialName("starts_on") val startsOn: String? = null,
     @SerialName("ends_on") val endsOn: String? = null,
     val photo: String? = null,
+)
+
+/** 057 FR-010: whom a bulk invitation names, exactly one of the two; pupils mean their current guardians. */
+@Serializable
+data class InviteMany(
+    @SerialName("person_ids") val personIds: List<String>? = null,
+    @SerialName("student_ids") val studentIds: List<String>? = null,
+)
+
+/** The counts of a preview, or of what one call did; [remaining] is sent again as persons. */
+@Serializable
+data class InviteManyResult(
+    val invited: Int = 0,
+    val queued: Int = 0,
+    @SerialName("no_email") val noEmail: Int = 0,
+    @SerialName("already_sent") val alreadySent: Int = 0,
+    @SerialName("has_account") val hasAccount: Int = 0,
+    /** Of those invited, the ones with a relationship nobody verified: no notices before it is. */
+    val unverified: Int = 0,
+    val remaining: List<String> = emptyList(),
 )
 
 @Serializable

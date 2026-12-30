@@ -33,6 +33,7 @@
     <div class="card stack" role="group" aria-label="{{ tr.t("presence-app-group-ask") }}" data-testid="presence-cover-option">
       {% if !calling %}{% call choices::checkbox("ask_guardians", tr.t("presence-app-group-ask"), call_ticked) %}{% endcall %}{% endif %}
       <p class="t-small" data-testid="presence-cover-counts">{{ p.pupils }}</p>
+      {% if !p.without_recipient.is_empty() %}{{ fb::banner("warning", p.without_recipient) }}{% endif %}
       {% if !p.excluded.is_empty() %}<p class="t-small">{{ tr.t("presence-app-group-excluded") }}:</p><ul class="stack">{% for e in p.excluded %}<li class="t-small">{{ e }}</li>{% endfor %}</ul>{% endif %}
       <div class="field">
         <label class="field-label" for="waiting_place">{{ tr.t("presence-app-waiting-place") }}</label>

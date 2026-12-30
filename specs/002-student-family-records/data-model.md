@@ -99,6 +99,7 @@ An adult responsible for one or more students. The name and optional email are o
 | identity_verified_at | timestamptz? | Set with the two columns below, or none (CHECK) |
 | identity_verified_by | uuid? | Membership |
 | identity_verification_document | verification_document? | Never the document number (R4) |
+| merged_into | uuid? | The guardian of the same school this duplicate was merged into (FR-026). Set once, never to itself; a merged guardian is not offered in searches, number matches or imports and takes no new link |
 | created_by | uuid | Membership |
 | created_at | timestamptz | |
 
@@ -157,7 +158,7 @@ time make up the link's history.
 | ends_on | date? | Exclusive; set by a change or an end |
 | reason | text | Why this period exists (`enrolment`, `import`, or the change reason). ≥ 3 characters |
 | ended_reason | text? | Required when `ends_on` is set |
-| verified_at, verified_by, verification_document | | Stamp for the relationship and payer role (R4). Copied to the next period unless the relationship or `is_payer` changed |
+| verified_at, verified_by, verification_document | | Stamp for the relationship and payer role (R4). Copied to the next period unless the relationship changed: the stamp says who the person is to the child, and a change of payer or charges flags does not alter that (amended 2026-12-29, FR-028) |
 | created_by | uuid | Membership |
 | created_at | timestamptz | |
 | ended_by | uuid? | Membership |
@@ -182,7 +183,14 @@ time make up the link's history.
     period, see Conventions) and inserting a new one; a period that began today and is changed
     today is closed the same way;
   - *end* at `effective_on >= today`: sets `ends_on`;
-  - *reorder*: changes `priority` through *change* from today for the rows that move.
+  - *reorder*: changes `priority` through *change* from today for the rows that move;
+  - *merge* a duplicate guardian (FR-026), today: every period of the duplicate in force or pending is
+    closed (today, or at its own start) and copied to the kept guardian, unless the kept guardian has a
+    period with that student from today on; then the kept period is changed only when the flags are
+    united by confirmation;
+  - ending the only payer, or taking the payer flag from them, needs a new payer among the remaining
+    guardians (their link is *changed* on the same date to payer and sees charges) or
+    `confirmations.leave_without_payer` (FR-028).
 
 ### Student status change (`student_status_changes`, tenant, append-only)
 
@@ -193,7 +201,7 @@ time make up the link's history.
 | from_status | student_status? | NULL for the first row |
 | to_status | student_status | Must follow the state diagram |
 | effective_on | date | Not in the future; not before the previous row's `effective_on` |
-| reason | text | Required, ≥ 3 characters (the first row: `enrolment`, or `import` for an imported student) |
+| reason | text | Required, ≥ 3 characters (the first row: `enrolment`, or `import` for an imported student). Approving an applicant with no reason typed stores `enrolment` (FR-029) |
 | changed_by | uuid | Membership |
 | created_at | timestamptz | |
 
@@ -269,6 +277,7 @@ One spreadsheet import (R10). The record stays after the data is purged.
 | status | import_row_status | Set by analysis |
 | issues | jsonb | `[{code, severity (error|warning), field?, related: {student_id?, row_no?, guardian_id?}}]`; contains no names |
 | proposal | jsonb | `{student: create | existing(student_id), guardians: [{slot, action: create|link_existing|link_in_file|create_shared_phone, guardian_id?, row_no?, of_slot?}]}`. `link_in_file` names the first row and slot (`row_no`, `of_slot`) that holds the same guardian, always a slot that creates or links, so apply never follows a chain; apply writes back the guardian it created or linked (`guardian_id`, `new`) so later rows of the file find it |
+| group_id | uuid? | The active group whose label the row's «المجموعة» column names, resolved in Rust when the chunk is staged. Not personal data, kept after the batch ends. NULL when the column is empty, unknown or ambiguous |
 | decision | import_decision? | Required for `needs_review` rows before confirmation |
 | outcome | import_outcome | Default `pending` |
 | student_id | uuid? | The created student, or the matched one. The foreign key is `DEFERRABLE INITIALLY DEFERRED`: apply sets the id before it inserts the student, in the same transaction |
@@ -278,7 +287,9 @@ One spreadsheet import (R10). The record stays after the data is purged.
   `phone_invalid`, `relationship_invalid`, `enrolled_on_invalid`, `school_number_invalid` (not the
   school ID pattern), `school_number_taken`, `school_number_in_file`, `no_guardian`; warnings `possible_duplicate`, `duplicate_in_file`,
   `phone_shared`, `phone_name_mismatch`, `dob_implausible`, `email_in_use` (the email already
-  belongs to another person of the school, so the guardian is created without it; R1).
+  belongs to another person of the school, so the guardian is created without it; R1),
+  `group_unknown`, `group_ambiguous`, `group_full` and `group_archived` (the pupil is created without a
+  group; the last two are found when the row is applied; FR-024).
 - **What apply creates**: a student with status `enrolled` from `enrolled_on` (blank means today; a
   future or unreadable value is `enrolled_on_invalid`), whose first `student_status_changes` row and
   guardian links carry the reason `import`. A row marked `adult_learner` needs no guardian slot: apply
@@ -363,6 +374,7 @@ Retention and the legal gate are in research R13.
 | `student.created`, `student.updated` | student | updates: required when a field other than a name changes |
 | `student.status_changed` | student | required |
 | `guardian.created`, `guardian.updated` | guardian | |
+| `guardian.merged` | guardian (the duplicate) | required; the kept guardian and the count of links in `changes` |
 | `guardian_link.created`, `guardian_link.changed`, `guardian_link.ended`, `guardian_link.reordered` | guardian link | required for change, end |
 | `contact_number.added`, `contact_number.changed` | contact number | required for change |
 | `guardian.verified` | guardian | document kind in `changes` |

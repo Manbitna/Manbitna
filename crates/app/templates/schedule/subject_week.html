@@ -30,7 +30,7 @@
     {% endfor %}
     </tbody>
   </table></div>
-  {% if empty %}<p class="t-small of-pad" data-testid="subject-week-empty">{{ tr.t("subject-week-empty") }}</p>{% endif %}
+  {% if empty %}<p class="t-small of-pad" data-testid="subject-week-empty">{{ tr.t("subject-week-empty") }}</p>{% if !add_href.is_empty() %}<div class="stack of-pad" data-testid="week-add-lesson"><p class="t-small">{{ tr.t("subject-week-add-help") }}</p><div><a class="btn" data-variant="primary" href="{{ add_href }}">{{ tr.t("timetable-slot-add") }}</a></div></div>{% endif %}{% endif %}
   {% if today_empty %}<p class="of-foot t-small" data-testid="group-no-class-today">{{ tr.t("subject-week-no-class-today") }}</p>{% endif %}
 </section>
 </div>
@@ -38,7 +38,7 @@
 <section class="stack" aria-labelledby="week-h" data-testid="subject-week">
   <h2 class="t-heading visually-hidden" id="week-h">{{ title }}</h2>
   {% if inactive %}<p class="t-small" data-testid="subject-week-inactive">{{ tr.t("subject-week-inactive") }}</p>{% endif %}
-  {% if empty %}<p class="t-small" data-testid="subject-week-empty">{{ tr.t("subject-week-empty") }}</p>{% endif %}
+  {% if empty %}<p class="t-small" data-testid="subject-week-empty">{{ tr.t("subject-week-empty") }}</p>{% if !add_href.is_empty() %}<div class="stack of-pad" data-testid="week-add-lesson"><p class="t-small">{{ tr.t("subject-week-add-help") }}</p><div><a class="btn" data-variant="primary" href="{{ add_href }}">{{ tr.t("timetable-slot-add") }}</a></div></div>{% endif %}{% endif %}
   {% call wg::week_grid(grid) %}{% endcall %}
   {% if today_empty %}<p class="t-small" data-testid="group-no-class-today">{{ tr.t("subject-week-no-class-today") }}</p>{% endif %}
 </section>

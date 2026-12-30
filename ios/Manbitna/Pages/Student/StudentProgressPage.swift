@@ -1,7 +1,7 @@
 import QuickLook
 import SwiftUI
 
-/// One pupil's progress, read only (029 FR-031; web `progress/report.html`, `absences.html`, `map.html` and
+/// One pupil's progress, where an assigned teacher records too (029 FR-031; web `progress/report.html`, `absences.html`, `map.html` and
 /// `static/css/progress.css`): the results of a month, term or year, the absences, and the two Qur'an maps. The
 /// school words every value in its language and digits, so the screen shows them as sent; access is the school's
 /// (403 and 404 reach the banner).
@@ -11,6 +11,7 @@ struct StudentProgressPage: View {
 
     @State private var model: StudentProgressModel
     @State private var art: ProgressArtStore
+    @State private var toasts = MbToastState()
     @Environment(\.mbTheme) private var theme
     @Environment(\.l10n) private var l10n
     @Environment(\.dismiss) private var dismiss
@@ -35,6 +36,7 @@ struct StudentProgressPage: View {
                     source: LiveQueueSource(api: page.app.api, membershipId: page.membershipId), path: "students/\(studentId)/\(path)",
                     printPath: "/students/\(studentId)/progress/\(path)/print", title: l10n.t(title), emptyText: l10n.t(empty),
                     fixed: ["period": model.period.rawValue].merging(model.on.map { ["on": $0] } ?? [:]) { $1 },
+                    refresh: model.recorded,
                     header: AnyView(
                         VStack(alignment: .leading, spacing: Tokens.Space.s4) {
                             // Out past the list's own padding, so the green runs on from the bar.
@@ -42,9 +44,14 @@ struct StudentProgressPage: View {
                             top
                             content { _ in }
                             MbSectionHeader(text: l10n.t(title))
+                            if canRecord {
+                                MbButton(l10n.t("progress-add"), size: .wide) { Task { await model.record() } }
+                                    .accessibilityIdentifier("progress.record")
+                            }
                         }
                     ),
-                    onRefresh: { await model.load() }
+                    onRefresh: { await model.load() },
+                    onOpen: canRecord ? { id in Task { await model.correct(id) } } : nil
                 )
                 .id(path)
             } else {
@@ -74,7 +81,12 @@ struct StudentProgressPage: View {
             await model.load()
             return model.failure == nil
         }
+        .modifier(ProgressRecordSheet(model: model, toasts: toasts))
+        .overlay(alignment: .bottom) { MbToastHost(state: toasts).padding(.bottom, Tokens.Space.s6) }
     }
+
+    /// The recitations are on show, and their reader is an assigned teacher.
+    private var canRecord: Bool { model.tab == .report && model.report?.canRecord == true }
 
     /// The list of the tab on screen, once its period is known: the lessons of the report, or the missed days (046).
     private var rows: (path: String, title: String, empty: String)? {
@@ -584,7 +596,10 @@ private struct ProgressHead: View {
         } label: {
             VStack(spacing: Tokens.Space.s1) {
                 Text(verbatim: result.label).mbText(theme.type.small).foregroundStyle(theme.colors.onMain.opacity(0.8))
-                Text(verbatim: result.value).mbText(theme.type.bodyStrong).foregroundStyle(ProgressArt.heroAccent)
+                Text(verbatim: result.short ?? result.value).mbText(theme.type.bodyStrong).foregroundStyle(ProgressArt.heroAccent)
+                if let detail = result.detail {
+                    Text(verbatim: detail).mbText(theme.type.caption).foregroundStyle(theme.colors.onMain.opacity(0.8))
+                }
             }
             .multilineTextAlignment(.center)
             .padding(Tokens.Space.s2)

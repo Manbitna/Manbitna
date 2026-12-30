@@ -9,7 +9,6 @@
 
 use std::collections::HashMap;
 
-use arabic::digits::localise_digits;
 use askama::Template;
 use axum::body::Bytes;
 use axum::extract::{Path, Query, State};
@@ -17,7 +16,6 @@ use axum::http::StatusCode;
 use axum::response::Response;
 use axum::routing::{get, post};
 use axum::{Extension, Router};
-use chrono::NaiveDateTime;
 use db::context::{Actor, Request};
 use db::operator_access::{self, Level};
 use domain::Action;
@@ -71,10 +69,6 @@ fn support_path(actor: &Actor) -> String {
     school_path(&actor.school.slug, format_args!("/{}/admin/support", actor.role.as_str()))
 }
 
-fn local_text(at: NaiveDateTime, tr: Translator) -> String {
-    localise_digits(&at.format("%Y-%m-%d %H:%M").to_string(), tr.digits)
-}
-
 /// The accesses as one data view (046): those of the state or of the selection, and the open ones'
 /// end dialogs.
 async fn support_list(req: &Request<'_>, auth: &Auth, state: &ListState, ids: Option<&[Uuid]>) -> Result<(DataView, Vec<(String, String)>), Problem> {
@@ -98,8 +92,8 @@ async fn support_list(req: &Request<'_>, auth: &Auth, state: &ListState, ids: Op
     ];
     let mut open = Vec::new();
     for a in &rows {
-        let from = local_text(a.opened_at, tr);
-        let to = a.ended_at.map(|t| local_text(t, tr)).unwrap_or_default();
+        let from = fmt.moment(a.opened_at);
+        let to = a.ended_at.map(|t| fmt.moment(t)).unwrap_or_default();
         let level = tr.t(match a.level {
             Level::Read => "support-level-read",
             Level::Act => "support-level-act",
@@ -120,8 +114,8 @@ async fn support_list(req: &Request<'_>, auth: &Auth, state: &ListState, ids: Op
                 Cell::ltr_text(a.operator_email.clone()),
                 Cell::plain(level),
                 Cell::plain(a.impersonated.clone().unwrap_or_default()),
-                Cell::ltr_text(from),
-                Cell::ltr_text(to),
+                Cell::plain(from),
+                Cell::plain(to),
                 Cell::chip(chip, tr.t(key)),
             ],
             actions: RowActions { button: None, items },

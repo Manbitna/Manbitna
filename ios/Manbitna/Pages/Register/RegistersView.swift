@@ -25,36 +25,20 @@ struct RegistersPage: View {
     private var offline: OfflineWork { context.app.offline }
     private var monthNames: String? { context.app.context?.school.monthNames }
 
-    /// Today in the school's time zone, six days back to tomorrow (exclusive).
-    private var range: (from: String, to: String) {
-        var calendar = Calendar(identifier: .gregorian)
-        calendar.timeZone = TimeZone(identifier: context.app.context?.school.timezone ?? "") ?? .current
-        let today = calendar.startOfDay(for: Date())
-        func day(_ offset: Int) -> String {
-            let date = calendar.date(byAdding: .day, value: offset, to: today) ?? today
-            let c = calendar.dateComponents([.year, .month, .day], from: date)
-            return String(format: "%04d-%02d-%02d", c.year ?? 0, c.month ?? 0, c.day ?? 0)
-        }
-        return (day(-6), day(1))
-    }
-
     var body: some View {
         Group {
             if let model {
-                let registers = model.myRegisters.toDoFirst
-                let sent = registers.filter { $0.status == "submitted" }
-                let todo = registers.filter { $0.status != "submitted" }
+                let shown = list.view.flatMap { RegisterListing.views.contains($0) ? $0 : nil } ?? "todo"
                 // The local model, so the list also works offline (004): the views and rows are drawn from it, as on the web.
                 LocalRowsView(
                     source: LiveQueueSource(api: context.app.api, membershipId: context.app.context?.membershipId ?? ""),
                     printPath: "/registers/mine/print", title: l10n.t("register-my-title"), emptyText: l10n.t("register-empty"),
-                    rows: (list.view == "sent" ? sent : todo).map { row($0, state: model.localStates[$0.session.id]) },
+                    rows: model.myRegisters.inView(shown).map { row($0, state: model.localStates[$0.session.id]) },
                     phase: loaded == nil ? .loading : loaded == true ? .ready : .failed,
                     onRetry: { attempt += 1 },
-                    views: [
-                        MbViewTab(key: "todo", label: l10n.t("register-view-todo"), count: loaded == true ? todo.count : nil),
-                        MbViewTab(key: "sent", label: l10n.t("register-view-sent"), count: loaded == true ? sent.count : nil),
-                    ],
+                    views: RegisterListing.views.map { key in
+                        MbViewTab(key: key, label: l10n.t("register-view-\(key)"), count: loaded == true ? model.myRegisters.inView(key).count : nil)
+                    },
                     state: $list,
                     onOpen: { context.open(SchoolRoute(.Register, id: $0)) },
                     header: {
@@ -67,10 +51,9 @@ struct RegistersPage: View {
             }
         }
         .background(theme.colors.bg)
-        .mbLoad(id: "\(attempt)-\(offline.contentRevision)", owner: loads) {
+        .mbLoad(id: "\(attempt)-\(offline.contentRevision)-\(offline.deliveredRevision)", owner: loads) {
             guard let model else { return true }
-            let range = range
-            let ok = await model.loadMine(from: range.from, to: range.to)
+            let ok = await model.loadMine(now: schoolNow(context.app))
             loaded = ok
             return ok
         }
@@ -82,11 +65,12 @@ struct RegistersPage: View {
             id: item.session.id, title: item.session.group.label,
             // Where the marks stand when they wait on this phone.
             second: [
-                mbLtr(digits.format("\(item.session.startTime)–\(item.session.endTime)")),
+                item.listView == "closed" ? l10n.t("register-closed-short") : nil,
+                timeRange(item.session.startTime, item.session.endTime, digits),
                 item.cover ? l10n.t("cover-badge") : nil,
                 state.map { MbSyncState($0).label(time: nil, l10n: l10n) },
             ].compactMap { $0 }.joined(separator: " · "),
-            chip: MbDataChip(kind: item.statusKind, label: item.statusLabel(l10n)), day: dateLabel(item.session.sessionDate)
+            chip: item.listView == "closed" ? nil : MbDataChip(kind: item.statusKind, label: item.statusLabel(l10n)), day: dateLabel(item.session.sessionDate)
         )
     }
 
@@ -99,6 +83,12 @@ struct RegistersPage: View {
         guard let model, loaded == true else { return }
         await model.refreshStates()
     }
+}
+
+/// The school's date and time, `yyyy-MM-dd HH:mm`.
+@MainActor func schoolNow(_ app: AppModel) -> String {
+    let now = schoolClock(TimeZone(identifier: app.context?.school.timezone ?? "") ?? .current)
+    return "\(now.date) \(now.time)"
 }
 
 /// One register waiting for the teacher: group, day, time and state chips; opens the register.
@@ -123,7 +113,7 @@ struct RegisterDueCard: View {
             : AnyLayout(HStackLayout(alignment: .center, spacing: Tokens.Space.s3))
         // "سجل اليوم" read as "today's register" on a past row; the scope is a whole-day register, not a date.
         let scope = l10n.t(item.scope == "day" ? "register-scope-daily" : "register-scope-session")
-        let times = isolate(digits.format("\(item.session.startTime)–\(item.session.endTime)"))
+        let times = timeRange(item.session.startTime, item.session.endTime, digits)
         let timeLine = [scope, times].joined(separator: " · ")
         Button(action: onOpen) {
             VStack(alignment: .leading, spacing: Tokens.Space.s2) {
@@ -158,6 +148,8 @@ struct RegisterDueCard: View {
 }
 
 extension RegisterListing {
+    static let views = ["todo", "upcoming", "closed", "sent"]
+
     var statusKind: MbStatusKind {
         switch status {
         case "submitted": .present
@@ -176,12 +168,11 @@ extension RegisterListing {
 }
 
 extension Array where Element == RegisterListing {
-    /// What still needs the teacher first, the oldest day leading; the sent registers after, the newest first
-    /// (the last week's sent registers no longer bury the work to do, 017 FR-040).
-    var toDoFirst: [RegisterListing] {
+    /// The registers of one view (004 FR-028): what to do and what is coming, the oldest first; what is over, the
+    /// newest first.
+    func inView(_ view: String) -> [RegisterListing] {
         func key(_ item: RegisterListing) -> (String, String) { (item.session.sessionDate, item.session.startTime) }
-        let todo = filter { $0.status != "submitted" }.sorted { key($0) < key($1) }
-        let sent = filter { $0.status == "submitted" }.sorted { key($0) > key($1) }
-        return todo + sent
+        let over = view == "closed" || view == "sent"
+        return filter { $0.listView == view }.sorted { over ? key($0) > key($1) : key($0) < key($1) }
     }
 }

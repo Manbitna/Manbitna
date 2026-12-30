@@ -16,7 +16,7 @@ data-t-unchanged="{{ tr.t("register-correct-unchanged") }}"
 <option value="{{ value }}"{% if value == old_mark %} disabled{% else if value == selected %} selected{% endif %}>{{ label }}</option>
 {% endmacro %}
 
-{% macro sheet(sheet_id, row_id, p, words, corr_url, feedback, tr) %}
+{% macro sheet(sheet_id, row_id, p, words, corr_url, feedback, tr, can_excuse) %}
 {% let failed = feedback.student_id == p.student_id %}
 {% let selected = feedback.replacement_for(p.student_id.as_str()) %}
 {% call fb::sheet(sheet_id, tr.t("register-correct-action"), tr.t("action-close"), "default", failed) %}
@@ -42,7 +42,7 @@ data-t-unchanged="{{ tr.t("register-correct-unchanged") }}"
           {{ option("present", words.present, p.mark, selected) }}
           {{ option("absent", words.absent, p.mark, selected) }}
           {{ option("late", words.late, p.mark, selected) }}
-          {{ option("excused", words.excused, p.mark, selected) }}
+          {% if can_excuse || p.mark != "absent" %}{{ option("excused", words.excused, p.mark, selected) }}{% endif %}
         </select>
         <span class="select-chevron" aria-hidden="true"><svg class="icon icon-md"><use href="#i-chevron-down"/></svg></span>
       </div>

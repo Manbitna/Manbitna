@@ -14,6 +14,7 @@
   <p class="t-heading"><bdi>{{ student_name }}</bdi></p>
   {% if let Some(text) = error %}{{ fb::banner("error", text) }}{% endif %}
   {% if !current.is_empty() %}{{ content::details(current) }}{% endif %}
+  {% if !calls.is_empty() %}<ul class="stack" role="list" data-testid="activity-calls">{% for c in calls %}<li><a class="btn" data-variant="secondary" href="tel:{{ c.tel }}"><svg class="icon icon-md" aria-hidden="true"><use href="#i-phone"/></svg><span class="btn-label"><bdi>{{ c.label }}</bdi> <bdi dir="ltr">{{ c.number }}</bdi></span></a></li>{% endfor %}</ul>{% endif %}
   {% call choices::radio_group("answer", tr.t("activities-col-answer"), answers) %}{% endcall %}
   {% if !guardians.is_empty() %}{% call choices::radio_group("guardian", tr.t("activities-col-guardian"), guardians, guardian.clone()) %}{% endcall %}{% endif %}
   {% call choices::radio_group("channel", tr.t("activities-channel"), channels, channel) %}{% endcall %}

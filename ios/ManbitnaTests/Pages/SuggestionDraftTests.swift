@@ -126,4 +126,20 @@ struct SuggestionDraftTests {
         _ = try? await LiveSuggestionsService(client: api.suggestions, membershipId: id).access()
         #expect(Paths.seen == ["/api/v1/m/\(id)/suggestions/access"])
     }
+
+    /// 030 FR-005: the list reads the school's RFC 3339 times, with and without a fraction of a second.
+    @Test func aQueuePageOfSuggestionsDecodesItsTimes() throws {
+        func page(_ at: String) -> Data {
+            Data("""
+            {"items": [{"id": "s-1", "text": "تغيير القاعات", "sentAt": "\(at)", "state": "received", "version": 1, "unseen": true,
+              "events": [{"state": "received", "at": "\(at)"}]}],
+             "views": [{"key": "open", "count": 1}], "total": 1, "next_cursor": null}
+            """.utf8)
+        }
+        for at in ["2026-12-28T09:30:00+01:00", "2026-12-28T09:30:00.123456+00:00"] {
+            let answer = try QueuePage<SugWire.Suggestion>.decode(page(at))
+            #expect(answer.items.map(\.id) == ["s-1"])
+            #expect(answer.count(of: "open") == 1)
+        }
+    }
 }

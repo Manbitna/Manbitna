@@ -167,7 +167,7 @@ class OfflineRegisterTest {
         override suspend fun getCoverOptions(sessionId: String) = nope()
         override suspend fun decideCover(sessionId: String, request: com.manbitna.app.api.CoverDecisionRequestDto) = nope()
         override suspend fun getCoverHistory(sessionId: String) = nope()
-        override suspend fun listMyRegisters(from: String, to: String) = nope()
+        override suspend fun listMyRegisters(from: String?, to: String?) = nope()
         override suspend fun getRegister(sessionId: String) = nope()
         override suspend fun checkIn(scanId: String, sessionId: String, code: String) = nope()
         override suspend fun entranceCheckIn(scanId: String, code: String, sessionId: String?) = nope()
@@ -186,7 +186,7 @@ class OfflineRegisterTest {
         override suspend fun getMyAttendance(from: String?, to: String?) = nope()
         override suspend fun listAbsentPupils(date: String?, groupId: String?) = nope()
         override suspend fun listContactAttempts(studentId: String) = nope()
-        override suspend fun startContactAttempt(studentId: String, clientId: String, guardianId: String, purpose: String, attendanceMarkId: String?, outcome: String?, note: String?) = nope()
+        override suspend fun startContactAttempt(studentId: String, clientId: String, guardianId: String, purpose: String, attendanceMarkId: String?, outcome: String?, note: String?, presenceRequestId: String?) = nope()
         override suspend fun recordContactOutcome(attemptId: String, outcome: String, note: String?) = nope()
     }
 }

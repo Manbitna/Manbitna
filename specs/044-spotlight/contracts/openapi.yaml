@@ -21,7 +21,7 @@ paths:
       - {name: as, in: query, schema: {type: string, format: uuid}, description: "Answer a `task` or `record` step under this membership of the same account and school"}
       responses:
         "200":
-          description: Ranked rows. Never contains anything the membership cannot open.
+          description: Ranked rows. Never contains anything the membership cannot open, nor the `receipts` task (the apps show no receipts yet, 006). A payer found by a tuition holder is a `guardian` row whose target is `payer`.
           content:
             application/json:
               schema: {$ref: "#/components/schemas/Spotlight"}
@@ -89,6 +89,8 @@ components:
                 students or both), staff and staffName (with report_absence: a coordinator may
                 not read the staff record), absence (with cover_options, which always carries the
                 desk's date).
+                Guardians (issue 168): enquiry (id: the child; writing to the school about them) and
+                statement (no id; the payer's statement).
             id: {type: [string, "null"], format: uuid}
             query: {type: object, additionalProperties: {type: string}}
             webPath: {type: string}

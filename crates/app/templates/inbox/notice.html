@@ -2,8 +2,12 @@
 {% import "components/navigation.html" as nav %}
 {% import "components/content.html" as content %}
 {% import "components/item-title.html" as ti %}
+{% import "components/feedback.html" as fb %}
+{% import "components/choices.html" as choices %}
 {% block page %}
+<div class="of-page">
 {{ nav::page_header(title, no_actions, back, tr.t("action-back")) }}
+{% if let Some(text) = done %}{{ fb::banner("success", text) }}{% endif %}
 <article class="stack form-body" data-testid="inbox-notice">
   <p class="t-small"><bdi>{{ author }}</bdi> · {{ when }}</p>
   {% if let Some(at) = corrected %}<p>{{ content::badge(tr.t("inbox-significant-correction"), "") }} · {{ at }}</p>{% endif %}
@@ -29,24 +33,26 @@
     {% endif %}
   {% endif %}
   <div class="cluster">
-  {% if let Some(dhref) = discussion_href %}
-    <a class="btn" data-variant="secondary" href="{{ dhref }}" data-testid="notice-discussion-link">{{ tr.t("conversations-tab-discussion") }}</a>
-  {% else %}
-    <span class="t-small" data-testid="notice-private-only">{{ tr.t("conversations-private-only") }}</span>
-  {% endif %}
+  {% if let Some(href) = desk_href %}<a class="btn" data-variant="primary" href="{{ href }}" data-testid="notice-cover-desk">{{ tr.t("home-open-cover-desk") }}</a>{% endif %}
+  {% for (label, href) in reply_threads %}<a class="btn" data-variant="secondary" href="{{ href }}" data-testid="notice-thread">{{ label }}</a>{% endfor %}
+  {% if !reply_children.is_empty() || staff_reply %}{{ fb::dialog_open("notice-reply-sheet", tr.t("inbox-private-reply")) }}{% endif %}
+  {% if let Some(dhref) = discussion_href %}<a class="btn" data-variant="secondary" href="{{ dhref }}" data-testid="notice-discussion-link">{{ tr.t("conversations-tab-discussion") }}</a>{% endif %}
+  {% if notice.is_sender %}<a class="btn" data-variant="secondary" href="{{ action }}/recipients">{{ tr.t("inbox-recipient-status") }}</a>{% endif %}
+  {% if can_correct %}{{ fb::dialog_open("notice-correct-sheet", tr.t("inbox-correct-short")) }}{% endif %}
+  {% if can_archive %}{{ fb::dialog_open("notice-archive-sheet", tr.t("inbox-archive-short")) }}{% endif %}
   <a class="btn" data-variant="quiet" href="{{ action }}/history">{{ tr.t("inbox-history") }}</a>
-  {% if notice.is_sender %}
-    <a class="btn" data-variant="quiet" href="{{ action }}/recipients">{{ tr.t("inbox-recipient-status") }}</a>
-  {% endif %}
   </div>
-  {% if !reply_children.is_empty() || staff_reply %}
+  {% if discussion_href.is_none() %}<p class="t-small" data-testid="notice-private-only">{{ tr.t("conversations-private-only") }}</p>{% endif %}
+</article>
+{% if !reply_children.is_empty() || staff_reply %}
+{% call fb::sheet("notice-reply-sheet", tr.t("inbox-private-reply"), tr.t("action-close")) %}
     <p class="t-small" data-testid="notice-private-warning">{{ tr.t("conversations-private-warning") }}</p>
     <form method="post" action="{{ back }}/threads" class="stack form-body">
       <input type="hidden" name="command" value="{{ command }}">
       <input type="hidden" name="notice" value="{{ notice.reference.id }}">
       {% if !reply_children.is_empty() %}
         <div class="field">
-        <label class="field-label" for="notice-reply-child">{{ tr.t("inbox-filter-child") }}</label>
+        <label class="field-label" for="notice-reply-child">{{ tr.t("inbox-col-pupil") }}</label>
         <div class="field-wrap select-wrap">
         <select class="field-input" name="child" id="notice-reply-child" required>
           {% for child in reply_children %}<option value="{{ child.value }}">{{ child.label }}</option>{% endfor %}
@@ -59,8 +65,42 @@
         <label class="field-label" for="notice-reply">{{ tr.t("inbox-private-reply") }}</label>
         <div class="field-wrap"><textarea class="field-input" name="body" id="notice-reply" dir="auto" rows="4" required></textarea></div>
       </div>
-      <div><button class="btn" data-variant="primary" type="submit">{{ tr.t("inbox-send") }}</button></div>
+      <div class="sheet-actions"><button class="btn" data-variant="primary" type="submit">{{ tr.t("inbox-send") }}</button></div>
     </form>
-  {% endif %}
-</article>
+{% endcall %}
+{% endif %}
+{% if can_correct %}
+{% call fb::sheet("notice-correct-sheet", tr.t("inbox-correct"), tr.t("action-close")) %}
+<form method="post" action="{{ action }}/corrections" class="stack form-body">
+  <input type="hidden" name="command" value="{{ command }}">
+  <input type="hidden" name="revision" value="{{ notice.reference.sequence }}">
+  {{ ti::field("correction-title", notice.title.as_deref().unwrap_or_default(), tr.t("item-title-label"), tr.t("item-title-hint")) }}
+  <div class="field">
+    <label class="field-label" for="correction-body">{{ tr.t("inbox-body") }}</label>
+    <div class="field-wrap"><textarea class="field-input" name="body" id="correction-body" rows="6" dir="auto" required>{{ notice.body }}</textarea></div>
+  </div>
+  <div class="field">
+    <label class="field-label" for="correction-reason">{{ tr.t("inbox-change-reason") }}</label>
+    <div class="field-wrap"><input class="field-input" name="reason" id="correction-reason" dir="auto" required></div>
+  </div>
+  {% call choices::checkbox("significant", tr.t("inbox-significant-correction"), false, false, false, "", "on") %}{% endcall %}
+  {% call choices::checkbox("fresh_acknowledgement", tr.t("inbox-fresh-ack"), false, false, false, "", "on") %}{% endcall %}
+  <div class="sheet-actions"><button class="btn" data-variant="primary" type="submit">{{ tr.t("inbox-correct") }}</button></div>
+</form>
+{% endcall %}
+{% endif %}
+{% if can_archive %}
+{% call fb::sheet("notice-archive-sheet", tr.t("inbox-archive-notice"), tr.t("action-close")) %}
+<form method="post" action="{{ action }}/archive" class="stack form-body">
+  <input type="hidden" name="command" value="{{ command }}">
+  <input type="hidden" name="revision" value="{{ notice.reference.sequence }}">
+  <div class="field">
+    <label class="field-label" for="archive-reason">{{ tr.t("inbox-change-reason") }}</label>
+    <div class="field-wrap"><input class="field-input" name="reason" id="archive-reason" dir="auto" required></div>
+  </div>
+  <div class="sheet-actions"><button class="btn" data-variant="danger" type="submit">{{ tr.t("inbox-archive-notice") }}</button></div>
+</form>
+{% endcall %}
+{% endif %}
+</div>
 {% endblock %}

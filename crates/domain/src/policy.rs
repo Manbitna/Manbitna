@@ -286,12 +286,26 @@ pub enum Action {
     /// The school's deduction per unexcused day (resource: School): the director and the administrator.
     ManageProgressSettings,
 
+    // 061 teachers on paper
+    /// The sheets: listing, printing, checking in, the way of working (resource: School): the office.
+    ManagePaper,
+    /// Record in the name of this teacher, named by their person (resource: Student or Group): the office,
+    /// and only what that teacher could record themself on the date (FR-036).
+    EnterForTeacher(Uuid),
+
     // 040 behaviour notes
     /// Write a behaviour note about a pupil (040 FR-001; resource: Student): a teacher who teaches or
     /// covers the pupil, and the director. Never the administrator, finance, guardians or students.
     WriteBehaviourNote,
     /// The direction's feed, actions and export (040 FR-019; resource: School): the Director role only.
     DirectBehaviourNotes,
+
+    // 059 announced absence
+    /// Report, change or cancel a pupil's absence (059 FR-001, FR-004, FR-005; resource: Student): the office,
+    /// and a guardian whose link is current and verified.
+    AnnouncePupilAbsence,
+    /// Read the reports of a pupil, their reason included (059 FR-013; resource: Student): the same people.
+    ReadPupilAbsenceNotice,
 }
 
 impl Action {
@@ -368,6 +382,8 @@ pub fn grant_route(actor: &Actor, request: &GrantRequest, is_cover_coordinator: 
 pub enum RelationshipCheck {
     GuardianCanViewChild { person_id: Uuid, student_id: Uuid },
     GuardianCanSeeCharges { person_id: Uuid, student_id: Uuid },
+    /// The guardian's link to the student is current and verified, and the student is enrolled (059 FR-012).
+    VerifiedGuardian { person_id: Uuid, student_id: Uuid },
     StudentOwnsRecord { person_id: Uuid, student_id: Uuid },
     TeacherReachesGroup { person_id: Uuid, group_id: Uuid },
     TeacherReachesStudent { person_id: Uuid, student_id: Uuid },
@@ -397,6 +413,7 @@ impl RelationshipCheck {
             Self::GuardianCanSeeCharges { person_id, student_id } => {
                 p.guardian_can_see_charges(person_id, student_id, on).await
             }
+            Self::VerifiedGuardian { person_id, student_id } => p.is_verified_guardian(person_id, student_id, on).await,
             Self::StudentOwnsRecord { person_id, student_id } => {
                 p.student_owns_record(person_id, student_id).await
             }
@@ -469,6 +486,10 @@ pub trait RelationshipProvider {
     }
     /// Whether that guardian receives the student's attendance.
     async fn guardian_receives_attendance(&self, person_id: Uuid, student_id: Uuid, on: NaiveDate) -> bool {
+        false
+    }
+    /// Guardian to child through a link the school has verified, the student enrolled (059).
+    async fn is_verified_guardian(&self, person_id: Uuid, student_id: Uuid, on: NaiveDate) -> bool {
         false
     }
     /// Student to own record.
@@ -791,7 +812,14 @@ fn can_member(m: &Member, action: Action, resource: &Resource) -> Decision {
             Role::Teacher => Decision::Defer(RelationshipCheck::TeacherTeachesGroup { person_id: m.person_id, group_id: *group_id }),
             Role::Guardian | Role::Student | Role::FinanceOfficer => Deny(DenyReason::RoleNotAllowed),
         },
-        (ManageProgressSettings, Resource::School(_)) => role_only(role.is_office()),
+        (ManageProgressSettings | ManagePaper, Resource::School(_)) => role_only(role.is_office()),
+        (EnterForTeacher(person_id), Resource::Student { student_id, .. }) if role.is_office() => {
+            Decision::Defer(RelationshipCheck::TeacherTeachesStudent { person_id, student_id: *student_id })
+        }
+        (EnterForTeacher(person_id), Resource::Group { group_id, .. }) if role.is_office() => {
+            Decision::Defer(RelationshipCheck::TeacherTeachesGroup { person_id, group_id: *group_id })
+        }
+        (EnterForTeacher(_), _) => Deny(DenyReason::RoleNotAllowed),
         (RecordProgress, Resource::Student { student_id, .. }) => match role {
             Role::Teacher => teaches(m, *student_id),
             _ => Deny(DenyReason::RoleNotAllowed),
@@ -815,6 +843,13 @@ fn can_member(m: &Member, action: Action, resource: &Resource) -> Decision {
             _ => Deny(DenyReason::RoleNotAllowed),
         },
         (DirectBehaviourNotes, Resource::School(_)) => role_only(role == Role::Director),
+
+        // 059 announced absence: never a teacher, who sees a yes or no on the register.
+        (AnnouncePupilAbsence | ReadPupilAbsenceNotice, Resource::Student { student_id, .. }) => match role {
+            Role::Director | Role::Administrator => Allow,
+            Role::Guardian => Decision::Defer(RelationshipCheck::VerifiedGuardian { person_id: m.person_id, student_id: *student_id }),
+            Role::Teacher | Role::Student | Role::FinanceOfficer => Deny(DenyReason::RoleNotAllowed),
+        },
 
         // Console actions and mismatched resource kinds.
         _ => wrong,
@@ -942,10 +977,48 @@ mod tests {
             // A group's roster: the office, or a teaching assignment; nothing else reaches it.
             let group = Resource::Group { school_id: SCHOOL_A, group_id: GROUP };
             assert_eq!(on(&group, Action::ViewProgress), office, "{role:?}");
+            assert_eq!(on(&Resource::School(SCHOOL_A), Action::ManagePaper), office, "{role:?}");
+            // In a teacher's name: the office only, and only where that teacher teaches (061 FR-036).
+            let entry = Action::EnterForTeacher(PERSON);
+            let pupil = Resource::Student { school_id: SCHOOL_A, student_id: CHILD };
+            assert_eq!(block_on(can_with(&member(role, &Permission::ALL), entry, &pupil, &all, today())).is_allowed(), office, "{role:?}");
+            assert!(!on(&pupil, entry), "{role:?}");
             assert!(!on(&group, Action::RecordProgress), "{role:?}");
         }
         let elsewhere = Resource::Student { school_id: SCHOOL_B, student_id: CHILD };
         assert!(!block_on(can_with(&with_defaults(Role::Director), Action::ViewProgress, &elsewhere, &all, today())).is_allowed());
+    }
+
+    /// 059 FR-012, FR-013: a link is not enough, it must be verified; no grant or reach opens a report.
+    #[test]
+    fn an_absence_report_is_for_the_office_and_verified_guardians() {
+        struct Facts(bool);
+        impl RelationshipProvider for Facts {
+            async fn guardian_can_view_child(&self, _: Uuid, _: Uuid, _: NaiveDate) -> bool {
+                true
+            }
+            async fn teacher_reaches_student(&self, _: Uuid, _: Uuid, _: NaiveDate) -> bool {
+                true
+            }
+            async fn student_owns_record(&self, _: Uuid, _: Uuid) -> bool {
+                true
+            }
+            async fn is_verified_guardian(&self, _: Uuid, _: Uuid, _: NaiveDate) -> bool {
+                self.0
+            }
+        }
+        for act in [Action::AnnouncePupilAbsence, Action::ReadPupilAbsenceNotice] {
+            for role in Role::ALL {
+                let office = matches!(role, Role::Director | Role::Administrator);
+                let on = |school_id, verified| {
+                    let child = Resource::Student { school_id, student_id: CHILD };
+                    block_on(can_with(&member(role, &Permission::ALL), act, &child, &Facts(verified), today())).is_allowed()
+                };
+                assert_eq!(on(SCHOOL_A, true), office || role == Role::Guardian, "{role:?}");
+                assert_eq!(on(SCHOOL_A, false), office, "{role:?}");
+                assert!(!on(SCHOOL_B, true), "{role:?}");
+            }
+        }
     }
 
     #[test]

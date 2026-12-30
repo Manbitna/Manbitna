@@ -43,6 +43,9 @@ class StaffViewModel(
         private set
     var directory by mutableStateOf<List<StaffSummary>>(emptyList())
         private set
+    /** The employees who do not teach, kept apart when the list is of everyone (003 FR-026). */
+    var others by mutableStateOf<List<StaffSummary>>(emptyList())
+        private set
     var detail by mutableStateOf<StaffDetail?>(null)
         private set
     var draftAvailability by mutableStateOf<List<AvailabilityWindow>>(emptyList())
@@ -61,7 +64,8 @@ class StaffViewModel(
     suspend fun search(q: String = query, kind: String? = kindFilter) = runCatchingProblem {
         query = q
         kindFilter = kind
-        directory = api.listStaff(q = q.ifBlank { null }, kind = kind, directory = directoryFilter)
+        directory = api.listStaff(q = q.ifBlank { null }, kind = kind, directory = directoryFilter ?: StaffDirectory.Teachers)
+        others = if (directoryFilter != null) emptyList() else api.listStaff(q = q.ifBlank { null }, kind = kind, directory = StaffDirectory.Employees)
     }
 
     suspend fun loadDetail(id: String) = runCatchingProblem {

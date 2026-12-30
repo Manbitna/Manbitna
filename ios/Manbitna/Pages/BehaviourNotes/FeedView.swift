@@ -14,6 +14,7 @@ struct BehaviourNoteRow: View {
     let onTap: () -> Void
 
     @Environment(\.mbTheme) private var theme
+    @WrittenDates private var dates
     @Environment(\.l10n) private var l10n
 
     var body: some View {
@@ -54,7 +55,7 @@ struct BehaviourNoteRow: View {
         if showsAuthor, let author = note.authorName { parts.append(author) }
         parts.append(date)
         parts.append(BehaviourWords.status(note.status, l10n))
-        if let on = note.followUpOn { parts.append(l10n.t("behaviour-state-follow-up", on)) }
+        if let on = note.followUpOn { parts.append(l10n.t("behaviour-state-follow-up", dates.day(on))) }
         return parts.joined(separator: " · ")
     }
 }

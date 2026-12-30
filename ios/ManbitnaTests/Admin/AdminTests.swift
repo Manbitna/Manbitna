@@ -34,6 +34,8 @@ struct AdminTests {
             Admin.Person(id: personId, nameAr: nil, nameLatin: "X", email: email, memberships: [])
         }
 
+        func inviteMany(_ whom: InviteMany, preview: Bool) async throws(APIError) -> InviteManyResult { InviteManyResult() }
+
         func invite(_ request: Admin.InvitationRequest) async throws(APIError) -> Admin.Invitation {
             Admin.Invitation(id: "i1", email: "a@example.org", role: request.role, status: inviteStatus)
         }
@@ -125,14 +127,17 @@ struct AdminTests {
         #expect(Admin.Person(id: "p", nameAr: " ", nameLatin: "Amina", email: nil, memberships: []).displayName == "Amina")
     }
 
-    @Test func aNewGrantCanOnlyGoToARoleInForce() async {
+    /// 057 FR-016: only a role in force that a permission means something for, with those permissions.
+    @Test func aNewGrantCanOnlyGoToARoleInForceThatAPermissionAppliesTo() async {
         let service = Service()
         var people = Self.person("p1", memberships: ["m1"])
-        people.memberships.append(Admin.Membership(id: "m2", role: "teacher", status: "ended"))
+        people.memberships[0].applicablePermissions = ["contact_visibility"]
+        people.memberships.append(Admin.Membership(id: "m2", role: "teacher", status: "ended", applicablePermissions: ["contact_visibility"]))
+        people.memberships.append(Admin.Membership(id: "m3", role: "guardian", status: "active"))
         service.pages = [nil: Admin.PeoplePage(items: [people], nextCursor: nil)]
         let model = GrantsModel(service: service)
         await model.load()
-        #expect(model.activeMemberships.map(\.id) == ["m1"])
+        #expect(model.grantable.map(\.id) == ["m1"] && model.grantable.first?.permissions == ["contact_visibility"])
         #expect(model.holders["m2"]?.name == "Person p1")
     }
 

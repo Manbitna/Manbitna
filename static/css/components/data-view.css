@@ -62,13 +62,18 @@
 .dv-h { margin: 0; padding: 16px 20px 8px; border-block-start: var(--mb-hair) solid var(--mb-line); font-size: 16px; font-weight: 600; }
 .dv-none { margin: 0; padding: 8px 20px 16px; color: var(--mb-fg2); }
 .dv table { inline-size: 100%; border-collapse: separate; border-spacing: 0; table-layout: fixed; }
-.dv thead th { block-size: 44px; padding: 0 12px; background: var(--mb-sunken); color: var(--mb-fg2); font-size: 14px; font-weight: 600; text-align: start; white-space: nowrap; }
+.dv thead th { block-size: 44px; padding: 0 12px; background: var(--mb-sunken); color: var(--mb-fg2); font-size: 14px; font-weight: 600; line-height: 1.3; text-align: start; overflow: hidden; }
 .dv td { block-size: 56px; padding: 0 12px; border-block-start: var(--mb-hair) solid var(--mb-line); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; vertical-align: middle; text-align: start; }
+/* A long name, date or term takes two lines inside the same 56 px row (009 FR-040). */
+@container dv (min-width: 600px) {
+  .dv :is(.dv-t, .dv-id) { display: -webkit-box; overflow: hidden; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-clamp: 2; line-height: 1.4; white-space: normal; overflow-wrap: anywhere; }
+}
 .dv tbody tr:first-child > * { border-block-start: 0; }
 .dv :is(th, td):last-child { padding-inline-end: 12px; }
 .dv col.dv-cck { inline-size: 56px; }
 .dv col.dv-cact { inline-size: 76px; }
 .dv table:has(.dv-act) col.dv-cact { inline-size: 168px; }
+.dv table:has(.is-other) col.dv-cact { inline-size: 220px; }
 .dv col[data-w="10"] { inline-size: 10%; }
 .dv col[data-w="12"] { inline-size: 12%; }
 .dv col[data-w="14"] { inline-size: 14%; }
@@ -83,6 +88,8 @@
 .dv col[data-w="40"] { inline-size: 40%; }
 .dv .is-num { text-align: end; direction: ltr; } /* the physical right in every language: the decimals line up */
 .dv .chip { max-inline-size: 100%; vertical-align: middle; }
+/* The answer of a presence row names who comes and when: it wraps instead of losing the time (038 FR-021). */
+:is(#dv-presence, #dv-presence-group) td .chip { white-space: normal; overflow-wrap: anywhere; line-height: 1.35; text-align: start; }
 .dv-sort { display: inline-flex; align-items: center; gap: 4px; min-block-size: 44px; color: inherit; text-decoration: none; }
 .dv-sort .icon { opacity: .55; }
 .dv th[aria-sort="ascending"] .dv-sort, .dv th[aria-sort="descending"] .dv-sort { color: var(--mb-fg); }
@@ -97,7 +104,7 @@
 .dv td.dv-ckc, .dv td.dv-end { position: relative; z-index: 2; }
 .dv td.dv-end { overflow: visible; }
 .dv td.dv-ckc:hover { background: var(--mb-sunken); }
-.dv-ck { display: grid; place-items: center; inline-size: 56px; block-size: 55px; cursor: pointer; }
+.dv-ck { display: grid; place-items: center; inline-size: 100%; min-inline-size: 56px; block-size: 55px; cursor: pointer; }
 .dv thead .dv-ck { block-size: 44px; }
 .dv-ck input { inline-size: 20px; block-size: 20px; accent-color: var(--mb-main); }
 .dv:not([data-js]) thead .dv-ck input { visibility: hidden; }
@@ -118,6 +125,7 @@
 .dv-acts { display: flex; align-items: center; justify-content: flex-end; gap: 4px; }
 .dv-acts form { margin: 0; }
 .dv-act { display: inline-flex; align-items: center; gap: 6px; min-block-size: 36px; padding: 0 12px; border: 0; border-radius: var(--mb-radius-control); background: var(--mb-main-tint); color: var(--mb-main-text); font: inherit; font-size: 15px; font-weight: 600; white-space: nowrap; text-decoration: none; cursor: pointer; position: relative; }
+.dv-act.is-other { background: transparent; }
 .dv-act::after { content: ""; position: absolute; inset: -4px 0; }
 .dv-more { display: grid; place-items: center; inline-size: 44px; block-size: 44px; border: 0; border-radius: var(--mb-radius-control); background: none; color: var(--mb-fg2); cursor: pointer; }
 .dv-more:hover { background: var(--mb-sunken); }
@@ -159,22 +167,41 @@
   .dv table, .dv tbody, .dv .dv-day, .dv .dv-day th { display: block; }
   .dv colgroup { display: none; }
   .dv thead { position: absolute; inline-size: 1px; block-size: 1px; overflow: hidden; clip-path: inset(50%); }
-  .dv tbody tr.dv-r { display: flex; align-items: center; gap: 8px; min-block-size: 72px; padding-inline: 16px 8px; border-block-start: var(--mb-hair) solid var(--mb-line); }
+  .dv tbody tr.dv-r { display: flex; align-items: center; gap: 8px; min-block-size: 72px; padding-block: 8px; padding-inline: 16px 8px; border-block-start: var(--mb-hair) solid var(--mb-line); }
   .dv tbody tr:first-child { border-block-start: 0; }
   .dv tbody tr.dv-r > td { display: none; block-size: auto; padding: 0; border: 0; background: none; }
   .dv tbody tr.dv-r > td.dv-title { display: grid; flex: 1; min-inline-size: 0; }
   .dv tbody tr.dv-r > :is(td.dv-trail, td.dv-end) { display: block; flex: none; }
   .dv tbody tr.dv-r > td.dv-no-phone { display: none; }
-  .dv-title > :is(a, span) { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 16px; }
-  .dv-second { display: block; overflow: hidden; text-overflow: ellipsis; color: var(--mb-fg2); font-size: 14px; }
+  .dv-title > .dv-id { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 16px; }
+  /* Two buttons in a row would leave no room for the name: they take a line of their own. */
+  .dv tbody tr.dv-r:has(.is-other) { flex-wrap: wrap; }
+  .dv tbody tr.dv-r:has(.is-other) > td.dv-end { flex: 0 0 100%; }
+  /* The person and the time come first; what is left takes the second line (009 FR-040). */
+  .dv-title > .dv-second { display: -webkit-box; overflow: hidden; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-clamp: 2; line-height: 1.5; white-space: normal; color: var(--mb-fg2); font-size: 14px; }
+  /* A long status beside a labelled button leaves no room for the name: both go under it (DESIGN.md, Rows). */
+  :is(#dv-presence-group, #dv-activity-students) tbody tr.dv-r:has(.dv-act) { flex-wrap: wrap; row-gap: 4px; }
+  :is(#dv-presence-group, #dv-activity-students) tbody tr.dv-r:has(.dv-act) > td.dv-title { flex: 1 0 calc(100% - 60px); }
+  :is(#dv-presence-group, #dv-activity-students) tbody tr.dv-r:has(.dv-act) > td.dv-trail { flex: 0 1 auto; min-inline-size: 0; }
+  :is(#dv-presence-group, #dv-activity-students) tbody tr.dv-r:has(.dv-act) > td.dv-end { margin-inline-start: auto; }
   .dv tbody tr.dv-r:hover > td { background: none; }
   .dv tbody tr.dv-r:has(.dv-ck :checked), .dv tbody tr.dv-r:has(.dv-title > a:focus-visible) { background: var(--mb-main-tint); }
   .dv tbody tr.dv-r > td.dv-ckc { background: none; }
-  .dv .dv-ck { inline-size: 44px; margin-inline-start: -10px; }
+  .dv .dv-ck { inline-size: 44px; min-inline-size: 0; margin-inline-start: -10px; }
   .dv-picker { display: inline-flex; }
   .dv:has(.dv-pick:checked) tbody tr.dv-r > td.dv-ckc, .dv[data-selecting] tbody tr.dv-r > td.dv-ckc { display: block; }
   .dv-bulk b { padding: 0; }
   .dv-day th { padding-inline: 16px; block-size: 40px; line-height: 40px; }
+}
+
+/* A status and a button move under the text, so the name is not cut (009 FR-040); at 320 px any button does. */
+@container dv (max-width: 599px) {
+  .dv tbody tr.dv-r:has(> .dv-trail):has(.dv-act) { flex-wrap: wrap; justify-content: flex-end; }
+  .dv tbody tr.dv-r:has(> .dv-trail):has(.dv-act) > td.dv-title { flex: 1 0 calc(100% - 44px); }
+}
+@container dv (max-width: 319px) {
+  .dv tbody tr.dv-r { flex-wrap: wrap; justify-content: flex-end; }
+  .dv tbody tr.dv-r > td.dv-title { flex: 1 0 calc(100% - 44px); }
 }
 
 /* 056 */

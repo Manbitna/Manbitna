@@ -54,7 +54,7 @@ private func invitationChip(_ a: ActWire.FamilyActivity, _ l10n: L10n) -> MbData
 
 @MainActor
 private func dayText(_ iso: String, _ l10n: L10n, _ monthNames: String?, _ digits: SchoolDigits) -> String {
-    LocalDate(iso: iso).map { formatFullDate($0, language: l10n.language.rawValue, monthNames: monthNames, digits: digits) } ?? iso
+    LocalDate(iso: iso).map { formatSessionDay($0, language: l10n.language.rawValue, monthNames: monthNames, digits: digits) } ?? iso
 }
 
 /// The two answers, and why one could not be saved. A card sends the note already written.
@@ -71,8 +71,10 @@ private struct FamilyAnswerButtons: View {
     var body: some View {
         VStack(spacing: Tokens.Space.s2) {
             if let failure { MbBanner(kind: .error, text: failure) }
-            MbButton(l10n.t("activities-family-agree"), size: .wide, enabled: !sending) { Task { await say("agree") } }
-            MbButton(l10n.t("activities-family-decline"), variant: .secondary, size: .wide, enabled: !sending) { Task { await say("decline") } }
+            MbButtonRow {
+                MbButton(l10n.t("activities-family-decline"), variant: .secondary, size: .wide, enabled: !sending) { Task { await say("decline") } }
+                MbButton(l10n.t("activities-family-agree"), size: .wide, enabled: !sending) { Task { await say("agree") } }
+            }
         }
     }
 
@@ -89,7 +91,42 @@ private struct FamilyAnswerButtons: View {
     }
 }
 
-/// Home (FR-009): one card per invitation to come, with the answer buttons while it has none.
+extension ActWire.FamilyActivity {
+    /// Still waits for this guardian's answer.
+    var asks: Bool { canAnswer && answer == nil }
+}
+
+/// Home (012 FR-023, 005 FR-033): an invitation answered, or that asks for nothing, as one row.
+struct FamilyActivityRows: View {
+    let model: FamilyActivitiesModel
+    let monthNames: String?
+    let open: (SchoolRoute) -> Void
+
+    @Environment(\.l10n) private var l10n
+    @Environment(\.schoolDigits) private var digits
+
+    var body: some View {
+        let rows = model.items.filter { !$0.asks }
+        if !rows.isEmpty {
+            MbListCard {
+                ForEach(rows, id: \.noticeId) { a in
+                    let chip = invitationChip(a, l10n)
+                    MbListRow(
+                        primary: a.title, secondary: "\(a.childName) · \(dayText(a.day, l10n, monthNames, digits))",
+                        showDivider: a.noticeId != rows.last?.noticeId,
+                        onTap: { open(ActivityInvitation.route(noticeId: a.noticeId)) },
+                        // Below the text: beside it the long answers are cut off.
+                        below: AnyView(MbStatusChip(kind: chip.kind, label: chip.label)), leading: { EmptyView() }, trailing: { MbChevron() }
+                    )
+                    .accessibilityIdentifier("family.activity-answered")
+                }
+            }
+            .padding(.horizontal, Tokens.Space.s4)
+        }
+    }
+}
+
+/// Home (FR-009): one card per invitation that waits for an answer, with its buttons.
 struct FamilyActivityCards: View {
     let model: FamilyActivitiesModel
     let monthNames: String?
@@ -100,13 +137,13 @@ struct FamilyActivityCards: View {
     @Environment(\.schoolDigits) private var digits
 
     var body: some View {
-        ForEach(model.items, id: \.noticeId) { a in
+        ForEach(model.items.filter(\.asks), id: \.noticeId) { a in
             VStack(alignment: .leading, spacing: Tokens.Space.s2) {
                 Button { open(ActivityInvitation.route(noticeId: a.noticeId)) } label: {
                     HStack(spacing: Tokens.Space.s2) {
                         VStack(alignment: .leading, spacing: 2) {
                             Text(verbatim: a.title).mbText(theme.type.bodyStrong).foregroundStyle(theme.colors.fg)
-                            Text(verbatim: [a.childName, dayText(a.day, l10n, monthNames, digits), isolate(digits.format("\(a.starts)–\(a.ends)")), a.place]
+                            Text(verbatim: [a.childName, dayText(a.day, l10n, monthNames, digits), timeRange(a.starts, a.ends, digits), a.place]
                                 .filter { !$0.isEmpty }.joined(separator: " · "))
                                 .mbText(theme.type.small).foregroundStyle(theme.colors.fg2)
                         }
@@ -118,9 +155,7 @@ struct FamilyActivityCards: View {
                 .buttonStyle(.plain)
                 let chip = invitationChip(a, l10n)
                 MbStatusChip(kind: chip.kind, label: chip.label)
-                if a.canAnswer && a.answer == nil {
-                    FamilyAnswerButtons(service: model.service, noticeId: a.noticeId, note: a.note ?? "") { await model.load() }
-                }
+                FamilyAnswerButtons(service: model.service, noticeId: a.noticeId, note: a.note ?? "") { await model.load() }
             }
             .padding(.horizontal, Tokens.Space.s4)
             .padding(.vertical, 14)
@@ -150,7 +185,7 @@ struct ChildActivitiesSection: View {
                     let chip = invitationChip(a, l10n)
                     MbListRow(
                         primary: a.name,
-                        secondary: "\(dayText(a.day, l10n, monthNames, digits)) · \(isolate(digits.format("\(a.starts)–\(a.ends)")))",
+                        secondary: "\(dayText(a.day, l10n, monthNames, digits)) · \(timeRange(a.starts, a.ends, digits))",
                         showDivider: a.noticeId != model.items.last?.noticeId,
                         onTap: { open(ActivityInvitation.route(noticeId: a.noticeId)) },
                         // Below the text: beside it the long answers are cut off.
@@ -175,6 +210,8 @@ struct FamilyActivityPage: View {
     @State private var missing = false
     @State private var note = ""
     @State private var saved = false
+    /// 047 FR-032: an answered invitation asks again only when the person wants to change the answer.
+    @State private var changing = false
     @State private var failure: String?
     @Environment(\.mbTheme) private var theme
     @Environment(\.l10n) private var l10n
@@ -204,7 +241,7 @@ struct FamilyActivityPage: View {
         MbDetails(rows: [
             MbDetailRow(label: l10n.t("activities-family-child"), value: a.childName),
             MbDetailRow(label: l10n.t("activities-day"), value: dayText(a.day, l10n, monthNames, digits)),
-            MbDetailRow(label: l10n.t("activities-time"), value: digits.format("\(a.starts)–\(a.ends)"), ltrValue: true),
+            MbDetailRow(label: l10n.t("activities-time"), value: timeRange(a.starts, a.ends, digits), ltrValue: true),
             MbDetailRow(label: l10n.t("activities-place"), value: a.place),
             a.description.map { MbDetailRow(label: l10n.t("activities-description"), value: $0) },
             a.bring.map { MbDetailRow(label: l10n.t("activities-bring"), value: $0) },
@@ -218,15 +255,20 @@ struct FamilyActivityPage: View {
                 : a.replyBy.map { l10n.t("activities-family-deadline", dayText($0, l10n, monthNames, digits)) } ?? l10n.t("activities-family-open-until")
             Text(verbatim: until).mbText(theme.type.small).foregroundStyle(theme.colors.fg2)
         }
-        if a.canAnswer {
+        if a.canAnswer && (a.answer == nil || changing) {
             Text(verbatim: l10n.t("activities-family-question", a.childName)).mbText(theme.type.bodyStrong).foregroundStyle(theme.colors.fg)
             MbTextArea(label: l10n.t("activities-family-note"), text: $note, maxChars: 280)
             FamilyAnswerButtons(service: service, noticeId: a.noticeId, note: note) {
                 saved = true
                 await load()
+                changing = false
             }
-        } else if let said = a.note {
-            Text(verbatim: said).mbText(theme.type.body).foregroundStyle(theme.colors.fg)
+        } else {
+            if let said = a.note { Text(verbatim: said).mbText(theme.type.body).foregroundStyle(theme.colors.fg) }
+            if a.canAnswer {
+                MbButton(l10n.t("activities-family-change"), variant: .secondary, size: .wide) { (saved, changing) = (false, true) }
+                    .accessibilityIdentifier("family.activity.change")
+            }
         }
     }
 

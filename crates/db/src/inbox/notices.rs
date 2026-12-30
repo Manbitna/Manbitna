@@ -39,6 +39,8 @@ pub struct Notice {
     pub published_at: DateTime<Utc>,
     pub attribution_kind: String,
     pub attribution_label: String,
+    /// Who wrote an office notice, for school administration only (FR-041).
+    pub author: Option<String>,
     pub flags: Flags,
     pub class_labels: Vec<String>,
     pub children: Vec<Uuid>,
@@ -345,6 +347,7 @@ fn read_notice(row: &Row) -> Notice {
         published_at: row.get("published_at"),
         attribution_kind: row.get("attribution_kind"),
         attribution_label: row.get("attribution_label"),
+        author: row.get("author_name"),
         flags: flags(row),
         class_labels: row.get("class_labels"),
         children: row.get("children"),
@@ -389,7 +392,9 @@ pub async fn list_notices(
             AND CASE $1
                 WHEN 'received' THEN r.is_recipient AND NOT r.archived
                 WHEN 'unread' THEN r.is_recipient AND NOT r.archived AND r.state = 'not_opened'
-                WHEN 'sent' THEN r.is_sender AND NOT r.archived
+                -- FR-041: only what a person wrote in the composer, which keeps the draft it came from.
+                WHEN 'sent' THEN r.is_sender AND NOT r.archived AND EXISTS (SELECT FROM inbox_drafts d
+                    WHERE d.school_id = app.current_school_id() AND d.published_notice_id = r.id)
                 WHEN 'archived' THEN (r.is_recipient OR r.is_sender) AND r.archived
             END
             AND ($2::uuid IS NULL OR (r.is_recipient AND EXISTS (

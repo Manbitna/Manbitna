@@ -63,6 +63,37 @@ pub fn root(actor: &Actor) -> String {
     school_path(&actor.school.slug, format_args!("/{}", actor.role.as_str()))
 }
 
+/// The 004 call sheet opened for a request (FR-024).
+fn call_href(actor: &Actor, r: &presence::RequestView) -> String {
+    format!("{}/students/{}/contact?purpose=presence_request&request={}", root(actor), r.student_id, r.id)
+}
+
+/// Where the office adds and verifies a pupil's guardians (048 FR-016).
+fn family_tab(actor: &Actor, student: Uuid) -> String {
+    format!("{}/students/{student}?tab=guardians", root(actor))
+}
+
+/// The group list an action of one of its rows returns to (FR-065): `back` is `<group id>?<view and search>`. The
+/// address is rebuilt from what the list knows, so nothing else can be put in it.
+pub(crate) fn group_address(actor: &Actor, back: Option<&str>) -> Option<String> {
+    let (id, query) = back?.split_once('?').unwrap_or((back?, ""));
+    let base = format!("{}/presence/groups/{}", root(actor), Uuid::parse_str(id).ok()?);
+    let form = Form::parse(query.as_bytes());
+    Some(ListState::parse(lists::GROUP, form.pairs()).href(&base))
+}
+
+fn with_query(address: &str, query: &str) -> String {
+    format!("{address}{}{query}", if address.contains('?') { '&' } else { '?' })
+}
+
+/// The numbers of a reminder in the address after it, in words (FR-065).
+fn reminded_banner(tr: Translator, q: impl Fn(&str) -> Option<String>) -> Option<(String, String)> {
+    let n = |k: &str| q(k).and_then(|v| v.parse::<u16>().ok()).map(i64::from);
+    let told = presence::Reminded { reminded: n("reminded")?, unreachable: n("unreachable").unwrap_or(0) };
+    let text = words::reminded_label(tr, told);
+    (!text.is_empty()).then(|| (if told.unreachable > 0 { "warning" } else { "success" }.to_string(), text))
+}
+
 fn id(p: &HashMap<String, String>, name: &str, auth: &Auth) -> Result<Uuid, Problem> {
     p.get(name).and_then(|v| Uuid::parse_str(v).ok()).ok_or_else(|| auth.problem(ProblemCode::NotFound))
 }
@@ -153,6 +184,11 @@ struct ComposePage {
     reasons: Vec<Choice>,
     policies: Vec<Choice>,
     recipients: Vec<RecipientView>,
+    /// Linked guardians no request goes to until their relationship is verified: name and record.
+    unverified: Vec<(String, String)>,
+    unverified_text: String,
+    /// The pupil's call sheet, with the contact permission only.
+    call_href: String,
     escalation_line: String,
     /// The school as the push names it (037 FR-018).
     school: String,
@@ -183,6 +219,7 @@ async fn compose(
     let title = tr0.t("presence-app-compose-title");
     let school = crate::page::display_name_for(tr0.lang, Some(&req.actor.school.name_ar), req.actor.school.name_latin.as_deref());
     let (tr, layout, shell) = chrome(&req, &auth, &title).await?;
+    let contact = req.actor.has_permission(domain::Permission::ContactVisibility);
     req.commit().await.map_err(|e| auth.internal(e))?;
     let first = r.guardians.iter().map(|g| g.priority).min().unwrap_or(1);
     let recipients: Vec<RecipientView> = r
@@ -218,6 +255,9 @@ async fn compose(
         urgent,
         urgent_href: format!("{base}/presence/new?urgency=urgent"),
         meeting_href: format!("{base}/presence/new?urgency=non_urgent"),
+        unverified: r.unverified.iter().map(|(id, name)| (name.clone(), format!("{role_root}/guardians/{id}"))).collect(),
+        unverified_text: tr.t_args("presence-guardians-unverified", &Args::new().str("name", r.student_name.clone())),
+        call_href: if contact { format!("{base}/contact") } else { String::new() },
         student_name: r.student_name.clone(),
         problem: error_banner(tr, q.get("error")),
         open_href: r.open_urgent.filter(|_| urgent).map(|id| format!("{role_root}/presence/{id}")).unwrap_or_default(),
@@ -320,7 +360,7 @@ async fn send(
 
 fn chip_kind(s: RowState) -> &'static str {
     match s {
-        RowState::CallMe | RowState::NotReached => "absent",
+        RowState::CallMe | RowState::NoGuardian | RowState::NotReached => "absent",
         RowState::NoAnswer => "late",
         RowState::Coming | RowState::SomeoneElse | RowState::Answered | RowState::HandedOver => "present",
         RowState::Cancelled | RowState::Closed => "neutral",
@@ -370,7 +410,7 @@ pub(crate) async fn print_group_rows(auth: Auth, config: &Config, db: &Db, servi
     let g = load_group(&auth, &req, p).await?;
     let tr = crate::page::translator_for_actor(&req.actor);
     let state = ListState::parse(lists::GROUP, form.pairs().filter(|(k, _)| *k != "cursor"));
-    let items = lists::group_items(&req, tr, &g.rows, now_utc(config));
+    let items = lists::group_items(&req, tr, &g.rows, now_utc(config), None);
     queue::print(req, &auth, services, form, &state, &lists::group_spec(tr, String::new()), &items).await
 }
 
@@ -406,6 +446,12 @@ struct TrackingPage {
     no_actions: Vec<HeaderAction>,
     back_href: String,
     problem: Option<String>,
+    notice: Option<(String, String)>,
+    /// Somebody still has to answer: the reminder is offered (FR-065).
+    remindable: bool,
+    /// Where the office adds or verifies a guardian, when the request reached none (FR-065).
+    family_href: String,
+    call_href: String,
     student_name: String,
     urgent: bool,
     open: bool,
@@ -454,7 +500,10 @@ async fn detail(
     let fmt = SchoolFormat::new(&req.actor.school, tr);
     let root = root(&req.actor);
     let can_call = req.actor.has_permission(Permission::ContactVisibility);
+    let actor = req.actor.clone();
     req.commit().await.map_err(|e| auth.internal(e))?;
+    let back = q.get("back").map(String::as_str);
+    let group = group_address(&actor, back);
     let v = words::office_json(tr, &fmt, &d, Viewer::Office, can_call, now);
     let r = &d.request;
     let base = format!("{root}/presence/{}", r.id);
@@ -474,11 +523,7 @@ async fn detail(
                 not_reached: s == RowState::NotReached,
                 opened: g.opened_at.map(|t| tr.t_args("presence-web-opened", &Args::new().str("time", fmt.time(t)))).unwrap_or_default(),
                 // FR-024: the 004 call sheet, opened for this request; only with the contact permission.
-                call_href: if can_call {
-                    format!("{root}/students/{}/contact?purpose=presence_request&request={}", r.student_id, r.id)
-                } else {
-                    String::new()
-                },
+                call_href: if can_call { call_href(&actor, r) } else { String::new() },
             }
         })
         .collect();
@@ -511,8 +556,12 @@ async fn detail(
         shell,
         title,
         no_actions: Vec::new(),
-        back_href: r.group_id.map_or_else(|| format!("{root}/presence"), |g| format!("{root}/presence/groups/{g}")),
+        back_href: group.clone().unwrap_or_else(|| r.group_id.map_or_else(|| format!("{root}/presence"), |g| format!("{root}/presence/groups/{g}"))),
         problem: error_banner(tr, q.get("error")),
+        notice: reminded_banner(tr, |k| q.get(k).cloned()),
+        remindable: d.guardians.iter().any(|g| g.answer.is_none()),
+        family_href: if d.guardians.is_empty() { family_tab(&actor, r.student_id) } else { String::new() },
+        call_href: if can_call { call_href(&actor, r) } else { String::new() },
         student_name: r.student_name.clone(),
         urgent: r.urgent,
         open: r.state == domain::presence::State::Open,
@@ -531,7 +580,10 @@ async fn detail(
         guardians,
         history,
         remind_action: format!("{base}/remind"),
-        handover_action: format!("{base}/handover"),
+        handover_action: match back.filter(|_| group.is_some()) {
+            Some(back) => format!("{base}/handover?back={}", crate::forms::url_encode(back)),
+            None => format!("{base}/handover"),
+        },
         cancel_action: format!("{base}/cancel"),
         close_action: format!("{base}/close"),
         group_href: r.group_id.map(|g| format!("{root}/presence/groups/{g}")).unwrap_or_default(),
@@ -542,25 +594,26 @@ async fn detail(
     Ok(private_no_store(render(StatusCode::OK, &page, &headers)?))
 }
 
-async fn remind(auth: Auth, Extension(db): Extension<Db>, queue: Option<Extension<EventsQueue>>, Path(p): Path<HashMap<String, String>>) -> Result<Response, Problem> {
+async fn remind(auth: Auth, Extension(db): Extension<Db>, queue: Option<Extension<EventsQueue>>, Path(p): Path<HashMap<String, String>>, Query(q): Query<HashMap<String, String>>) -> Result<Response, Problem> {
     let request = id(&p, "requestId", &auth)?;
     let mut conn = db.lease().await.map_err(|e| auth.internal(e))?;
     let req = auth.begin(&mut conn).await?;
     office(&auth, &req)?;
     let to = format!("{}/presence/{request}", root(&req.actor));
+    let done = group_address(&req.actor, q.get("back").map(String::as_str)).unwrap_or_else(|| to.clone());
     match presence::remind(&req, request).await {
-        Ok((intent, _)) => {
+        Ok((intent, told)) => {
             let school = req.actor.school_id;
             req.commit().await.map_err(|e| auth.internal(e))?;
             crate::inbox::delivery::announce(queue.as_ref().map(|q| &q.0), school, intent).await;
-            Ok(private_no_store(see_other(&format!("{to}?notice=reminded"))))
+            Ok(private_no_store(see_other(&with_query(&done, &format!("reminded={}&unreachable={}", told.reminded, told.unreachable)))))
         }
         Err(Refusal::Db(e)) => Err(auth.internal(e)),
         Err(e) => Ok(private_no_store(see_other(&format!("{to}?error={}", refusal_code(&e))))),
     }
 }
 
-async fn handover(auth: Auth, Extension(db): Extension<Db>, Path(p): Path<HashMap<String, String>>, body: Bytes) -> Result<Response, Problem> {
+async fn handover(auth: Auth, Extension(db): Extension<Db>, Path(p): Path<HashMap<String, String>>, Query(q): Query<HashMap<String, String>>, body: Bytes) -> Result<Response, Problem> {
     let request = id(&p, "requestId", &auth)?;
     let form = Form::parse(&body);
     let who = form.text("collector");
@@ -572,14 +625,19 @@ async fn handover(auth: Auth, Extension(db): Extension<Db>, Path(p): Path<HashMa
     let req = auth.begin(&mut conn).await?;
     office(&auth, &req)?;
     let to = format!("{}/presence/{request}", root(&req.actor));
+    let done = group_address(&req.actor, q.get("back").map(String::as_str)).unwrap_or_else(|| to.clone());
     let input = HandoverInput { kind, guardian_id, name: form.optional("collector_name"), relationship: form.optional("collector_relationship") };
     match presence::hand_over(&req, request, input).await {
         Ok(()) => {
             req.commit().await.map_err(|e| auth.internal(e))?;
-            Ok(private_no_store(see_other(&to)))
+            Ok(private_no_store(see_other(&done)))
         }
         Err(Refusal::Db(e)) => Err(auth.internal(e)),
-        Err(e) => Ok(private_no_store(see_other(&format!("{to}?error={}", refusal_code(&e))))),
+        // Corrected on the request's page, which still returns to the group.
+        Err(e) => {
+            let back = q.get("back").map(|b| format!("&back={}", crate::forms::url_encode(b))).unwrap_or_default();
+            Ok(private_no_store(see_other(&format!("{to}?error={}{back}", refusal_code(&e)))))
+        }
     }
 }
 
@@ -633,6 +691,7 @@ struct GroupPage {
     session_label: String,
     waiting_place: String,
     replies: String,
+    notice: Option<(String, String)>,
     counts: Vec<String>,
     print_href: String,
     list: DataView,
@@ -648,6 +707,7 @@ async fn load_group(auth: &Auth, req: &Request<'_>, p: &HashMap<String, String>)
 fn counts_lines(tr: Translator, c: &words::Counts) -> Vec<String> {
     [
         ("presence-app-count-call-me", c.call_me),
+        ("presence-app-count-no-guardian", c.no_guardian),
         ("presence-app-count-not-reached", c.not_reached),
         ("presence-app-count-no-answer", c.no_answer),
         ("presence-app-count-coming", c.coming),
@@ -698,7 +758,8 @@ async fn group(
     let fmt = SchoolFormat::new(&req.actor.school, tr);
     let root = root(&req.actor);
     let state = ListState::parse(lists::GROUP, q.iter().map(|(k, v)| (k.as_str(), v.as_str())));
-    let items = lists::group_items(&req, tr, &g.rows, now_utc(&config));
+    let back = state.href(&g.id.to_string());
+    let items = lists::group_items(&req, tr, &g.rows, now_utc(&config), Some(&back));
     let list = queue::data_view(tr, &fmt, &state, &lists::group_spec(tr, format!("{root}/presence/groups/{}", g.id)), &items);
     if headers.contains_key("hx-request") && !headers.contains_key("hx-history-restore-request") {
         return Ok(private_no_store(render(StatusCode::OK, &crate::data_view::Fragment { v: list }, &headers)?));
@@ -715,6 +776,7 @@ async fn group(
         session_label: v["sessionLabel"].as_str().unwrap_or_default().to_string(),
         waiting_place: v["waitingPlace"].as_str().unwrap_or_default().to_string(),
         replies: words::replies_label(tr, c.answered, c.total),
+        notice: reminded_banner(tr, |k| q.iter().find(|(name, _)| name == k).map(|(_, v)| v.clone())),
         counts: counts_lines(tr, &c),
         print_href: format!("{root}/presence/groups/{}/print", g.id),
         list,
@@ -1034,6 +1096,8 @@ pub async fn today(
 /// why, and what guardians will read for `why`.
 pub struct CoverOption {
     pub pupils: String,
+    /// The pupils nobody will be told about, empty when there are none (FR-065).
+    pub without_recipient: String,
     pub included: bool,
     pub excluded: Vec<String>,
     pub preview: String,
@@ -1048,6 +1112,10 @@ pub fn cover_option(tr: Translator, pupils: &[presence::GroupPupil], why: Reason
             "presence-app-group-counts",
             &Args::new().num("students", n("pupilCount")).num("guardians", n("recipientCount")).num("total", n("withoutAppCount")),
         ),
+        without_recipient: match n("withoutRecipient") {
+            0 => String::new(),
+            count => tr.t_args("presence-app-group-without-recipient", &Args::new().num("count", count)),
+        },
         included: n("pupilCount") > 0,
         excluded: v["excluded"]
             .as_array()

@@ -307,7 +307,7 @@ impl Writer<'_> {
                 false,
                 f.start
                     .zip(f.end)
-                    .map(|(a, b)| format!("{} – {}", self.time(a), self.time(b))),
+                    .map(|(a, b)| self.fmt.time_range(a, b)),
             ),
             Field::Start => ("notify-label-time", false, f.start.map(|t| self.time(t))),
             Field::Session => (

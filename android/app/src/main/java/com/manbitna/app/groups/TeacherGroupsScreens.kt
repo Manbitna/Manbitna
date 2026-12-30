@@ -4,7 +4,6 @@ import android.widget.Toast
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
@@ -23,10 +22,13 @@ import com.manbitna.app.R
 import com.manbitna.app.api.BehaviourNotesApi
 import com.manbitna.app.api.GroupRoster
 import com.manbitna.app.api.printBody
+import com.manbitna.app.home.LoadEffect
+import com.manbitna.app.home.rememberKept
 import com.manbitna.app.home.rememberListPrint
 import com.manbitna.app.ui.components.MbBanner
 import com.manbitna.app.ui.components.MbBannerKind
 import com.manbitna.app.ui.components.MbButton
+import com.manbitna.app.ui.components.MbButtonRow
 import com.manbitna.app.ui.components.MbButtonVariant
 import com.manbitna.app.ui.components.MbDataAction
 import com.manbitna.app.ui.components.MbDataPhase
@@ -47,6 +49,9 @@ internal fun MyGroupsScreen(vm: GroupsViewModel, onOpenGroup: (String) -> Unit, 
     val digits = LocalMbDigits.current
     var state by rememberSaveable { mutableStateOf(MbDataViewState()) }
     var printing by remember { mutableStateOf(MbDataViewState()) }
+    var attempt by rememberKept("my-groups-attempt") { mutableStateOf(0) }
+    var loaded by rememberKept("my-groups", vm) { mutableStateOf<Boolean?>(null) }
+    LoadEffect("my-groups", vm, attempt, failed = { loaded == false }) { loaded = vm.loadGroups() }
     val title = stringResource(R.string.groups_teacher_title)
     val printer = rememberListPrint(title) { vm.api.printList("/groups/print", printing.printBody()) }
     val counts = vm.groups.associate { it.id to digits.format(stringResource(R.string.groups_count_plain, it.studentCount)) }
@@ -54,7 +59,6 @@ internal fun MyGroupsScreen(vm: GroupsViewModel, onOpenGroup: (String) -> Unit, 
         .map { MbDataRow(it.id, it.label, second = "${it.programmeName} · ${counts.getValue(it.id)}") }
     Column(modifier.fillMaxSize().background(LocalMbColors.current.bg)) {
         MbTopBar(title = title, onBack = onBack, backLabel = stringResource(R.string.action_back))
-        vm.problem?.let { MbBanner(MbBannerKind.Error, it.title, onClose = vm::clearProblem, closeLabel = stringResource(R.string.action_close)) }
         printer.failure?.let { MbBanner(MbBannerKind.Error, it) }
         MbDataView(
             state = state,
@@ -65,6 +69,12 @@ internal fun MyGroupsScreen(vm: GroupsViewModel, onOpenGroup: (String) -> Unit, 
             printTitle = title,
             onPrint = { printing = it; printer.print() },
             searchLabel = stringResource(R.string.groups_search_or_teacher),
+            phase = when (loaded) {
+                null -> MbDataPhase.Loading
+                false -> MbDataPhase.Failed
+                true -> MbDataPhase.Ready
+            },
+            onRetry = { attempt++ },
             onOpen = { onOpenGroup(it.id) },
         )
     }
@@ -80,6 +90,8 @@ internal fun ClassRosterScreen(
     onOpenStudent: ((String) -> Unit)?,
     onOpenWeek: (() -> Unit)?,
     onAddExtra: (() -> Unit)?,
+    onNotice: (() -> Unit)?,
+    onRecite: (() -> Unit)?,
     behaviour: BehaviourNotesApi?,
 ) {
     val space = LocalMbSpacing.current
@@ -126,9 +138,9 @@ internal fun ClassRosterScreen(
             printTitle = stringResource(R.string.groups_roster_title),
             onPrint = { printing = it.copy(view = view); printer.print() },
             views = listOf(
-                MbViewTab("all", stringResource(R.string.dv_all), counts["all"] ?: 0),
-                MbViewTab("repetition", stringResource(R.string.progress_view_repetition), counts["repetition"] ?: 0),
-                MbViewTab("absent", stringResource(R.string.progress_filter_absent), counts["absent"] ?: 0),
+                MbViewTab("all", stringResource(R.string.dv_all), counts["all"]),
+                MbViewTab("repetition", stringResource(R.string.progress_view_repetition), counts["repetition"]),
+                MbViewTab("absent", stringResource(R.string.progress_filter_absent), counts["absent"]),
             ),
             searchLabel = stringResource(R.string.groups_student_search),
             phase = phase,
@@ -142,11 +154,16 @@ internal fun ClassRosterScreen(
                         listOfNotNull(group.programmeName, group.periodLabel).filter { it.isNotBlank() }.joinToString(" · "),
                         style = LocalMbType.current.body.copy(color = LocalMbColors.current.fg2),
                     )
-                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(space.s2)) {
-                        onOpenWeek?.let { MbButton(stringResource(R.string.subject_timetable_action), it, variant = MbButtonVariant.Secondary) }
-                        onAddExtra?.takeIf { group?.archived == false }?.let {
-                            MbButton(stringResource(R.string.extra_add_action), it, variant = MbButtonVariant.Secondary, icon = R.drawable.ic_plus)
-                        }
+                    val extra = stringResource(R.string.extra_add_action)
+                    val notice = stringResource(R.string.inbox_notice_to_class)
+                    MbButtonRow(
+                        more = if (group?.archived != false) emptyList() else listOfNotNull(
+                            onNotice?.let { MbDataAction(notice, R.drawable.ic_pencil, onClick = it) },
+                            onAddExtra?.let { MbDataAction(extra, R.drawable.ic_plus, onClick = it) },
+                        ),
+                    ) { button ->
+                        onOpenWeek?.let { MbButton(stringResource(R.string.subject_timetable_action), it, button, MbButtonVariant.Secondary) }
+                        onRecite?.let { MbButton(stringResource(R.string.recitation_title), it, button) }
                     }
                 }
             },

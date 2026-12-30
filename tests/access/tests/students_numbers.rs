@@ -316,15 +316,15 @@ async fn a_shared_number_is_found_before_it_is_confirmed_and_never_by_the_guardi
     let request = db.act_as(&mut conn, ids::MEMBERSHIP_SIDR_DIRECTOR).await;
     // The two unrelated guardians of the fixtures share one family number.
     let shared = seed::students::SHARED_FAMILY_NUMBER_E164;
-    let all = phone_matches(&request.tx, shared, None).await.unwrap();
+    let all = phone_matches(&request.tx, shared, None, request.actor.school.today).await.unwrap();
     assert_eq!(all.len(), 2);
     // Entering it for one of them finds only the other (the guardian is not their own conflict).
     let holder = all[0].person_id;
-    let others = phone_matches(&request.tx, shared, Some(holder)).await.unwrap();
+    let others = phone_matches(&request.tx, shared, Some(holder), request.actor.school.today).await.unwrap();
     assert_eq!(others.len(), 1);
     assert_ne!(others[0].person_id, holder);
     // A number nobody has is free.
-    assert!(phone_matches(&request.tx, "+213555999000", None).await.unwrap().is_empty());
+    assert!(phone_matches(&request.tx, "+213555999000", None, request.actor.school.today).await.unwrap().is_empty());
 }
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]

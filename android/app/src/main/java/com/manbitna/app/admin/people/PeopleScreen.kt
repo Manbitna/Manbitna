@@ -54,6 +54,7 @@ import com.manbitna.app.context.roleLabel
 import com.manbitna.app.ui.components.MbDatePicker
 import com.manbitna.app.ui.components.monthStyleOf
 import com.manbitna.app.ui.failureRes
+import com.manbitna.app.ui.schoolDates
 import com.manbitna.app.ui.theme.MbTokens
 import java.time.DayOfWeek
 import java.time.LocalDate
@@ -98,13 +99,14 @@ fun PeopleAdminScreen(
     val ids = data.page.items.map { it.personId }
     val write = com.manbitna.app.conversations.rememberWrite(ids, "guardian") + com.manbitna.app.conversations.rememberWrite(ids, "staff")
     val writeLabel = stringResource(R.string.conversations_write)
+    val dates = schoolDates()
     val rows = data.page.items.map { person ->
         val roles = person.memberships.map { roleLabel(it.role) }.distinct()
         val current = person.memberships.firstOrNull { it.status == "active" } ?: person.memberships.firstOrNull { it.status == "invited" }
         val open = person.memberships.filter { it.status == "active" || it.status == "invited" }
         val ends = open.map { m -> roleLabel(m.role).let { role -> (if (open.size > 1) "$endRole · $role" else endRole) to m } }
         val parts = invites(person.personId, person.displayName, person.account, null, person.email)
-        val birth = person.dateOfBirth?.let { mbLtr(digits.format(it)) }.orEmpty()
+        val birth = person.dateOfBirth?.let { dates.date(it) }.orEmpty()
         MbDataRow(
             id = person.personId,
             title = person.displayName,

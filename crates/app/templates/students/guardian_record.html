@@ -20,6 +20,7 @@
 {{ nav::page_header(title, no_actions, back_href, tr.t("action-back")) }}
 {% if let Some(text) = notice %}{{ fb::banner("success", text, "", "", tr.t("action-close")) }}{% endif %}
 {% if let Some(text) = problem %}{{ fb::banner("error", text) }}{% endif %}
+{% if let Some(m) = merged_into %}{{ fb::banner("info", tr.t("problem-guardian-merged"), m.0, m.1) }}{% endif %}
 <div class="student-header-meta">
   <span class="verified-chip" data-verified="{{ identity_verified }}" data-testid="identity-chip">{% if identity_verified %}<svg class="icon verified-chip-icon" aria-hidden="true"><use href="#i-check"/></svg>{% endif %}{{ identity_label }}</span>
   {% if !identity_by.is_empty() %}<span>{{ identity_by }}</span>{% endif %}
@@ -118,13 +119,23 @@
       <p class="t-small">{{ tr.t("guardians-verify-covers") }}</p>
       {% call choices::checkbox("identity_always", tr.t("guardians-verify-identity"), true, false, true) %}{% endcall %}
       {% for l in link_choices %}
-      <label class="check"><input class="check-input" type="checkbox" name="student_id" value="{{ l.student_id }}"{% if l.checked %} checked{% endif %}><span class="check-mark" aria-hidden="true"></span><span class="check-label">{{ tr.t("guardians-verify-link") }}: {{ l.label }}</span></label>
+      <label class="check"><input class="check-input" type="checkbox" name="student_id" value="{{ l.student_id }}"{% if l.checked %} checked{% endif %}><span class="check-mark" aria-hidden="true"><svg class="icon icon-sm" aria-hidden="true"><use href="#i-check"/></svg></span><span class="check-label">{{ tr.t("guardians-verify-link") }}: {{ l.label }}</span></label>
       {% endfor %}
       {% if contact && has_number %}{% call choices::checkbox("verify_number", tr.t("guardians-verify-number"), verify_form.number) %}{% endcall %}{% endif %}
-      {% call actions::button(tr.t("guardians-verify-confirm"), "primary", "submit") %}{% endcall %}
+      <div class="cluster">
+        {% if queue %}<button type="submit" class="btn" data-variant="primary" name="next" value="1"><span class="btn-label">{{ tr.t("guardians-verify-next") }}</span></button>{% endif %}
+        <button type="submit" class="btn" data-variant="{% if queue %}secondary{% else %}primary{% endif %}"><span class="btn-label">{{ tr.t("guardians-verify-confirm") }}</span></button>
+      </div>
     </form>
   </details>
 </section>
+{% if !merge_href.is_empty() %}
+<section class="stack" aria-labelledby="g-merge-h">
+  <h2 class="t-heading" id="g-merge-h">{{ tr.t("guardians-merge-section") }}</h2>
+  <p class="t-small">{{ tr.t("guardians-merge-hint") }}</p>
+  <p><a class="btn" data-variant="secondary" href="{{ merge_href }}" data-testid="guardian-merge">{{ tr.t("guardians-merge-action") }}</a></p>
+</section>
+{% endif %}
 
 <section class="stack" aria-labelledby="g-edit-h">
   <h2 class="t-heading" id="g-edit-h">{{ tr.t("guardians-section-correct") }}</h2>

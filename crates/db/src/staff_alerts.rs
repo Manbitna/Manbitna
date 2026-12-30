@@ -12,7 +12,8 @@ use crate::inbox::Refusal;
 
 pub struct StaffAlertTarget<'a> {
     /// Route key the apps and the web resolve, owned by the feature: `presence_request` (038),
-    /// `extra_session` (039), `behaviour_note` (040), `session` (038, a cancelled or restored session).
+    /// `extra_session` (039), `behaviour_note` (040), `session` (038, a cancelled or restored session),
+    /// `pupil_absence` (059, the pupil).
     pub route: &'a str,
     pub id: Uuid,
 }
@@ -28,6 +29,9 @@ pub const fn is_staff_event(event: Event) -> bool {
             | Event::ExtraSessionForTeacher
             | Event::SessionCancelledByTeacher
             | Event::SessionChangedByOffice
+            | Event::PupilAbsenceReported
+            | Event::PupilAbsenceChanged
+            | Event::PupilAbsenceCancelled
     )
 }
 
@@ -152,6 +156,10 @@ mod tests {
                 // 038 FR-058
                 Event::SessionCancelledByTeacher,
                 Event::SessionChangedByOffice,
+                // 059 FR-011
+                Event::PupilAbsenceReported,
+                Event::PupilAbsenceChanged,
+                Event::PupilAbsenceCancelled,
             ]
         );
         assert!(valid_route("presence_request") && !valid_route("") && !valid_route("Bad route"));

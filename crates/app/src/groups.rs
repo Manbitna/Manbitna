@@ -17,7 +17,7 @@
 
 use chrono::NaiveDate;
 use db::context::{Actor, Request};
-use db::groups::{self, EnrolmentRow, GroupChange, GroupQuery, GroupRow, NewAssignment, NewEnrolment, NewGroup, Refusal, RosterEntry, TeacherRef, Transfer};
+use db::groups::{self, EnrolmentRow, GroupChange, GroupQuery, GroupRow, NewAssignment, NewEnrolment, NewGroup, Placed, Refusal, RosterEntry, TeacherRef, Transfer};
 use db::staff::directory::Assignment;
 use domain::calendar as calendar_rules;
 use domain::groups as rules;
@@ -27,7 +27,7 @@ use uuid::Uuid;
 
 use crate::Relationships;
 use crate::calendar::{Errors, Refused};
-use crate::http::ProblemCode;
+use crate::http::{ProblemCode, uuid_v7};
 use crate::page::{member, may};
 
 /// How many groups a page or an API page shows.
@@ -258,6 +258,92 @@ pub async fn add_student(req: &Request<'_>, id: Uuid, group_id: Uuid, form: &Enr
     let today = groups::today(req).await?;
     let new = NewEnrolment { id, group_id, student_id, starts_on, capacity_override_reason: Some(form.capacity_override_reason.clone()) };
     groups::add(req, today, &new).await.map_err(|r| Failed::of(r, "starts_on"))
+}
+
+/// The most students of one bulk add: what a list's selection holds at most.
+pub const MAX_BULK: usize = 1000;
+
+/// Adds several students to a group from one date (FR-010a); a blank date is today. Students already in
+/// it are skipped and counted.
+pub async fn add_students(req: &Request<'_>, now_ms: u64, group_id: Uuid, students: &[Uuid], starts_on: &str, reason: &str) -> Outcome<Placed> {
+    let mut errors = Errors::new();
+    let today = groups::today(req).await?;
+    let starts_on = if starts_on.trim().is_empty() { Some(today) } else { date_field(starts_on, "starts_on", &mut errors) };
+    if students.is_empty() {
+        errors.insert("student_ids", "groups-error-nobody-chosen");
+    } else if students.len() > MAX_BULK {
+        errors.insert("student_ids", "validation-choice-invalid");
+    }
+    invalid(errors)?;
+    let starts_on = starts_on.ok_or_else(|| internal("checked above"))?;
+    let rows: Vec<(Uuid, Uuid)> = students.iter().map(|s| (uuid_v7(now_ms), *s)).collect();
+    groups::add_many(req, today, group_id, &rows, starts_on, Some(reason)).await.map_err(|r| match r {
+        // An unknown group in a form is a bad choice, not a missing page.
+        Refusal::NotFound => one("group_id", "validation-choice-invalid"),
+        other => Failed::of(other, "starts_on"),
+    })
+}
+
+/// The optional group of the enrolment form and of a status change (002 FR-024), as typed.
+#[derive(Clone, Debug, Default)]
+pub struct GroupPick {
+    /// Empty: no group.
+    pub group_id: String,
+    pub capacity_override_reason: String,
+}
+
+/// Why the chosen group was refused: the caller drops the transaction, so nothing is half saved.
+#[derive(Debug)]
+pub enum PickRefused {
+    Invalid(crate::students::Errors),
+    Full(CapacityExceeded),
+}
+
+/// Puts a student in the group picked in a form, from today. No group picked does nothing.
+pub async fn place_pick(req: &Request<'_>, now_ms: u64, student_id: Uuid, pick: &GroupPick) -> db::Result<std::result::Result<(), PickRefused>> {
+    if pick.group_id.trim().is_empty() {
+        return Ok(Ok(()));
+    }
+    let bad = |field: &str, key| Ok(Err(PickRefused::Invalid(vec![(field.to_string(), key)])));
+    let Ok(group_id) = Uuid::parse_str(pick.group_id.trim()) else { return bad("group_id", "validation-choice-invalid") };
+    match add_students(req, now_ms, group_id, &[student_id], "", &pick.capacity_override_reason).await {
+        Ok(_) => Ok(Ok(())),
+        Err(Failed::CapacityExceeded(c)) => Ok(Err(PickRefused::Full(c))),
+        Err(Failed::Refused(Refused::Invalid(errors))) => {
+            // A student who cannot join any group is said next to the group too.
+            let errors = errors.into_iter().map(|(f, key)| (if f == "capacity_override_reason" { f } else { "group_id" }.to_string(), key)).collect();
+            Ok(Err(PickRefused::Invalid(errors)))
+        }
+        Err(Failed::Refused(Refused::Internal(cause))) => Err(db::Error::Data(cause)),
+        Err(Failed::Refused(_)) => bad("group_id", "validation-choice-invalid"),
+    }
+}
+
+/// The groups a student can be put in: the active ones, with their places today.
+pub async fn open_groups(req: &Request<'_>) -> db::Result<Vec<GroupRow>> {
+    let today = groups::today(req).await?;
+    groups::list(&req.tx, &GroupQuery { limit: 500, ..GroupQuery::default() }, today).await
+}
+
+/// «الصف الثالث · 14/14 · ممتلئة»; the programme too when another group has the same label.
+pub fn choice_label(tr: i18n::Translator, g: &GroupRow, all: &[GroupRow]) -> String {
+    let mut label = g.label.clone();
+    if all.iter().any(|o| o.id != g.id && o.label == g.label) {
+        label = format!("{label} · {} · {}", g.programme_name, g.period_label());
+    }
+    if let Some(capacity) = g.capacity {
+        let args = i18n::Args::new().num("count", g.student_count).num("capacity", i64::from(capacity));
+        label = format!("{label} · {}", tr.t_args("groups-places", &args));
+    }
+    if is_full(g) {
+        label = format!("{label} · {}", tr.t("groups-full-chip"));
+    }
+    label
+}
+
+/// Whether one more student goes over the capacity.
+pub fn is_full(g: &GroupRow) -> bool {
+    g.capacity.is_some_and(|c| g.student_count >= i64::from(c))
 }
 
 /// Ends a membership from a date (`group_enrolment.ended`).

@@ -451,8 +451,32 @@ fn absent_item_json(i: &contact::AbsentPupilItem) -> Value {
             "attempts": i.attempts,
             "last_attempt_at": i.last_attempt_at.map(|t| t.to_rfc3339()),
             "last_outcome": i.last_outcome,
+            "concluded": i.concluded,
         },
+        "announced": i.announced,
     })
+}
+
+/// openapi `AnnouncedPupilItem`. No reason (059 FR-013).
+fn announced_item_json(i: &db::pupil_absences::AnnouncedPupil) -> Value {
+    let mut out = json!({
+        "id": i.notice_id, "version": i.version,
+        "student": { "id": i.student_id, "name": i.student_name },
+        "group": { "id": i.session.group_id, "label": i.session.group_label },
+        "session": session_ref_json(&i.session),
+        "first_day": i.span.first.to_string(), "last_day": i.span.last.to_string(),
+        "contact": {
+            "attempts": i.attempts,
+            "last_attempt_at": i.last_attempt_at.map(|t| t.to_rfc3339()),
+            "last_outcome": i.last_outcome,
+            "concluded": i.concluded,
+        },
+    });
+    if let (Some(mark), Some(id)) = (&i.mark, i.mark_id) {
+        out["mark"] = json!(mark);
+        out["mark_id"] = json!(id);
+    }
+    out
 }
 
 /// The absent pupils of a view, as on the web, with the counts of every view and `total`.
@@ -461,9 +485,17 @@ async fn absent_view(auth: &Auth, req: &db::context::Request<'_>, query: &HashMa
     let tr = translator_for_actor(&req.actor);
     let pairs = query.iter().map(|(k, v)| (if k == "group_id" { "group" } else { k.as_str() }, v.as_str()));
     let state = crate::data_view::ListState::parse(list::ABSENT, pairs);
-    let (items, raw) = list::absent_load(req, tr, &state, today).await.map_err(|e| auth.internal(e))?;
+    let (items, rows) = list::absent_load(req, tr, &state, today).await.map_err(|e| auth.internal(e))?;
     let spec = list::absent_spec(tr, String::new());
-    let mut body = crate::queue::answer(&state, &spec, &items, query, |id| raw.iter().find(|i| i.mark_id == id).map(absent_item_json));
+    let mut body = crate::queue::answer(&state, &spec, &items, query, |id| {
+        let mark = rows.marks.iter().find(|i| i.mark_id == id).map(absent_item_json);
+        mark.or_else(|| rows.announced.iter().find(|i| i.notice_id == id).map(announced_item_json))
+    });
+    // Rows without a mark have their own field: an installed app requires one in `items` (059 plan).
+    if state.view == "announced" {
+        body["announced"] = body["items"].take();
+        body["items"] = json!([]);
+    }
     body["date"] = json!(state.filter("date"));
     crate::api::registers::fill_extra_sessions(&req.tx, tr, &mut body).await.map_err(|e| auth.internal(e))?;
     Ok(reply(StatusCode::OK, &body))

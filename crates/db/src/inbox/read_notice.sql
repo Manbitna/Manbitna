@@ -36,6 +36,11 @@ readable AS (
     SELECT n.id, n.published_at, n.attribution_label, n.attribution_kind, n.is_recipient, coalesce(n.is_sender, false) AS is_sender, n.can_correct,
            n.children, n.recipient_id, r.ack_epoch, n.audience_kind = 'all_guardians' AS is_school_wide,
            n.recipient_labels AS class_labels, n.discussion_enabled,
+           -- FR-041: school administration sees which colleague wrote an office notice; nobody else does.
+           CASE WHEN n.attribution_kind = 'office' AND app.current_actor_role() IN ('director', 'administrator') THEN (
+               SELECT coalesce(p.name_ar, p.name_latin) FROM memberships m
+               JOIN persons p ON p.school_id = m.school_id AND p.id = m.person_id
+               WHERE m.school_id = n.school_id AND m.id = n.author_id) END AS author_name,
            (SELECT c.id FROM conversations c
             WHERE c.school_id = n.school_id AND c.notice_id = n.id
               AND app.current_actor_role() <> 'student') AS discussion_conversation_id,
@@ -52,7 +57,11 @@ readable AS (
                 AND record.ack_epoch = r.ack_epoch ORDER BY record.event_kind LIMIT 1), 'not_opened') AS state,
            CASE WHEN r.kind <> 'archived' AND NOT EXISTS (
                SELECT FROM inbox_recipient_receipts ack WHERE ack.school_id = n.school_id
-                 AND ack.recipient_id = n.recipient_id AND ack.ack_epoch = r.ack_epoch AND ack.event_kind = 'acknowledged'
+                 AND ack.recipient_id = n.recipient_id AND ack.ack_epoch = r.ack_epoch
+                 -- FR-019: an opening settles a reminder when no acknowledgement is asked. A child-specific item
+                 -- keeps its own closing rule (FR-032).
+                 AND (ack.event_kind = 'acknowledged' OR NOT (r.request_acknowledgement OR EXISTS (
+                     SELECT FROM inbox_child_items ci WHERE ci.school_id = n.school_id AND ci.notice_id = n.id)))
            ) THEN (SELECT max(reminder.created_at) FROM inbox_reminder_targets target
                JOIN inbox_reminders reminder ON reminder.school_id = target.school_id AND reminder.id = target.reminder_id
                WHERE target.school_id = n.school_id AND target.recipient_id = n.recipient_id AND reminder.ack_epoch = r.ack_epoch)

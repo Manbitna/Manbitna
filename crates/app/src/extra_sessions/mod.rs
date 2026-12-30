@@ -90,6 +90,8 @@ pub struct Form {
     pub start: String,
     pub end: String,
     pub teacher_id: String,
+    /// The teacher the web picker chose by itself; another group replaces it (FR-014).
+    pub teacher_auto: String,
     /// Empty: «بلا غرفة».
     pub room_id: String,
     pub type_id: String,
@@ -206,7 +208,7 @@ pub fn check_json(cv: &CheckView, tr: Translator) -> Value {
             cv.teachers
                 .iter()
                 .map(|t| json!({
-                    "id": t.staff_id, "name": t.name, "free": t.free,
+                    "id": t.staff_id, "name": t.name, "free": t.free, "teaching": t.teaching, "group_teacher": t.group_teacher,
                     "why_not": t.why_not.map(|w| tr.t(if w == "busy" { "extra-teacher-why-busy" } else { "extra-teacher-why-availability" })),
                 }))
                 .collect::<Vec<_>>()
@@ -372,7 +374,7 @@ pub fn item(row: Row, tr: Translator, fmt: &SchoolFormat, office: bool, me: Uuid
     Item {
         type_label: type_label(tr, row.type_default_key.as_deref(), row.type_label.as_deref()),
         time: crate::schedule::span(fmt, row.start, row.end),
-        date: fmt.date(row.date),
+        date: fmt.session_day(row.date),
         state,
         state_label: tr.t(key),
         added_by: tr.t_args("extra-added-by", &Args::new().str("name", row.added_by_name.clone())),

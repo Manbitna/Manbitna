@@ -300,12 +300,16 @@ async fn the_director_saves_settings_and_every_page_then_applies_them() {
     let page = site.get(&r.header("location"), &cookie).await.body();
     assert!(page.contains("تم حفظ الإعدادات"));
 
-    // The settings form posts every field.
+    // One save for the details and the colours, and the logo in a form of its own (015 FR-042).
+    assert_eq!(page.matches(r#"form="settings-form""#).count(), page.matches(r#"name="palette""#).count() + 1);
+    assert!(page.contains(r##"hx-target="#logo-section" hx-select="#logo-section""##));
+
+    // The settings form posts every field, the palette among them.
     let form = format!(
         "section=main&name_ar={}&name_latin=Sidr+School&contact_phone={}&contact_email=office%40sidr.example.test\
          &contact_address={}&timezone=Africa%2FTunis&currency=TND&phone_region=TN&weekend_days=5&weekend_days=6&weekend_days=7\
          &digit_system=arab&month_names=mashreq&calendar_display=hijri&default_language=ar\
-         &enabled_languages=ar&enabled_languages=en&attendance_mode=per_session",
+         &enabled_languages=ar&enabled_languages=en&attendance_mode=per_session&palette=bahr",
         enc("مدرسة السدر الأهلية"),
         enc("+216 71 123 456"),
         enc("شارع الحرية، تونس"),
@@ -314,6 +318,8 @@ async fn the_director_saves_settings_and_every_page_then_applies_them() {
     assert_eq!(r.status, StatusCode::SEE_OTHER, "{}", r.body());
     assert_eq!(site.school_value(ids::SIDR, "weekend_days").await, "{5,6,7}");
     assert_eq!(site.school_value(ids::SIDR, "currency_minor_units").await, "3");
+    assert_eq!(site.school_value(ids::SIDR, "palette_id").await, "bahr", "the details and the colours are saved at once (015 FR-042)");
+    assert_eq!(site.school_value(ids::SIDR, "contact_phone").await, "+216 71 123 456");
     let page = site.get(SIDR_SETTINGS, &cookie).await.body();
     assert_eq!(testid(&page, "preview-digits"), "٠١٢٣٤٥٦٧٨٩");
     assert_eq!(testid(&page, "preview-weekend"), "الجمعة، السبت، الأحد");
@@ -346,7 +352,7 @@ async fn a_refused_setting_shows_the_arabic_message_by_its_field_and_changes_not
     // The main form: the messages sit next to their fields and the typed text is kept.
     let form = format!(
         "section=main&name_ar={}&timezone=Mars%2FOlympus&currency=dzd1&phone_region=d1&weekend_days=1&weekend_days=2&weekend_days=3&weekend_days=4\
-         &default_language=fr&enabled_languages=ar&contact_email=nope",
+         &default_language=fr&enabled_languages=ar&contact_email=nope&palette=bahr",
         enc("اسم مُدخل")
     );
     let r = site.form(SIDR_SETTINGS, &cookie, &form).await;
@@ -363,6 +369,7 @@ async fn a_refused_setting_shows_the_arabic_message_by_its_field_and_changes_not
         assert!(page.contains(message), "{message}");
     }
     assert!(page.contains("اسم مُدخل"), "what the person typed is kept");
+    assert!(page.contains(r#"value="bahr" checked"#), "and so is the palette (015 FR-042)");
     assert!(page.contains(r#"aria-invalid="true""#));
     assert_eq!(site.school_value(ids::SIDR, "timezone").await, "Africa/Algiers");
     assert_eq!(site.school_value(ids::SIDR, "name_ar").await, "مدرسة السدر");
@@ -700,4 +707,150 @@ async fn a_second_school_renders_its_own_palette_and_its_previews() {
         block.split("--mb-main:").nth(1).unwrap().split(';').next().unwrap().trim().to_string()
     };
     assert_ne!(main_of("sidr"), main_of("nour"), "each school's colour is its own");
+}
+
+// ---------------------------------------------------------------------------------------------
+// 015 FR-042, FR-043 and 050 FR-002: nothing typed is lost, preferences and the account page read well
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn a_refused_attendance_setting_keeps_what_was_typed_and_marks_the_field() {
+    let Some(site) = site().await else { return };
+    let cookie = site.cookie_for(ids::MEMBERSHIP_SIDR_DIRECTOR).await;
+    let url = "/s/sidr/director/admin/attendance-settings";
+    let form = |grace: &str| {
+        format!(
+            "release_policy=office_review&correction_window_teaching_days=3&daily_cutoff_time=09%3A30&session_grace_minutes={grace}\
+             &check_in_lead_minutes=20&excuse_roles=teacher&label_present={}&cover_coordinator_membership_id=&coordinator_change_reason={}",
+            enc("هنا"),
+            enc("سبب مكتوب")
+        )
+    };
+    let r = site.form(url, &cookie, &form("99999")).await;
+    assert_eq!(r.status, StatusCode::UNPROCESSABLE_ENTITY);
+    let page = r.body();
+    // The refused field is marked, with its message in the school's Western digits.
+    let field = &page[page.find(r#"id="session_grace_minutes""#).unwrap()..];
+    let field = &field[..field.find('>').unwrap()];
+    assert!(field.contains(r#"value="99999""#) && field.contains(r#"aria-invalid="true""#), "{field}");
+    assert!(page.contains("من 0 إلى 240 دقيقة"));
+    assert!(!page.contains("٢٤٠"));
+    // Everything else is as it was typed, not as it is stored.
+    for kept in [r#"value="office_review" checked"#, r#"value="3""#, r#"value="09:30""#, r#"value="20""#, "هنا", "سبب مكتوب"] {
+        assert!(page.contains(kept), "{kept}");
+    }
+    assert!(!page.contains(r#"value="administrator" checked"#));
+    // Arabic digits are a number too, and a good form saves.
+    let r = site.form(url, &cookie, &form("%D9%A2%D9%A0")).await;
+    assert_eq!(r.status, StatusCode::SEE_OTHER, "{}", r.body());
+    assert!(site.get(url, &cookie).await.body().contains(r#"name="session_grace_minutes" type="text" value="20""#));
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn notification_preferences_have_two_columns_and_only_the_roles_own_categories() {
+    let Some(site) = site().await else { return };
+    let teacher = site.cookie_for(ids::MEMBERSHIP_SIDR_AMINA_TEACHER).await;
+    let page = site.get("/s/sidr/teacher/notifications/preferences", &teacher).await.body();
+    assert!(page.contains(r#"value="register_reminders""#));
+    assert!(!page.contains(r#"value="attendance""#) && !page.contains(r#"value="student_progress""#), "050 FR-002");
+    let guardian = site.cookie_for(seed::students::ids::MEMBERSHIP_SIDR_FATIMA).await;
+    let page = site.get("/s/sidr/guardian/notifications/preferences", &guardian).await.body();
+    assert!(page.contains(r#"value="attendance""#) && page.contains(r#"value="student_progress""#));
+    assert!(!page.contains(r#"value="register_reminders""#) && !page.contains(r#"value="cover_action""#));
+
+    // Every class of the page has a rule: the row layout was lost once.
+    let css = std::fs::read_to_string(concat!(env!("CARGO_MANIFEST_DIR"), "/../../static/css/components.css")).unwrap()
+        + &std::fs::read_to_string(concat!(env!("CARGO_MANIFEST_DIR"), "/../../static/css/base.css")).unwrap();
+    let html = include_str!("../templates/inbox/preferences.html");
+    for class in html.split("class=\"").skip(1).flat_map(|c| c[..c.find('"').unwrap()].split(' ')) {
+        assert!(css.contains(&format!(".{class}")), "no rule for .{class}");
+    }
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn the_account_page_shows_session_times_on_the_schools_clock() {
+    let Some(site) = site().await else { return };
+    let cookie = site.cookie_for(ids::MEMBERSHIP_SIDR_DIRECTOR).await;
+    let page = site.get("/account", &cookie).await.body();
+    let at: String = site
+        .db
+        .owner
+        .query_one("SELECT to_char(max(last_seen_at) AT TIME ZONE 'Africa/Algiers', 'HH24:MI') FROM auth_sessions", &[])
+        .await
+        .unwrap()
+        .get(0);
+    let row = &page[page.find(r#"data-testid="session""#).unwrap()..];
+    assert!(row.contains(&at), "{at} is not on the page");
+    assert!(!page.contains(" UTC"));
+}
+
+/// 001 FR-020a: names for ids, no code, and nothing the viewer may not open.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn the_audit_log_reads_in_names_and_hides_what_the_viewer_may_not_see() {
+    use access_tests::seed::scheduling::calendar::ids as cal;
+    let Some(site) = site().await else { return };
+    let o = &site.db.owner;
+    let one = |sql: &'static str| async move { o.query_one(sql, &[&ids::SIDR]).await.unwrap() };
+    let student = one("SELECT s.id, p.name_ar FROM students s JOIN persons p ON p.id = s.person_id WHERE s.school_id = $1 ORDER BY s.id LIMIT 1").await;
+    let group = one("SELECT id, label FROM groups WHERE school_id = $1 ORDER BY id LIMIT 1").await;
+    let staff = one("SELECT s.id, p.name_ar FROM staff s JOIN persons p ON p.id = s.person_id WHERE s.school_id = $1 ORDER BY s.id LIMIT 1").await;
+    let theirs = o.query_one("SELECT s.id, p.name_ar FROM students s JOIN persons p ON p.id = s.person_id WHERE s.school_id = $1 LIMIT 1", &[&ids::NOUR]).await.unwrap();
+    let (student_id, student_name): (Uuid, String) = (student.get(0), student.get(1));
+    let (group_id, group_label): (Uuid, String) = (group.get(0), group.get(1));
+    let (staff_id, staff_name): (Uuid, String) = (staff.get(0), staff.get(1));
+    let (other_id, other_name): (Uuid, String) = (theirs.get(0), theirs.get(1));
+    let write = |action: &'static str, entity: &'static str, id: Uuid, reason: Option<&'static str>, changes: Value| async move {
+        o.execute(
+            "INSERT INTO audit_events (school_id, actor_kind, actor_account_id, actor_membership_id, action, entity_type, entity_id, reason, changes, request_id) \
+             SELECT $1, 'user', m.account_id, m.id, $3, $4, $5, $6, $7, app.uuid_v7() FROM memberships m WHERE m.id = $2",
+            &[&ids::SIDR, &ids::MEMBERSHIP_SIDR_DIRECTOR, &action, &entity, &id, &reason, &changes],
+        )
+        .await
+        .unwrap();
+    };
+    write("group_enrolment.created", "group_enrolment", Uuid::nil(), None, json!({"student_id": [null, student_id], "group_id": [null, group_id], "starts_on": [null, "2026-09-01"]})).await;
+    write("group_enrolment.created", "group_enrolment", Uuid::nil(), None, json!({"student_id": [null, other_id]})).await;
+    write("absence.updated", "teacher_absence", Uuid::nil(), Some("مرض مفاجئ"), json!({"staff_id": [null, staff_id], "reason": ["زكام", "التهاب رئوي"]})).await;
+    write("attendance.corrected", "attendance_mark", Uuid::nil(), Some("شهادة طبية"), json!({"mark": ["absent", "excused"], "student_id": [null, student_id]})).await;
+    write("behaviour_note.sent", "behaviour_note", Uuid::nil(), None, json!({"student_id": [null, student_id]})).await;
+    write("tuition.payment.recorded", "payment", Uuid::nil(), None, json!({"amount": [null, 123400], "method": [null, "cash"]})).await;
+    write("activity.answer_recorded", "activity", Uuid::nil(), None, json!({"answer": [null, "agree"], "student": [null, student_id]})).await;
+    write("timetable.published", "timetable", Uuid::nil(), None, json!({"slots": [null, {"added": 3}], "publication_id": [null, cal::SIDR_TERM_1], "future_field": [null, "secret-code"]})).await;
+
+    let rows = |page: &str, action: &str| -> Vec<String> {
+        page.split("<tr").skip(1).filter(|r| r.contains(&format!(">{action}<"))).map(|r| r.split("</tr>").next().unwrap().to_string()).collect()
+    };
+    let director = site.cookie_for(ids::MEMBERSHIP_SIDR_DIRECTOR).await;
+    let page = site.get("/s/sidr/director/admin/audit", &director).await.body();
+    let enrolments = rows(&page, "تسجيل طالب في مجموعة");
+    assert!(enrolments.iter().any(|r| r.contains(&student_name) && r.contains(&group_label) && r.contains("1 سبتمبر 2026")), "{enrolments:?}");
+    // An id of another school names nobody, and no raw id or code is ever printed.
+    assert!(!page.contains(&other_name) || student_name == other_name);
+    for raw in [student_id, group_id, staff_id, other_id, cal::SIDR_TERM_1] {
+        assert!(!enrolments.iter().chain(&rows(&page, "نشر جدول أسبوعي")).any(|r| r.contains(&raw.to_string())), "{raw}");
+    }
+    let table = page.split("<tbody").nth(1).unwrap().split("</tbody>").next().unwrap();
+    for code in ["secret-code", "future_field", "publication_id", "activity.answer_recorded", "student_id"] {
+        assert!(!table.contains(code), "{code}");
+    }
+    assert!(rows(&page, "تسجيل ردّ أسرة على نشاط").iter().any(|r| r.contains("يشارك") && r.contains(&student_name)));
+    // The time is written in full: the day and the hour.
+    assert!(page.contains(r#"value="activity.answer_recorded""#), "and the action can be filtered by");
+
+    // Nothing about anyone's health: neither the field nor the free reason of an absence.
+    let absences = rows(&page, "تعديل بلاغ غياب");
+    assert!(absences.iter().any(|r| r.contains(&staff_name)), "{absences:?}");
+    for health in ["زكام", "التهاب رئوي", "مرض مفاجئ", "شهادة طبية"] {
+        assert!(!page.contains(health), "{health}");
+    }
+    assert!(page.contains("السبب محفوظ مع سجل الحضور أو الغياب"));
+
+    // The director reads the note's pupil and the amount; an administrator who manages roles but neither
+    // directs notes nor handles tuition reads only that it happened.
+    assert!(rows(&page, "إرسال ملاحظة معلّم")[0].contains(&student_name) && rows(&page, "تسجيل دفعة").iter().any(|r| r.contains("234")), "the amount");
+    let yusuf = access_tests::tuition::member(o, ids::SIDR, ids::MEMBERSHIP_SIDR_DIRECTOR, "administrator", &["manage_roles"]).await;
+    let page = site.get("/s/sidr/administrator/admin/audit", &site.cookie_for(yusuf).await).await.body();
+    let note = rows(&page, "إرسال ملاحظة معلّم");
+    assert!(!note.is_empty() && !note.iter().any(|r| r.contains(&student_name)), "{student_name} in {note:?}");
+    let payment = rows(&page, "تسجيل دفعة");
+    assert!(!payment.is_empty() && !payment.iter().any(|r| r.contains("234") || r.contains("نقدًا")), "{payment:?}");
 }

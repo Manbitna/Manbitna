@@ -4,6 +4,8 @@ Generated from the approved [mockup](../../../design/mockups/050-email-notificat
 
 Every push: title = school name, body = the line. Every email: subject and heading = the line, then the details, button «فتح في منبتنا», «وصلك هذا البريد لأنك فعّلت البريد لفئة «{category}».», «تفضيلات التنبيهات», «بدعم من منبتنا».
 
+Hours such as 16:00–17:00 are sent inside the left-to-right marks of 009 FR-037, not written here.
+
 All lines are approved by the founder (2026-12-25), including the versions added after the first mockup.
 
 ## Guardian
@@ -48,33 +50,33 @@ All lines are approved by the founder (2026-12-25), including the versions added
 ### 7. Extra session published, changed or cancelled (إعلانات المدرسة)
 
 - approved: حصة إضافية لسلمى: الأربعاء 13 يناير على 16:00
-- details: التلميذ = سلمى بن علي · الفوج = فوج الهدى · التاريخ = الأربعاء 13 يناير · الوقت = 16:00 – 17:00 · القاعة = القاعة 2
+- details: التلميذ = سلمى بن علي · المجموعة = فوج الهدى · التاريخ = الأربعاء 13 يناير · الوقت = 16:00–17:00 · القاعة = القاعة 2
 - approved, changed: تغيّر موعد الحصة الإضافية لسلمى: الخميس 14 يناير على 16:00
 - approved, cancelled: أُلغيت الحصة الإضافية لسلمى يوم الأربعاء 13 يناير
 
 ### 8. Session cancelled (families ticked) or restored (إعلانات المدرسة)
 
 - approved: أُلغيت حصة سلمى اليوم على 16:00
-- details: التلميذ = سلمى بن علي · الفوج = فوج الهدى · التاريخ = اليوم · الوقت = 16:00 – 17:00
+- details: التلميذ = سلمى بن علي · المجموعة = فوج الهدى · التاريخ = اليوم · الوقت = 16:00–17:00
 - approved, restored: عادت حصة سلمى اليوم على 16:00 إلى موعدها
 
 ### 9. Activity invitation or reminder (إعلانات المدرسة)
 
 - approved: دعوة لسلمى: «الرحلة إلى المكتبة» السبت 9 يناير
-- details: التلميذ = سلمى بن علي · النشاط = الرحلة إلى المكتبة · التاريخ = السبت 9 يناير · الوقت = 09:00 – 12:00
+- details: التلميذ = سلمى بن علي · النشاط = الرحلة إلى المكتبة · التاريخ = السبت 9 يناير · الوقت = 09:00–12:00
 - approved, reminder: تذكير: بانتظار ردّكم على دعوة «الرحلة إلى المكتبة»
 
 ### 10. Asked to supervise an activity (إعلانات المدرسة)
 
 - approved: طُلب منكم المرافقة في «الرحلة إلى المكتبة»
-- details: النشاط = الرحلة إلى المكتبة · التاريخ = السبت 9 يناير · الوقت = 09:00 – 12:00
+- details: النشاط = الرحلة إلى المكتبة · التاريخ = السبت 9 يناير · الوقت = 09:00–12:00
 - approved, changed, for supervisors: تغيّر موعد «الرحلة إلى المكتبة» الذي ترافقون فيه إلى السبت 16 يناير
 - approved, cancelled, for supervisors: أُلغي نشاط «الرحلة إلى المكتبة» الذي كنتم سترافقون فيه
 
 ### 11. Child absence or lateness released (الحضور)
 
 - approved: سُجّل تأخّر سلمى عن حصة اليوم
-- details: التلميذ = سلمى بن علي · الفوج = فوج الهدى · التاريخ = اليوم · الوقت = حصة 08:00 · الحالة = متأخّرة
+- details: التلميذ = سلمى بن علي · المجموعة = فوج الهدى · التاريخ = اليوم · الوقت = حصة 08:00 · الحالة = متأخّرة
 - approved, absence: سُجّل غياب سلمى عن حصة اليوم
 
 ### 12. Child arrival scan (الحضور)
@@ -120,7 +122,7 @@ All lines are approved by the founder (2026-12-25), including the versions added
 ### 19. Cover decided or changed (الغياب والتعويض)
 
 - approved: تعويض: حصة فوج الهدى غدًا 16:00
-- details: الفوج = فوج الهدى · التاريخ = غدًا · الوقت = 16:00 – 17:00 · القاعة = القاعة 2 · المعوِّض = الأستاذ يوسف · الغائب = الأستاذة مريم
+- details: المجموعة = فوج الهدى · التاريخ = غدًا · الوقت = 16:00–17:00 · القاعة = القاعة 2 · المعوِّض = الأستاذ يوسف · الغائب = الأستاذة مريم
 - approved, changed: تغيّر التعويض: حصة فوج الهدى غدًا 16:00
 - approved, cancelled: أُلغي التعويض: حصة فوج الهدى غدًا 16:00
 
@@ -133,18 +135,18 @@ All lines are approved by the founder (2026-12-25), including the versions added
 ### 21. Office cancels or restores your session (الغياب والتعويض)
 
 - approved: ألغت الإدارة حصتكم مع فوج الهدى اليوم 16:00
-- details: الفوج = فوج الهدى · التاريخ = اليوم · الوقت = 16:00 – 17:00
+- details: المجموعة = فوج الهدى · التاريخ = اليوم · الوقت = 16:00–17:00
 - approved, restored: أعادت الإدارة حصتكم مع فوج الهدى اليوم 16:00
 
 ### 22. Register reminder from the office (تذكيرات سجل الحضور)
 
 - approved: تذكير: سجل حضور فوج الهدى لم يُملأ بعد
-- details: الفوج = فوج الهدى · التاريخ = اليوم · الوقت = حصة 08:00
+- details: المجموعة = فوج الهدى · التاريخ = اليوم · الوقت = حصة 08:00
 
 ### 23. Someone else adds, changes or cancels your extra session (الحصص الإضافية)
 
 - approved: أضافت الإدارة حصة إضافية لكم: 13 يناير 16:00
-- details: الفوج = فوج الهدى · التاريخ = الأربعاء 13 يناير · الوقت = 16:00 – 17:00 · القاعة = القاعة 2
+- details: المجموعة = فوج الهدى · التاريخ = الأربعاء 13 يناير · الوقت = 16:00–17:00 · القاعة = القاعة 2
 - approved, changed: غيّرت الإدارة حصتكم الإضافية: 14 يناير 16:00
 - approved, cancelled: ألغت الإدارة حصتكم الإضافية يوم 13 يناير
 
@@ -190,7 +192,7 @@ All lines are approved by the founder (2026-12-25), including the versions added
 ### 31. Teacher cancels their own session (الغياب والتعويض)
 
 - approved: ألغى الأستاذ يوسف حصة فوج الهدى اليوم 16:00
-- details: الأستاذ(ة) = الأستاذ يوسف · الفوج = فوج الهدى · التاريخ = اليوم · الوقت = 16:00 – 17:00
+- details: الأستاذ(ة) = الأستاذ يوسف · المجموعة = فوج الهدى · التاريخ = اليوم · الوقت = 16:00–17:00
 
 ### 32. Urgent request unanswered or "call me" (طلبات الحضور العاجلة)
 
@@ -201,7 +203,7 @@ All lines are approved by the founder (2026-12-25), including the versions added
 ### 33. Teacher adds, edits or cancels an extra session (الحصص الإضافية)
 
 - approved: أضافت الأستاذة مريم حصة إضافية: 13 يناير 16:00
-- details: الأستاذ(ة) = الأستاذة مريم · الفوج = فوج الهدى · التاريخ = الأربعاء 13 يناير · الوقت = 16:00 – 17:00
+- details: الأستاذ(ة) = الأستاذة مريم · المجموعة = فوج الهدى · التاريخ = الأربعاء 13 يناير · الوقت = 16:00–17:00
 - approved, edited: غيّرت الأستاذة مريم الحصة الإضافية: 14 يناير 16:00
 - approved, cancelled: ألغت الأستاذة مريم الحصة الإضافية يوم 13 يناير
 

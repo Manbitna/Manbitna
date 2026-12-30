@@ -236,6 +236,8 @@ pub struct StagedRow {
     pub status: &'static str,
     /// The issues the Worker found: `[{code, severity, field}]`.
     pub issues: Value,
+    /// The group the file names, matched by the Worker (FR-024).
+    pub group_id: Option<Uuid>,
 }
 
 /// A checked row as the database stages it.
@@ -287,6 +289,7 @@ pub fn stage_row(s: &domain::import::Staged) -> StagedRow {
                 })
                 .collect(),
         ),
+        group_id: None,
     }
 }
 
@@ -339,6 +342,7 @@ pub async fn put_chunk(tx: &impl GenericClient, ctx: &ChunkContext, chunk_index:
     let gphones: Vec<Value> = rows.iter().map(|r| json!(r.guardian_phones)).collect();
     let statuses: Vec<&str> = rows.iter().map(|r| r.status).collect();
     let issues: Vec<&Value> = rows.iter().map(|r| &r.issues).collect();
+    let groups: Vec<Option<Uuid>> = rows.iter().map(|r| r.group_id).collect();
     let sent = rows.len() as i64;
     let result = tx
         .query_typed(
@@ -347,17 +351,18 @@ pub async fn put_chunk(tx: &impl GenericClient, ctx: &ChunkContext, chunk_index:
                  WHERE school_id = (SELECT app.current_school_id()) AND batch_id = $1 AND row_no <> ALL ($3)), \
              ins AS ( \
                 INSERT INTO public.import_rows (school_id, batch_id, row_no, chunk_index, input, student_name_key, guardian_name_keys, \
-                                                student_dob, guardian_phones, status, issues) \
+                                                student_dob, guardian_phones, status, issues, group_id) \
                 SELECT (SELECT app.current_school_id()), $1, u.row_no, $2, u.input, u.skey, \
                        ARRAY(SELECT jsonb_array_elements_text(u.gkeys)), u.dob, ARRAY(SELECT jsonb_array_elements_text(u.gphones)), \
-                       u.status::import_row_status, u.issues \
-                  FROM unnest($3::int4[], $4::jsonb[], $5::text[], $6::jsonb[], $7::date[], $8::jsonb[], $9::text[], $10::jsonb[]) \
-                       AS u(row_no, input, skey, gkeys, dob, gphones, status, issues) \
+                       u.status::import_row_status, u.issues, u.group_id \
+                  FROM unnest($3::int4[], $4::jsonb[], $5::text[], $6::jsonb[], $7::date[], $8::jsonb[], $9::text[], $10::jsonb[], $13::uuid[]) \
+                       AS u(row_no, input, skey, gkeys, dob, gphones, status, issues, group_id) \
                  WHERE (SELECT n FROM others) + $11 <= $12 \
                 ON CONFLICT (school_id, batch_id, row_no) DO UPDATE \
                    SET chunk_index = EXCLUDED.chunk_index, input = EXCLUDED.input, student_name_key = EXCLUDED.student_name_key, \
                        guardian_name_keys = EXCLUDED.guardian_name_keys, student_dob = EXCLUDED.student_dob, \
                        guardian_phones = EXCLUDED.guardian_phones, status = EXCLUDED.status, issues = EXCLUDED.issues, \
+                       group_id = EXCLUDED.group_id, \
                        proposal = '{}', decision = NULL, outcome = 'pending', student_id = NULL, applied_at = NULL \
                 RETURNING 1), \
              reset AS ( \
@@ -379,6 +384,7 @@ pub async fn put_chunk(tx: &impl GenericClient, ctx: &ChunkContext, chunk_index:
                 (&issues, Type::JSONB_ARRAY),
                 (&sent, Type::INT8),
                 (&i64::from(batch.rows_expected), Type::INT8),
+                (&groups, Type::UUID_ARRAY),
             ],
         )
         .await?;
@@ -465,15 +471,21 @@ fn row_view(r: &tokio_postgres::Row) -> Result<RowView> {
     })
 }
 
-const ROW_COLUMNS: &str = "r.row_no, r.status::text, NULLIF(r.input->'student'->>'name_ar', ''), NULLIF(r.input->'student'->>'name_latin', ''), \
+/// The name of a created row is the student's own: it outlives the payload (FR-031).
+const ROW_COLUMNS: &str = "r.row_no, r.status::text, CASE WHEN p.id IS NULL THEN NULLIF(r.input->'student'->>'name_ar', '') ELSE p.name_ar END, \
+     CASE WHEN p.id IS NULL THEN NULLIF(r.input->'student'->>'name_latin', '') ELSE p.name_latin END, \
      r.issues, r.proposal, r.decision::text, r.outcome::text, r.student_id";
+
+const ROW_FROM: &str = "public.import_rows r \
+     LEFT JOIN public.students s ON s.school_id = r.school_id AND s.id = r.student_id AND r.outcome = 'created' \
+     LEFT JOIN public.persons p ON p.school_id = s.school_id AND p.id = s.person_id";
 
 /// A page of rows after `after` (a row number), at most `limit`; `next` is the cursor of the next page.
 pub async fn rows(tx: &impl GenericClient, batch_id: Uuid, filter: RowFilter, after: i32, limit: i64) -> Result<(Vec<RowView>, Option<i32>)> {
     let found = tx
         .query_typed(
             &format!(
-                "SELECT {ROW_COLUMNS} FROM public.import_rows r \
+                "SELECT {ROW_COLUMNS} FROM {ROW_FROM} \
                   WHERE r.school_id = (SELECT app.current_school_id()) AND r.batch_id = $1 AND r.row_no > $2 \
                     AND ($3 = 'all' OR r.status::text = $3) \
                   ORDER BY r.row_no LIMIT $4"
@@ -496,7 +508,7 @@ pub async fn rows_by_number(tx: &impl GenericClient, batch_id: Uuid, numbers: &[
     let found = tx
         .query_typed(
             &format!(
-                "SELECT {ROW_COLUMNS} FROM public.import_rows r \
+                "SELECT {ROW_COLUMNS} FROM {ROW_FROM} \
                   WHERE r.school_id = (SELECT app.current_school_id()) AND r.batch_id = $1 AND r.row_no = ANY ($2) ORDER BY r.row_no"
             ),
             &[(&batch_id, Type::UUID), (&numbers, Type::INT4_ARRAY)],
@@ -597,6 +609,34 @@ pub async fn confirm(tx: &impl GenericClient, actor: &Actor, request_id: Uuid, b
 pub async fn apply(tx: &impl GenericClient, batch_id: Uuid) -> std::result::Result<Batch, ImportError> {
     tx.query_typed("SELECT * FROM app.apply_import_chunk($1, $2)", &[(&batch_id, Type::UUID), (&APPLY_ROWS, Type::INT4)]).await?;
     get(tx, batch_id).await?.ok_or(ImportError::NotFound)
+}
+
+/// The rows [`apply`] just created that name a group: `(student, group)`. Read in the same transaction.
+pub async fn just_created_with_group(tx: &impl GenericClient, batch_id: Uuid) -> Result<Vec<(Uuid, Uuid)>> {
+    let rows = tx
+        .query_typed(
+            "SELECT r.student_id, r.group_id FROM public.import_rows r \
+              WHERE r.school_id = (SELECT app.current_school_id()) AND r.batch_id = $1 AND r.outcome = 'created' \
+                AND r.applied_at = now() AND r.group_id IS NOT NULL ORDER BY r.row_no",
+            &[(&batch_id, Type::UUID)],
+        )
+        .await?;
+    rows.iter().map(|r| Ok((r.try_get(0)?, r.try_get(1)?))).collect()
+}
+
+/// Says on the rows of `students` why they were created without their group.
+pub async fn note_group(tx: &impl GenericClient, batch_id: Uuid, students: &[Uuid], code: domain::import::IssueCode) -> Result<()> {
+    if students.is_empty() {
+        return Ok(());
+    }
+    let issue = json!([{ "code": code.as_str(), "severity": code.severity().as_str(), "field": "group" }]);
+    tx.execute_typed(
+        "UPDATE public.import_rows SET issues = issues || $3::jsonb \
+          WHERE school_id = (SELECT app.current_school_id()) AND batch_id = $1 AND student_id = ANY ($2)",
+        &[(&batch_id, Type::UUID), (&students, Type::UUID_ARRAY), (&issue, Type::JSONB)],
+    )
+    .await?;
+    Ok(())
 }
 
 /// Cancels a batch before confirmation: nothing was created, and the payload and every derived key

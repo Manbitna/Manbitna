@@ -15,6 +15,8 @@ final class CalendarModel: Failing {
     private(set) var exceptions: [Sched.Exception] = []
     private(set) var programmes: [Sched.Programme] = []
     private(set) var rooms: [Sched.Room] = []
+    /// The active campuses; empty for a role that may not read them.
+    private(set) var campuses: [Sched.Ref] = []
     private(set) var answered = false
     private(set) var notice: Notice?
 
@@ -34,6 +36,7 @@ final class CalendarModel: Failing {
             programmes = try await service.programmes()
             rooms = try await service.rooms()
         }
+        campuses = await service.campuses()
         if ok { answered = true }
     }
 
@@ -70,9 +73,9 @@ final class CalendarModel: Failing {
     }
 
     @discardableResult
-    func createRoom(name: String) async -> Bool {
+    func createRoom(name: String, campusId: String? = nil) async -> Bool {
         await change(.roomAdded) {
-            try await service.createRoom(name: name)
+            try await service.createRoom(name: name, campusId: campusId)
             rooms = try await service.rooms()
         }
     }

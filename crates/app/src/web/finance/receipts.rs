@@ -66,14 +66,8 @@ struct DocumentPage<'a> {
     copies: Vec<String>,
 }
 
-/// The receipt page for whoever the database lets read `id`; the guardian's page reuses it
-/// (row-level security leaves a payer only their own).
-pub(crate) async fn respond(auth: &Auth, req: &db::context::Request<'_>, id: Uuid, back_href: String, print_href: String) -> Result<Response, Problem> {
-    let receipt = receipts::receipt(&req.tx, id).await.map_err(|e| auth.internal(e))?.ok_or_else(|| auth.problem(ProblemCode::NotFound))?;
-    respond_many(auth, req, vec![view(&receipt, &req.actor.school, true)], back_href, print_href, false).await
-}
-
-async fn respond_many(auth: &Auth, req: &db::context::Request<'_>, views: Vec<ReceiptView>, back_href: String, print_href: String, print_posts: bool) -> Result<Response, Problem> {
+/// The receipt page of `views`, for the desk and for the payer.
+pub(crate) async fn respond_many(auth: &Auth, req: &db::context::Request<'_>, views: Vec<ReceiptView>, back_href: String, print_href: String, print_posts: bool) -> Result<Response, Problem> {
     let tr = translator_for_actor(&req.actor);
     let memberships = db::context::my_memberships(&req.tx, &auth.token.hash()).await.map_err(|e| auth.internal(e))?;
     let title = views.first().map(|v| v.title.clone()).unwrap_or_default();

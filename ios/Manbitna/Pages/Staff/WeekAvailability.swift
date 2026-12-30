@@ -117,7 +117,7 @@ struct MbWeekAvailability: View {
     }
 
     private func time(_ block: WeekBlock) -> String {
-        "\(AvailabilityWeek.clock(block.start))–\(AvailabilityWeek.clock(block.end))"
+        timeRange(AvailabilityWeek.clock(block.start), AvailabilityWeek.clock(block.end))
     }
 
     private func offset(_ minute: Int) -> CGFloat { CGFloat(minute - range.lowerBound) * Self.pointsPerMinute }
@@ -285,10 +285,8 @@ private struct WindowSheet: View {
                 label: l10n.t("staff-availability-day"),
                 options: AvailabilityWeek.days.map { MbOption(id: String($0), label: format.weekday($0)) }, selectedId: day
             ) { day = $0 }
-            HStack(alignment: .top, spacing: Tokens.Space.s2) {
-                MbTextField(label: l10n.t("staff-availability-from"), text: $from, kind: .time)
-                MbTextField(label: l10n.t("staff-availability-to"), text: $to, kind: .time)
-            }
+            MbTimePicker(label: l10n.t("staff-availability-from"), time: $from)
+            MbTimePicker(label: l10n.t("staff-availability-to"), time: $to)
             MbButton(l10n.t("action-save"), size: .wide, enabled: typed != nil) { if let typed { onSave(typed) } }
         }
         .padding(Tokens.Space.s4)

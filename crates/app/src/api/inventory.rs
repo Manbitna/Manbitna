@@ -26,7 +26,7 @@ use crate::http::{Db, Problem, ProblemCode, uuid_v7};
 use crate::page::{may, translator_for_actor};
 use crate::services::Services;
 use crate::web::listing::ApiPrint;
-use crate::web::office::inventory::{PAGE, VIEWS, limited, list_state, print_items, records};
+use crate::web::office::inventory::{PAGE, VIEWS, limited, list_state, many, print_items, records, selected, within_limit};
 
 pub fn routes() -> Router<Config> {
     const I: &str = "/api/v1/m/{membershipId}/inventory";
@@ -34,6 +34,7 @@ pub fn routes() -> Router<Config> {
         .route(I, get(list).post(add))
         .route(&format!("{I}/print"), post(print))
         .route(&format!("{I}/options"), get(options))
+        .route(&format!("{I}/bulk"), post(bulk))
         .route(&format!("{I}/{{itemId}}"), get(show).put(update))
         .route(&format!("{I}/{{itemId}}/history/print"), post(print_history))
         .route(&format!("{I}/{{itemId}}/retire"), post(retire))
@@ -173,6 +174,35 @@ async fn print(auth: Auth, Extension(db): Extension<Db>, Extension(services): Ex
     let asked: ApiPrint = serde_json::from_slice(&body).map_err(|_| auth.problem(ProblemCode::ValidationFailed))?;
     begin!(auth, db, conn, req);
     print_items(req, &auth, &services, &asked.form(&["room", "type"])).await
+}
+
+/// openapi `InventoryBulk`: one change to the selected items, all or none (FR-013).
+#[derive(Deserialize)]
+#[serde(rename_all = "camelCase")]
+struct BulkChange {
+    change: String,
+    room_id: Option<Uuid>,
+    condition: Option<String>,
+    reason: Option<String>,
+    #[serde(flatten)]
+    selection: ApiPrint,
+}
+
+async fn bulk(auth: Auth, Extension(db): Extension<Db>, headers: axum::http::HeaderMap, body: Bytes) -> Result<Response, Problem> {
+    begin!(auth, db, conn, req);
+    let tr = translator_for_actor(&req.actor);
+    let asked: BulkChange = read_json(&headers, &body)?;
+    if !["move", "condition", "retire"].contains(&asked.change.as_str()) {
+        return Err(auth.problem(ProblemCode::ValidationFailed));
+    }
+    let room = asked.room_id.map_or_else(|| "none".to_string(), |id| id.to_string());
+    let reason = asked.reason.as_deref().unwrap_or("").trim().to_string();
+    let change = many(&asked.change, &room, asked.condition.as_deref().unwrap_or(""), &reason).map_err(|(field, key)| refused_fields(&auth, tr, BTreeMap::from([(field, key)])))?;
+    let ids = selected(&req, &asked.selection.form(&["room", "type"])).await.map_err(|e| auth.internal(e))?;
+    within_limit(&auth, &ids)?;
+    let changed = inventory::change_many(&req, &ids, change).await.map_err(|r| refusal(&auth, tr, r))?;
+    req.commit().await.map_err(|e| auth.internal(e))?;
+    Ok(reply(StatusCode::OK, &json!({ "changed": changed })))
 }
 
 async fn options(auth: Auth, Extension(db): Extension<Db>) -> Result<Response, Problem> {

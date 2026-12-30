@@ -1,0 +1,28 @@
+{% extends "layouts/task.html" %}
+{# Invite many at once (057 FR-010, FR-011): the summary to confirm, then the result, sent 50 at a time.
+   With the script each part sends the next one by itself; without it the button does. #}
+{% import "components/actions.html" as actions %}
+{% import "components/feedback.html" as fb %}
+{% import "components/navigation.html" as nav %}
+{% block page %}
+{{ nav::page_header(title, no_actions, back, tr.t("action-back")) }}
+<section id="invite-bulk" class="stack form-body" aria-live="polite" data-testid="invite-bulk" data-state="{{ state }}">
+  {% if state == "review" %}<p class="t-body">{{ tr.t("invite-bulk-intro") }}</p>{% else %}<p class="t-body"><strong>{{ progress }}</strong></p>{% endif %}
+  {% if !lines.is_empty() %}
+  <dl class="invite-counts">{% for l in lines %}<div><dt>{{ l.label }}</dt><dd data-count="{{ l.key }}"><bdi>{{ l.count }}</bdi></dd></div>{% endfor %}</dl>
+  {% endif %}
+  {% if !unverified.is_empty() %}{{ fb::banner("warning", unverified) }}{% endif %}
+  {% if people.is_empty() %}
+  {% if state == "review" %}<p class="t-body">{{ tr.t("invite-bulk-none") }}</p>{% endif %}
+  <div class="cluster"><a class="btn" data-variant="secondary" href="{{ back }}">{{ tr.t("action-back") }}</a></div>
+  {% else %}
+  <form method="post" action="{{ action }}" hx-post="{{ action }}" hx-target="#invite-bulk" hx-select="#invite-bulk" hx-swap="outerHTML"
+        hx-disabled-elt="find button"{% if state != "review" %} hx-trigger="load, submit"{% endif %}>
+    <input type="hidden" name="back" value="{{ back }}">
+    {% for c in carried %}<input type="hidden" name="{{ c.0 }}" value="{{ c.1 }}">{% endfor %}
+    {% for id in people %}<input type="hidden" name="person_id" value="{{ id }}">{% endfor %}
+    <div class="cluster">{% call actions::button(submit, "primary", "submit") %}{% endcall %}<a class="btn" data-variant="secondary" href="{{ back }}">{{ tr.t("action-cancel") }}</a></div>
+  </form>
+  {% endif %}
+</section>
+{% endblock %}

@@ -38,7 +38,7 @@ async fn change(db: &TestDb, student: Uuid, guardian: Uuid, on: NaiveDate, reaso
         &request.tx,
         &request.actor,
         request.request_id,
-        &ChangeLink { student_id: student, guardian_id: guardian, effective_on: on, reason, edit, today },
+        &ChangeLink { student_id: student, guardian_id: guardian, effective_on: on, reason, edit, payer: db::links::PayerChoice::Nobody, today },
         &mut next,
     )
     .await;
@@ -55,7 +55,8 @@ async fn end(db: &TestDb, student: Uuid, guardian: Uuid, on: NaiveDate, reason: 
         &request.tx,
         &request.actor,
         request.request_id,
-        &EndLink { student_id: student, guardian_id: guardian, ends_on: on, reason, leave_without_guardian: confirmed, today },
+        &EndLink { student_id: student, guardian_id: guardian, ends_on: on, reason, leave_without_guardian: confirmed, payer: db::links::PayerChoice::Nobody, today },
+        &mut new_id,
     )
     .await;
     if done.is_ok() {
@@ -259,7 +260,7 @@ async fn the_flags_are_independent_and_the_stamp_follows_the_rule() {
     assert!(rows.last().unwrap().7, "an attendance change keeps the stamp");
     change(&db, sids::STUDENT_AMINE, sids::GUARDIAN_FATIMA, plus(today, 2), "صارت دافعة", payer(true), today).await.unwrap();
     let rows = periods(&db, sids::GUARDIAN_FATIMA, sids::STUDENT_AMINE).await;
-    assert!(!rows.last().unwrap().7, "a payer change starts an unverified period");
+    assert!(rows.last().unwrap().7, "a payer change keeps the desk stamp (FR-028)");
     change(&db, sids::STUDENT_AMINE, sids::GUARDIAN_FATIMA, plus(today, 3), "الصلة", LinkEdit { relationship: Some(Relationship::Grandmother), ..LinkEdit::default() }, today).await.unwrap();
     assert!(!periods(&db, sids::GUARDIAN_FATIMA, sids::STUDENT_AMINE).await.last().unwrap().7, "a relationship change starts an unverified period");
 }
@@ -424,4 +425,168 @@ async fn reorder_remains_in_effect_after_a_scheduled_permission_change() {
         order_on(&db, sids::STUDENT_AMINE, future).await,
         [(sids::GUARDIAN_KARIM, 1), (sids::GUARDIAN_FATIMA, 2)]
     );
+}
+
+// ---------------------------------------------------------------------------------------------
+// The only payer (FR-028) and the merge of a duplicate (FR-026)
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn the_only_payer_leaves_only_with_a_new_payer_or_an_explicit_nobody() {
+    use db::links::PayerChoice;
+    let Some(db) = TestDb::start().await else { return };
+    let today = db_today(&db.owner).await;
+    let (amine, karim, fatima) = (sids::STUDENT_AMINE, sids::GUARDIAN_KARIM, sids::GUARDIAN_FATIMA);
+    let before = (periods(&db, karim, amine).await, periods(&db, fatima, amine).await);
+    let mut conn = db.app().await;
+    let request = db.act_as(&mut conn, DIRECTOR).await;
+    let ending = |payer| EndLink { student_id: amine, guardian_id: karim, ends_on: today, reason: "انتقل", leave_without_guardian: false, payer, today };
+    let change = |payer| ChangeLink { student_id: amine, guardian_id: karim, effective_on: today, reason: "لم يعد يدفع", edit: self::payer(false), payer, today };
+    let mut next = new_id;
+    // Not said: refused, for an end and for a change.
+    let asked = db::links::end_at(&request.tx, &request.actor, request.request_id, &ending(PayerChoice::Ask), &mut next).await;
+    assert!(matches!(asked, Err(LinkOpError::NoPayerLeft)), "{asked:?}");
+    let asked = db::links::change_from(&request.tx, &request.actor, request.request_id, &change(PayerChoice::Ask), &mut next).await;
+    assert!(matches!(asked, Err(LinkOpError::NoPayerLeft)), "{asked:?}");
+    drop(request);
+    assert_eq!((periods(&db, karim, amine).await, periods(&db, fatima, amine).await), before, "nothing was written");
+    // Someone who is not linked to the pupil cannot be chosen.
+    let request = db.act_as(&mut conn, DIRECTOR).await;
+    let stranger = db::links::end_at(&request.tx, &request.actor, request.request_id, &ending(PayerChoice::Guardian(sids::GUARDIAN_AMINA)), &mut next).await;
+    assert!(matches!(stranger, Err(LinkOpError::PayerInvalid)), "{stranger:?}");
+    drop(request);
+    // The mother: she pays and sees charges from the same day, and keeps what she had.
+    let request = db.act_as(&mut conn, DIRECTOR).await;
+    db::links::end_at(&request.tx, &request.actor, request.request_id, &ending(PayerChoice::Guardian(fatima)), &mut next).await.unwrap();
+    let row = request.tx.query_one("SELECT is_payer, can_see_charges, starts_on, ended_reason FROM guardian_links WHERE guardian_id = $1 AND student_id = $2 AND ends_on IS NULL", &[&fatima, &amine]).await.unwrap();
+    assert_eq!((row.get::<_, bool>(0), row.get::<_, bool>(1), row.get::<_, NaiveDate>(2)), (true, true, today));
+    drop(request);
+    // Or nobody, on purpose.
+    let request = db.act_as(&mut conn, DIRECTOR).await;
+    db::links::end_at(&request.tx, &request.actor, request.request_id, &ending(PayerChoice::Nobody), &mut next).await.unwrap();
+    let payers: i64 = request.tx.query_one("SELECT count(*) FROM guardian_links WHERE student_id = $1 AND is_payer AND ends_on IS NULL", &[&amine]).await.unwrap().get(0);
+    assert_eq!(payers, 0);
+}
+
+/// A second record of a person, linked to `students` like a second enrolment form would: payer.
+async fn duplicate_of(db: &TestDb, name: &str, students: &[Uuid], today: NaiveDate) -> (Uuid, Uuid) {
+    let (person, guardian) = (new_id(), new_id());
+    db::persons::insert_person(&db.owner, ids::SIDR, &db::persons::NewPerson { id: person, name_ar: Some(name), name_latin: None, email: None }).await.unwrap();
+    db.owner.execute("INSERT INTO guardians (id, school_id, person_id, created_by) VALUES ($1, $2, $3, $4)", &[&guardian, &ids::SIDR, &person, &DIRECTOR]).await.unwrap();
+    for student in students {
+        db.owner
+            .execute(
+                "INSERT INTO guardian_links (id, school_id, guardian_id, student_id, relationship, priority, can_see_charges, is_payer, starts_on, reason, \
+                                             verified_at, verified_by, verification_document, created_by) \
+                 VALUES (app.uuid_v7(), $1, $2, $3, 'mother', 3, true, true, $4, 'enrolment', now(), $5, 'id_card', $5)",
+                &[&ids::SIDR, &guardian, student, &minus(today, 30), &DIRECTOR],
+            )
+            .await
+            .unwrap();
+    }
+    (person, guardian)
+}
+
+async fn merge(db: &TestDb, duplicate: Uuid, keep: Uuid, unite: Option<bool>, verified: bool, today: NaiveDate) -> Result<usize, db::links::MergeError> {
+    let mut conn = db.app().await;
+    let request = db.act_as(&mut conn, DIRECTOR).await;
+    let verification = verified.then_some(db::guardians::DeskVerification { document: VerificationDocument::IdCard });
+    let merge = db::links::Merge { duplicate_id: duplicate, keep_id: keep, reason: "سُجّلت مرتين", unite_flags: unite, verification, today };
+    let done = db::links::merge(&request, &merge).await;
+    if done.is_ok() {
+        request.commit().await.unwrap();
+    }
+    done
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn a_merge_ends_and_starts_links_and_rewrites_nothing() {
+    let Some(db) = TestDb::start().await else { return };
+    let today = db_today(&db.owner).await;
+    let fatima = sids::GUARDIAN_FATIMA;
+    // The copy is linked to سلمى, whom فاطمة does not have, and to أمين, whom both have.
+    let (_, copy) = duplicate_of(&db, "فاطمة بن علي", &[sids::STUDENT_SALMA, sids::STUDENT_AMINE], today).await;
+    let charge = access_tests::tuition::insert_charge(&db.owner, ids::SIDR, sids::STUDENT_SALMA, copy, 1_200_000, today, DIRECTOR).await;
+    let totals = || async { db.owner.query("SELECT payer_guardian_id, sum(amount)::bigint FROM charges GROUP BY 1 ORDER BY 1", &[]).await.unwrap().iter().map(|r| (r.get(0), r.get(1))).collect::<Vec<(Uuid, i64)>>() };
+    let totals_before = totals().await;
+    let rows_before: i64 = db.owner.query_one("SELECT count(*) FROM guardian_links", &[]).await.unwrap().get(0);
+    let fatima_before = periods(&db, fatima, sids::STUDENT_AMINE).await;
+
+    // أمين's flags differ (the copy pays): that must be said first, and nothing is written before.
+    let asked = merge(&db, copy, fatima, None, false, today).await;
+    assert!(matches!(asked, Err(db::links::MergeError::FlagsDiffer)), "{asked:?}");
+    assert_eq!(merge(&db, copy, fatima, Some(false), false, today).await.unwrap(), 1, "one link moves, the shared one only ends");
+
+    // سلمى: the copy's period is closed as it was, and an equal, unverified one starts today.
+    let old = periods(&db, copy, sids::STUDENT_SALMA).await;
+    assert_eq!((old.len(), old[0].0, old[0].1, old[0].2, old[0].7), (1, minus(today, 30), Some(today), true, true));
+    assert_eq!(old[0].6.as_deref(), Some("سُجّلت مرتين"));
+    let new = periods(&db, fatima, sids::STUDENT_SALMA).await;
+    assert_eq!((new.len(), new[0].0, new[0].1, new[0].2, new[0].4, new[0].7), (1, today, None, true, 3, false), "the stamp is not copied");
+    // أمين: only the copy's link ended; فاطمة's own periods are untouched.
+    assert_eq!(periods(&db, copy, sids::STUDENT_AMINE).await[0].1, Some(today));
+    assert_eq!(periods(&db, fatima, sids::STUDENT_AMINE).await, fatima_before);
+    // Nothing deleted, no charge moved, the same totals.
+    let rows_after: i64 = db.owner.query_one("SELECT count(*) FROM guardian_links", &[]).await.unwrap().get(0);
+    assert_eq!(rows_after, rows_before + 1);
+    assert_eq!(totals().await, totals_before);
+    let payer: Uuid = db.owner.query_one("SELECT payer_guardian_id FROM charges WHERE id = $1", &[&charge]).await.unwrap().get(0);
+    assert_eq!(payer, copy);
+    // Marked, audited, and no longer offered anywhere.
+    let event = db.owner.query_one("SELECT reason, actor_membership_id FROM audit_events WHERE action = 'guardian.merged' AND entity_id = $1", &[&copy]).await.unwrap();
+    assert_eq!((event.get::<_, Option<String>>(0).as_deref(), event.get::<_, Option<Uuid>>(1)), (Some("سُجّلت مرتين"), Some(DIRECTOR)));
+    let mut conn = db.app().await;
+    let request = db.act_as(&mut conn, DIRECTOR).await;
+    let offered = db::guardians::candidates(&request.tx, "فاطمة بن علي", today, 10).await.unwrap();
+    assert!(offered.iter().any(|c| c.guardian_id == Some(fatima) && c.children_names.len() == 3) && offered.iter().all(|c| c.guardian_id != Some(copy)), "{offered:?}");
+    let listed = db::search::guardians(&request.tx, &db::search::GuardianSearch { q: "فاطمة", cursor: None, limit: 50, today }).await.unwrap();
+    assert!(listed.items.iter().all(|g| g.guardian_id != copy));
+    let add = db::links::AddLink {
+        student_id: sids::STUDENT_LEILA,
+        source: db::guardians::GuardianSource::Existing { guardian_id: copy },
+        link: db::guardians::LinkSettings { relationship: Relationship::Mother, priority: None, receives_attendance: true, can_see_charges: false, is_payer: false },
+        starts_on: None,
+        verification: None,
+        today,
+    };
+    let refused = db::links::add(&request.tx, &request.actor, request.request_id, &add, &Default::default(), &mut { new_id }).await;
+    assert!(matches!(refused, Err(db::links::AddError::NoSuchGuardian)), "{refused:?}");
+    drop(request);
+    // Once is enough, and a merged record keeps nothing for others.
+    assert!(matches!(merge(&db, copy, fatima, None, false, today).await, Err(db::links::MergeError::AlreadyMerged)));
+    assert!(matches!(merge(&db, sids::GUARDIAN_KARIM, copy, None, false, today).await, Err(db::links::MergeError::KeepInvalid)));
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn a_merge_unites_flags_on_request_keeps_scheduled_changes_and_revokes_the_pending_invitation() {
+    let Some(db) = TestDb::start().await else { return };
+    let today = db_today(&db.owner).await;
+    let fatima = sids::GUARDIAN_FATIMA;
+    let (person, copy) = duplicate_of(&db, "فاطمة بن علي", &[sids::STUDENT_SALMA, sids::STUDENT_AMINE], today).await;
+    // The copy's link to سلمى is planned to change in ten days.
+    change(&db, sids::STUDENT_SALMA, copy, plus(today, 10), "حضور فقط", LinkEdit { receives_attendance: Some(false), ..LinkEdit::default() }, today).await.unwrap();
+    // A pending invitation of the copy.
+    let (membership, invitation) = (new_id(), new_id());
+    db.owner.execute("INSERT INTO memberships (id, school_id, person_id, role, status, starts_on, created_by) VALUES ($1, $2, $3, 'guardian', 'invited', $4, $5)", &[&membership, &ids::SIDR, &person, &today, &DIRECTOR]).await.unwrap();
+    db.owner
+        .execute(
+            "INSERT INTO invitations (id, school_id, membership_id, email, token_hash, status, expires_at, created_by) \
+             VALUES ($1, $2, $3, 'copy@example.test', $4, 'pending', now() + interval '7 days', $5)",
+            &[&invitation, &ids::SIDR, &membership, &vec![7u8; 32], &DIRECTOR],
+        )
+        .await
+        .unwrap();
+
+    merge(&db, copy, fatima, Some(true), true, today).await.unwrap();
+    let amine = periods(&db, fatima, sids::STUDENT_AMINE).await;
+    let last = amine.last().unwrap();
+    assert_eq!((last.0, last.1, last.2), (today, None, true), "she pays for أمين from today, in a new period");
+    let salma = periods(&db, fatima, sids::STUDENT_SALMA).await;
+    assert_eq!(salma.iter().map(|p| (p.0, p.1, p.3, p.7)).collect::<Vec<_>>(), [(today, Some(plus(today, 10)), true, true), (plus(today, 10), None, false, true)]);
+    let copy_left: i64 = db.owner.query_one("SELECT count(*) FROM guardian_links WHERE guardian_id = $1 AND (ends_on IS NULL OR ends_on > greatest(starts_on, $2))", &[&copy, &today]).await.unwrap().get(0);
+    assert_eq!(copy_left, 0);
+    let states: (String, String) = {
+        let r = db.owner.query_one("SELECT i.status::text, m.status::text FROM invitations i JOIN memberships m ON m.id = i.membership_id WHERE i.id = $1", &[&invitation]).await.unwrap();
+        (r.get(0), r.get(1))
+    };
+    assert_eq!(states, ("revoked".to_string(), "ended".to_string()));
 }

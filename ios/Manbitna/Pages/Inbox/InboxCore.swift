@@ -190,24 +190,7 @@ final class InboxPager<Item: Sendable> {
 
 // MARK: Formatting
 
-/// Dates and times as the school shows them: its time zone, the app's language, the school's digits
-/// (Android `inboxDate`).
-struct InboxClock {
-    let zone: String
-    let language: AppLanguage
-    let digits: SchoolDigits
-
-    func string(_ date: Date) -> String {
-        let formatter = DateFormatter()
-        formatter.locale = language.locale
-        formatter.timeZone = TimeZone(identifier: zone) ?? .current
-        formatter.dateStyle = .medium
-        formatter.timeStyle = .short
-        return digits.format(formatter.string(from: date))
-    }
-}
-
-/// Digits of any script to ASCII, so a date typed with Arabic-Indic digits reads as `YYYY-MM-DD`.
+/// Digits of any script to ASCII, so an age typed with Arabic-Indic digits is read.
 func inboxNormaliseDigits(_ text: String) -> String {
     var result = String.UnicodeScalarView()
     for scalar in text.unicodeScalars {
@@ -257,6 +240,8 @@ extension APIError {
         // A pupils notice with a pupil who reaches no guardian cannot go out from the phone (005 FR-030).
         case .problem(let problem) where problem.code == "pupils_unconfirmed":
             return l10n.t("inbox-publish-pupils-no-recipient")
+        case .problem(let problem) where problem.code == "no_recipients":
+            return l10n.t("inbox-audience-nobody")
         case .problem(let problem):
             let title = problem.title.trimmingCharacters(in: .whitespacesAndNewlines)
             return title.isEmpty ? l10n.t("inbox-request-failed") : title
@@ -327,6 +312,18 @@ struct InboxText: View {
             .foregroundStyle(theme.colors.fg)
             .frame(maxWidth: .infinity, alignment: .leading)
             .fixedSize(horizontal: false, vertical: true)
+    }
+}
+
+struct InboxCaption: View {
+    let text: String
+    @Environment(\.mbTheme) private var theme
+
+    var body: some View {
+        Text(verbatim: text)
+            .mbText(theme.type.caption)
+            .foregroundStyle(theme.colors.fg2)
+            .frame(maxWidth: .infinity, alignment: .leading)
     }
 }
 

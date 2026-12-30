@@ -45,6 +45,8 @@ pub struct RegisterRef {
 pub struct DaySession {
     /// The dated session the row opens (027 FR-007).
     pub id: Uuid,
+    pub group_id: Uuid,
+    pub cancelled: bool,
     pub start: String,
     pub end: String,
     pub group: String,
@@ -84,6 +86,8 @@ pub struct OfficeHome {
     pub uncovered: i64,
     /// The earliest of them (012 T080).
     pub first_uncovered: Option<SessionRef>,
+    /// Today's marks whose family is still to call: the figure of the menu (FR-021).
+    pub absent_to_contact: i64,
     pub marks: TodayMarks,
     pub reach: Option<NoticeReach>,
     pub contracts: Vec<ContractEnd>,
@@ -93,7 +97,8 @@ pub struct OfficeHome {
     pub done_groups: Vec<String>,
     pub upcoming: Vec<DaySession>,
     pub upcoming_total: i64,
-    /// All of today's sessions in time order, finished ones included (027 view 1), and how many there are.
+    /// All of today's sessions in time order, finished and cancelled ones included (027 view 1), and how many
+    /// there are. A session closed by a holiday or closure is not one of them.
     pub day: Vec<DaySession>,
     pub day_total: i64,
     pub groups: Vec<GroupTile>,
@@ -159,7 +164,7 @@ fn sql() -> String {
         {uncovered},
         day_sessions AS (
             SELECT s.id, s.group_id, s.start_time, s.end_time, g.label, rm.name AS room, coalesce(tp.name_ar, tp.name_latin) AS teacher,
-                   (s.session_date + s.end_time) AT TIME ZONE sc.timezone <= $2 AS done
+                   (s.session_date + s.end_time) AT TIME ZONE sc.timezone <= $2 AS done, s.status = 'cancelled' AS cancelled
               FROM sessions s JOIN schools sc ON sc.id = s.school_id
               JOIN groups g ON g.school_id = s.school_id AND g.id = s.group_id
               LEFT JOIN rooms rm ON rm.school_id = s.school_id AND rm.id = s.room_id
@@ -167,7 +172,10 @@ fn sql() -> String {
               LEFT JOIN staff st ON st.school_id = s.school_id AND st.id = tr.staff_id
               LEFT JOIN persons tp ON tp.school_id = st.school_id AND tp.id = st.person_id
              WHERE s.school_id = (SELECT app.current_school_id()) AND s.session_date = $1
-               AND s.status IN ('scheduled', 'changed', 'taught')),
+               AND (s.status IN ('scheduled', 'changed', 'taught')
+                    OR s.status = 'cancelled' AND s.cancel_reason NOT IN ('holiday', 'closure'))),
+        -- What is held today: the done count and the timeline leave cancelled lessons out.
+        held AS (SELECT * FROM day_sessions WHERE NOT cancelled),
         group_tiles AS (
             SELECT g.id, g.label, g.capacity::bigint AS capacity,
                    (SELECT count(*) FROM group_enrolments e
@@ -196,12 +204,12 @@ fn sql() -> String {
             (SELECT coalesce(json_agg(json_build_object('id', id, 'name', name, 'kind', kind, 'ends_on', ends_on) ORDER BY ends_on, name), '[]')
                FROM (SELECT * FROM contracts_ending ORDER BY ends_on, name LIMIT {rows}) x),
             (SELECT count(*) FROM contracts_ending),
-            (SELECT count(*) FROM day_sessions WHERE done),
-            (SELECT coalesce(json_agg(label ORDER BY label), '[]') FROM (SELECT DISTINCT label FROM day_sessions WHERE done) x),
+            (SELECT count(*) FROM held WHERE done),
+            (SELECT coalesce(json_agg(label ORDER BY label), '[]') FROM (SELECT DISTINCT label FROM held WHERE done) x),
             (SELECT coalesce(json_agg(json_build_object('id', id, 'start', to_char(start_time, 'HH24:MI'), 'end', to_char(end_time, 'HH24:MI'),
-                     'group', label, 'room', room, 'teacher', teacher) ORDER BY start_time, label), '[]')
-               FROM (SELECT * FROM day_sessions WHERE NOT done ORDER BY start_time, label LIMIT {rows}) x),
-            (SELECT count(*) FROM day_sessions WHERE NOT done),
+                     'group', label, 'group_id', group_id, 'cancelled', cancelled, 'room', room, 'teacher', teacher) ORDER BY start_time, label), '[]')
+               FROM (SELECT * FROM held WHERE NOT done ORDER BY start_time, label LIMIT {rows}) x),
+            (SELECT count(*) FROM held WHERE NOT done),
             (SELECT coalesce(json_agg(json_build_object('id', id, 'label', label, 'teacher', teacher, 'enrolled', enrolled, 'capacity', capacity) ORDER BY label), '[]')
                FROM (SELECT * FROM group_tiles ORDER BY label LIMIT {tiles}) x),
             (SELECT count(*) FROM group_tiles),
@@ -211,10 +219,12 @@ fn sql() -> String {
             (SELECT json_build_object('group', label, 'start', to_char(start_time, 'HH24:MI'), 'end', to_char(end_time, 'HH24:MI'))
                FROM uncovered ORDER BY start_time, label LIMIT 1),
             (SELECT coalesce(json_agg(json_build_object('id', id, 'start', to_char(start_time, 'HH24:MI'), 'end', to_char(end_time, 'HH24:MI'),
-                     'group', label, 'room', room, 'teacher', teacher) ORDER BY start_time, label), '[]')
+                     'group', label, 'group_id', group_id, 'cancelled', cancelled, 'room', room, 'teacher', teacher) ORDER BY start_time, label), '[]')
                FROM (SELECT * FROM day_sessions ORDER BY start_time, label LIMIT {day_rows}) x),
-            (SELECT count(*) FROM day_sessions)
+            (SELECT count(*) FROM day_sessions),
+            {absent}
           FROM today_marks m CROSS JOIN today_expected te LEFT JOIN notice_reach nr ON true",
+        absent = crate::menu::absent_to_call(),
         rows = BLOCK_ROWS,
         day_rows = DAY_ROWS,
         tiles = GROUP_TILES,
@@ -231,6 +241,19 @@ fn list<T>(v: Value, f: impl Fn(&Value) -> Option<T>) -> Result<Vec<T>> {
         .iter()
         .map(|x| f(x).ok_or_else(|| Error::Data(format!("office home: unexpected item {x}"))))
         .collect()
+}
+
+fn day_session(v: &Value) -> Option<DaySession> {
+    Some(DaySession {
+        id: text(v, "id")?.parse().ok()?,
+        group_id: text(v, "group_id")?.parse().ok()?,
+        cancelled: v.get("cancelled")?.as_bool()?,
+        start: text(v, "start")?,
+        end: text(v, "end")?,
+        group: text(v, "group")?,
+        room: text(v, "room"),
+        teacher: text(v, "teacher"),
+    })
 }
 
 fn date(v: &Value, key: &str) -> Option<NaiveDate> {
@@ -270,9 +293,7 @@ pub async fn office(req: &Request<'_>, today: NaiveDate, now: DateTime<Utc>) -> 
         contracts_total: r.try_get(18)?,
         done: r.try_get(19)?,
         done_groups: list(r.try_get(20)?, |v| v.as_str().map(str::to_string))?,
-        upcoming: list(r.try_get(21)?, |v| {
-            Some(DaySession { id: text(v, "id")?.parse().ok()?, start: text(v, "start")?, end: text(v, "end")?, group: text(v, "group")?, room: text(v, "room"), teacher: text(v, "teacher") })
-        })?,
+        upcoming: list(r.try_get(21)?, day_session)?,
         upcoming_total: r.try_get(22)?,
         groups: list(r.try_get(23)?, |v| {
             Some(GroupTile {
@@ -287,9 +308,8 @@ pub async fn office(req: &Request<'_>, today: NaiveDate, now: DateTime<Utc>) -> 
         seats_taken: r.try_get(25)?,
         seats_total: r.try_get(26)?,
         groups_full: r.try_get(27)?,
-        day: list(r.try_get(29)?, |v| {
-            Some(DaySession { id: text(v, "id")?.parse().ok()?, start: text(v, "start")?, end: text(v, "end")?, group: text(v, "group")?, room: text(v, "room"), teacher: text(v, "teacher") })
-        })?,
+        day: list(r.try_get(29)?, day_session)?,
         day_total: r.try_get(30)?,
+        absent_to_contact: r.try_get(31)?,
     })
 }

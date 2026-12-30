@@ -356,6 +356,10 @@ fn status_texts(statuses: &[StudentStatus]) -> Vec<&'static str> {
 pub struct Narrow<'a> {
     /// Students with an enrolment in this group today.
     pub group: Option<Uuid>,
+    /// Students with no enrolment in any group today («بلا مجموعة», FR-024).
+    pub ungrouped: bool,
+    /// Students this import created (FR-031).
+    pub import: Option<Uuid>,
     pub guardian: Option<GuardianFilter>,
     /// The view «يحتاج متابعة»: students with something missing about their guardians.
     pub flagged: bool,
@@ -457,6 +461,11 @@ fn current_result() -> String {
             AND ($14::uuid IS NULL OR EXISTS (SELECT 1 FROM public.group_enrolments e \
                     WHERE e.school_id = s.school_id AND e.student_id = s.id AND e.group_id = $14 \
                       AND e.starts_on <= $1 AND (e.ends_on IS NULL OR $1 < e.ends_on))) \
+            AND (NOT $20::bool OR NOT EXISTS (SELECT 1 FROM public.group_enrolments e \
+                    WHERE e.school_id = s.school_id AND e.student_id = s.id \
+                      AND e.starts_on <= $1 AND (e.ends_on IS NULL OR $1 < e.ends_on))) \
+            AND ($21::uuid IS NULL OR EXISTS (SELECT 1 FROM public.import_rows r \
+                    WHERE r.school_id = s.school_id AND r.batch_id = $21 AND r.student_id = s.id AND r.outcome = 'created')) \
             AND ($15::text IS NULL OR CASE $15::text WHEN 'none' THEN a.no_guardian ELSE a.unverified_link OR a.unverified_phone END) \
             AND ($16::uuid[] IS NULL OR s.id = ANY ($16::uuid[])) \
             AND (NOT $17::bool OR {FLAGGED}) \
@@ -501,6 +510,8 @@ async fn student_rows(tx: &impl GenericClient, sql: &str, search: &StudentSearch
                 (&narrow.flagged, Type::BOOL),
                 (&narrow.offset, Type::INT8),
                 (&narrow.insured, Type::BOOL),
+                (&narrow.ungrouped, Type::BOOL),
+                (&narrow.import, Type::UUID),
             ],
         )
         .await?)
@@ -703,7 +714,7 @@ pub async fn guardians(tx: &impl GenericClient, search: &GuardianSearch<'_>) -> 
                AND (SELECT app.current_actor_role()) NOT IN ('student', 'guardian') \
                AND 'contact_visibility' = ANY (coalesce((SELECT app.current_permissions()), ARRAY[]::text[])) AS may_contact) c \
           LEFT JOIN LATERAL app.reveal_contact_number(g.person_id, $1) n ON c.may_contact \
-         WHERE g.school_id = (SELECT app.current_school_id()) AND p.archived_at IS NULL \
+         WHERE g.school_id = (SELECT app.current_school_id()) AND p.archived_at IS NULL AND g.merged_into IS NULL \
            AND (SELECT app.current_actor_role()) NOT IN ('student', 'guardian') \
            AND (NOT EXISTS (SELECT 1 FROM unnest($2::text[]) t(pat) WHERE NOT (p.name_search LIKE t.pat)) \
                 OR ($3::text IS NOT NULL AND c.may_contact AND EXISTS ( \

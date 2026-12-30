@@ -147,7 +147,7 @@ class WahaScreensTest {
                 language = "ar",
                 monthNames = "maghreb",
             ),
-            onSelectChild = {},
+            onMessageSchool = {}, onSelectChild = {},
             onOpenAttendance = {},
             onOpenMessages = {},
             onOpenAccount = {},

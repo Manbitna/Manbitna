@@ -137,9 +137,7 @@ fn speculative(headers: &HeaderMap) -> bool {
     })
 }
 
-fn gender_of(form: Option<&str>) -> Gender {
-    if form == Some("f") { Gender::Female } else { Gender::Male }
-}
+use crate::behaviour::person_gender as gender_of;
 
 fn sex_gender(sex: &str) -> Gender {
     crate::behaviour::gender(sex)
@@ -161,13 +159,17 @@ fn notice_text(tr: Translator, query: &Form) -> Option<String> {
     NOTICES.contains(&key).then(|| tr.t(key))
 }
 
-const NOTICES: [&str; 6] = [
+const NOTICES: [&str; 10] = [
     "behaviour-compose-sent",
     "behaviour-event-direction-acknowledged",
     "behaviour-event-forwarded",
     "behaviour-state-corrected",
     "behaviour-state-withdrawn",
-    "behaviour-detail-send",
+    "behaviour-notice-follow-up-set",
+    "behaviour-event-follow-up-done",
+    "behaviour-event-follow-up-cleared",
+    "behaviour-notice-message-sent",
+    "behaviour-notice-call-saved",
 ];
 
 // ---------------------------------------------------------------------------------------------
@@ -181,7 +183,7 @@ pub struct KindView {
     pub word: String,
 }
 
-fn kind_view(tr: Translator, k: Kind) -> KindView {
+pub(crate) fn kind_view(tr: Translator, k: Kind) -> KindView {
     KindView { code: k.code(), icon: k.icon(), word: kind_word(tr, k) }
 }
 
@@ -380,6 +382,7 @@ struct ComposePage {
     error: Option<String>,
     focus_text: bool,
     audience_error: bool,
+    push_line: String,
 }
 
 /// `ret` of this school, or `fallback`.
@@ -425,10 +428,8 @@ async fn compose_page(
                 .collect(),
         })
         .collect();
-    let from = tr.t_args("behaviour-family-from", &Args::new().gender(gender_of(a.form_of_address.as_deref())).str(
-        "name",
-        crate::page::display_name(a.person_name_ar.as_deref(), a.person_name_latin.as_deref()),
-    ));
+    let name = crate::page::display_name(a.person_name_ar.as_deref(), a.person_name_latin.as_deref());
+    let from = crate::behaviour::signature(tr, a.role.as_str(), a.form_of_address.as_deref(), &name);
     let body = d.body.trim().to_owned();
     let previews = pupils
         .iter()
@@ -482,6 +483,7 @@ async fn compose_page(
         error,
         focus_text,
         audience_error,
+        push_line: crate::behaviour::push_line(tr, a),
     };
     Ok(no_store(render(status, &page, &HeaderMap::new())?))
 }
@@ -512,7 +514,7 @@ async fn preview(auth: Auth, Extension(db): Extension<Db>, State(cfg): State<Con
     }
     let tr = crate::page::translator_for_actor(&req.actor);
     if d.kind.is_none() {
-        return compose_page(&req, &auth, &d, 1, Some(tr.t("behaviour-error-motives")), false, false, StatusCode::UNPROCESSABLE_ENTITY).await;
+        return compose_page(&req, &auth, &d, 1, Some(tr.t("behaviour-error-kind")), false, false, StatusCode::UNPROCESSABLE_ENTITY).await;
     }
     match send::check(&req, &d.notes()).await {
         Ok(_) => compose_page(&req, &auth, &d, 2, None, false, false, StatusCode::OK).await,
@@ -947,6 +949,9 @@ struct DetailPage {
     may_call: bool,
     follow_up: String,
     follow_up_set: bool,
+    /// «متابعة: 3 ديسمبر 2026», while a follow-up is set.
+    follow_up_line: String,
+    push_line: String,
     sheet: &'static str,
     // The forward sheet.
     guardians: Vec<GuardianTick>,
@@ -999,6 +1004,7 @@ fn history(tr: Translator, fmt: &SchoolFormat, d: &direction::Detail) -> Vec<His
                 tr.t_args("behaviour-event-follow-up-set", &Args::new().str("date", e.follow_up_on.map(|d| fmt.date(d)).unwrap_or_default())),
                 String::new(),
             ),
+            "follow_up_done" => (tr.t("behaviour-event-follow-up-done"), String::new()),
             "follow_up_cleared" => (tr.t("behaviour-event-follow-up-cleared"), String::new()),
             "withdrawn" => (tr.t_args("behaviour-event-withdrawn", &Args::new().str("reason", e.reason.clone().unwrap_or_default())), String::new()),
             _ => continue,
@@ -1079,7 +1085,7 @@ async fn detail_page(
             kind: kind_view(tr, r.kind),
             motives: family_motives(tr, &r.motives, &r.pupil.sex),
             body: r.body.clone().unwrap_or_default(),
-            from: r.author_name.clone(),
+            from: crate::behaviour::signature(tr, &r.author_role, r.author_form.as_deref(), &r.author_name),
             when: fmt.date(fmt.local_date(r.sent_at)),
             recipients: tr.t_args("behaviour-compose-recipients", &Args::new().num("count", list.len() as i64)),
             no_recipient: list.is_empty(),
@@ -1136,6 +1142,8 @@ async fn detail_page(
         may_call,
         follow_up: r.follow_up_on.map(|d| d.to_string()).unwrap_or_default(),
         follow_up_set: r.follow_up_on.is_some(),
+        follow_up_line: r.follow_up_on.map(|d| tr.t_args("behaviour-state-follow-up", &Args::new().str("date", fmt.date(d)))).unwrap_or_default(),
+        push_line: crate::behaviour::push_line(tr, a),
         sheet: match sheet {
             Sheet::None => "",
             Sheet::Forward => "forward",
@@ -1256,15 +1264,18 @@ async fn follow_up(
 ) -> Result<Response, Problem> {
     let id = path_id(&p, &auth)?;
     let form = Form::parse(&body);
-    let on = if form.get("clear").is_some() {
-        None
+    let (change, done) = if form.get("clear").is_some() {
+        (direction::FollowUp::Clear, "behaviour-event-follow-up-cleared")
+    } else if form.get("done").is_some() {
+        (direction::FollowUp::Done, "behaviour-event-follow-up-done")
     } else {
-        Some(NaiveDate::parse_from_str(&form.text("on"), "%Y-%m-%d").map_err(|_| auth.problem(ProblemCode::ValidationFailed))?)
+        let day = NaiveDate::parse_from_str(&form.text("on"), "%Y-%m-%d").map_err(|_| auth.problem(ProblemCode::ValidationFailed))?;
+        (direction::FollowUp::On(day), "behaviour-notice-follow-up-set")
     };
     let mut conn = db.lease().await.map_err(|e| auth.internal(e))?;
     let req = auth.begin(&mut conn).await?;
-    let outcome = direction::set_follow_up(&req, id, on).await.map(|()| Vec::new());
-    after(req, &auth, &cfg, id, outcome, Sheet::None, "behaviour-detail-send", &queue).await
+    let outcome = direction::set_follow_up(&req, id, change).await.map(|()| Vec::new());
+    after(req, &auth, &cfg, id, outcome, Sheet::None, done, &queue).await
 }
 
 async fn message(
@@ -1281,7 +1292,7 @@ async fn message(
     let mut conn = db.lease().await.map_err(|e| auth.internal(e))?;
     let req = auth.begin(&mut conn).await?;
     let outcome = direction::send_staff_message(&req, id, mid, &form.text("text")).await.map(|_| Vec::new());
-    after(req, &auth, &cfg, id, outcome, Sheet::None, "behaviour-detail-send", &queue).await
+    after(req, &auth, &cfg, id, outcome, Sheet::None, "behaviour-notice-message-sent", &queue).await
 }
 
 async fn forward(
@@ -1376,7 +1387,7 @@ async fn call(
     let req = auth.begin(&mut conn).await?;
     let note = form.optional("note");
     let outcome = direction::record_call(&req, id, client, guardian, &form.text("outcome"), note.as_deref(), now_utc(&cfg)).await.map(|()| Vec::new());
-    after(req, &auth, &cfg, id, outcome, Sheet::Call, "behaviour-detail-send", &queue).await
+    after(req, &auth, &cfg, id, outcome, Sheet::Call, "behaviour-notice-call-saved", &queue).await
 }
 
 // ---------------------------------------------------------------------------------------------
@@ -1458,7 +1469,6 @@ async fn family_note(
         body: v.body.clone().unwrap_or_default(),
         when: fmt.datetime(v.at),
     };
-    let author = gender_of(note.author_form.as_deref());
     let withdrawn = note.withdrawn_reason.clone();
     let open = notice.is_recipient && !notice.archived && withdrawn.is_none();
     let inbox = school_path(&req.actor.school.slug, format_args!("/{}/inbox", req.actor.role.as_str()));
@@ -1471,9 +1481,13 @@ async fn family_note(
         back_href: school_path(&req.actor.school.slug, format_args!("/{}/child/{}", req.actor.role.as_str(), note.student_id)),
         current: view(note.current()),
         first: note.corrected().then(|| view(&note.versions[0])),
-        from: tr.t_args("behaviour-family-from", &Args::new().gender(author).str("name", note.author_name.clone())),
+        from: crate::behaviour::signature(tr, &note.author_role, note.author_form.as_deref(), &note.author_name),
         corrected: note.corrected(),
-        withdrawn_line: tr.t_args("behaviour-family-withdrawn", &Args::new().gender(author)),
+        withdrawn_line: note
+            .withdrawn_by
+            .as_ref()
+            .map(|(role, form)| crate::behaviour::withdrawn_line(tr, role, form.as_deref()))
+            .unwrap_or_default(),
         withdrawn,
         direction_word: note.direction_word.clone(),
         direction_word_label: tr.t("behaviour-family-direction-word"),

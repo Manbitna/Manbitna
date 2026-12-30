@@ -53,6 +53,19 @@ pub async fn list(tx: &impl GenericClient, campus_id: Option<Uuid>, include_arch
     rows.iter().map(from_row).collect()
 }
 
+/// How many sessions still to come use each room, for what archiving it leaves (003 FR-027).
+pub async fn future_sessions(tx: &impl GenericClient) -> Result<std::collections::HashMap<Uuid, i64>> {
+    let rows = tx
+        .query_typed(
+            "SELECT s.room_id, count(*) FROM sessions s JOIN schools sc ON sc.id = s.school_id \
+              WHERE s.school_id = (SELECT app.current_school_id()) AND s.room_id IS NOT NULL AND s.status IN ('scheduled', 'changed') \
+                AND (s.session_date + s.start_time) AT TIME ZONE sc.timezone > now() GROUP BY s.room_id",
+            &[],
+        )
+        .await?;
+    rows.iter().map(|r| Ok((r.try_get(0)?, r.try_get(1)?))).collect()
+}
+
 /// One room.
 pub async fn get(tx: &impl GenericClient, id: Uuid) -> Result<Option<Room>> {
     let rows = tx.query_typed(&format!("SELECT {COLUMNS} FROM rooms WHERE id = $1"), &[(&id, Type::UUID)]).await?;

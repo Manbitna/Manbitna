@@ -11,6 +11,7 @@ import com.manbitna.app.api.SyncRequestDto
 import com.manbitna.app.attendance.local.MIGRATION_1_3
 import com.manbitna.app.attendance.local.MIGRATION_2_3
 import com.manbitna.app.attendance.local.MIGRATION_3_4
+import com.manbitna.app.attendance.local.MIGRATION_4_5
 import com.manbitna.app.attendance.local.RegisterDatabase
 import com.manbitna.app.attendance.local.encodeSyncRequest
 import com.manbitna.app.attendance.sync.RoomRegisterStore
@@ -97,7 +98,7 @@ class RegisterStoreMigrationTest {
     }
 
     private fun open() = Room.databaseBuilder(context, RegisterDatabase::class.java, name)
-        .addMigrations(MIGRATION_1_3, MIGRATION_2_3, MIGRATION_3_4)
+        .addMigrations(MIGRATION_1_3, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5)
         .build()
 
     @Test

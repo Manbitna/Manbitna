@@ -38,6 +38,7 @@ pub fn routes() -> Router<Config> {
         .route(&at("/fee-schedules/{scheduleId}/archive"), post(archive_schedule))
         .route(&at("/generations/preview"), get(preview))
         .route(&at("/generations"), post(generate))
+        .route(&at("/students/{studentId}"), get(student_balance))
         .route(&at("/payers/{payerId}"), get(payer))
         .route(&at("/payers/{payerId}/print"), post(print_payer))
         .route(&at("/charges/{chargeId}/print"), post(print_charge))
@@ -175,7 +176,25 @@ async fn full_charge(req: &Request<'_>, auth: &Auth, charge: Uuid) -> Result<Val
         .iter()
         .map(|a| json!({"paymentId": a.payment_id, "amount": a.amount, "receivedOn": opt_day(a.received_on)}))
         .collect();
+    let tr = crate::page::translator_for_actor(&req.actor);
+    let fmt = crate::render::SchoolFormat::new(&req.actor.school, tr);
+    let label = b.period_month.map_or_else(|| b.description.clone(), |m| crate::web::finance::month_text(&fmt, m));
+    let draft = crate::web::finance::follow_up::reminder(tr, &crate::web::finance::Money::of(&req.actor, tr), b.overdue_amount, vec![label]);
+    let contacts = crate::web::finance::follow_up::Contacts::load(req, &[b.payer_guardian_id]).await.map_err(|e| refused(auth, e))?;
+    contacts.json(&mut v, b.payer_guardian_id, &draft);
     Ok(v)
+}
+
+/// openapi `StudentBalance` (FR-019): what the student's record says to a tuition holder.
+async fn student_balance(auth: Auth, Extension(db): Extension<Db>, Path(p): Path<HashMap<String, String>>) -> Result<Response, Problem> {
+    begin!(auth, db, conn, req, Action::ViewTuition);
+    let student = id(&auth, &p, "studentId")?;
+    if reads::names(&req.tx, &[student], &[]).await.map_err(|e| refused(&auth, e))?.is_empty() {
+        return Err(auth.problem(ProblemCode::NotFound));
+    }
+    let b = crate::tuition::student_balance(&req, student).await.map_err(|e| refused(&auth, e))?;
+    let payers: Vec<Value> = b.payers.iter().map(|p| json!({"payerId": p.id, "payerName": p.name, "outstanding": p.outstanding, "overdue": p.overdue})).collect();
+    done(&auth, req, StatusCode::OK, json!({"outstanding": b.outstanding, "overdue": b.overdue, "payers": payers})).await
 }
 
 /// openapi `Payment`. `receipt` is the payment's receipt id and number, when it has one the caller may read.
@@ -221,11 +240,25 @@ async fn view_answer(req: &db::context::Request<'_>, q: &HashMap<String, String>
     let state = crate::data_view::ListState::parse(list::DEF, q.iter().map(|(k, v)| (k.as_str(), v.as_str())));
     let limit = q.get("limit").and_then(|s| s.parse::<usize>().ok()).unwrap_or(100).clamp(1, 200);
     let offset = q.get("cursor").and_then(|s| s.parse::<usize>().ok()).unwrap_or(0);
-    let found = list::load(req, tr, &state, (false, None), None, i64::try_from(offset).unwrap_or(i64::MAX), limit).await?;
-    let page: Vec<Value> = found.page.rows.iter().map(follow_json).collect();
-    let next = (offset.saturating_add(page.len()) < found.paged.total).then(|| (offset + page.len()).to_string());
-    let mut answer = crate::queue::answer_of(&list::spec(tr, String::new()), page, next, found.paged.total, &found.paged.counts, &found.choices);
+    let found = list::load(req, tr, &state, None, None, i64::try_from(offset).unwrap_or(i64::MAX), limit).await?;
     let money = crate::web::finance::Money::of(&req.actor, tr);
+    let fmt = crate::render::SchoolFormat::new(&req.actor.school, tr);
+    let family = state.filter("by") == "family";
+    let page: Vec<Value> = found
+        .page
+        .rows
+        .iter()
+        .map(|r| {
+            let mut row = follow_json(r);
+            if family {
+                row["months"] = r.months.iter().map(|m| json!(m.to_string())).collect();
+            }
+            found.contacts.json(&mut row, r.payer_guardian_id, &list::row_reminder(tr, &money, &fmt, r));
+            row
+        })
+        .collect();
+    let next = (offset.saturating_add(page.len()) < found.paged.total).then(|| (offset + page.len()).to_string());
+    let mut answer = crate::queue::answer_of(&list::spec(tr, String::new(), &state, false), page, next, found.paged.total, &found.paged.counts, &found.choices);
     answer["totals"] = list::totals(tr, &money, &state, &found.page).into_iter().map(|(label, amount, text)| json!({"label": label, "amount": amount, "text": text})).collect();
     answer["nextCursor"] = answer["next_cursor"].clone();
     Ok(answer)
@@ -524,6 +557,7 @@ struct PaymentBody {
     #[serde(default)]
     allocations: Vec<AllocationBody>,
     replaces_id: Option<Uuid>,
+    request_id: Option<Uuid>,
 }
 
 fn method(auth: &Auth, value: &str) -> Result<(), Problem> {
@@ -545,6 +579,7 @@ async fn pay(auth: Auth, Extension(db): Extension<Db>, headers: axum::http::Head
         amount: b.amount,
         allocations: allocations(&b.allocations),
         replaces_id: b.replaces_id,
+        request_id: b.request_id,
     };
     let created = writes::record_payment(&req, &new).await.map_err(|e| refused(&auth, e))?;
     let body = one_payment(&req, &auth, created).await?;
@@ -658,7 +693,10 @@ async fn statement(auth: Auth, Extension(db): Extension<Db>, Query(q): Query<Has
     let owing = s.charges.iter().filter(|c| domain::directory_views::owes(c.outstanding)).count();
     let views = json!({"outstanding": owing, "paid": s.charges.len() - owing, "all": s.charges.len()});
     match q.get("view").map(String::as_str) {
-        Some("outstanding") => s.charges.retain(|c| domain::directory_views::owes(c.outstanding)),
+        Some("outstanding") => {
+            s.charges.retain(|c| domain::directory_views::owes(c.outstanding));
+            s.payments.clear();
+        }
         Some("paid") => s.charges.retain(|c| !domain::directory_views::owes(c.outstanding)),
         _ => {}
     }

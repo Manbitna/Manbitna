@@ -1,3 +1,4 @@
+import Attendance004
 import Foundation
 import Testing
 @testable import Manbitna
@@ -10,12 +11,12 @@ struct OfficeAttendanceTests {
 
     private final class Followup: OfficeFollowupService, @unchecked Sendable {
         private let lock = NSLock()
-        private var _starts: [(guardianId: String, markId: String?, clientId: String)] = []
+        private var _starts: [(guardianId: String, topic: CallTopic, clientId: String)] = []
         private var _outcomes: [(attemptId: String, outcome: String)] = []
         var startFailures: [APIError] = []
         var tel: String? = "tel:+212600000000"
 
-        var starts: [(guardianId: String, markId: String?, clientId: String)] { lock.withLock { _starts } }
+        var starts: [(guardianId: String, topic: CallTopic, clientId: String)] { lock.withLock { _starts } }
         var outcomes: [(attemptId: String, outcome: String)] { lock.withLock { _outcomes } }
 
         func absentPupils() async throws(APIError) -> [AbsentPupil] { [] }
@@ -24,16 +25,16 @@ struct OfficeAttendanceTests {
             CallContext(studentName: "Yasmine", sex: "female", guardians: [], attempts: [])
         }
 
-        func startCall(studentId: String, guardianId: String, markId: String?, clientId: String) async throws(APIError)
+        func startCall(studentId: String, guardianId: String, topic: CallTopic, clientId: String) async throws(APIError)
             -> (attempt: ContactAttemptRecord, tel: String?)
         {
             let failure: APIError? = lock.withLock {
-                _starts.append((guardianId, markId, clientId))
+                _starts.append((guardianId, topic, clientId))
                 return startFailures.isEmpty ? nil : startFailures.removeFirst()
             }
             if let failure { throw failure }
             let attempt = ContactAttemptRecord(
-                id: "attempt-\(clientId)", studentId: studentId, guardianId: guardianId, attendanceMarkId: markId,
+                id: "attempt-\(clientId)", studentId: studentId, guardianId: guardianId, attendanceMarkId: nil,
                 startedAt: Date(timeIntervalSince1970: 0), outcome: nil
             )
             return (attempt, tel)
@@ -57,7 +58,7 @@ struct OfficeAttendanceTests {
 
     private func model(_ service: Followup) -> FollowupCallModel {
         let queue = IdQueue(["c1", "c2", "c3"])
-        return FollowupCallModel(studentId: "s1", markId: "m1", service: service, makeClientId: { queue.next() })
+        return FollowupCallModel(studentId: "s1", topic: .absence(markId: "m1"), service: service, makeClientId: { queue.next() })
     }
 
     // MARK: Call outcome
@@ -90,6 +91,32 @@ struct OfficeAttendanceTests {
         #expect(call.savedCount == 1)
     }
 
+    /// 004 FR-031, issue 172: the saved call shows at once in the history of the page.
+    @Test func aSavedCallIsListedAtOnce() async {
+        let call = model(Followup())
+        await call.load()
+        _ = await call.startCall(guardianId: "g1")
+        call.becameActive()
+        call.outcome = "left_message"
+        #expect(await call.saveOutcome())
+        #expect(call.context?.attempts.map(\.id) == ["attempt-c1"])
+        #expect(call.context?.attempts.first?.outcome == "left_message")
+    }
+
+    /// A pupil's calls hold those about a pickup request: a purpose the contract leaves out made the whole page unreadable.
+    @Test func theCallsAboutAPickupRequestAreRead() {
+        #expect(Attendance004.Components.Schemas.ContactAttempt.PurposePayload(rawValue: "presence_request") != nil)
+    }
+
+    /// 038 FR-065: the same page calls about an attendance entry or about a pickup request.
+    @Test func theRouteSaysWhatTheCallIsAbout() {
+        #expect(CallTopic(relatedId: "m1") == .absence(markId: "m1"))
+        #expect(CallTopic(relatedId: nil) == .absence(markId: nil))
+        let route = CallTopic.presenceRoute(studentId: "s1", requestId: "r1")
+        #expect(route.page == .CallGuardian && route.id == "s1")
+        #expect(CallTopic(relatedId: route.relatedId) == .presence(requestId: "r1"))
+    }
+
     @Test func nothingIsAskedWithoutACallInProgress() {
         let call = model(Followup())
         call.becameActive()
@@ -100,7 +127,7 @@ struct OfficeAttendanceTests {
         let service = Followup()
         _ = await model(service).startCall(guardianId: "g9")
         #expect(service.starts.first?.guardianId == "g9")
-        #expect(service.starts.first?.markId == "m1")
+        #expect(service.starts.first?.topic == .absence(markId: "m1"))
     }
 
     @Test func aRetryableRefusalKeepsTheClientIdSoTheRetryIsTheSameAttempt() async {

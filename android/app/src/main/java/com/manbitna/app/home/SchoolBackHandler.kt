@@ -38,8 +38,11 @@ internal class SchoolNavigator(
     val replace: (SchoolRoute) -> Unit,
     /** Drawer destination: the home, then that page. */
     val top: (SchoolRoute) -> Unit,
+    /** A row of «المدرسة» or a tab of the entry shown: as [top], keeping «المدرسة» below when it is there. */
+    val within: (SchoolRoute) -> Unit,
     /** How far the back gesture has gone, 0 to 1; the page frame reads it to move. */
     val backProgress: () -> Float = { 0f },
+    val guard: LeaveGuard = LeaveGuard(),
 )
 
 /**
@@ -59,11 +62,14 @@ internal fun schoolNavigator(
     val open: (SchoolRoute) -> Unit = { target ->
         if (access.allows(target.page)) updateNavigation(navigation.push(target))
     }
+    val guard = remember { LeaveGuard() }
     val back: () -> Unit = {
         if (navigation.hasPrevious) {
-            removeState(key)
-            dropDraft(key)
-            updateNavigation(navigation.pop())
+            guard.leave {
+                removeState(key)
+                dropDraft(key)
+                updateNavigation(navigation.pop())
+            }
         }
     }
     val replace: (SchoolRoute) -> Unit = replace@{ target ->
@@ -72,14 +78,17 @@ internal fun schoolNavigator(
         dropDraft(key)
         updateNavigation(navigation.pop().push(target))
     }
-    val top: (SchoolRoute) -> Unit = top@{ target ->
-        if (!access.allows(target.page)) return@top
-        val next = navigation.jump(target)
-        if (next === navigation) return@top
-        navigation.entries.drop(1).forEach { removeState(it.key); dropDraft(it.key) }
-        updateNavigation(next)
+    val jump: (SchoolRoute, Boolean) -> Unit = jump@{ target, withinSchool ->
+        if (!access.allows(target.page)) return@jump
+        val next = navigation.jump(target, withinSchool)
+        if (next === navigation) return@jump
+        guard.leave {
+            (navigation.entries - next.entries.toSet()).forEach { removeState(it.key); dropDraft(it.key) }
+            updateNavigation(next)
+        }
     }
     val progress = remember { mutableFloatStateOf(0f) }
     SchoolBackHandler(navigation.hasPrevious, progress, back)
-    return SchoolNavigator(open, back, replace, top) { progress.floatValue }
+    LeaveDialog(guard)
+    return SchoolNavigator(open, back, replace, { jump(it, false) }, { jump(it, true) }, { progress.floatValue }, guard)
 }

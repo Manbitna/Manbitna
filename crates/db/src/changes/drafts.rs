@@ -303,11 +303,27 @@ pub async fn check(tx: &impl GenericClient, marks: &impl RegisterMarksPort, kind
     Ok(())
 }
 
-/// Drafts a change. The reason is checked by the caller (`domain::groups::reason`); the database repeats
+/// The change asks for what the session already has (FR-024).
+fn same_value(new: &NewChange, now: &sessions::SessionState) -> bool {
+    match new.kind {
+        Kind::Room => new.room_id == Some(now.room_id),
+        Kind::Teacher => new.teacher_id == Some(now.teacher_id),
+        Kind::Time => new.times == Some((now.start_time, now.end_time)),
+        Kind::Cancel | Kind::Restore | Kind::Add => false,
+    }
+}
+
+/// Drafts a change; one that would change nothing is refused (FR-024). The reason is checked by the caller (`domain::groups::reason`); the database repeats
 /// the 3 to 500 characters.
 pub async fn create(req: &Request<'_>, marks: &impl RegisterMarksPort, new: &NewChange) -> Outcome<ChangeRow> {
     let after = new.after();
     check(&req.tx, marks, new.kind, new.session_id, &after).await?;
+    if let Some(session) = new.session_id
+        && let Some(now) = sessions::state(&req.tx, session, false).await?
+        && same_value(new, &now)
+    {
+        return Err(Refusal::Invalid("kind", "changes-error-nothing"));
+    }
     let kind = new.kind.as_str();
     req.tx
         .execute_typed(

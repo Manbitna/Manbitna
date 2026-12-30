@@ -51,6 +51,7 @@ pub mod forms;
 pub mod grants;
 pub mod groups;
 pub mod homes;
+pub mod setup;
 pub mod http;
 pub mod imports;
 mod invalid_log;
@@ -59,6 +60,7 @@ pub mod notification_center;
 pub mod operator_notices;
 pub mod jobs;
 pub mod pdf;
+pub mod paper;
 pub mod layout;
 pub mod lifecycle;
 pub mod links;
@@ -96,6 +98,7 @@ pub mod web;
 pub mod extra_sessions;
 // 038 guardian presence request
 pub mod presence;
+pub mod pupil_absences;
 pub mod session_cancel;
 // 040 behaviour notes
 pub mod behaviour;
@@ -184,6 +187,7 @@ fn build_router(config: Config, school_zone: Option<(&str, bool)>) -> Router {
     // files in front of this fallback.
     app = app
         .merge(web::routes())
+        .merge(paper::web::routes())
         .merge(api::routes())
         .merge(mcp::routes())
         .fallback(not_found)

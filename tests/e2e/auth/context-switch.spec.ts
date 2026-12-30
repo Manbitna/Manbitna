@@ -78,8 +78,8 @@ test('Yusuf switches school in two taps and nothing of the other school stays', 
     await expect(page.locator('html')).toHaveAttribute('data-palette', 'sidr');
     await expect(page.locator('.school-name')).toHaveText('مدرسة السدر');
     // 012 FR-025: the administrator's home is the director's layout, restricted to what he may see.
-    // 027 view 1: the quick tasks (enrolment is one of them); the late-registers strip is hidden for now.
-    await expect(page.locator('[data-testid="home-alert"]')).toHaveCount(0);
+    // 027 view 1: the quick tasks (enrolment is one of them); 012 FR-045: the rows that wait for him.
+    await expect(page.locator('[data-block="decisions"]')).toBeVisible();
     await expect(page.locator('[data-block="quick-tasks"] a[href$="/students/new"]')).toBeVisible();
 
     // Two taps to Nour, where he is a teacher.
@@ -91,7 +91,9 @@ test('Yusuf switches school in two taps and nothing of the other school stays', 
     await expect(page.locator('.school-person')).toContainText('Enseignant');
     // The counts and the navigation are the teacher's, not the administrator's.
     // Yusuf is Nour's cover coordinator in the 004 fixtures (T040/T076), so his teacher home includes cover_desk.
-    expect(await page.locator('.home-section').count()).toBe(4);
+    // 012 FR-022: the registers to take are a section only while there is one, which depends on the hour.
+    const due = await page.locator('.home-section[data-section="registers_due"]').count();
+    expect(await page.locator('.home-section').count()).toBe(3 + due);
     await expect(page.locator('[data-decision]')).toHaveCount(0);
     await expect(page.locator('[data-section="office_inbox"]')).toHaveCount(0);
     await expect(page.locator('.app-page')).not.toContainText('مدرسة السدر'); // the page itself; the switcher rightly lists both

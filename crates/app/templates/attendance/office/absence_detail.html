@@ -19,9 +19,7 @@
     </div>
     <div class="stack">
       <div class="record-facts">
-        <span dir="ltr"><bdi>{{ starts_label }}</bdi></span>
-        <span aria-hidden="true">·</span>
-        <span dir="ltr"><bdi>{{ ends_label }}</bdi></span>
+        <span data-testid="absence-period">{{ period }}</span>
       </div>
       <div class="record-facts">
         <span>{{ reported_by_line }}</span>
@@ -52,8 +50,8 @@
   <h2 class="t-heading" id="edit-h">{{ tr.t("absence-action-save") }}</h2>
   <form method="post" action="{{ edit_action }}" class="stack form-body" novalidate>
     <div class="att-form-grid">
-      {{ dates::date_time("starts_at", tr.t("absence-field-starts"), date_cfg, starts_input, tr, timezone) }}
-      {{ dates::date_time("ends_at", tr.t("absence-field-ends"), date_cfg, ends_input, tr, timezone) }}
+      {{ dates::date_time("starts_at", tr.t("absence-field-starts"), date_cfg, starts_input, tr) }}
+      {{ dates::date_time("ends_at", tr.t("absence-field-ends"), date_cfg, ends_input, tr) }}
     </div>
     <div class="field">
       <label class="field-label" for="reason">{{ tr.t("absence-field-reason") }}</label>
@@ -70,8 +68,8 @@
   <h2 class="t-heading" id="amend-h">{{ tr.t("absence-action-amend") }}</h2>
   <form method="post" action="{{ amend_action }}" class="stack form-body" novalidate>
     <div class="att-form-grid">
-      {{ dates::date_time("starts_at", tr.t("absence-field-starts"), date_cfg, starts_input, tr, timezone, "amend_") }}
-      {{ dates::date_time("ends_at", tr.t("absence-field-ends"), date_cfg, ends_input, tr, timezone, "amend_") }}
+      {{ dates::date_time("starts_at", tr.t("absence-field-starts"), date_cfg, starts_input, tr, "amend_") }}
+      {{ dates::date_time("ends_at", tr.t("absence-field-ends"), date_cfg, ends_input, tr, "amend_") }}
     </div>
     <div class="field">
       <label class="field-label" for="amend_reason">{{ tr.t("absence-field-reason") }}</label>

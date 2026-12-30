@@ -4,7 +4,7 @@ import { join } from 'node:path';
 import { randomUUID } from 'node:crypto';
 import { expect, test, type Response, type Route } from '@playwright/test';
 import { needsDatabase } from './auth/support';
-import { registerSessionCookies, withOneOffRegister, withTeacherRegister } from './attendance-support';
+import { clearMark, registerSessionCookies, withOneOffRegister, withTeacherRegister } from './attendance-support';
 
 const scenario = JSON.parse(readFileSync(join(process.cwd(), 'tests/fixtures/attendance/offline-scenario.json'), 'utf8'));
 
@@ -48,6 +48,106 @@ test.describe('004 US3: offline register island & service worker', () => {
           });
           expect(cleared.status()).toBe(303);
         }
+      });
+    } finally {
+      await ctx.close();
+    }
+  });
+
+  test('004 FR-026/027: an acknowledged absence survives an offline reload, a fill and a submission', async ({ browser, baseURL }, info) => {
+    const url = baseURL!;
+    test.skip(browser.browserType().name() !== 'chromium', 'Needs an offline service worker reload over http://localhost');
+    const ctx = await browser.newContext({ ...info.project.use, baseURL: url });
+    const page = await ctx.newPage();
+    try {
+      await withOneOffRegister(browser, page, url, '02:05', async ({ href, unmarkedIds }) => {
+        const indicator = page.getByTestId('sync-indicator-top');
+        const [pupil, other] = unmarkedIds;
+        const radio = (id: string, mark: string) => page.locator(`input[name="mark_${id}"][value="${mark}"]`);
+        await expect.poll(() => page.evaluate(() => Boolean(navigator.serviceWorker.controller))).toBe(true);
+        await page.reload();
+        await radio(pupil, 'absent').check();
+        await expect(indicator).toHaveAttribute('data-sync-state', 'sent');
+        // The receipt alone must be enough: the connection may drop before the kept page is refreshed.
+        await ctx.setOffline(true);
+        await page.reload();
+        await expect(radio(pupil, 'absent')).toBeChecked();
+        // Another device marks a pupil this page still shows unmarked.
+        const other_device = await browser.newContext({ baseURL: url });
+        await other_device.addCookies(await ctx.cookies());
+        const scope = await page.locator('[data-mb-register]').getAttribute('data-queue-scope');
+        const elsewhere = await other_device.request.post(`${href}/sync`, {
+          headers: { origin: new URL(url).origin, 'x-mb-register-scope': scope! },
+          data: { batch_id: randomUUID(), ops: [{ op_id: randomUUID(), student_id: other, mark: 'late', marked_at: new Date().toISOString() }] },
+        });
+        expect(elsewhere.status(), await elsewhere.text()).toBe(200);
+        await other_device.close();
+
+        const name = await page.locator(`[data-student-id="${other}"] .att-reg-name strong`).innerText();
+        // The fill is sealed and lost on its way, so the submission waits behind it as a batch of its own:
+        // the conflict of the first must stop the second.
+        await ctx.route(`**${href}/sync`, route => route.abort(), { times: 1 });
+        await ctx.setOffline(false);
+        const lost = page.waitForEvent('requestfailed', r => r.url().endsWith(`${href}/sync`));
+        await page.getByTestId('btn-mark-remaining').click();
+        await lost;
+        await page.getByTestId('btn-submit-register').click();
+        // The register is not final yet: the pupil is named and shows the school's mark.
+        await expect(page.getByTestId('register-banner')).toContainText(name);
+        await expect(radio(other, 'late')).toBeChecked();
+        await expect(page.getByTestId('btn-submit-register')).toBeVisible();
+        await page.getByTestId('btn-submit-register').click();
+        const readonly = page.getByTestId('roster-readonly');
+        await expect(readonly).toBeVisible();
+        await expect(readonly.locator(`[data-student-id="${pupil}"]`)).toHaveAttribute('data-effective-mark', 'absent');
+        await expect(readonly.locator(`[data-student-id="${other}"]`)).toHaveAttribute('data-effective-mark', 'late');
+      });
+    } finally {
+      await ctx.close();
+    }
+  });
+
+  test('004 FR-026: changing one\'s own mark twice, and undoing a fill, is never a conflict', async ({ browser, baseURL }, info) => {
+    const url = baseURL!;
+    test.skip(browser.browserType().name() === 'webkit' && new URL(url).protocol === 'http:', 'WebKit drops Secure cookies on http://localhost');
+    const ctx = await browser.newContext({ ...info.project.use, baseURL: url });
+    const page = await ctx.newPage();
+    try {
+      await withOneOffRegister(browser, page, url, '02:20', async ({ href, unmarkedIds }) => {
+        const pupil = unmarkedIds[0];
+        const conflicts: unknown[] = [];
+        page.on('response', async r => { if (r.url().endsWith(`${href}/sync`) && r.ok()) conflicts.push(...(await r.json()).conflicts); });
+        const radio = (mark: string) => page.locator(`input[name="mark_${pupil}"][value="${mark}"]`);
+        const indicator = page.getByTestId('sync-indicator-top');
+        // Two taps before the first is sent, one more while it is on its way, then one after the receipt.
+        let release = () => {};
+        const held = new Promise<void>(done => { release = done; });
+        await ctx.route(`**${href}/sync`, async route => { await held; await route.continue(); }, { times: 1 });
+        await radio('absent').check();
+        await radio('late').check();
+        await expect(indicator).toHaveAttribute('data-sync-state', 'sending');
+        await radio('absent').check();
+        release();
+        // The last tap has its receipt when the school holds it.
+        const schoolHolds = (mark: string) => expect.poll(async () =>
+          new RegExp(`name="mark_${pupil}" value="${mark}" checked`).test(await (await page.request.get(href)).text())).toBe(true);
+        await schoolHolds('absent');
+        await radio('present').check();
+        await schoolHolds('present');
+        // The same offline.
+        await ctx.setOffline(true);
+        await radio('late').check();
+        await page.reload();
+        await radio('absent').check();
+        await page.getByTestId('btn-mark-remaining').click();
+        const synced = () => page.waitForResponse(r => r.url().endsWith(`${href}/sync`) && r.ok());
+        await Promise.all([synced(), ctx.setOffline(false)]);
+        await schoolHolds('absent');
+        const [undone] = await Promise.all([synced(), page.locator('[data-undo-remaining]').click()]);
+        expect((await undone.json()).applied).toHaveLength(unmarkedIds.length - 1);
+        await expect(radio('absent')).toBeChecked();
+        await expect(page.getByTestId('register-banner')).toBeHidden();
+        expect(conflicts).toEqual([]);
       });
     } finally {
       await ctx.close();
@@ -184,12 +284,7 @@ test.describe('004 US3: offline register island & service worker', () => {
           expect(new Set(requests).size).toBe(1);
         } finally {
           await ctx.addCookies(cookies);
-          const clear = await page.request.post(`${href}/clear`, {
-            form: { student_ids: pupil },
-            headers: { origin: new URL(url).origin },
-            maxRedirects: 0,
-          });
-          expect(clear.status()).toBe(303);
+          await clearMark(page, url, href, pupil, 'late');
         }
       });
     } finally {
@@ -348,11 +443,7 @@ test.describe('004 US3: offline register island & service worker', () => {
           expect(await (await synced).json()).toMatchObject({ register: { status: 'in_progress' } });
           await expect(page.getByTestId('sync-indicator-top')).toHaveAttribute('data-sync-state', 'sent');
         } finally {
-          const clear = await page.request.post(`${href}/clear`, {
-            headers: { origin: new URL(url).origin }, form: { student_ids: pupil },
-            maxRedirects: 0,
-          });
-          expect(clear.status()).toBe(303);
+          await clearMark(page, url, href, pupil, 'late');
         }
       });
     } finally {
@@ -447,7 +538,7 @@ test.describe('004 US3: offline register island & service worker', () => {
           resolve();
         };
       }));
-      await withOneOffRegister(browser, page, url, '00:35', async ({ href, unmarkedIds }) => {
+      await withOneOffRegister(browser, page, url, '02:35', async ({ href, unmarkedIds }) => {
         const indicator = page.getByTestId('sync-indicator-top');
         await expect(indicator).toHaveText((await page.locator('[data-mb-register]').getAttribute('data-t-storage'))!);
         await expect(indicator).toHaveAttribute('data-sync-state', 'failed');
@@ -481,7 +572,7 @@ test.describe('004 US3: offline register island & service worker', () => {
     const ctx = await browser.newContext({ ...info.project.use, baseURL: url });
     const page = await ctx.newPage();
     try {
-      await withOneOffRegister(browser, page, url, '00:20', async ({ href, unmarkedIds, officeCookies }) => {
+      await withOneOffRegister(browser, page, url, '02:50', async ({ href, unmarkedIds, officeCookies }) => {
         const pupil = unmarkedIds[0];
         const pupilName = await page.locator(`[data-student-id="${pupil}"] .att-reg-name strong`).innerText();
         const studentIds = await page.locator('[data-student-row]').evaluateAll(rows => rows.map(row => (row as HTMLElement).dataset.studentId!));
@@ -492,6 +583,7 @@ test.describe('004 US3: offline register island & service worker', () => {
         try {
           await ctx.setOffline(true);
           await page.locator(`input[name="mark_${pupil}"][value="absent"]`).check();
+          await page.locator(`input[name="mark_${unmarkedIds[1]}"][value="present"]`).check();
           await expect(page.getByTestId('sync-indicator-top')).toHaveAttribute('data-sync-state', 'saved_local');
           const now = new Date().toISOString();
           const officeRegister = await office.request.get(officePath);
@@ -516,6 +608,16 @@ test.describe('004 US3: offline register island & service worker', () => {
           await expect(row).toHaveAttribute('data-effective-mark', 'present');
           await expect(row.locator('[data-proposed-mark]')).toBeVisible();
           await expect(page.getByTestId('register-banner')).toBeVisible();
+          // 004 FR-030: the mark equal to the school's is gone from the device, the different one stays.
+          expect(await page.evaluate(key => new Promise(resolve => {
+            indexedDB.open('mb_registers_v1').onsuccess = ({ target }) => {
+              const db = (target as IDBOpenDBRequest).result;
+              db.transaction('registers').objectStore('registers').get(key).onsuccess = e => {
+                db.close();
+                resolve(Object.keys((e.target as IDBRequest).result.marks));
+              };
+            };
+          }), `${await page.locator('[data-mb-register]').getAttribute('data-queue-scope')}:${await page.locator('[data-mb-register]').getAttribute('data-session-id')}`)).toEqual([pupil]);
           await row.locator('[data-sheet-open]').click();
           const sheet = page.getByRole('dialog');
           await expect(sheet).toContainText(pupilName);

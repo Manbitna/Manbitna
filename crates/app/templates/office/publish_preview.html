@@ -33,7 +33,7 @@
 <section class="stack" aria-labelledby="pv-warnings-h" data-testid="pv-warnings">
   <h2 class="t-heading" id="pv-warnings-h">{{ tr.t("timetable-warnings-title") }}</h2>
   {{ fb::banner("warning", tr.t("timetable-warnings-help")) }}
-  <ul class="tt-warnings">{% for w in warnings %}<li>{{ w }}</li>{% endfor %}</ul>
+  <ul class="tt-warnings">{% for w in warnings %}<li>{{ w.text }}{% if !w.lessons.is_empty() %}<ul>{% for (text, href) in w.lessons %}<li>{% if href.is_empty() %}{{ text }}{% else %}<a class="link" href="{{ href }}">{{ text }}</a>{% endif %}</li>{% endfor %}</ul>{% endif %}</li>{% endfor %}</ul>
 </section>
 {% endif %}
 

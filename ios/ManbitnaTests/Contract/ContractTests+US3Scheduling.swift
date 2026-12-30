@@ -168,9 +168,14 @@ extension ContractTests {
                 body: .json(.init(kind: .holiday, label: "عطلة العقد", startsOn: "\(tag)-10-01", endsOn: "\(tag)-10-02"))
             ).created.body.json
         }
+        // A school with campuses says where the room is (003 FR-026 to FR-028).
+        let campuses = try await read("listCampuses") {
+            try await director.api.workspace.listCampuses(path: .init(membershipId: membershipId)).ok.body.json
+        }
+        let campus = try #require(campuses.first { $0.archivedAt == nil })
         let room = try await read("createRoom") {
             try await director.api.scheduling.createRoom(
-                path: .init(membershipId: membershipId), body: .json(.init(name: "قاعة العقد \(tag)"))
+                path: .init(membershipId: membershipId), body: .json(.init(name: "قاعة العقد \(tag)", campusId: campus.campusId))
             ).created.body.json
         }
         let archived = try await read("archiveRoom") {

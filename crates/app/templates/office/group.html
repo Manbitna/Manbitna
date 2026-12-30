@@ -46,26 +46,32 @@
 {% endif %}{% endif %}
 
 {% if manage_enrolments && !archived %}
-{% call fb::sheet("add-pupil", tr.t("groups-add-student-title"), tr.t("action-close"), "action", add_open, picker_action) %}
+{% call fb::sheet("add-pupil", tr.t("groups-add-student-title"), tr.t("action-close"), "default", add_open, picker_action) %}
 <div class="stack" data-testid="group-add">
-  <p class="t-small">{{ group_label }}</p>
+  <p class="t-small">{{ group_label }} · {{ places }}</p>
   <form method="post" action="{{ add.action }}" class="stack form-body picker" novalidate data-testid="add-form" role="search">
-  <div class="filter-bar" hx-get="{{ picker_action }}" hx-trigger="input changed delay:250ms, search" hx-include="#pq" hx-params="pq" hx-target="#group-student-choices" hx-select="#group-student-choices" hx-swap="outerHTML" hx-sync="this:replace">
+  <div class="filter-bar" hx-get="{{ picker_action }}" hx-trigger="input changed delay:250ms, search" hx-include="closest form" hx-params="pq,add_student_ids" hx-target="#group-student-choices" hx-select="#group-student-choices" hx-swap="outerHTML" hx-sync="this:replace">
     {{ inputs::search("pq", tr.t("groups-student-search"), "", "", pq, "") }}
     <button class="btn" data-variant="secondary" type="submit" formmethod="get" formaction="{{ picker_action }}" formnovalidate>{{ tr.t("action-search") }}</button>
   </div>
   {% if let Some(text) = over %}{{ fb::banner("warning", text) }}{% endif %}
     <div id="group-student-choices" aria-live="polite">
     <input type="hidden" name="add_pq" value="{{ pq }}">
-    {% call inputs::select(add.name("student_id"), tr.t("groups-student-field"), student_choices, add.v("student_id"), "", add.e("student_id"), true) %}{% endcall %}
+    <fieldset class="stack pupil-choices"{% if !add.e("student_ids").is_empty() || !add.e("student_id").is_empty() %} data-invalid="true"{% endif %}>
+      <legend class="field-label">{{ tr.t("groups-col-students") }}</legend>
+      {% for c in student_choices %}<label class="check"><input class="check-input" type="checkbox" name="{{ add.name("student_ids") }}" value="{{ c.id }}"{% if c.checked %} checked{% endif %}{% if c.member %} disabled{% endif %}><span class="check-mark" aria-hidden="true"><svg class="icon icon-sm" aria-hidden="true"><use href="#i-check"/></svg></span><span class="check-label">{{ c.label }}{% if c.member %} · {{ tr.t("groups-already-member") }}{% endif %}</span></label>
+      {% endfor %}
+      {% if student_choices.is_empty() %}<p class="t-small">{% if pq.is_empty() %}{{ tr.t("groups-add-search-hint") }}{% else %}{{ tr.t("students-search-none") }}{% endif %}</p>{% endif %}
+      {% for field in ["student_ids", "student_id"] %}{% if !add.e(field).is_empty() %}{% call inputs::field_message("add-pupils-error", "error", add.e(field)) %}{% endcall %}{% endif %}{% endfor %}
+    </fieldset>
     {% if !more_note.is_empty() %}<p class="t-small person-hint">{{ more_note }}</p>{% endif %}
     </div>
     {% call dates::date(add.name("starts_on"), tr.t("groups-add-from"), date_cfg, add.v("starts_on"), false, "", "", add.e("starts_on"), true) %}{% endcall %}
-    {% if over.is_some() || !add.e("capacity_override_reason").is_empty() %}
+    {% if full || over.is_some() || !add.e("capacity_override_reason").is_empty() %}
     {% call inputs::field(add.name("capacity_override_reason"), tr.t("groups-override-reason"), "text", add.v("capacity_override_reason"), tr.t("sched-reason-hint"), add.e("capacity_override_reason"), true) %}{% endcall %}
     {% endif %}
     <p class="t-small person-hint">{{ tr.t("erg-group-add-help") }}</p>
-    <div class="sheet-actions">{% call actions::button(tr.t("groups-add-button"), "primary", "submit", "plus") %}{% endcall %}<a class="btn" data-variant="secondary" href="{{ picker_action }}" data-sheet-close>{{ tr.t("action-cancel") }}</a></div>
+    <div class="sheet-actions">{% call actions::button(tr.t("students-add-to-group"), "primary", "submit", "plus") %}{% endcall %}<a class="btn" data-variant="secondary" href="{{ picker_action }}" data-sheet-close>{{ tr.t("action-cancel") }}</a></div>
   </form>
 </div>
 {% endcall %}

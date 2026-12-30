@@ -65,6 +65,26 @@ class SchoolNavigationTest {
     }
 
     @Test
+    fun `back from a page of «المدرسة» returns to it, also after switching its tab`() {
+        // 051 US3 scenario 4, US4 scenario 4.
+        val hub = SchoolNavigation("scope").jump(SchoolRoute(SchoolPage.School))
+        val students = hub.jump(SchoolRoute(SchoolPage.Students), withinSchool = true)
+        val guardians = students.jump(SchoolRoute(SchoolPage.Guardians), withinSchool = true)
+        assertTrue("the entry keeps its tabs", guardians.current.root)
+        assertFalse("and shows its back arrow", guardians.atTop)
+        assertEquals("the hub keeps its key, so its scroll position", hub.current, SchoolNavigation.restore("scope", guardians.save()).pop().current)
+        assertTrue(hub.atTop)
+        assertEquals("the same row again changes nothing", guardians, guardians.jump(SchoolRoute(SchoolPage.Guardians), withinSchool = true))
+        val admin = hub.jump(SchoolRoute(SchoolPage.Admin), withinSchool = true).push(SchoolRoute(SchoolPage.Settings))
+        assertEquals(SchoolPage.Admin, admin.pop().current.route.page)
+        assertEquals(SchoolPage.School, admin.pop().pop().current.route.page)
+        // A bar tab still resets the stack (022 FR-003), and an entry not opened from the hub does not gain it.
+        assertEquals(SchoolPage.Home, guardians.jump(SchoolRoute(SchoolPage.Today)).pop().current.route.page)
+        val late = SchoolNavigation("scope").jump(SchoolRoute(SchoolPage.Today)).jump(SchoolRoute(SchoolPage.Outstanding), withinSchool = true)
+        assertEquals(SchoolPage.Home, late.pop().current.route.page)
+    }
+
+    @Test
     fun `family profile entry never becomes a staff pupil route`() {
         val guardian = SchoolAccess("guardian", emptyList())
         val student = SchoolAccess("student", emptyList())

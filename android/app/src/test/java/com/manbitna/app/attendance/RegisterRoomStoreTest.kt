@@ -103,7 +103,7 @@ class RegisterRoomStoreTest {
         val b = SyncEngine(store, api, TEACHER_B)
         assertNull(b.cachedView("s-1"))
         assertTrue(b.pendingMarks("s-1").isEmpty())
-        assertTrue(b.cachedList("2026-11-01", "2026-11-02").isEmpty())
+        assertTrue(b.cachedList().isEmpty())
         b.flush("s-1")
         assertTrue(received.isEmpty())
 

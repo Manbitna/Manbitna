@@ -10,7 +10,6 @@
 
 use std::collections::HashMap;
 
-use arabic::digits::localise_digits;
 use askama::Template;
 use axum::body::Bytes;
 use axum::extract::{Path, Query, State};
@@ -45,6 +44,7 @@ use crate::services::Services;
 use crate::ui::HeaderAction;
 use crate::ui_forms::{Choice, DateCfg};
 use crate::web::{no_store, render, see_other};
+use crate::render::SchoolFormat;
 
 pub fn routes() -> Router<Config> {
     let base = "/s/{slug}/{role}/admin";
@@ -268,16 +268,13 @@ fn status_kind(status: &str) -> &'static str {
     }
 }
 
-fn day(d: NaiveDate, tr: Translator) -> String {
-    localise_digits(&d.to_string(), tr.digits)
-}
-
 fn membership_view(actor: &Actor, tr: Translator, person_id: Uuid, m: &PersonMembership, can_see_grants: bool) -> MembershipView {
+    let fmt = SchoolFormat::new(&actor.school, tr);
     let _ = person_id;
     let window = match (m.starts_on, m.ends_on) {
         (_, Some(end)) => tr.t_args(
             "membership-window",
-            &Args::new().str("from", day(m.starts_on, tr)).str("to", day(end, tr)),
+            &Args::new().str("from", fmt.date(m.starts_on)).str("to", fmt.date(end)),
         ),
         _ => String::new(),
     };
@@ -775,6 +772,7 @@ async fn listing(req: &Request<'_>, auth: &Auth, tr: Translator, state: &State_,
 }
 
 fn row(actor: &Actor, tr: Translator, state: &State_, writer: &crate::web::conversations::Writer, p: &PersonEntry) -> Row {
+    let fmt = SchoolFormat::new(&actor.school, tr);
     let mut person = person_view(actor, tr, p);
     person.edit_href.push_str(&context_query(state));
     let email = if person.email_hidden {
@@ -784,7 +782,7 @@ fn row(actor: &Actor, tr: Translator, state: &State_, writer: &crate::web::conve
     } else {
         Cell { ltr: true, ..Cell::plain(person.email.clone()) }
     };
-    let birth = p.date_of_birth.map(|d| crate::web::students::common::day(d, tr)).unwrap_or_default();
+    let birth = p.date_of_birth.map(|d| fmt.date(d)).unwrap_or_default();
     // The phone row shows the birth date by default (056 FR-020), so it leads the second line.
     let second = [&person.latin, &birth, &person.access_reason].into_iter().filter(|s| !s.is_empty()).cloned().collect::<Vec<_>>().join(" · ");
     let edit = may(actor, Action::ManagePeople).then(|| person.edit_href.clone());

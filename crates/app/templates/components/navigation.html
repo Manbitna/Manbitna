@@ -180,6 +180,19 @@
 </nav>
 {% endmacro %}
 
+{# The folders of a page that already has its tab row (DESIGN.md «One row of tabs»): a menu on the name of the
+   chosen one. `views` is a list of ui::Tab; a single folder needs no menu. #}
+{% macro folder_menu(label, views) %}
+{% if views.len() > 1 %}
+<details class="folder-menu">
+  <summary aria-label="{{ label }}">{% for t in views %}{% if t.selected %}{{ t.label }}{% endif %}{% endfor %}<svg class="icon icon-sm" aria-hidden="true"><use href="#i-chevron-down"/></svg></summary>
+  <nav aria-label="{{ label }}">
+    {% for t in views %}<a href="{{ t.href }}"{% if t.selected %} aria-current="page"{% endif %}>{{ t.label }}</a>{% endfor %}
+  </nav>
+</details>
+{% endif %}
+{% endmacro %}
+
 {# The tab row of an entry (051): page links with a slot for each tab's count. `tabs` is a list of
    page::PlaceTab. #}
 {% macro place_tabs(label, tabs) %}

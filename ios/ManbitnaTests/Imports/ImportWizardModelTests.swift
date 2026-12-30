@@ -42,6 +42,7 @@ struct ImportWizardModelTests {
             applyCalls += 1
             return batch(applyCalls >= applyUntilCompleted ? .completed : .applying)
         }
+        func importLeftOut(_ batchId: String) async throws(StudentFailure) -> Data { Data("row,name,reason\n".utf8) }
         func cancelImport(_ batchId: String) async throws(StudentFailure) -> StudentSchemas.ImportBatch { batch(.cancelled) }
     }
 
@@ -60,6 +61,15 @@ struct ImportWizardModelTests {
         model.setColumnMapping(column: 3, target: "s.name_ar")
         #expect(model.column(of: "s.name_ar") == 3, "a field is claimed by one column only")
         #expect(model.mapping[0] == nil)
+    }
+
+    /// 002 FR-024: a group column is found by its header and sent with the pupil.
+    @Test func aGroupColumnIsSentWithThePupil() {
+        let mapping = ImportMapper.suggest(["الاسم", "القسم"])
+        #expect(mapping[1] == "s.group")
+        #expect(ImportWizardModel(service: FakeSchool(), withPhone: true).targets.contains("s.group"))
+        let row = ImportMapper.toCanonicalRows([RawGridRow(rowNo: 2, cells: ["أمين", "الثالثة أ"])], mapping: mapping).first
+        #expect(row?.student.group == "الثالثة أ")
     }
 
     @Test func phoneColumnIsDroppedWithoutContactVisibility() {

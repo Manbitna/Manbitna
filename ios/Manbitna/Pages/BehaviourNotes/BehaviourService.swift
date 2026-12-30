@@ -65,10 +65,10 @@ struct BehaviourService: Sendable {
         }
     }
 
-    /// `on` is a school-local `yyyy-MM-dd`; nil clears the follow-up.
-    func followUp(_ id: String, on: String?) async throws(APIError) -> BehaviourWire.NoteDetail {
+    /// `on` is a school-local `yyyy-MM-dd`; without it, `done` closes the follow-up as done and otherwise cancels it (FR-045).
+    func followUp(_ id: String, on: String?, done: Bool = false) async throws(APIError) -> BehaviourWire.NoteDetail {
         try await API.run {
-            try await client.setBehaviourFollowUp(path: .init(membershipId: m, noteId: id), body: .json(.init(on: on))).ok.body.json
+            try await client.setBehaviourFollowUp(path: .init(membershipId: m, noteId: id), body: .json(.init(on: on, done: done))).ok.body.json
         }
     }
 
@@ -148,6 +148,11 @@ struct BehaviourFilter: Equatable, Sendable {
     var kind: BehaviourWire.Kind?
 }
 
+extension EnvironmentValues {
+    /// The school's name as the person reads it, for the lock-screen line of a preview (FR-046).
+    @Entry var schoolName = ""
+}
+
 // MARK: - Words
 
 enum BehaviourWords {
@@ -171,6 +176,16 @@ enum BehaviourWords {
     static func gendered(_ key: String, _ value: String, gender: String?, _ l10n: L10n) -> String {
         let form = gender == "female" ? "female" : "male"
         return l10n.t("\(key)-\(form)", form, value)
+    }
+
+    /// «من المعلّمة …», or «من المديرة …» for a note its author wrote as director (FR-046).
+    static func signedBy(_ name: String, role: String?, gender: String?, _ l10n: L10n) -> String {
+        gendered(role == "director" ? "behaviour-family-from-director" : "behaviour-family-from", name, gender: gender, l10n)
+    }
+
+    /// Who withdrew the note, by role: the direction can withdraw a teacher's note (FR-046).
+    static func withdrawn(role: String?, gender: String?, _ l10n: L10n) -> String {
+        gendered(role == "director" ? "behaviour-family-withdrawn-director" : "behaviour-family-withdrawn", "", gender: gender, l10n)
     }
 
     /// `directorGender` words «اطّلعت المديرة»; a list without the event uses the default form.
@@ -202,7 +217,7 @@ enum BehaviourWords {
         case .corrected: return l10n.t("behaviour-event-corrected", detail)
         case .called: return l10n.t("behaviour-event-called", detail)
         case .followUpSet: return l10n.t("behaviour-event-follow-up-set", detail)
-        case .followUpCleared: return l10n.t("behaviour-event-follow-up-cleared")
+        case .followUpCleared: return l10n.t(event.followUpDone == true ? "behaviour-event-follow-up-done" : "behaviour-event-follow-up-cleared")
         case .withdrawn: return l10n.t("behaviour-event-withdrawn", detail)
         }
     }
@@ -213,9 +228,11 @@ enum BehaviourWords {
         return error.userMessage(l10n)
     }
 
-    /// The day of an instant in the school's zone, as the app writes dates.
+    /// The moment of an instant in the school's zone, as the app writes it.
     @MainActor static func day(_ date: Date, zone: String?, monthNames: String?, l10n: L10n, digits: SchoolDigits) -> String {
-        formatShortDate(FamilyClock.today(zone: zone, now: date), language: l10n.language.rawValue, monthNames: monthNames, digits: digits)
+        SchoolDates(
+            language: l10n.language.rawValue, calendar: SchoolCalendar(monthNames: monthNames, zone: zone), digits: digits
+        ).moment(date)
     }
 }
 

@@ -22,7 +22,8 @@
   <ul class="rows">
     {% for p in h.people %}
     {% if guardian_slot.is_some() %}
-      <li><button type="button" class="btn" data-guardian-name="{{ p.name }}" {% if let Some(id) = p.guardian_id %}data-guardian-id="{{ id }}"{% else %}data-guardian-person-id="{{ p.person_id }}"{% endif %}>{{ p.name }} · {{ p.secondary }}</button></li>
+      <li class="row"><span class="row-main"><span class="row-text"><span class="row-primary">{{ tr.t("guardians-in-school") }}: <bdi>{{ p.name }}</bdi></span><span class="row-secondary">{{ p.secondary }}</span></span></span>
+        <button type="button" class="btn" data-variant="secondary" data-guardian-name="{{ p.name }}" {% if let Some(id) = p.guardian_id %}data-guardian-id="{{ id }}"{% else %}data-guardian-person-id="{{ p.person_id }}"{% endif %}>{{ tr.t("guardians-pick") }}</button></li>
     {% else %}{{ content::row(p.name, p.secondary, p.href, "", p.name, "", "", "", true) }}{% endif %}
     {% endfor %}
   </ul>

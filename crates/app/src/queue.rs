@@ -18,7 +18,7 @@ use crate::layout::Layout;
 use crate::page::Shell;
 use crate::render::SchoolFormat;
 use crate::ui::{Column, HeaderAction};
-use crate::data_view::{arrange, month_names, sort_key};
+use crate::data_view::{arrange, dates, sort_key};
 use crate::web::directory_print::{self, MAX_ROWS, Table};
 use crate::web::{listing, render};
 
@@ -111,10 +111,10 @@ fn own_key(state: &ListState, item: &Item) -> Option<String> {
 /// The rows in the order of the chosen heading: by the item's own key, else by the cell shown.
 pub(crate) fn sorted(fmt: &SchoolFormat, state: &ListState, spec: &Spec, rows: &mut Vec<&Item>) {
     let Some(at) = spec.columns.iter().position(|c| c.0 == state.sort) else { return };
-    let months = month_names(fmt);
+    let dates = dates(fmt);
     arrange(rows, state.desc, |i| day_of(i), |i| {
         own_key(state, i).unwrap_or_else(|| {
-            i.row.cells.get(at).map(|c| sort_key(if c.chip_kind.is_empty() { &c.text } else { &c.chip_label }, false, &months)).unwrap_or_default()
+            i.row.cells.get(at).map(|c| sort_key(if c.chip_kind.is_empty() { &c.text } else { &c.chip_label }, false, &dates)).unwrap_or_default()
         })
     });
 }
@@ -144,13 +144,13 @@ pub fn chosen<'a>(state: &'a ListState, items: &'a [Item], ids: Option<&[Uuid]>)
     out
 }
 
-fn filters_of(state: &ListState, spec: &Spec, items: &[Item]) -> Vec<Filter> {
+fn filters_of(fmt: &SchoolFormat, state: &ListState, spec: &Spec, items: &[Item]) -> Vec<Filter> {
     spec.filters
         .iter()
         .map(|(name, label)| {
             // Choices are what the caller's own rows hold, ordered by value (a date is ISO).
             let choices: BTreeMap<&str, &str> = items.iter().flat_map(|i| i.filters.iter()).filter(|f| f.0 == *name && !f.1.is_empty()).map(|f| (f.1.as_str(), f.2.as_str())).collect();
-            Filter {
+            let mut filter = Filter {
                 // A filter with no choices in its rows is a date field.
                 date: matches!(*name, "date" | "from" | "to" | "from_to"),
                 name: name.to_string(),
@@ -159,7 +159,9 @@ fn filters_of(state: &ListState, spec: &Spec, items: &[Item]) -> Vec<Filter> {
                 value: state.filter(name).to_string(),
                 remove_href: state.without(&spec.base, name),
                 ..Default::default()
-            }
+            };
+            filter.write_day(fmt);
+            filter
         })
         .collect()
 }
@@ -244,7 +246,7 @@ pub fn view_of(
     let mut data = listing::empty_list(tr, spec.id, tr.t(spec.title_key), spec.base.clone(), &state, spec.empty.clone());
     data.search = spec.search_label.clone().map(|label| (label, state.q.clone()));
     data.views = listing::views(&state, &spec.base, fmt, &views);
-    data.filters = filters_of(&state, spec, choices);
+    data.filters = filters_of(fmt, &state, spec, choices);
     data.columns = columns_of(spec);
     data.rows = rows;
     data.total = total as i64;
@@ -267,7 +269,7 @@ pub(crate) fn table(tr: i18n::Translator, fmt: &SchoolFormat, state: &ListState,
 pub(crate) fn table_of(tr: i18n::Translator, fmt: &SchoolFormat, state: &ListState, spec: &Spec, rows: Vec<&Item>, truncated: bool, selected: bool, choices: &[Item]) -> Table {
     let view = spec.views.iter().find(|(key, _)| *key == state.view).map(|(_, l)| l.as_str()).unwrap_or_default();
     let columns = columns_of(spec);
-    let mut chips = state.chips(tr, view, &filters_of(state, spec, choices), &columns, &fmt.digits(&rows.len().to_string()));
+    let mut chips = state.chips(tr, view, &filters_of(fmt, state, spec, choices), &columns, &fmt.digits(&rows.len().to_string()));
     if selected {
         chips.insert(0, tr.t("dv-chip-selected"));
     }

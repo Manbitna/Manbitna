@@ -45,4 +45,27 @@ class StudentDirectoryListTest {
         assertEquals(emptyList<StudentSummary>(), list.page.items)
         assertEquals(MbDataPhase.Loading, list.phase)
     }
+
+    /** 003 FR-010a: «every result» is every page of the state, not the loaded rows. 002 FR-029, FR-031: the list opens where it was sent. */
+    @Test
+    fun theWholeSelectionIsReadPageByPage() = kotlinx.coroutines.runBlocking {
+        val asked = mutableListOf<Map<String, String>>()
+        val api = object : FakeStudentsApi() {
+            override fun listDirectory(membershipId: String, query: Map<String, String>): ApiResult<StudentPage> {
+                asked += query
+                val second = query["cursor"] == "2"
+                val item = StudentSummary(if (second) "s-2" else "s-1", "p", "1", status = StudentStatus.Enrolled)
+                return ApiResult.Ok(StudentPage(listOf(item), nextCursor = if (second) null else "2"))
+            }
+        }
+        val list = StudentDirectoryList(api, "m-1", mapOf("view" to "applicant", "import" to "b-1"))
+        assertEquals("applicant", list.data.state.view)
+        assertEquals(mapOf("import" to "b-1"), list.data.state.filters)
+        list.data.state = list.data.state.copy(ids = setOf("s-9"))
+        assertEquals(listOf("s-9"), list.selectedIds())
+        list.data.state = list.data.state.selectAll()
+        assertEquals(listOf("s-1", "s-2"), list.selectedIds())
+        assertEquals("b-1", asked.last()["import"])
+        assertEquals("applicant", asked.last()["view"])
+    }
 }

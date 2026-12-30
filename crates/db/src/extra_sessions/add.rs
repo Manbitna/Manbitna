@@ -73,6 +73,9 @@ pub async fn add(req: &Request<'_>, channel: Channel, new: &NewExtra) -> Outcome
         return Err(Refusal::Invalid("draft", "validation-choice-invalid"));
     }
     let teacher_id = teacher_for(req, new.group_id, new.date, new.teacher_id).await?;
+    if teacher_id.is_none() {
+        return Err(Refusal::Invalid("teacher_id", "extra-error-teacher-required"));
+    }
     let t = types::get(&req.tx, new.type_id).await?.ok_or(Refusal::Invalid("type_id", "validation-choice-invalid"))?;
     if !t.active {
         return Err(Refusal::TypeInactive);

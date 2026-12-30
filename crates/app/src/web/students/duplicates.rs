@@ -21,7 +21,7 @@ use domain::Action;
 use i18n::{Args, Translator};
 use uuid::Uuid;
 
-use super::common::{FormErrors, allow, base_path, chrome, code_text, day, record_path};
+use super::common::{FormErrors, allow, base_path, chrome, code_text, record_path};
 use crate::Config;
 use crate::auth::Auth;
 use crate::forms::Form;
@@ -32,6 +32,7 @@ use crate::page::{Shell, display_name};
 use crate::students::status_word;
 use crate::ui::HeaderAction;
 use crate::web::{no_store, render, see_other};
+use crate::render::SchoolFormat;
 
 pub fn routes() -> Router<Config> {
     let base = "/s/{slug}/{role}/students/duplicates";
@@ -78,12 +79,13 @@ struct DuplicatesPage {
 }
 
 fn side_view(tr: Translator, actor: &db::context::Actor, s: &DuplicateSide) -> SideView {
+    let fmt = SchoolFormat::new(&actor.school, tr);
     SideView {
         id: s.student_id.to_string(),
         name: display_name(s.name_ar.as_deref(), s.name_latin.as_deref()),
         href: record_path(actor, s.student_id),
         school_number: arabic::digits::localise_digits(&s.school_number, tr.digits),
-        dob: day(s.date_of_birth, tr),
+        dob: fmt.date(s.date_of_birth),
         status: status_word(tr, s.status, s.sex),
         guardians: s
             .guardians

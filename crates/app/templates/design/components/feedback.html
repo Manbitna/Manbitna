@@ -42,7 +42,7 @@
     <div class="demo cluster">
       {{ fb::dialog_open("sheet-demo", "فتح اللوحة") }}
     </div>
-    {% call() fb::sheet("sheet-demo", "اختيار الفوج", "إغلاق") %}
+    {% call() fb::sheet("sheet-demo", "اختيار المجموعة", "إغلاق") %}
     <ul class="demo-options">
       <li><a href="#sheet">الصف الأول أ</a></li>
       <li><a href="#sheet">الصف الأول ب</a></li>
@@ -55,7 +55,7 @@
     <h2 class="t-title">حالة فارغة · Empty state <span class="t-caption">#37</span></h2>
     <div class="demo-grid">
       <div class="demo" data-demo="empty">{{ fb::empty("لا حصص لك اليوم", "يظهر جدول الغد مساء اليوم.") }}</div>
-      <div class="demo" data-demo="empty-action">{{ fb::empty("لا إشعارات بعد", "ستظهر هنا إشعارات المدرسة والفوج.", "كتابة إشعار", "#empty", "inbox") }}</div>
+      <div class="demo" data-demo="empty-action">{{ fb::empty("لا إشعارات بعد", "ستظهر هنا إشعارات المدرسة والمجموعة.", "كتابة إشعار", "#empty", "inbox") }}</div>
     </div>
   </section>
 

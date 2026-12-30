@@ -1,5 +1,6 @@
 package com.manbitna.app.home
 
+import com.manbitna.app.behaviour.NoteDelivery
 import androidx.activity.compose.BackHandler
 import androidx.annotation.DrawableRes
 import androidx.compose.foundation.background
@@ -20,7 +21,6 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.lazy.items
@@ -121,6 +121,8 @@ internal fun spotlightRoute(target: Target): SchoolRoute? {
         "presence_group" -> id?.let { SchoolRoute(SchoolPage.PresenceGroup, it) }
         "extra_session_form" -> SchoolRoute(SchoolPage.ExtraSessionForm, relatedId = id)
         "payers" -> SchoolRoute(SchoolPage.Tuition)
+        "statement" -> SchoolRoute(SchoolPage.Statement)
+        "enquiry" -> SchoolRoute(SchoolPage.Enquiry, id)
         else -> routeFor(target)
     }
 }
@@ -158,6 +160,7 @@ private fun pageRoute(id: String?): SchoolRoute? =
     "absent" -> SchoolPage.AbsentPupils
     "cover" -> SchoolPage.CoverDesk
     "release" -> SchoolPage.ReleaseQueue
+    "sheets" -> SchoolPage.Paper
     "registers" -> SchoolPage.Registers
     "my-absences" -> SchoolPage.MyAbsences
     "my-week" -> SchoolPage.Week
@@ -166,8 +169,10 @@ private fun pageRoute(id: String?): SchoolRoute? =
     "support" -> SchoolPage.Support
     "audit" -> SchoolPage.Audit
     "attendance-settings" -> SchoolPage.AttendanceSettings
+    "attendance" -> SchoolPage.FamilyAttendance
+    "inbox-settings" -> SchoolPage.Inbox
     else -> null
-}?.let { SchoolRoute(it) }
+}?.let { SchoolRoute(it, relatedId = com.manbitna.app.inbox.INBOX_SETTINGS.takeIf { _ -> id == "inbox-settings" }) }
 
 private fun calendarSection(id: String?): String? = when (id) {
     "years", "programmes", "rooms" -> id
@@ -217,6 +222,18 @@ internal data class SpotlightHandoff(val membershipId: String, val target: Targe
 /** The screen a row's target opens for [role], if the role may open it. */
 internal fun spotlightOpen(target: Target, role: String, allows: (SchoolPage) -> Boolean): SchoolRoute? =
     pageRoute(target, role)?.takeIf { allows(it.page) }
+
+/**
+ * The answer without the rows that lead nowhere here (044 FR-053): a page this app has no screen for, or one
+ * [role] may not open. A row of another role is judged by that role's app shell, so it only needs a screen.
+ */
+internal fun SpotlightAnswer.openable(role: String, allows: (SchoolPage) -> Boolean): SpotlightAnswer {
+    val kept = rows.filter { row ->
+        val target = row.target
+        target?.screen != "page" || (if (row.membershipId != null) spotlightRoute(target) else spotlightOpen(target, role, allows)) != null
+    }
+    return copy(rows = kept, total = total - (rows.size - kept.size))
+}
 
 /** Up to three of the best hit's own actions, drawn under it (FR-011). */
 internal fun quickActions(best: SpotlightRow?, rows: List<SpotlightRow>): List<SpotlightRow> {
@@ -377,9 +394,9 @@ internal fun SearchScreen(
         }
     }
 
-    Column(modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding().imePadding()) {
+    Column(modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding()) {
         // While the next answer loads the last one stays; a settled screen never shows an older one (FR-004).
-        val answer = kept?.takeIf { it.first == step || loading }?.second
+        val answer = kept?.takeIf { it.first == step || loading }?.second?.openable(role, allows)
         // A tap on empty space closes; rows and buttons keep their own taps (FR-002).
         Column(Modifier.weight(1f).fillMaxWidth().nestedScroll(drag)
             // Consumes nothing; it lets a pull be felt when there is no list (loading, empty, failed).
@@ -479,12 +496,19 @@ internal fun SearchScreen(
 
     note?.let { pupil ->
         behaviour?.let { api ->
+            val inviter = com.manbitna.app.ui.LocalInviter.current
+            val sentText = stringResource(R.string.behaviour_compose_sent)
             BehaviourComposeSheet(
                 api = api,
                 pupils = listOf(pupil),
                 onDismiss = { note = null },
                 send = { onlineSend(api, it) },
-                onDone = { note = null },
+                onDone = { result ->
+                    note = null
+                    onClose()
+                    // Said over the page the person comes back to (FR-047).
+                    if (result == NoteDelivery.Sent) inviter?.say(sentText)
+                },
                 timezone = timezone,
             )
         }

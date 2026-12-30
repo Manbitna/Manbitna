@@ -253,7 +253,7 @@ async fn an_operator_enters_a_school_and_every_page_wears_the_bar() {
     // The direction is told at once, by email and in the product, and sees it at home.
     assert_eq!(site.notices_to(&address), 1);
     let centre = site.get("/s/sidr/director/notifications", &director).await;
-    assert!(centre.body.contains("دخول دعم منبتنا"), "{}", centre.body);
+    assert!(centre.body.contains(&format!("دخول دعم منبتنا · {email}")), "041 FR-006, whose access: {}", centre.body);
     let school_home = site.get("/s/sidr/director/", &director).await;
     assert!(school_home.body.contains("data-testid=\"home-support-access\""), "{}", school_home.body);
     let list = site.get("/s/sidr/director/admin/support", &director).await;

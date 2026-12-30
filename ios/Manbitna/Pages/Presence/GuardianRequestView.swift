@@ -4,6 +4,7 @@ import SwiftUI
 /// why, where the child waits, the answer in two taps, the other guardians' answers, and a call to the school.
 /// Opened from the push, the Home card or the child's page; never inside الرسائل.
 struct GuardianRequestView: View {
+    @State private var urgent = UrgentAnswer.coming
     @State var model: PresenceRequestModel
     let open: (SchoolRoute) -> Void
     /// The school's time zone, for a proposed time.
@@ -42,7 +43,7 @@ struct GuardianRequestView: View {
     @ViewBuilder private func content(_ d: PresenceWire.PresenceRequestDetail) -> some View {
         PresenceHeader(detail: d)
         if let failure = model.failure, model.detail != nil { MbBanner(kind: .error, text: failure.userMessage(l10n)).padding(.horizontal, Tokens.Space.s4) }
-        if let done = model.done { MbBanner(kind: .success, text: digits.format(model.doneCount.map { l10n.t(done, String($0)) } ?? l10n.t(done))).padding(.horizontal, Tokens.Space.s4) }
+        if let done = model.done { MbBanner(kind: .success, text: l10n.t(done)).padding(.horizontal, Tokens.Space.s4) }
         PresenceFacts(detail: d)
         if let mine = d.myAnswer {
             AbsenceLine(text: l10n.t("presence-app-your-answer", mine.label), strong: true)
@@ -72,24 +73,33 @@ struct GuardianRequestView: View {
     // MARK: Urgent (FR-013): coming with a time, someone else, call me.
 
     @ViewBuilder private func urgentAnswers(_ d: PresenceWire.PresenceRequestDetail) -> some View {
-        MbSectionHeader(text: d.labels?.coming ?? l10n.t("presence-app-quick-coming"))
         VStack(alignment: .leading, spacing: Tokens.Space.s3) {
-            MbSegmented(
-                options: Presence.etas.map { MbOption(id: String($0), label: l10n.t("presence-app-eta-\($0)")) },
-                selectedId: eta.map(String.init) ?? ""
-            ) { eta = Int($0) }
-            .accessibilityLabel(l10n.t("presence-app-eta"))
-            MbButton(d.labels?.coming ?? l10n.t("presence-app-send-answer"), size: .wide, loading: model.busy, enabled: eta != nil) {
-                guard let eta, let input = PresenceAnswers.coming(eta: eta) else { return }
-                Task { if await model.answer(input) { changing = false } }
+            MbRadioGroup(
+                legend: l10n.t("presence-app-answer-legend"),
+                options: [
+                    MbOption(id: UrgentAnswer.coming.rawValue, label: d.labels?.coming ?? l10n.t("presence-app-quick-coming")),
+                    MbOption(id: UrgentAnswer.someoneElse.rawValue, label: d.labels?.someoneElse ?? ""),
+                    MbOption(id: UrgentAnswer.callMe.rawValue, label: d.labels?.callMe ?? l10n.t("presence-app-quick-call-me")),
+                ],
+                selectedId: urgent.rawValue
+            ) { urgent = UrgentAnswer(rawValue: $0) ?? .coming }
+            if urgent == .coming {
+                MbSegmented(
+                    options: Presence.etas.map { MbOption(id: String($0), label: l10n.t("presence-app-eta-\($0)")) },
+                    selectedId: eta.map(String.init) ?? ""
+                ) { eta = Int($0) }
+                .accessibilityLabel(l10n.t("presence-app-eta"))
             }
-            .accessibilityIdentifier("presence.coming")
-            MbButton(d.labels?.someoneElse ?? "", variant: .secondary, size: .wide) { someoneElse = true }
-                .accessibilityIdentifier("presence.someone-else")
-            MbButton(d.labels?.callMe ?? l10n.t("presence-app-quick-call-me"), variant: .secondary, icon: "phone", size: .wide, loading: model.busy) {
-                Task { if await model.answer(PresenceAnswers.callMe) { changing = false } }
+            MbButton(l10n.t("presence-app-send-answer"), size: .wide, loading: model.busy, enabled: urgent != .coming || eta != nil) {
+                switch urgent {
+                case .coming:
+                    guard let eta, let input = PresenceAnswers.coming(eta: eta) else { return }
+                    Task { if await model.answer(input) { changing = false } }
+                case .someoneElse: someoneElse = true
+                case .callMe: Task { if await model.answer(PresenceAnswers.callMe) { changing = false } }
+                }
             }
-            .accessibilityIdentifier("presence.call-me")
+            .accessibilityIdentifier("presence.send")
         }
         .padding(.horizontal, Tokens.Space.s4)
     }
@@ -114,7 +124,7 @@ struct GuardianRequestView: View {
             MbSectionHeader(text: l10n.t("presence-app-propose"))
             VStack(alignment: .leading, spacing: Tokens.Space.s3) {
                 MbDatePicker(label: l10n.t("presence-app-propose"), value: proposedDay) { proposedDay = $0 }
-                MbTextField(label: l10n.t("presence-app-time"), text: $proposedTime, kind: .time)
+                MbTimePicker(label: l10n.t("presence-app-time"), time: $proposedTime)
                 MbButton(l10n.t("presence-app-send-answer"), size: .wide, loading: model.busy, enabled: proposedAt != nil) {
                     guard let at = proposedAt else { return }
                     Task { if await model.answer(PresenceAnswers.propose(at)) { changing = false } }
@@ -145,6 +155,8 @@ struct GuardianRequestView: View {
         }
     }
 }
+
+private enum UrgentAnswer: String { case coming, someoneElse, callMe }
 
 /// «سيأتي شخص آخر» (FR-013, FR-035): who comes, their relationship and when; they will be asked for ID.
 struct SomeoneElseSheet: View {
@@ -203,7 +215,7 @@ struct PresenceHeader: View {
 struct PresenceFacts: View {
     let detail: PresenceWire.PresenceRequestDetail
     @Environment(\.l10n) private var l10n
-    @Environment(\.schoolDigits) private var digits
+    @WrittenDates private var dates
 
     var body: some View {
         let rows = facts
@@ -220,12 +232,7 @@ struct PresenceFacts: View {
         add("presence-app-waiting-place", detail.waitingPlace)
         add("presence-app-note", detail.note)
         add("presence-app-subject", detail.subject)
-        if let replyBy = detail.replyBy.flatMap(LocalDate.init(iso:)) {
-            rows.append(MbDetailRow(
-                label: l10n.t("presence-app-reply-by-label"),
-                value: formatShortDate(replyBy, language: l10n.language.rawValue, monthNames: nil, digits: digits)
-            ))
-        }
+        add("presence-app-reply-by-label", detail.replyBy.map(dates.day))
         add("presence-app-handover", detail.handover?.collector)
         add("presence-app-cancel", detail.cancelReason)
         return rows

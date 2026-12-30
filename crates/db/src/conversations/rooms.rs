@@ -532,10 +532,12 @@ const UNREAD_POSTS: &str = r"(
                       AND p.post_pos > coalesce(cp.last_read_pos, 0)
                 )";
 
-/// The unread conversations of the person, muted and archived ones left out (054 FR-020).
+/// The unread conversations of the person, muted and archived ones left out, and their unread private
+/// threads (054 FR-020).
 pub async fn unread_total(req: &Request<'_>) -> Result<i64, Refusal> {
+    let threads = crate::inbox::unread_threads(req).await.map_err(crate::conversations::messages::refused)?;
     if req.actor.role == Role::Student {
-        return Ok(0);
+        return Ok(threads);
     }
     let sql = format!(
         "{LIVE_ELIGIBLE_CTE}{LIVE_ELIGIBLE_RELATIONSHIPS}
@@ -553,7 +555,7 @@ pub async fn unread_total(req: &Request<'_>) -> Result<i64, Refusal> {
            AND NOT (coalesce(cp.muted, false) OR (c.kind = 'notice_discussion' AND NOT coalesce(cp.push_opted_in, false)))"
     );
     let rows = req.tx.query_typed(&sql, &[]).await?;
-    Ok(rows.first().map_or(0, |r| r.get(0)))
+    Ok(threads + rows.first().map_or(0, |r| r.get(0)))
 }
 
 pub async fn list(
@@ -629,7 +631,7 @@ async fn list_inner(
                       AND p.post_pos >= coalesce(CASE WHEN c.kind <> 'group_room' THEN 0 ELSE w.history_from_pos END, c.last_post_pos)
                 ) AS visible_pinned_id,
                 pm.id AS peer_membership, pm.person_id AS peer_person,
-                coalesce(pp.name_ar, pp.name_latin, '') AS peer_name, pm.role::text AS peer_role,
+                coalesce(pp.name_ar, pp.name_latin, '') AS peer_name, pm.role::text AS peer_role, pp.form_of_address AS peer_form,
                 (SELECT st.id FROM staff st WHERE st.school_id = pm.school_id AND st.person_id = pm.person_id
                   ORDER BY st.starts_on DESC LIMIT 1) AS peer_staff,
                 (SELECT g.id FROM guardians g WHERE g.school_id = pm.school_id AND g.person_id = pm.person_id LIMIT 1) AS peer_guardian
@@ -691,6 +693,7 @@ async fn list_inner(
                 person_id: row.get("peer_person"),
                 name: row.get("peer_name"),
                 role: Role::parse(row.get::<_, &str>("peer_role")).ok_or(Refusal::Invalid)?,
+                form_of_address: row.get("peer_form"),
                 staff_id: row.get("peer_staff"),
                 guardian_id: row.get("peer_guardian"),
             }),

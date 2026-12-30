@@ -164,7 +164,7 @@ final class FollowupCallModel {
     static let outcomes = ["reached", "no_answer", "wrong_number", "left_message"]
 
     let studentId: String
-    let markId: String?
+    let topic: CallTopic
 
     private(set) var loaded = false
     private(set) var context: CallContext?
@@ -182,11 +182,11 @@ final class FollowupCallModel {
     private var clientIds: [String: String] = [:]
 
     init(
-        studentId: String, markId: String?, service: any OfficeFollowupService,
+        studentId: String, topic: CallTopic, service: any OfficeFollowupService,
         makeClientId: @escaping @Sendable () -> String = { UUID().uuidString.lowercased() }
     ) {
         self.studentId = studentId
-        self.markId = markId
+        self.topic = topic
         self.service = service
         self.makeClientId = makeClientId
     }
@@ -213,7 +213,7 @@ final class FollowupCallModel {
         clientIds[guardianId] = clientId
         do throws(APIError) {
             let started = try await service.startCall(
-                studentId: studentId, guardianId: guardianId, markId: markId, clientId: clientId
+                studentId: studentId, guardianId: guardianId, topic: topic, clientId: clientId
             )
             pending = started.attempt
             guard let tel = started.tel.flatMap(URL.init(string:)), tel.scheme == "tel" else {
@@ -250,7 +250,10 @@ final class FollowupCallModel {
         problem = nil
         phase = .saving
         do throws(APIError) {
-            _ = try await service.recordOutcome(attemptId: attempt.id, outcome: outcome)
+            let saved = try await service.recordOutcome(attemptId: attempt.id, outcome: outcome)
+            // The call shows in the history at once.
+            context?.attempts.removeAll { $0.id == saved.id }
+            context?.attempts.insert(saved, at: 0)
             clientIds[attempt.guardianId] = nil
             pending = nil
             self.outcome = nil

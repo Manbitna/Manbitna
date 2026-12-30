@@ -3,39 +3,27 @@
 {% import "components/navigation.html" as nav %}
 {% import "components/feedback.html" as fb %}
 {% import "components/date.html" as dates %}
+{% import "components/inputs.html" as inputs %}
 {% block page_head %}<script src="/js/date-picker.js" defer></script>{% endblock %}
 {% block page %}
 {{ nav::page_header(title, no_actions, back_href, tr.t("action-back"), "", true) }}
 {% if let Some(err) = problem %}{{ fb::banner("error", err) }}{% endif %}
 
 <form method="post" action="{{ action }}" class="stack form-body" data-testid="office-absence-form" novalidate>
-  <div class="field">
-    <label class="field-label" for="staff_id">{{ tr.t("absence-field-teacher") }}</label>
-    <div class="field-wrap select-wrap">
-    <select class="field-input" id="staff_id" name="staff_id" required>
-      <option value="">{{ tr.t("ui-empty-cell") }}</option>
-      {% for st in staff_options %}
-      <option value="{{ st.id }}"{% if st.selected %} selected{% endif %}>{{ st.label }}</option>
-      {% endfor %}
-    </select>
-    <span class="select-chevron" aria-hidden="true"><svg class="icon icon-md"><use href="#i-chevron-down"/></svg></span>
-    </div>
-  </div>
+  {% call inputs::select("staff_id", tr.t("absence-field-teacher"), staff, typed.staff_id, "", staff_error, true) %}{% endcall %}
+  {% include "attendance/_absence_days.html" %}
   <div class="att-form-grid">
-    {{ dates::date_time("starts_at", tr.t("absence-field-starts"), date_cfg, starts_at, tr, timezone) }}
-    {{ dates::date_time("ends_at", tr.t("absence-field-ends"), date_cfg, ends_at, tr, timezone) }}
+    {{ dates::date_time("starts_at", tr.t("absence-field-starts"), date_cfg, typed.starts_at, tr) }}
+    {{ dates::date_time("ends_at", tr.t("absence-field-ends"), date_cfg, typed.ends_at, tr) }}
   </div>
   <div class="field">
     <label class="field-label" for="reason">{{ tr.t("absence-field-reason") }}</label>
-    <div class="field-wrap"><input class="field-input" id="reason" name="reason" type="text" maxlength="280" value="{{ reason }}"></div>
+    <div class="field-wrap"><input class="field-input" id="reason" name="reason" type="text" maxlength="280" value="{{ typed.reason }}"></div>
     <p class="t-small">{{ tr.t("absence-reason-hint") }}</p>
   </div>
-  <div class="field">
-    <label class="field-label" for="late_reason">{{ tr.t("absence-field-late-reason") }}</label>
-    <div class="field-wrap"><input class="field-input" id="late_reason" name="late_reason" type="text" maxlength="280" value="{{ late_reason }}"></div>
-  </div>
+  {% call inputs::field("late_reason", tr.t("absence-field-late-reason"), "text", typed.late_reason, tr.t("absence-late-reason-hint"), late_error, late_required) %}{% endcall %}
   <div>
-    <button class="btn" data-variant="primary" type="submit">{{ tr.t("absence-action-report") }}</button>
+    <button class="btn" data-variant="primary" type="submit">{{ tr.t("absence-record") }}</button>
   </div>
 </form>
 {% endblock %}

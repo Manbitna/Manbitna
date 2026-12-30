@@ -9,7 +9,7 @@ use uuid::Uuid;
 use crate::{TestDb, new_id};
 
 /// Feature 005 tenant tables. The demo template and story fixtures exercise their data separately.
-pub const INBOX_TABLES: [(&str, &str); 30] = [
+pub const INBOX_TABLES: [(&str, &str); 31] = [
     ("inbox_alert_intents", "school_id"),
     ("inbox_command_receipts", "school_id"),
     ("inbox_devices", "school_id"),
@@ -27,6 +27,7 @@ pub const INBOX_TABLES: [(&str, &str); 30] = [
     ("inbox_settings", "school_id"),
     ("inbox_thread_events", "school_id"),
     ("inbox_threads", "school_id"),
+    ("inbox_thread_reads", "school_id"),
     // Foundation 038–040 (2026-12-20)
     ("inbox_child_items", "school_id"),
     ("inbox_pupil_choices", "school_id"),
