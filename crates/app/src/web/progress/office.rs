@@ -258,6 +258,29 @@ async fn save_group_unit(
     Ok(see_other(&to))
 }
 
+/// The same for the phone apps.
+pub(crate) async fn group_unit_json(config: Config, auth: Auth, db: Db, group: Uuid, headers: HeaderMap, body: Bytes) -> Result<Response, Problem> {
+    #[derive(serde::Deserialize)]
+    struct Body {
+        unit: String,
+        size: Option<u32>,
+    }
+    let asked: Body = crate::api::read_json(&headers, &body)?;
+    let mut conn = db.lease().await.map_err(|e| auth.internal(e))?;
+    let req = auth.begin(&mut conn).await?;
+    may_roster(&req, &auth, group).await?;
+    // Only verses are counted; every other unit is one.
+    let size = Some(asked.size.unwrap_or(1)).filter(|s| (1..=domain::progress::MAX_GROUP).contains(s));
+    let unit = Unit::ALL.into_iter().find(|u| u.as_str() == asked.unit);
+    let (Some(unit), Some(size)) = (unit, size) else { return Err(auth.problem(ProblemCode::ValidationFailed)) };
+    let pupils = group_pupils(&req, &auth, group).await?;
+    let changed = progress::set_missing_preference(&req, &pupils, Preference { unit, size }, || uuid_v7((config.now_ms)()))
+        .await
+        .map_err(|e| auth.internal(e))?;
+    req.commit().await.map_err(|e| auth.internal(e))?;
+    Ok(crate::api::reply(StatusCode::OK, &serde_json::json!({ "changed": changed })))
+}
+
 async fn roster(
     auth: Auth,
     headers: HeaderMap,

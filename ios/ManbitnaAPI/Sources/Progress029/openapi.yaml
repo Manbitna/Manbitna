@@ -105,6 +105,19 @@ paths:
         "200": { description: "OK", content: { application/json: { schema: { $ref: "#/components/schemas/RecitationSheet" } } } }
         "403": { $ref: "#/components/responses/Problem" }
         "404": { $ref: "#/components/responses/Problem" }
+  /m/{membershipId}/groups/{groupId}/learning-unit:
+    parameters: [ { $ref: "#/components/parameters/membershipId" }, { name: groupId, in: path, required: true, schema: { type: string, format: uuid } } ]
+    post:
+      operationId: setGroupLearningUnit
+      description: One unit for the group's pupils who have none (061 FR-032). Office, or a teacher assigned to the group.
+      requestBody:
+        required: true
+        content: { application/json: { schema: { $ref: "#/components/schemas/GroupUnit" } } }
+      responses:
+        "200": { description: "How many pupils were set", content: { application/json: { schema: { type: object, required: [changed], properties: { changed: { type: integer } } } } } }
+        "403": { $ref: "#/components/responses/Problem" }
+        "404": { $ref: "#/components/responses/Problem" }
+        "422": { $ref: "#/components/responses/Problem" }
   /m/{membershipId}/students/{studentId}/progress/passages:
     parameters: [ { $ref: "#/components/parameters/membershipId" }, { $ref: "#/components/parameters/studentId" } ]
     get:
@@ -338,6 +351,14 @@ components:
         kinds: { type: array, items: { $ref: "#/components/schemas/Kind" } }
         surahs: { type: array, items: { $ref: "#/components/schemas/Surah" } }
         pupils: { type: array, items: { $ref: "#/components/schemas/RecitationPupil" } }
+        missing: { type: string, description: "The pupils with no learning unit, as a sentence; empty when all have one (061 FR-031)." }
+        unitChoices: { type: array, items: { type: object, required: [value, label], properties: { value: { type: string }, label: { type: string } } } }
+    GroupUnit:
+      type: object
+      required: [unit]
+      properties:
+        unit: { type: string, enum: [surah, verses, page, eighth, quarter, half, hizb] }
+        size: { type: integer, minimum: 1, maximum: 286, description: Verses only }
     RecitationPupil:
       type: object
       required: [studentId, name, unitLabel, absent, recorded]

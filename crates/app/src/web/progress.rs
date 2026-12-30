@@ -12,7 +12,7 @@ mod office;
 mod periods;
 mod recitation;
 
-pub(crate) use office::{Standing, class_standings};
+pub(crate) use office::{Standing, class_standings, group_unit_json};
 pub(crate) use json::{absences_json, map_json, print_document, report_json};
 pub(crate) use recitation::{correct_json, href as recitation_href, options_json, practice_json, record_json, sheet_json, void_json};
 

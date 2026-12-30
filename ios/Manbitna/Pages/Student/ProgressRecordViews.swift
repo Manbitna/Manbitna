@@ -234,6 +234,27 @@ struct RecitationPage: View {
         ))
     }
 
+    /// One unit for the pupils nobody chose one for (061 FR-032).
+    private func groupUnit(_ sheet: ProgressWire.RecitationSheet) -> some View {
+        @Bindable var model = model
+        return VStack(alignment: .leading, spacing: Tokens.Space.s3) {
+            Text(verbatim: sheet.missing ?? "").mbText(theme.type.bodyStrong).foregroundStyle(theme.colors.fg)
+            MbSelect(
+                label: l10n.t("progress-unit"),
+                options: (sheet.unitChoices ?? []).map { MbOption(id: $0.value, label: $0.label) },
+                selectedId: model.groupUnit
+            ) { model.groupUnit = $0 }
+            if model.groupUnit == "verses" {
+                MbTextField(label: l10n.t("progress-unit-size"), text: $model.groupSize, kind: .number, help: l10n.t("progress-unit-size-help"))
+            }
+            MbButton(l10n.t("progress-group-apply"), loading: model.groupSaving) { Task { await model.applyGroupUnit() } }
+                .disabled(model.groupUnit.isEmpty || (model.groupUnit == "verses" && model.groupSize.isEmpty))
+        }
+        .padding(Tokens.Space.s4)
+        .background(theme.colors.surface, in: RoundedRectangle(cornerRadius: Tokens.Radius.panel))
+        .overlay(RoundedRectangle(cornerRadius: Tokens.Radius.panel).stroke(theme.colors.line, lineWidth: Tokens.Size.hair))
+    }
+
     var body: some View {
         ScrollViewReader { proxy in
             ScrollView {
@@ -248,6 +269,7 @@ struct RecitationPage: View {
                         } else {
                             MbDateField(label: l10n.t("progress-date"), iso: Binding(get: { sheet.date }, set: { day in Task { await model.setDate(day) } }))
                         }
+                        if !(sheet.missing ?? "").isEmpty { groupUnit(sheet) }
                         ForEach(sheet.pupils, id: \.studentId) { PupilCard(model: model, sheet: sheet, pupil: $0).id($0.studentId) }
                     } else if model.failure == nil {
                         MbSkeleton(rows: 5)

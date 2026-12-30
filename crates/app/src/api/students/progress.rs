@@ -6,7 +6,7 @@
 use std::collections::HashMap;
 
 use axum::body::Bytes;
-use axum::extract::{Path, Query};
+use axum::extract::{Path, Query, State};
 use axum::http::HeaderMap;
 use axum::response::Response;
 use axum::routing::{get, post, put};
@@ -36,6 +36,7 @@ pub fn routes() -> Router<Config> {
         .route(&format!("{base}/lessons/{{lessonId}}/void"), post(void))
         .route(&format!("{base}/lessons/{{lessonId}}/practice"), post(practise))
         .route("/api/v1/m/{membershipId}/groups/{groupId}/recitation", get(recitation))
+        .route("/api/v1/m/{membershipId}/groups/{groupId}/learning-unit", post(learning_unit))
 }
 
 fn id_of(auth: &Auth, params: &HashMap<String, String>, name: &str) -> Result<Uuid, Problem> {
@@ -85,6 +86,11 @@ async fn print_lessons(auth: Auth, Path(params): Params, Extension(db): Extensio
 async fn recitation(auth: Auth, Extension(db): Extension<Db>, Path(params): Params, Query(query): Asked) -> Result<Response, Problem> {
     let group = id_of(&auth, &params, "groupId")?;
     progress::sheet_json(auth, db, group, query).await
+}
+
+async fn learning_unit(auth: Auth, State(config): State<Config>, Extension(db): Extension<Db>, Path(params): Params, headers: HeaderMap, body: Bytes) -> Result<Response, Problem> {
+    let group = id_of(&auth, &params, "groupId")?;
+    progress::group_unit_json(config, auth, db, group, headers, body).await
 }
 
 async fn passages(auth: Auth, Extension(db): Extension<Db>, Path(params): Params, Query(query): Asked) -> Result<Response, Problem> {

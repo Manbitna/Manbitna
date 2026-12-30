@@ -15,7 +15,7 @@ use chrono::NaiveDate;
 use db::context::Request;
 use db::progress;
 use domain::attendance::Mark;
-use domain::progress::{self as rules, Interval, Kind, Preference, warsh};
+use domain::progress::{self as rules, Interval, Kind, Preference, Unit, warsh};
 use domain::{Action, Resource};
 use i18n::{Args, Translator};
 use serde::Deserialize;
@@ -448,7 +448,15 @@ pub(crate) async fn sheet_json(auth: Auth, db: Db, group: Uuid, query: HashMap<S
             })
         })
         .collect();
+    let missing = class.pupils.iter().filter(|p| p.preference.is_none()).count();
+    let missing = match missing {
+        0 => String::new(),
+        n => tr.t_args("progress-group-missing", &Args::new().num("count", i64::try_from(n).unwrap_or(0)).str("shown", fmt.digits(&n.to_string()))),
+    };
+    let units: Vec<Value> = Unit::ALL.iter().map(|u| json!({ "value": u.as_str(), "label": tr.t(&format!("progress-unit-choice-{}", u.as_str())) })).collect();
     let body = json!({
+        "missing": missing,
+        "unitChoices": units,
         "date": date.to_string(),
         "today": today.to_string(),
         "groupLabel": class.label,

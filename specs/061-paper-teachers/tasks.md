@@ -22,9 +22,9 @@ group; a pupil with a unit keeps it.
 - [ ] T003 [US4] Move `plan` to `crates/domain/src/progress/` with an explicit start (research R5), with tests
 - [x] T004 [US4] Group unit write for pupils who have none (`data-model.md` Unit.group) in `crates/db/src/progress/mod.rs`
 - [x] T005 [US4] "Not set" state, starting passage and group action on the web in `crates/app/src/web/progress/` and `crates/app/templates/progress/`, copy in `locales/{ar,fr,en}.ftl`
-- [ ] T006 [US4] API: unit may be absent; `POST /api/v1/groups/{id}/learning-unit` in `crates/app/src/api/`
-- [ ] T007 [P] [US4] Android: "not set" and group action under `android/app/src/main/java/com/manbitna/app/`
-- [ ] T008 [P] [US4] iPhone: the same under `ios/Manbitna/Pages/`
+- [x] T006 [US4] API: unit may be absent; `POST /api/v1/groups/{id}/learning-unit` in `crates/app/src/api/`
+- [x] T007 [P] [US4] Android: "not set" and group action under `android/app/src/main/java/com/manbitna/app/`
+- [x] T008 [P] [US4] iPhone: the same under `ios/Manbitna/Pages/`
 - [ ] T009 [US4] Explicit units for seeded pupils, one pupil left without, in `tools/seed/src/demo/progress.rs`
 - [x] T010 [US4] Tests: `tests/access/tests/progress.rs`, `crates/app/tests/progress.rs`
 

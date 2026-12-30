@@ -151,7 +151,12 @@ data class RecitationSheet(
     val kinds: List<RecitationKind>,
     val surahs: List<RecitationSurah>,
     val pupils: List<RecitationPupil>,
+    /** The pupils with no learning unit, as a sentence; empty when all have one (061 FR-031). */
+    val missing: String = "",
+    val unitChoices: List<UnitChoice> = emptyList(),
 )
+
+data class UnitChoice(val value: String, val label: String)
 
 /** A lesson as the teacher typed it: a missing number stays out, and the server words every refusal. */
 data class LessonInput(
@@ -176,6 +181,9 @@ interface ProgressApi {
     suspend fun map(studentId: String, memorization: Boolean, hizb: Int?, period: String, on: String?): ProgressMap
     /** The one-pupil A4 document the web prints. */
     suspend fun printable(studentId: String, period: String, on: String?): ByteArray
+
+    /** One unit for the group's pupils who have none (061 FR-032). [size] counts verses only. */
+    suspend fun setGroupUnit(groupId: String, unit: String, size: Int?)
 
     // An assigned teacher records. Every id is made here: sending it again answers as the first time (FR-035).
     suspend fun recitation(groupId: String, date: String?): RecitationSheet
@@ -209,6 +217,10 @@ class HttpProgressApi(baseUrl: String, membershipId: String, token: String, lang
 
     override suspend fun recitation(groupId: String, date: String?) =
         parseRecitationSheet(http.get("/groups/$groupId/recitation", "date" to date))
+
+    override suspend fun setGroupUnit(groupId: String, unit: String, size: Int?) {
+        http.request("POST", "/groups/$groupId/learning-unit", JSONObject().put("unit", unit).put("size", size))
+    }
 
     override suspend fun passages(studentId: String, passage: String?) =
         parsePassageOptions(http.get("/students/$studentId/progress/passages", "passage" to passage))
@@ -345,6 +357,8 @@ internal fun parseRecitationSheet(o: JSONObject) = RecitationSheet(
     absentLabel = o.optString("absentLabel"),
     kinds = parseKinds(o),
     surahs = parseSurahs(o),
+    missing = o.optString("missing"),
+    unitChoices = o.list("unitChoices").mapJson { UnitChoice(it.optString("value"), it.optString("label")) },
     pupils = o.list("pupils").mapJson {
         RecitationPupil(
             it.getString("studentId"), it.optString("name"), it.optString("unitLabel"), it.optBoolean("absent"),
