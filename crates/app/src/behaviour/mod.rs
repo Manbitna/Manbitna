@@ -39,6 +39,29 @@ pub fn family_motives(tr: Translator, motives: &[String], sex: &str) -> Vec<Stri
     domain::behaviour::family_motives(motives).map(|m| motive_word(tr, m, sex)).collect()
 }
 
+/// Who signs a note for its family: the role held when writing it, worded for the person (FR-046).
+pub fn signature(tr: Translator, role: &str, form: Option<&str>, name: &str) -> String {
+    let key = if role == domain::Role::Director.as_str() { "behaviour-family-from-director" } else { "behaviour-family-from" };
+    tr.t_args(key, &Args::new().gender(person_gender(form)).str("name", name.to_owned()))
+}
+
+/// The line a family reads instead of a withdrawn note: the role of the person who withdrew it (FR-046).
+pub fn withdrawn_line(tr: Translator, role: &str, form: Option<&str>) -> String {
+    let key = if role == domain::Role::Director.as_str() { "behaviour-family-withdrawn-director" } else { "behaviour-family-withdrawn" };
+    tr.t_args(key, &Args::new().gender(person_gender(form)))
+}
+
+/// A form of address (`f`, `m`, unset: masculine) as a Fluent gender.
+pub fn person_gender(form: Option<&str>) -> Gender {
+    if form == Some("f") { Gender::Female } else { Gender::Male }
+}
+
+/// The lock-screen alert a family gets, as the preview says it (FR-031): the school by its name, nothing else.
+pub fn push_line(tr: Translator, actor: &db::context::Actor) -> String {
+    let school = crate::page::display_name_for(tr.lang, Some(&actor.school.name_ar), actor.school.name_latin.as_deref());
+    tr.t_args("behaviour-compose-push-line", &Args::new().str("school", school))
+}
+
 /// The neutral first line of each family copy, in the school's default language: the 005 lists show
 /// it as the item's title, so it never names the pupil, the kind or the text (FR-031).
 pub fn item_body(actor: &db::context::Actor) -> String {
@@ -162,6 +185,7 @@ impl crate::homes::AttentionProvider for AttentionCards {
                 _ => db::Error::Data("behaviour attention refused".into()),
             })?;
             let today = req.actor.school.today;
+            let fmt = crate::render::SchoolFormat::new(&req.actor.school, tr);
             let mut cards = Vec::new();
             for r in rows {
                 let href = web_href(&req.actor.school.slug, req.actor.role, r.id);
@@ -180,7 +204,7 @@ impl crate::homes::AttentionProvider for AttentionCards {
                         title: r.pupil.name.clone(),
                         status: tr.t_args(
                             "behaviour-card-incident-status",
-                            &Args::new().str("author", r.author_name.clone()).str("time", r.sent_at.format("%Y-%m-%d").to_string()),
+                            &Args::new().str("author", r.author_name.clone()).str("time", fmt.datetime(r.sent_at)),
                         ),
                         action: action(tr.t("behaviour-card-open")),
                         urgent: false,
@@ -196,7 +220,7 @@ impl crate::homes::AttentionProvider for AttentionCards {
                         kind: CARD_FOLLOW_UP.into(),
                         word: tr.t("behaviour-card-follow-up"),
                         title: r.pupil.name.clone(),
-                        status: tr.t_args("behaviour-card-follow-up-status", &Args::new().str("date", on.to_string())),
+                        status: tr.t_args("behaviour-card-follow-up-status", &Args::new().str("date", fmt.date(on))),
                         action: action(tr.t("behaviour-card-open")),
                         urgent: false,
                         escalated: false,

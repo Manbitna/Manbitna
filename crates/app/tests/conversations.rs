@@ -422,6 +422,14 @@ async fn direct_messages_on_the_web_and_the_api() {
         assert_eq!(status, StatusCode::SEE_OTHER, "{body}");
         assert!(location.unwrap().ends_with(&id));
     }
+    // 054 FR-014, 006 FR-014: a draft fills the field and nothing is sent.
+    let posts = db.owner.query_one("SELECT count(*) FROM conversation_posts", &[]).await.unwrap().get::<_, i64>(0);
+    let (_, _, location) = call(&router, at(format!("conversations/write?person={amina_id}&as=staff&draft=%D9%86%D8%B0%D9%83%D9%91%D8%B1%3Cb%3E")), String::new()).await;
+    let location = location.unwrap();
+    assert!(location.contains(&format!("{id}?draft=")), "{location}");
+    let (_, page, _) = call(&router, at(location.split("/director/").nth(1).unwrap().to_string()), String::new()).await;
+    assert!(page.contains("data-conv-draft>نذكّر&#60;b&#62;</textarea>"), "{page}");
+    assert_eq!(db.owner.query_one("SELECT count(*) FROM conversation_posts", &[]).await.unwrap().get::<_, i64>(0), posts);
     let foreign = at(format!("conversations/write?person={amina_id}&as=staff")).header("sec-fetch-site", "cross-site");
     let foreign = { let mut r = foreign.body(axum::body::Body::empty()).unwrap(); r.headers_mut().remove("sec-fetch-site"); r.headers_mut().insert("sec-fetch-site", "cross-site".parse().unwrap()); r };
     let answer = tower::ServiceExt::oneshot(router.clone(), foreign).await.unwrap();

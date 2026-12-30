@@ -15,6 +15,7 @@ struct SupportFrame<Content: View>: View {
     @ViewBuilder let content: () -> Content
 
     @State private var confirming = false
+    @WrittenDates private var dates
     @Environment(\.mbTheme) private var theme
     @Environment(\.l10n) private var l10n
 
@@ -42,7 +43,7 @@ struct SupportFrame<Content: View>: View {
             VStack(alignment: .leading, spacing: Tokens.Space.s1) {
                 Text(verbatim: "\(context.school.name) · " + l10n.t(
                     "support-bar-as", app.personName ?? "", levelLabel(support.level, l10n),
-                    String(support.openedAt.replacingOccurrences(of: "T", with: " ").prefix(16))
+                    "\(dates.day(String(support.openedAt.prefix(10)))) \(isolate(dates.digits.format(String(support.openedAt.dropFirst(11).prefix(5)))))"
                 ))
                 .mbText(theme.type.small).foregroundStyle(theme.colors.fg)
                 HStack(spacing: Tokens.Space.s2) {

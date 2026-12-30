@@ -323,3 +323,10 @@ the `receipt` kind.
 | Android and iPhone receipt screens come later (constitution "Parity"), tracked in [022](../022-phone-app-readiness/tasks.md) | The JSON API ships the receipt now and the web document is the desk's need | Building both native screens now would add two clients for a page the desk prints. 022 FR-007 keeps the native milestone |
 | PDF renderer, `RECEIPTS_QUEUE` and a private bucket for the server PDF (Principle VIII) | Founder request 2026-12-15: a file to share and for the apps to fetch | Building in the request breaks the CPU budget; a vendor service would send school data out of the platform. Gated by a spike, so a failing result removes the cost |
 | Receipts are issued with the payment, not on request | One receipt per payment keeps numbering gap-free and removes a "not yet issued" state | Issue on first print would leave payments without numbers and race between printers |
+
+# Usability audit plan (2026-12-29, issue 166)
+
+No new table or dependency. `app.tuition_record_payment` takes the payment's id from the request (FR-018), under
+the payer lock, so a repeat, even a concurrent one, finds the first payment. The desk form reuses the
+GET fill through htmx. The by-family view groups `FOLLOW_VIEW`; phone numbers come only through
+`app.reveal_contact_number`; reminder text is worded on the server and only pre-fills 031's field.

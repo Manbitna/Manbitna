@@ -33,6 +33,10 @@ const PENDING_FAMILY: usize = 5;
 /// link comes first, so the charges stay hers.
 const TWO_PAYERS_FAMILY: usize = 4;
 
+/// The family whose mother was entered a second time with her younger child: the pair to merge (002
+/// FR-026). The father pays, so no charge is hers.
+const MOTHER_TWICE_FAMILY: usize = 23;
+
 const WITHDRAWN_ON: NaiveDate = day(2026, 10, 15);
 const APPLIED_ON: NaiveDate = day(2026, 11, 20);
 const REASON_ENROLMENT: &str = "enrolment";
@@ -136,6 +140,19 @@ pub fn build(r: &mut Rows, ids: &mut Ids, rng: &mut Rng) {
 
             // Links. The mother is first; the payer alternates between the parents by family.
             let starts_on = first_on;
+            let mother = if f == MOTHER_TWICE_FAMILY && k == 1 {
+                let (ar, latin) = full(mother_name, family);
+                let copy = Person { id: ids.id(), name_ar: ar, name_latin: latin, form_of_address: Some("f") };
+                let guardian = Guardian { id: ids.id(), person: copy.id, verified: false };
+                let same = r.numbers.iter().find(|n| n.person == mother_person).map(|n| n.e164.clone()).unwrap_or_default();
+                r.numbers.push(Number { person: copy.id, e164: same, verified: false });
+                let id = guardian.id;
+                r.persons.push(copy);
+                r.guardians.push(guardian);
+                id
+            } else {
+                mother
+            };
             let mother_pays = father.is_none() || f % 2 == 0;
             let pending = f == PENDING_FAMILY && k == 0;
             let link = |guardian: Uuid, relationship: &'static str, priority: i16, attendance: bool, payer: bool,
@@ -271,6 +288,17 @@ pub async fn write(tx: &Transaction<'_>, r: &Rows) -> Result<()> {
         "INSERT INTO public.guardians (id, school_id, person_id, created_by) \
          SELECT g.id, $1, g.person, $2 FROM unnest($3::uuid[], $4::uuid[]) AS g(id, person)",
         &[&SCHOOL, &director, &g_ids, &g_people],
+    )
+    .await?;
+    // 057 US3: every second guardian without an account has an address, so a bulk invitation has people to
+    // invite and people to skip.
+    tx.execute(
+        "UPDATE public.persons p SET email = ('parent' || o.n || '@example.test')::public.citext \
+           FROM (SELECT g.person_id, row_number() OVER (ORDER BY g.id) AS n FROM public.guardians g \
+                  WHERE g.school_id = $1 AND NOT EXISTS (SELECT 1 FROM public.memberships m \
+                         WHERE m.school_id = g.school_id AND m.person_id = g.person_id)) o \
+          WHERE p.id = o.person_id AND o.n % 2 = 0 AND p.email IS NULL",
+        &[&SCHOOL],
     )
     .await?;
     let verified: Vec<Uuid> = r.guardians.iter().filter(|g| g.verified).map(|g| g.id).collect();

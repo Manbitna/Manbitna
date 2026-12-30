@@ -1,8 +1,11 @@
 {% extends "layouts/app.html" %}
 {% import "components/navigation.html" as nav %}
 {% import "components/choices.html" as choices %}
+{% import "components/feedback.html" as fb %}
+{% import "components/inputs.html" as inputs %}
 {% block page %}
 {{ nav::page_header(title, no_actions, shell.row_back, shell.back_label) }}
+{% if let Some(text) = saved %}{{ fb::banner("success", text) }}{% endif %}
 <form method="post" action="{{ action }}" class="stack form-body">
   <input type="hidden" name="command" value="{{ command }}">
   {% for duty in duties %}
@@ -17,9 +20,10 @@
     </div>
   </div>
   {% endfor %}
-  <div class="field">
+  <div class="field"{% if !ages_error.is_empty() %} data-invalid="true"{% endif %}>
     <label class="field-label" for="student-ages">{{ tr.t("inbox-student-ages") }}</label>
-    <div class="field-wrap"><input class="field-input" id="student-ages" name="student_ages" dir="ltr" value="{{ student_ages }}" aria-describedby="student-ages-hint"></div>
+    <div class="field-wrap"><input class="field-input" id="student-ages" name="student_ages" dir="ltr" value="{{ student_ages }}" aria-describedby="student-ages-hint{% if !ages_error.is_empty() %} student-ages-error{% endif %}"{% if !ages_error.is_empty() %} aria-invalid="true" autofocus{% endif %}></div>
+    {% if !ages_error.is_empty() %}{% call inputs::field_message("student-ages-error", "error", ages_error) %}{% endcall %}{% endif %}
     <p class="t-small" id="student-ages-hint">{{ tr.t("inbox-student-ages-hint") }}</p>
   </div>
   {% call choices::checkbox("sender_corrections", tr.t("inbox-author-corrections"), sender_corrections, false, false, "", "on") %}{% endcall %}

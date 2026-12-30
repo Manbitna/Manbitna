@@ -508,3 +508,14 @@ Not here: server-side PDF, refund receipts, the Android and iPhone screens (022)
   for scenario 18, add the PDF to the printed review of T058, and update the demo bindings so the
   demo build builds PDFs from its copies (no sender added, `crates/app/tests/demo_mailbox.rs`
   still passes).
+
+## Phase A: Usability audit (2026-12-29, issue 166)
+
+- [X] T067 One payment per request: migration 0124, web `request`, API `requestId` (FR-018)
+- [X] T068 Lines filled as the amount is typed, confirmation of a remainder, total and pay-all on the form (FR-007)
+- [X] T069 Signed ledger rows, «المقبوض» apart from «المدفوع», live recent payments (FR-010)
+- [X] T070 Receipts of a whole payment, one fallback mark, printed account with names and totals (FR-008, FR-012)
+- [X] T071 Payer search by child, number and phone; by-family follow-up; draft and call (FR-014)
+- [X] T072 Generation totals and skipped pupils, cash-up totals, limit message, shorter forms (FR-003, FR-004, FR-015)
+- [X] T073 Balance on the student's record, web and API (FR-019)
+- [X] T074 Android and iPhone: allocation, request id, confirmations, rows, by-family, contact, balance (017 FR-003)

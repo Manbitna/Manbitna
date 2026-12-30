@@ -260,6 +260,29 @@ android/app/src/main/java/com/manbitna/app/   # 18 screens and sheets in all
 - **Offline code is isolated.** The island and the Android sync engine implement the same protocol
   (data-model.md "Sync rules"); contract tests replay one recorded scenario through both.
 
+## Amendment 2026-12-29: no mark lost or overwritten (FR-026 to FR-030)
+
+- The compare-and-set lives in `domain::attendance::decide_merge`, so the web, the apps and MCP share it. No
+  migration: `from_mark` is part of the request, not of the stored mark.
+- `MyRegisterItem::view` is the one definition of to do, upcoming, closed and sent; the list, Home, the badge
+  and the JSON read it. The range starts at the first day still inside the correction window, which counts
+  teaching days and can be older than `OVERDUE_LOOKBACK_DAYS`.
+
+## Amendment 2026-12-29: an unanswered call keeps the family on the list (FR-031)
+
+One rule, `db::contact::to_call_sql`, decides who is still to be called; the list's views, the JSON field
+`contact.concluded` and the menu count all read it. The web call sheet carries the attendance entry
+(`mark`, then `attendance_mark_id`), so a call from a past day's list belongs to that day. No migration.
+
+## Amendment 2026-12-29: one short flow for an absent teacher (FR-041 to FR-043)
+
+- The late rule needs the affected sessions, so `db::absences` computes "an affected session has started" and
+  passes it to `domain::absence`; the table check of `teacher_absences` no longer requires `late_reason`.
+- An office entry is confirmed in the same transaction as its report. Both history records are kept.
+- The options answer carries `change_reason_required`, `late` and the absence's status; the page and the apps show
+  the field from it instead of guessing.
+- `db::cover::decide` refuses a cancellation from anyone outside the direction, so every channel answers 403.
+
 ## Complexity Tracking
 
 | Choice | Why needed | Simpler alternative rejected because |

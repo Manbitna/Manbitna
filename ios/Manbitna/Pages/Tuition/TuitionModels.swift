@@ -30,6 +30,23 @@ struct TuitionChargeRow: Equatable, Sendable, Identifiable {
     var nextDueOn: String?
     /// `due`, `overdue`, `paid` or `waived`.
     var status: String
+    /// The person «مراسلة» opens, the number and the reminder's text: absent when the viewer may not have them.
+    var payerPersonId: String?
+    var payerPhone: String?
+    var reminder: String?
+}
+
+/// What a pupil's payers owe for them (006 FR-019).
+struct TuitionStudentBalance: Equatable, Sendable {
+    struct Payer: Equatable, Sendable, Identifiable {
+        var payerId: String
+        var payerName: String
+        var id: String { payerId }
+    }
+
+    var outstanding: Int64
+    var overdue: Int64
+    var payers: [Payer]
 }
 
 struct TuitionInstalment: Equatable, Sendable {
@@ -84,6 +101,15 @@ struct TuitionPayment: Equatable, Sendable, Identifiable {
     var allocations: [TuitionAllocation] = []
 
     var isReversed: Bool { reversedById != nil }
+
+    /// The amount as the ledger counts it (006 FR-010): money out is negative, and so is a cancelled payment.
+    func signed(in all: [TuitionPayment]) -> Int64 {
+        switch kind {
+        case "refund": -amount
+        case "reversal": all.contains { $0.id == reversesId && $0.kind == "refund" } ? amount : -amount
+        default: amount
+        }
+    }
 }
 
 /// 006 `Account`: a payer's charges, payments and credit.
@@ -131,6 +157,8 @@ struct NewTuitionPayment: Equatable, Sendable {
     var allocations: [TuitionAllocation]
     /// A reversed payment this one corrects.
     var replacesId: String?
+    /// One per form (006 FR-018): sent again after a lost answer, the school records the payment once.
+    var requestId: String
 }
 
 protocol TuitionService: Sendable {
@@ -140,6 +168,9 @@ protocol TuitionService: Sendable {
     func account(payerId: String) async throws(APIError) -> TuitionAccount
     func recordPayment(_ payment: NewTuitionPayment) async throws(APIError) -> TuitionPayment
     func reverse(paymentId: String, reason: String) async throws(APIError) -> TuitionPayment
+    /// Uses what is left of a payment on open charges.
+    func allocate(paymentId: String, allocations: [TuitionAllocation]) async throws(APIError) -> TuitionPayment
+    func studentBalance(studentId: String) async throws(APIError) -> TuitionStudentBalance
     /// The signed-in guardian's own payer account; nil when the guardian pays nothing (the school answers 404).
     func statement() async throws(APIError) -> TuitionAccount?
     func childCharges(studentId: String) async throws(APIError) -> [TuitionCharge]
@@ -177,6 +208,23 @@ enum PaymentAllocation {
             left -= part
         }
         return lines
+    }
+
+    /// The credit of `account` over its open charges, oldest due first: the lines of each payment that has some left.
+    static func credit(of account: TuitionAccount) -> [(paymentId: String, lines: [TuitionAllocation])] {
+        var credit = account.credit
+        var charges = account.charges.map(\.row)
+        var plan: [(paymentId: String, lines: [TuitionAllocation])] = []
+        for payment in account.payments where payment.unapplied > 0 {
+            let lines = spread(min(credit, payment.unapplied), over: charges)
+            guard !lines.isEmpty else { continue }
+            plan.append((payment.id, lines))
+            for line in lines {
+                credit -= line.amount
+                if let index = charges.firstIndex(where: { $0.id == line.chargeId }) { charges[index].outstanding -= line.amount }
+            }
+        }
+        return plan
     }
 
     enum Problem: Equatable, Sendable {

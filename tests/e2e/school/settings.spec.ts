@@ -171,7 +171,6 @@ test('choosing a palette previews at once, saves for the whole school, and refus
   await withLock(port, 'nour-settings', async () => {
     try {
       await page.goto(NOUR);
-      const picker = page.locator('[data-branding-picker]');
       await page.locator('label.pal:has(input[value="layl"])').click();
       // The preview shows the pick before anything is saved.
       const main = await page.locator('input[name="palette"][value="layl"]').getAttribute('data-light');
@@ -179,7 +178,7 @@ test('choosing a palette previews at once, saves for the whole school, and refus
       expect(previewMain).toBe(main!.split(',')[0]);
       await expect(page.locator('html')).toHaveAttribute('data-palette', 'nour');
 
-      await picker.getByRole('button', { name: 'حفظ' }).click();
+      await page.locator('button[form="settings-form"]').click();
       await expect(page.locator('.banner')).toContainText('تم حفظ الإعدادات');
       const saved = await look(page);
       expect(saved).toMatchObject({ palette: 'layl', style: 'waha' });
@@ -220,7 +219,7 @@ test('calendar settings change digits, months and the weekend on the page and th
       await page.locator('label.radio:has(input[name="calendar_display"][value="both"])').click();
       for (const d of ['6', '7']) await page.locator(`.check:has(input[name="weekend_days"][value="${d}"])`).click();
       for (const d of ['5']) await page.locator(`.check:has(input[name="weekend_days"][value="${d}"])`).click();
-      await page.locator('#settings-form').getByRole('button', { name: 'حفظ' }).click();
+      await page.locator('button[form="settings-form"]').click();
       await expect(page.locator('.banner')).toContainText('تم حفظ الإعدادات');
       const p = await preview(page);
       expect(p.digits).toBe('0123456789');
@@ -239,7 +238,7 @@ test('calendar settings change digits, months and the weekend on the page and th
       await page.goto(NOUR);
       await page.fill('#phone_region', 'xx1');
       await page.selectOption('#timezone', 'Europe/Paris');
-      await page.locator('#settings-form').getByRole('button', { name: 'حفظ' }).click();
+      await page.locator('button[form="settings-form"]').click();
       await expect(page.locator('#phone_region-error')).toContainText('أدخل رمز البلد');
       await expect(page.locator('#phone_region')).toHaveValue('xx1'); // what was typed is kept
       await expect(page.locator('#phone_region')).toHaveAttribute('aria-invalid', 'true');
@@ -278,13 +277,13 @@ test('V7: a 60-character school name beside a logo stays legible in the header a
       expect([...LONG_NAME]).toHaveLength(60);
       await page.goto(NOUR);
       await page.fill('#name_ar', LONG_NAME);
-      await page.locator('#settings-form').getByRole('button', { name: 'حفظ' }).click();
+      await page.locator('button[form="settings-form"]').click();
       await expect(page.locator('.banner')).toContainText('تم حفظ الإعدادات');
 
       // Upload a logo.
       await page.setInputFiles('#logo', { name: 'logo.png', mimeType: 'image/png', buffer: PNG });
       await page.locator('form[enctype="multipart/form-data"]').getByRole('button', { name: 'رفع' }).click();
-      await expect(page.locator('.banner')).toContainText('تم حفظ الشعار');
+      await expect(page.locator('#logo-section .banner')).toContainText('تم حفظ الشعار');
       await expect(page.getByTestId('logo-preview')).toBeVisible();
 
       // On a phone only a home carries the school header (051 FR-028).
@@ -358,7 +357,8 @@ test('a logo that is too big, not an image or an unsafe SVG is refused with a me
     const plain = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64"><circle cx="32" cy="32" r="28" fill="#2F3E9E"/></svg>';
     await page.setInputFiles('#logo', { name: 'plain.svg', mimeType: 'image/svg+xml', buffer: Buffer.from(plain) });
     await form.getByRole('button', { name: 'رفع' }).click();
-    await expect(page.locator('.banner')).toContainText('تم حفظ الشعار');
+    await expect(page.locator('#logo-section .banner')).toContainText('تم حفظ الشعار');
+    await page.reload(); // only the logo's section was swapped (015 FR-042)
     const src = await page.locator('.school-header img.mark-logo').getAttribute('src');
     const served = await page.request.get(src!);
     expect(served.status()).toBe(200);
@@ -366,7 +366,8 @@ test('a logo that is too big, not an image or an unsafe SVG is refused with a me
     expect(served.headers()['content-security-policy']).toContain("default-src 'none'");
     expect(served.headers()['content-security-policy']).toContain('sandbox');
     await page.locator('form[action$="/logo/remove"]').getByRole('button', { name: 'إزالة الشعار' }).click();
-    await expect(page.locator('.banner')).toContainText('تمت إزالة الشعار');
+    await expect(page.locator('#logo-section .banner')).toContainText('تمت إزالة الشعار');
+    await page.reload();
     await expect(page.locator('.school-header img.mark-logo')).toHaveCount(0);
     expect((await page.request.get(src!)).status()).toBe(404);
   });

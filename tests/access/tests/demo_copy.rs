@@ -238,6 +238,8 @@ async fn dates_move_by_exactly_the_week_shift_and_times_do_not() {
                 "behaviour_note_versions", "behaviour_note_items", "behaviour_note_reads",
                 // 041: a read is keyed by its alert, with only `read_at`.
                 "notification_center_reads",
+                // 005: a reading position is keyed by its thread and member, with only `read_at`.
+                "inbox_thread_reads",
                 // 038: keyed by the cancellation (and who opened it), with one timestamp each.
                 "session_cancellation_notices",
                 "session_cancellation_seen",

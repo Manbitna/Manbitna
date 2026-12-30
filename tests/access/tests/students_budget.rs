@@ -259,13 +259,17 @@ struct BudgetHarness {
 
 impl BudgetHarness {
     async fn start() -> Option<Self> {
+        Self::start_with(Arc::new(NoQueue)).await
+    }
+
+    async fn start_with(queue: Arc<dyn EmailQueue>) -> Option<Self> {
         let db = TestDb::start().await?;
         let proxy = Arc::new(CountingProxy::start(&db).await);
         let services = Services {
             settings: Settings { app_origin: "http://localhost:8787".into(), otp_pepper: "budget-test".into(), check_in_secret: "fictional-check-in-secret".into() },
             mailer: Arc::new(NoMail),
             inbox: None,
-            invitations: InvitationSender::new(Arc::new(NoQueue), Quota::default()),
+            invitations: InvitationSender::new(queue, Quota::default()),
             profile_photos: None,
             logos: Arc::new(NoLogos),
             code_limiter: Arc::new(NoLimiter),
@@ -357,7 +361,11 @@ async fn every_002_endpoint_stays_within_statement_budget_and_makes_no_other_sub
         .await;
     assert_eq!(status, StatusCode::OK, "{body}");
     assert!(!body["items"].as_array().unwrap().is_empty());
-    assert!(stmts <= 7, "directory search used {stmts} statements (budget <= 7)");
+    assert!(stmts <= 8, "directory search used {stmts} statements (budget <= 8 for an inviter: 7, and the guardians' account states of 057 FR-023)");
+    let desk_auth = h.bearer_for(sids::MEMBERSHIP_SIDR_DESK).await;
+    let (status, _, stmts) = h.call(Method::GET, &format!("/api/v1/m/{}/students?q=%D9%84%D9%8A%D9%84%D9%89", sids::MEMBERSHIP_SIDR_DESK), &desk_auth, None).await;
+    assert_eq!(status, StatusCode::OK);
+    assert!(stmts <= 7, "directory search without the invitation right used {stmts} statements (budget <= 7)");
 
     // 2. Student record (budget <= 6: one of them the account states of 057) — director and teacher in reach
     let (status, body, stmts) = h
@@ -445,6 +453,7 @@ async fn every_002_endpoint_stays_within_statement_budget_and_makes_no_other_sub
                 effective_on: next_month,
                 reason: "تغيير الدافع للفصل القادم",
                 edit: db::links::LinkEdit { is_payer: Some(false), ..db::links::LinkEdit::default() },
+                payer: db::links::PayerChoice::Nobody,
                 today: on,
             },
             &mut id_gen,
@@ -471,8 +480,10 @@ async fn every_002_endpoint_stays_within_statement_budget_and_makes_no_other_sub
                 ends_on: next_month,
                 reason: "انتهاء الوصاية",
                 leave_without_guardian: false,
+                payer: db::links::PayerChoice::Nobody,
                 today: on,
             },
+            &mut new_id,
         )
         .await
         .unwrap();
@@ -528,4 +539,43 @@ async fn every_002_endpoint_stays_within_statement_budget_and_makes_no_other_sub
     assert_eq!(status, StatusCode::OK, "{body}");
     assert_eq!(body["student_id"], sids::STUDENT_AMINE.to_string());
     assert!(stmts <= 4, "child profile (guardian) used {stmts} statements (budget <= 4)");
+}
+
+/// Counts the sends: a batch is one Worker subrequest.
+#[derive(Default)]
+struct BatchQueue(std::sync::Mutex<Vec<usize>>);
+impl EmailQueue for BatchQueue {
+    fn enqueue<'a>(&'a self, _m: &'a QueuedInvitation, _delay: u32) -> BoxFuture<'a, Result<(), QueueError>> {
+        panic!("a bulk invitation sends a batch, not one message at a time");
+    }
+    fn enqueue_many<'a>(&'a self, messages: &'a [QueuedInvitation], _delay: u32) -> BoxFuture<'a, Result<(), QueueError>> {
+        self.0.lock().unwrap().push(messages.len());
+        Box::pin(async { Ok(()) })
+    }
+}
+
+/// 057 T024, research R3: inviting 50 guardians costs the same statements as inviting one, and fits the
+/// 50 subrequests of a request with its transactions and queue sends.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn a_bulk_invitation_costs_the_same_for_fifty() {
+    let queue = Arc::new(BatchQueue::default());
+    let Some(h) = BudgetHarness::start_with(queue.clone()).await else { return };
+    let people: Vec<Uuid> = h.db.owner.query(
+        "WITH p AS (INSERT INTO persons (id, school_id, name_ar, name_search, email) \
+                    SELECT app.uuid_v7(), $1, 'وليّ ' || n, 'ولي ' || n, 'budget' || n || '@example.test' FROM generate_series(1, 51) n RETURNING id), \
+              g AS (INSERT INTO guardians (id, school_id, person_id, created_by) SELECT app.uuid_v7(), $1, id, $2 FROM p) \
+         SELECT id FROM p",
+        &[&ids::SIDR, &ids::MEMBERSHIP_SIDR_DIRECTOR],
+    ).await.unwrap().iter().map(|r| r.get(0)).collect();
+    let auth = h.bearer_for(ids::MEMBERSHIP_SIDR_DIRECTOR).await;
+    let uri = format!("/api/v1/m/{}/admin/invitations/bulk", ids::MEMBERSHIP_SIDR_DIRECTOR);
+    let mut costs = Vec::new();
+    for chosen in [&people[..1], &people[1..]] {
+        let (status, body, stmts) = h.call(Method::POST, &uri, &auth, Some(json!({ "person_ids": chosen }))).await;
+        assert_eq!((status, &body["invited"]), (StatusCode::OK, &json!(chosen.len())), "{body}");
+        costs.push(stmts);
+    }
+    assert_eq!(costs[0], costs[1], "no statement per person");
+    assert!(costs[1] < 40, "50 invitations used {} statements", costs[1]);
+    assert_eq!(*queue.0.lock().unwrap(), [1, 50], "one batch each");
 }

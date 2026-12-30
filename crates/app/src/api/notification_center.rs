@@ -45,10 +45,13 @@ async fn list(
     let tr = crate::page::translator_for_actor(&request.actor);
     let entries = center::page(&request, filter, cursor).await.map_err(|e| auth.internal(e))?;
     let badge = center::badge(&request).await.map_err(|e| auth.internal(e))?;
+    let actor = request.actor.clone();
     request.commit().await.map_err(|e| auth.internal(e))?;
     let next = (entries.len() > 25).then(|| view::cursor(filter, entries[24].id));
+    let fmt = crate::render::SchoolFormat::new(&actor.school, tr);
     let items: Vec<_> = entries.into_iter().take(25).map(|entry| json!({
         "id": entry.id, "kind": entry.kind.code(), "title": tr.t(view::title(entry.kind)),
+        "subject": Some(view::subject(&entry, &fmt)).filter(|s| !s.is_empty()),
         "occurredAt": entry.occurred_at.to_rfc3339(), "unread": entry.unread, "needsFollowUp": entry.pending,
         "urgent": matches!(entry.kind, center::Kind::PresenceEscalation),
     })).collect();
@@ -82,6 +85,9 @@ async fn update_one(
         let mut target = json!({"screen":screen});
         if let Some(id) = id {
             target["recordId"] = json!(id);
+        }
+        if let Some(day) = view::desk_day(&entry) {
+            target["date"] = json!(day.to_string());
         }
         response["target"] = target;
     }

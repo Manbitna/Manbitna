@@ -165,6 +165,15 @@ async fn write(tx: &Transaction<'_>, s: &School) -> Result<()> {
         &[&s.id, &activity, &s.created_by, &going],
     )
     .await?;
+    // One past report of an absence per school (059), so the isolation suites have rows in every table.
+    if let Some(first) = going.last() {
+        tx.execute(
+            "INSERT INTO public.pupil_absence_notices (id, school_id, notice_id, version, student_id, starts_on, ends_on, category, channel, actor_id) \
+             SELECT x.id, $1, x.id, 1, $2, $3::date, $3::date + 1, 'travel', 'desk', $4 FROM app.uuid_v7() AS x (id)",
+            &[&s.id, first, &(today - chrono::Duration::days(30)), &s.created_by],
+        )
+        .await?;
+    }
     let supervisor: Uuid = tx
         .query_one(
             "INSERT INTO public.activity_supervisors (school_id, activity_id, person_id, kind, added_by) \

@@ -7,11 +7,8 @@
 <div class="of-page">
 {{ nav::page_header(title, no_actions, base, tr.t("action-back")) }}
 {% include "layouts/_place_tabs.html" %}
-{{ nav::views_row(tr.t("inbox-title"), tabs) }}
-<form method="post" action="{{ base }}/drafts" class="form-body">
-  <input type="hidden" name="command" value="{{ command }}">
-  <button class="btn" data-variant="primary" type="submit">{{ tr.t("inbox-new-draft") }}</button>
-</form>
+{{ nav::folder_menu(tr.t("inbox-title"), tabs) }}
+<div><a class="btn" data-variant="primary" href="{{ base }}/compose">{{ tr.t("inbox-new-notice") }}</a></div>
 {% if let Some(msg) = notice %}{{ fb::banner("success", msg) }}{% endif %}
 {% if let Some(msg) = problem %}{{ fb::banner("warning", msg) }}{% endif %}
 {{ dv::data_view(list) }}

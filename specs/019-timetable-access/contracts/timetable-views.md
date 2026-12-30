@@ -56,7 +56,7 @@ Windows are `[from, to)`, ISO dates, at most 31 days, as in 003.
 `{subject}` is exactly one of `group_id`, `teacher_id`, `room_id`, `student_id`.
 
 - Access: the same as the subject's sessions, checked by the endpoint before the calendar is read
-  (office for teacher and room; office or teacher reach for group and student; a guardian or
+  (office for teacher and room; a teacher for their own staff id, FR-010; office or teacher reach for group and student; a guardian or
   student for their own student id, through the existing family calendar viewer).
 - `200`:
 

@@ -6,6 +6,7 @@ import androidx.compose.foundation.layout.offset
 import androidx.compose.ui.res.stringResource
 import android.app.Activity
 import android.content.ContextWrapper
+import android.view.Window
 import androidx.annotation.DrawableRes
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.ExperimentalFoundationApi
@@ -72,6 +73,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
+import java.util.WeakHashMap
 import kotlin.math.ceil
 import com.manbitna.app.R
 import com.manbitna.app.ui.theme.LocalMbColors
@@ -326,6 +328,8 @@ fun MbTaskScaffold(
     bandBottomPadding: Dp = LocalMbSpacing.current.s5,
     bandExtras: @Composable ColumnScope.() -> Unit = {},
     listState: LazyListState = rememberLazyListState(),
+    /** Icon buttons at the end of the title's row. */
+    bandActions: @Composable RowScope.() -> Unit = {},
     content: LazyListScope.() -> Unit,
 ) {
     val colors = LocalMbColors.current
@@ -345,6 +349,7 @@ fun MbTaskScaffold(
                                 overline?.let { MbBandMeta(it) }
                                 MbBandTitle(title)
                             }
+                            bandActions()
                         }
                         bandExtras()
                     }
@@ -397,18 +402,24 @@ fun Modifier.mbCard(): Modifier {
         .background(colors.raised)
 }
 
-/** While [active], the status bar's icons are light, for green drawn under it; the previous look returns after. */
+/** The bands under the status bar now, per window: one page's band may leave after the next one's arrived. */
+private val bandsUnderStatusBar = WeakHashMap<Window, Int>()
+
+/** While [active], the status bar's icons are light, for green drawn under it; with no band left they follow the theme. */
 @Composable
 private fun LightStatusBarIcons(active: Boolean) {
     val view = LocalView.current
+    val dark = LocalMbColors.current.isDark
     if (active && !view.isInEditMode) {
-        DisposableEffect(view) {
+        DisposableEffect(view, dark) {
             val window = generateSequence(view.context) { (it as? ContextWrapper)?.baseContext }
                 .filterIsInstance<Activity>().firstOrNull()?.window
             val bars = window?.let { WindowCompat.getInsetsController(it, view) }
-            val before = bars?.isAppearanceLightStatusBars
+            if (window != null) bandsUnderStatusBar.merge(window, 1, Int::plus)
             bars?.isAppearanceLightStatusBars = false
-            onDispose { if (before != null) bars.isAppearanceLightStatusBars = before }
+            onDispose {
+                if (window != null && bandsUnderStatusBar.merge(window, -1, Int::plus) == 0) bars?.isAppearanceLightStatusBars = !dark
+            }
         }
     }
 }

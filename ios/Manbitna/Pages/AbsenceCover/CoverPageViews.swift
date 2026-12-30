@@ -2,11 +2,11 @@ import SwiftUI
 
 // Cover pages (feature 017 T068; parity P34; 004 US2; 015 FR-027). Port of Android `cover/CoverScreens.kt`.
 // The choices open at the action, on the page of one session: assign a substitute, leave it uncovered with a
-// note, or cancel it. Cancelling asks again and names the class and time.
+// note, or cancel it, which is 038's own confirmation.
 
 // MARK: - Options
 
-/// The page of one confirmed absence's session: its row from the desk, then the options.
+/// The page of one absent teacher's session: its row from the desk, then the options.
 struct CoverOptionsPage: View {
     let kit: AbsenceKit
     let route: SchoolRoute
@@ -20,7 +20,7 @@ struct CoverOptionsPage: View {
     /// The desk row the route names; it is gone when the absence or the session changed since the desk was read.
     private func find() async throws(APIError) -> CoverDeskItem {
         let desk = try await kit.cover.desk(date: route.date)
-        guard let item = desk.items.first(where: { $0.sessionId == route.id && $0.absenceId == route.relatedId && $0.isConfirmed })
+        guard let item = desk.items.first(where: { $0.sessionId == route.id && $0.absenceId == route.relatedId })
         else { throw .problem(APIProblem(status: 404, code: "not_found", title: "", errors: nil)) }
         return item
     }
@@ -36,14 +36,9 @@ struct CoverOptionsView: View {
     @State private var note = ""
     @State private var inviteEmail = ""
     @State private var allowAnnouncements = false
-    @State private var cancelling = false
-    @State private var cancelNote = ""
-    /// 038 FR-009: the group request offered with the cancellation, to request handlers only.
-    @State private var presence: PresenceCoverOption?
 
     @Environment(\.l10n) private var l10n
     @Environment(\.schoolDigits) private var digits
-    @Environment(\.mbTheme) private var theme
 
     init(kit: AbsenceKit, item: CoverDeskItem) {
         self.kit = kit
@@ -51,11 +46,6 @@ struct CoverOptionsView: View {
         let model = CoverOptionsModel(service: kit.cover)
         model.begin(with: item)
         _model = State(initialValue: model)
-        if kit.isOffice {
-            _presence = State(initialValue: PresenceCoverOption(
-                service: LivePresenceService(api: kit.context.app.api, membershipId: kit.membershipId), sessionId: item.sessionId
-            ))
-        }
     }
 
     private var sessionText: String {
@@ -79,14 +69,28 @@ struct CoverOptionsView: View {
             } else if let problem = model.problem {
                 AbsenceProblemBanner(error: problem) { Task { await model.loadOptions(sessionId: item.sessionId) } }
             }
-            if let options = model.options {
-                if model.replacesDecision {
-                    MbTextArea(label: l10n.t("cover-options-change-reason"), text: $changeReason, maxChars: 280, required: true)
-                        .padding(.horizontal, Tokens.Space.s4)
+            if current?.kind == "assigned", kit.isOffice {
+                // A substitute is announced to the families only by hand (FR-010).
+                MbButton(l10n.t("cover-notify-families"), variant: .secondary, size: .wide) {
+                    kit.context.open(CoverQueueItem.familiesRoute(group: item.groupId))
                 }
-                assignSection(options)
-                uncoveredSection
-                cancelSection
+                .padding(.horizontal, Tokens.Space.s4)
+            }
+            if let options = model.options {
+                if options.absenceStatus == "reported" {
+                    unconfirmed
+                } else {
+                    if model.needsReason {
+                        MbTextArea(
+                            label: l10n.t(model.replacesDecision ? "cover-options-change-reason" : "cover-options-late-reason"),
+                            text: $changeReason, maxChars: 280, required: true
+                        )
+                        .padding(.horizontal, Tokens.Space.s4)
+                    }
+                    assignSection(options)
+                    uncoveredSection
+                    if options.canCancel { cancelSection }
+                }
             } else if model.problem == nil {
                 MbSkeleton().padding(.horizontal, Tokens.Space.s4)
             }
@@ -96,13 +100,17 @@ struct CoverOptionsView: View {
             await model.loadOptions(sessionId: item.sessionId)
             return model.problem == nil
         }
-        .mbDialog(
-            isPresented: $cancelling, title: l10n.t("cover-cancel-confirm-title"),
-            message: "\(l10n.t("cover-cancel-confirm-what", item.groupLabel, dayText, clockText))\n\n\(l10n.t("cover-cancel-confirm-note"))",
-            confirmLabel: l10n.t("cover-cancel-confirm-action"), cancelLabel: l10n.t("cover-cancel-keep"), destructive: true,
-            reasonRequired: true, reason: $cancelNote, reasonLabel: l10n.t("field-reason-required"),
-            onConfirm: { Task { await decideClosed(kind: "cancelled", note: cancelNote) } }
-        )
+    }
+
+    /// No decision before somebody confirmed the absence (FR-042).
+    private var unconfirmed: some View {
+        VStack(alignment: .leading, spacing: Tokens.Space.s3) {
+            MbBanner(kind: .warning, text: l10n.t("cover-options-unconfirmed"))
+            MbButton(l10n.t("absence-action-confirm"), size: .wide, loading: model.loading) {
+                Task { await model.confirmAbsence(item.absenceId, sessionId: item.sessionId, with: kit.absences) }
+            }
+        }
+        .padding(.horizontal, Tokens.Space.s4)
     }
 
     private var conflictText: String {
@@ -110,39 +118,16 @@ struct CoverOptionsView: View {
             .compactMap { $0 }.joined(separator: "\n")
     }
 
-    private var dayText: String {
-        guard let day = LocalDate(iso: item.sessionDate) else { return item.sessionDate }
-        return formatDayDate(day, language: l10n.language.rawValue, monthNames: kit.setting.monthNames, digits: digits)
-    }
-
-    private var clockText: String { AbsenceFormat.clock(item.startTime, item.endTime, digits: digits) }
-
     // MARK: Sections
 
     @ViewBuilder private func assignSection(_ options: CoverOptionsData) -> some View {
         MbSectionHeader(text: l10n.t("cover-section-assign"))
-        AbsenceLine(text: l10n.t("cover-options-free"), strong: true)
         if options.free.isEmpty { AbsenceLine(text: l10n.t("cover-options-none-free"), muted: true) }
-        candidates(options.free) { l10n.t("cover-options-no-account").nilIf(!$0.hasAccount) }
-        if !options.override.isEmpty {
-            AbsenceLine(text: l10n.t("cover-options-override"), strong: true)
-            candidates(options.override) { c in
-                (c.overrideFlags.map { AbsenceWords.flag($0, l10n) } + (c.hasAccount ? [] : [l10n.t("cover-options-no-account")]))
-                    .joined(separator: " · ")
-            }
-        }
-        if !options.blocked.isEmpty {
-            AbsenceLine(text: l10n.t("cover-options-blocked"), strong: true)
-            VStack(spacing: 0) {
-                ForEach(options.blocked) { c in
-                    MbListRow(
-                        primary: c.name, secondary: c.blockedReasons.map { AbsenceWords.blocked($0, l10n) }.joined(separator: " · "),
-                        enabled: false
-                    )
-                }
-            }
-        }
         VStack(alignment: .leading, spacing: Tokens.Space.s3) {
+            MbSelect(
+                label: l10n.t("changes-field-teacher"), options: substitutes(options), selectedId: selected?.staffId,
+                placeholder: l10n.t("extra-choose-teacher")
+            ) { selectedId = $0 }
             if let selected, model.needsOverrideReason(selected) {
                 MbTextArea(label: l10n.t("cover-options-override-reason"), text: $overrideReason, maxChars: 280, required: true)
             }
@@ -150,22 +135,24 @@ struct CoverOptionsView: View {
                 MbTextField(label: l10n.t("cover-options-invite-email"), text: $inviteEmail, kind: .ltr)
             }
             MbCheckbox(label: l10n.t("cover-options-allow-announcements"), isOn: $allowAnnouncements)
-            MbButton(l10n.t("cover-action-assign"), loading: model.loading, enabled: selected != nil) { assign() }
+            MbButton(l10n.t("cover-action-assign"), size: .wide, loading: model.loading, enabled: selected != nil) { assign() }
         }
         .padding(.horizontal, Tokens.Space.s4)
     }
 
-    private func candidates(_ list: [CoverCandidate], secondary: @escaping (CoverCandidate) -> String?) -> some View {
-        VStack(spacing: 0) {
-            ForEach(list) { c in
-                MbListRow(
-                    primary: c.name, secondary: secondary(c), selected: selectedId == c.staffId,
-                    onTap: { selectedId = c.staffId }
-                ) {
-                    if selectedId == c.staffId { MbIconImage(name: "check", color: theme.colors.mainText) }
-                }
+    /// Teachers first, those who need a reason with why, then the other employees; whoever is blocked last, greyed (FR-006).
+    private func substitutes(_ options: CoverOptionsData) -> [MbOption] {
+        func rows(_ list: [CoverCandidate]) -> [MbOption] {
+            list.map { c in
+                let why = c.overrideFlags.map { AbsenceWords.flag($0, l10n) } + c.blockedReasons.map { AbsenceWords.blocked($0, l10n) }
+                    + (c.hasAccount ? [] : [l10n.t("cover-options-no-account")])
+                return MbOption(id: c.staffId, label: c.name, detail: why.isEmpty ? nil : why.joined(separator: " · "), enabled: c.blockedReasons.isEmpty)
             }
         }
+        let all = options.free + options.override
+        return rows(all.filter(\.teaching))
+            .grouped(l10n.t("staff-other-employees"), rows(all.filter { !$0.teaching }))
+            .grouped(l10n.t("cover-options-blocked"), rows(options.blocked))
     }
 
     @ViewBuilder private var uncoveredSection: some View {
@@ -174,8 +161,13 @@ struct CoverOptionsView: View {
         VStack(alignment: .leading, spacing: Tokens.Space.s3) {
             MbTextArea(label: l10n.t("cover-options-uncovered-note"), text: $note, maxChars: 280, required: true)
             MbButton(
-                l10n.t("cover-action-uncovered"), variant: .secondary, loading: model.loading, enabled: absenceReasonIsValid(note)
-            ) { Task { await decideClosed(kind: "uncovered", note: note) } }
+                l10n.t("cover-action-uncovered"), variant: .secondary, size: .wide, loading: model.loading, enabled: absenceReasonIsValid(note)
+            ) {
+                Task {
+                    let done = await model.leaveUncovered(sessionId: item.sessionId, absenceId: item.absenceId, note: note, changeReason: changeReason)
+                    if done { kit.context.back() }
+                }
+            }
         }
         .padding(.horizontal, Tokens.Space.s4)
     }
@@ -183,10 +175,10 @@ struct CoverOptionsView: View {
     @ViewBuilder private var cancelSection: some View {
         MbSectionHeader(text: l10n.t("cover-section-cancel"))
         AbsenceLine(text: l10n.t("cover-section-cancel-hint"), muted: true)
-        if let presence { PresenceCoverBlock(option: presence).padding(.horizontal, Tokens.Space.s4) }
-        MbButton(l10n.t("cover-action-cancel"), variant: .danger, loading: model.loading) {
-            cancelNote = ""
-            cancelling = true
+        MbButton(l10n.t("cover-action-cancel"), variant: .danger, size: .wide) {
+            // Its confirmation takes this page's place, so back leads to where the decision started (038 FR-048).
+            kit.context.back()
+            kit.context.open(SchoolRoute(.SessionCancellation, id: item.sessionId))
         }
         .padding(.horizontal, Tokens.Space.s4)
     }
@@ -203,18 +195,6 @@ struct CoverOptionsView: View {
             if done { kit.context.back() }
         }
     }
-
-    private func decideClosed(kind: String, note: String) async {
-        let done = await model.close(
-            sessionId: item.sessionId, absenceId: item.absenceId, kind: kind, note: note,
-            changeReason: absenceReasonIsValid(changeReason) ? changeReason : note, presence: presence?.request
-        )
-        if done { kit.context.back() }
-    }
-}
-
-private extension String {
-    func nilIf(_ condition: Bool) -> String? { condition ? nil : self }
 }
 
 // MARK: - History

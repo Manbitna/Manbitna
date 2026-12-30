@@ -3,7 +3,7 @@ import SwiftUI
 
 // The finance desk (P42 to P45; 006 US5, FR-006, FR-007, FR-010, FR-014; 017 FR-034) and the guardian's
 // statement (P46; 006 FR-012; 017 FR-035). Port of the web pages `finance/tuition` and `family/statement`.
-// Receipts are not built: the API has none (017 FR-023).
+// Receipts are not built on the phones (017 FR-023, 044).
 
 // MARK: - A charge (P43)
 
@@ -63,7 +63,7 @@ struct TuitionChargeView: View {
                 }
             }
         }
-        .mbLoad(owner: model) { await model.load(); return model.problem == nil }
+        .mbLoad(id: TuitionChanges.shared.count, owner: model) { await model.load(); return model.problem == nil }
     }
 
     /// The server's id of the `index`th row of one of the charge's tables (1 instalments, 2 adjustments, 3 allocations).
@@ -110,6 +110,8 @@ struct TuitionChargeBody: View {
 
     @Environment(\.l10n) private var l10n
     @Environment(\.mbTheme) private var theme
+    @Environment(\.writer) private var writer
+    @Environment(\.openURL) private var openURL
 
     var body: some View {
         let row = charge.row
@@ -145,14 +147,17 @@ struct TuitionChargeBody: View {
             }
             MbDetails(rows: details(row)).padding(.horizontal, Tokens.Space.s4)
             if let payerId = row.payerId, let open {
-                MbButton(l10n.t("tuition-open-account"), variant: .tinted, icon: "wallet") {
-                    open(SchoolRoute(.TuitionPayer, id: payerId))
+                let contact = PayerContact(writer: writer, openURL: openURL, l10n: l10n)
+                    .actions(person: row.payerPersonId, phone: row.payerPhone, reminder: row.reminder)
+                MbButtonRow(more: contact) {
+                    MbButton(l10n.t("tuition-open-account"), variant: .secondary, size: .wide) {
+                        open(SchoolRoute(.TuitionPayer, id: payerId))
+                    }
+                    if canRecord && row.outstanding > 0 {
+                        MbButton(l10n.t("tuition-record-payment"), size: .wide) { open(SchoolRoute(.RecordPayment, id: payerId)) }
+                    }
                 }
                 .padding(.horizontal, Tokens.Space.s4)
-                if canRecord && row.outstanding > 0 {
-                    MbButton(l10n.t("tuition-record-payment"), icon: "plus") { open(SchoolRoute(.RecordPayment, id: payerId)) }
-                        .padding(.horizontal, Tokens.Space.s4)
-                }
             }
             if tables && !charge.instalments.isEmpty {
                 MbSectionHeader(text: l10n.t("tuition-instalments"))
@@ -215,9 +220,13 @@ struct TuitionAccountView: View {
     private let service: any TuitionService
     @State private var listState = MbDataViewState()
     @State private var printing = DirectoryPrintModel()
+    @State private var askingAllocation = false
+    @State private var people: [String: String] = [:]
+    @Environment(\.writer) private var writer
 
     @Environment(\.l10n) private var l10n
     @Environment(\.mbTheme) private var theme
+    @Environment(\.inviter) private var inviter
 
     init(
         service: any TuitionService, context: TuitionContext, source: TuitionAccountModel.Source, canRecord: Bool,
@@ -248,7 +257,7 @@ struct TuitionAccountView: View {
                 }
             }
         }
-        .mbLoad(owner: model) { await model.load(); return model.problem == nil }
+        .mbLoad(id: TuitionChanges.shared.count, owner: model) { await model.load(); return model.problem == nil }
     }
 
     private var month: String? { listState.filters["month"] }
@@ -294,16 +303,16 @@ struct TuitionAccountView: View {
     private func rows(_ account: TuitionAccount) -> [MbDataRow] {
         let charges = charges(account).map { charge in
             MbDataRow(
-                id: charge.id, title: words.chargeTitle(charge.row),
+                id: charge.id, title: words.rowTitle(charge.row),
                 second: [charge.row.studentName, words.day(charge.row.nextDueOn)].compactMap { $0 }.joined(separator: " · "),
-                amount: words.amount(charge.row.outstanding), amountDanger: charge.row.status == "overdue",
+                amount: words.amount(charge.row.status == "paid" ? charge.row.paidAmount : charge.row.outstanding), amountDanger: charge.row.status == "overdue",
                 chip: MbDataChip(kind: TuitionFormat.statusKind(charge.row.status), label: words.status(charge.row.status)),
                 day: l10n.t("tuition-charges")
             )
         }
         let payments = account.payments
-            // A payment is the payer's, not one child's.
-            .filter { payment in child == nil && (month.map { payment.receivedOn.hasPrefix($0) } ?? true) }
+            // A payment is the payer's, not one child's, and is no part of what is left to pay.
+            .filter { payment in child == nil && !(isStatement && shownView == "outstanding") && (month.map { payment.receivedOn.hasPrefix($0) } ?? true) }
             .map { payment in
                 let reversible = canRecord && payment.kind == "payment" && !payment.isReversed
                 return MbDataRow(
@@ -312,7 +321,7 @@ struct TuitionAccountView: View {
                         words.day(payment.receivedOn), words.method(payment.method), payment.reference.map(isolate),
                         payment.isReversed ? l10n.t("tuition-reversed") : nil,
                     ].compactMap { $0 }.joined(separator: " · "),
-                    amount: words.amount(payment.amount),
+                    amount: words.amount(payment.signed(in: account.payments)),
                     menu: reversible ? [
                         MbDataAction(label: l10n.t("tuition-reverse"), icon: "undo-2", danger: true) {
                             open(SchoolRoute(.ReversePayment, id: payment.id, relatedId: payment.payerId))
@@ -351,23 +360,49 @@ struct TuitionAccountView: View {
             header: { header(account) }
         )
         .quickLookPreview($printing.document)
+        .mbDialog(
+            isPresented: $askingAllocation, title: l10n.t("tuition-allocate-credit"), message: creditLines(account),
+            confirmLabel: l10n.t("tuition-allocate-credit")
+        ) {
+            Task { if await model.allocateCredit() { inviter?.toast.show(l10n.t("tuition-notice-allocated")) } }
+        }
     }
 
-    @ViewBuilder private func header(_ account: TuitionAccount) -> some View {
+    /// The charges the credit goes to, one line each, as the person confirms them (constitution V: allocated explicitly).
+    private func creditLines(_ account: TuitionAccount) -> String {
+        let lines = PaymentAllocation.credit(of: account).flatMap(\.lines)
+        return account.charges.compactMap { charge in
+            let amount = lines.filter { $0.chargeId == charge.id }.reduce(0) { $0 + $1.amount }
+            return amount > 0 ? "\(charge.row.studentName) · \(words.rowTitle(charge.row)): \(words.amount(amount))" : nil
+        }.joined(separator: "\n")
+    }
+
+    private func header(_ account: TuitionAccount) -> some View {
+        VStack(alignment: .leading, spacing: Tokens.Space.s3) { headerContent(account) }
+            .padding(.bottom, Tokens.Space.s3)
+    }
+
+    @ViewBuilder private func headerContent(_ account: TuitionAccount) -> some View {
         if let failure = printing.failure { AbsenceProblemBanner(error: failure) }
         if let problem = model.problem { AbsenceProblemBanner(error: problem, retry: { Task { await model.load() } }) }
         AbsenceLine(text: account.payerName, strong: true)
         TuitionFigures(figures: [
-            TuitionFigure(label: l10n.t("tuition-summary-charged"), value: words.amount(account.charged)),
-            TuitionFigure(label: l10n.t("tuition-paid-amount"), value: words.amount(account.paid), kind: .present),
             TuitionFigure(label: l10n.t("tuition-outstanding"), value: words.amount(account.outstanding)),
-            TuitionFigure(label: l10n.t("tuition-summary-overdue"), value: words.amount(account.overdue), kind: .absent),
+            TuitionFigure(label: l10n.t("tuition-summary-overdue"), value: words.amount(account.overdue), kind: account.overdue > 0 ? .absent : .neutral),
             TuitionFigure(label: l10n.t("tuition-credit"), value: words.amount(account.credit)),
+            TuitionFigure(label: l10n.t("tuition-summary-charged"), value: words.amount(account.charged)),
+            TuitionFigure(label: l10n.t("tuition-paid-amount"), value: words.amount(account.paid)),
         ])
         if canRecord {
-            WriteButton(id: account.payerId, audience: .guardian).padding(.horizontal, Tokens.Space.s4)
-            MbButton(l10n.t("tuition-record-payment"), icon: "plus") { open(SchoolRoute(.RecordPayment, id: account.payerId)) }
-                .padding(.horizontal, Tokens.Space.s4)
+            MbButtonRow(more: PaymentAllocation.credit(of: account).isEmpty || model.allocating ? [] : [
+                MbDataAction(label: l10n.t("tuition-allocate-credit"), icon: "wallet") { askingAllocation = true },
+            ]) {
+                if let writer, let person = people[account.payerId] {
+                    MbButton(l10n.t("conversations-write"), variant: .secondary, size: .wide) { writer.write(person, .guardian) }
+                }
+                MbButton(l10n.t("tuition-record-payment"), size: .wide) { open(SchoolRoute(.RecordPayment, id: account.payerId)) }
+            }
+            .writable([account.payerId], .guardian, into: $people)
         }
     }
 }
@@ -391,6 +426,7 @@ struct RecordPaymentView: View {
 
     @Environment(\.l10n) private var l10n
     @Environment(\.mbTheme) private var theme
+    @Environment(\.inviter) private var inviter
 
     init(model: RecordPaymentModel, context: TuitionContext, setting: AbsencePageSetting, done: @escaping (String) -> Void) {
         format = context
@@ -414,8 +450,14 @@ struct RecordPaymentView: View {
         // A payment form: no pull (028 FR-037).
         .mbLoad(owner: model, refreshable: false) { await model.load(); return model.problem == nil }
         .onChange(of: model.phase) { _, phase in
-            if case .saved = phase { done(model.payerId) }
+            guard case .saved = phase else { return }
+            inviter?.toast.show(l10n.t("tuition-notice-payment"))
+            done(model.payerId)
         }
+        .mbDialog(
+            isPresented: $model.askingCredit, title: l10n.t("tuition-remainder-credit"), message: l10n.t("tuition-unallocated-confirm"),
+            confirmLabel: l10n.t("tuition-keep-credit")
+        ) { Task { await model.save(keepCredit: true) } }
     }
 
     @ViewBuilder private var form: some View {
@@ -427,12 +469,12 @@ struct RecordPaymentView: View {
             .padding(.horizontal, Tokens.Space.s4)
         }
         if let refusal = model.refusal {
-            MbBanner(kind: .error, text: words.problem(.problem(refusal))).padding(.horizontal, Tokens.Space.s4)
+            MbBanner(kind: .error, text: model.repeated ? l10n.t("tuition-payment-repeated") : words.problem(.problem(refusal))).padding(.horizontal, Tokens.Space.s4)
         }
         VStack(alignment: .leading, spacing: Tokens.Space.s3) {
             MbTextField(
-                label: l10n.t("tuition-amount"), text: $model.amountText, kind: .amount,
-                error: model.errors.amount.map { l10n.t($0) }, currencySuffix: symbolOnly,
+                label: l10n.t("tuition-amount"), text: Binding(get: { model.amountText }, set: { model.type(amount: $0) }), kind: .amount,
+                error: (model.errors.amount ?? (model.amountInvalid ? "problem-amount-invalid" : nil)).map { l10n.t($0) }, currencySuffix: symbolOnly,
                 enabled: model.canSave, required: true
             )
             .accessibilityIdentifier("payment-amount")
@@ -471,8 +513,17 @@ struct RecordPaymentView: View {
         if model.openCharges.isEmpty {
             AbsenceLine(text: l10n.t("tuition-open-charges-empty"), muted: true)
         } else {
-            MbButton(l10n.t("tuition-fill"), variant: .tinted, enabled: model.canSave && model.amount != nil) { model.spread() }
-                .padding(.horizontal, Tokens.Space.s4)
+            HStack {
+                Text(verbatim: l10n.t("tuition-open-total")).mbText(theme.type.body).foregroundStyle(theme.colors.fg2)
+                Spacer()
+                Text(verbatim: words.amount(model.openTotal)).mbText(theme.type.bodyStrong).monospacedDigit().foregroundStyle(theme.colors.fg)
+            }
+            .accessibilityElement(children: .combine)
+            .padding(.horizontal, Tokens.Space.s4)
+            if model.amount != model.openTotal {
+                MbButton(l10n.t("tuition-pay-all"), variant: .tinted, enabled: model.canSave) { model.payAll() }
+                    .padding(.horizontal, Tokens.Space.s4).accessibilityIdentifier("payment-all")
+            }
             ForEach(model.openCharges) { charge in
                 VStack(alignment: .leading, spacing: Tokens.Space.s1) {
                     Text(verbatim: "\(charge.studentName) · \(words.chargeTitle(charge))").mbText(theme.type.body)
@@ -500,16 +551,18 @@ struct RecordPaymentView: View {
 // MARK: - Reverse a payment (P45)
 
 struct ReversePaymentView: View {
-    let payerId: String
+    let context: TuitionContext
     let replace: (String, String) -> Void
     let done: () -> Void
     @State private var model: ReversePaymentModel
     @State private var replacing = false
 
     @Environment(\.l10n) private var l10n
+    @Environment(\.mbTheme) private var theme
+    @Environment(\.inviter) private var inviter
 
-    init(model: ReversePaymentModel, payerId: String, replace: @escaping (String, String) -> Void, done: @escaping () -> Void) {
-        self.payerId = payerId
+    init(model: ReversePaymentModel, context: TuitionContext, replace: @escaping (String, String) -> Void, done: @escaping () -> Void) {
+        self.context = context
         self.replace = replace
         self.done = done
         _model = State(initialValue: model)
@@ -517,23 +570,113 @@ struct ReversePaymentView: View {
 
     var body: some View {
         AbsenceScroll {
-            if let problem = model.problem { AbsenceProblemBanner(error: problem) }
-            MbTextArea(label: l10n.t("tuition-reason"), text: $model.reason, maxChars: 500, required: true)
-                .padding(.horizontal, Tokens.Space.s4)
-            MbButton(l10n.t("tuition-reverse"), variant: .danger, size: .wide, loading: model.phase == .saving && !replacing, enabled: model.reasonValid && model.phase != .saving) {
-                replacing = false
-                Task { await model.reverse() }
+            if let problem = model.problem {
+                AbsenceProblemBanner(error: problem, retry: model.payment == nil ? { Task { await model.load() } } : nil)
             }
-            .padding(.horizontal, Tokens.Space.s4).accessibilityIdentifier("payment-reverse")
+            if let payment = model.payment { form(payment) } else if model.problem == nil { MbSkeleton().padding(.horizontal, Tokens.Space.s4) }
+        }
+        .mbLoad(owner: model, refreshable: false) { await model.load(); return model.problem == nil }
+        .onChange(of: model.phase) { _, phase in
+            guard phase == .done else { return }
+            inviter?.toast.show(l10n.t("tuition-notice-reversed"))
+            if replacing { replace(model.payerId, model.paymentId) } else { done() }
+        }
+    }
+
+    @ViewBuilder private func form(_ payment: TuitionPayment) -> some View {
+        let words = TuitionFormat(context: context, l10n: l10n)
+        MbListCard {
+            MbListRow(
+                primary: model.payerName ?? "",
+                secondary: [words.day(payment.receivedOn), words.method(payment.method)].compactMap { $0 }.joined(separator: " · "),
+                showDivider: false,
+                trailing: { Text(verbatim: words.amount(payment.amount)).mbText(theme.type.bodyStrong).monospacedDigit().foregroundStyle(theme.colors.fg) }
+            )
+        }
+        .padding(.horizontal, Tokens.Space.s4)
+        MbTextArea(label: l10n.t("tuition-reason"), text: $model.reason, maxChars: 500, required: true)
+            .padding(.horizontal, Tokens.Space.s4)
+        MbButtonRow {
             MbButton(l10n.t("tuition-reverse-and-replace"), variant: .secondary, size: .wide, loading: model.phase == .saving && replacing, enabled: model.reasonValid && model.phase != .saving) {
                 replacing = true
                 Task { await model.reverse() }
             }
-            .padding(.horizontal, Tokens.Space.s4).accessibilityIdentifier("payment-reverse-replace")
+            .accessibilityIdentifier("payment-reverse-replace")
+            MbButton(l10n.t("tuition-reverse"), variant: .danger, size: .wide, loading: model.phase == .saving && !replacing, enabled: model.reasonValid && model.phase != .saving) {
+                replacing = false
+                Task { await model.reverse() }
+            }
+            .accessibilityIdentifier("payment-reverse")
         }
-        .onChange(of: model.phase) { _, phase in
-            guard phase == .done else { return }
-            if replacing { replace(payerId, model.paymentId) } else { done() }
+        .padding(.horizontal, Tokens.Space.s4)
+    }
+}
+
+// MARK: - What is owed for a pupil (006 FR-019)
+
+/// On the pupil's record, for holders of the tuition permission only: what is owed, with the ways to each payer's
+/// account and to a payment.
+struct StudentBalanceBlock: View {
+    let service: any TuitionService
+    let context: TuitionContext
+    let studentId: String
+    let canRecord: Bool
+    let open: (SchoolRoute) -> Void
+    @State private var balance: TuitionStudentBalance?
+    @State private var problem: APIError?
+
+    @Environment(\.l10n) private var l10n
+    @Environment(\.mbTheme) private var theme
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: Tokens.Space.s3) {
+            MbSectionHeader(text: l10n.t("tuition-home-title"))
+            if let balance {
+                card(balance)
+            } else if let problem {
+                AbsenceProblemBanner(error: problem, retry: { Task { await load() } })
+            } else {
+                MbSkeleton()
+            }
         }
+        .mbLoad(id: TuitionChanges.shared.count) { await load(); return problem == nil }
+    }
+
+    private func load() async {
+        problem = nil
+        do throws(APIError) { balance = try await service.studentBalance(studentId: studentId) } catch { problem = error }
+    }
+
+    private func card(_ balance: TuitionStudentBalance) -> some View {
+        let words = TuitionFormat(context: context, l10n: l10n)
+        return VStack(alignment: .leading, spacing: Tokens.Space.s2) {
+            if balance.outstanding == 0 {
+                Text(verbatim: l10n.t("tuition-nothing-due")).mbText(theme.type.body).foregroundStyle(theme.colors.fg2)
+            } else {
+                line(l10n.t("tuition-outstanding"), words.amount(balance.outstanding), theme.colors.fg)
+                if balance.overdue > 0 { line(l10n.t("tuition-summary-overdue"), words.amount(balance.overdue), theme.colors.absent) }
+            }
+            ForEach(balance.payers) { payer in
+                Text(verbatim: payer.payerName).mbText(theme.type.bodyStrong).foregroundStyle(theme.colors.fg)
+                MbButtonRow {
+                    MbButton(l10n.t("tuition-open-account"), variant: .secondary, size: .wide) { open(SchoolRoute(.TuitionPayer, id: payer.payerId)) }
+                    if canRecord {
+                        MbButton(l10n.t("tuition-record-payment"), variant: .tinted, size: .wide) { open(SchoolRoute(.RecordPayment, id: payer.payerId)) }
+                    }
+                }
+            }
+        }
+        .padding(Tokens.Space.s4)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .mbCard()
+    }
+
+    private func line(_ label: String, _ amount: String, _ color: Color) -> some View {
+        HStack {
+            Text(verbatim: label).mbText(theme.type.body).foregroundStyle(theme.colors.fg2)
+            Spacer()
+            Text(verbatim: amount).mbText(theme.type.bodyStrong).monospacedDigit().foregroundStyle(color)
+        }
+        .accessibilityElement(children: .combine)
     }
 }

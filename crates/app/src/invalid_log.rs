@@ -49,7 +49,7 @@ pub async fn layer(request: Request, next: Next) -> Response {
         .detail("path", json!(safe_path(uri.path())))
         .detail("query", capped(fields(pairs(uri.query().unwrap_or_default().as_bytes()))))
         .detail("headers", capped(header_values(&headers)))
-        .detail("body", capped(sent.map_or_else(|| json!("[not copied]"), |sent| sent_body(&headers, &sent))))
+        .detail("body", if holds_health(uri.path()) { json!(REDACTED) } else { capped(sent.map_or_else(|| json!("[not copied]"), |sent| sent_body(&headers, &sent))) })
         .detail("answer", capped(shown(&parts.headers, &answer)));
     if let Some((person, membership, role)) = facts.actor() {
         entry = entry
@@ -86,6 +86,13 @@ fn secret(name: &str) -> bool {
     let name = name.to_ascii_lowercase();
     matches!(name.as_str(), "code" | "otp" | "auth" | "p256dh" | "endpoint" | "keys")
         || ["token", "secret", "password", "verifier", "cookie", "authorization", "assertion", "jwt", "signature", "apikey", "api-key", "api_key"].iter().any(|word| name.contains(word))
+}
+
+/// Whether what is sent to this path may say why a child is absent (059 FR-013): `…/absence-notices…` in the API,
+/// `…/child/{id}/absences…` on the web, or any tool call of the assistant (only one too large is refused with a 422).
+fn holds_health(path: &str) -> bool {
+    path.ends_with("/mcp")
+        || path.contains("/absence-notices") || path.split_once("/child/").is_some_and(|(_, rest)| rest.contains("/absences"))
 }
 
 /// A path without the tokens some of them carry (`/i/{token}`, `/inbox/open/{token}`).
@@ -324,6 +331,16 @@ mod tests {
         for status in [StatusCode::OK, StatusCode::BAD_REQUEST, StatusCode::CONFLICT, StatusCode::INTERNAL_SERVER_ERROR] {
             let (lines, _) = refuse(status, "application/x-www-form-urlencoded", FORM).await;
             assert!(lines.is_empty(), "{status}");
+        }
+    }
+
+    #[test]
+    fn a_reported_absence_is_logged_without_its_body() {
+        for path in ["/api/v1/m/1/children/2/absence-notices", "/api/v1/m/1/absence-notices/3/cancel", "/s/x/guardian/child/2/absences", "/director/child/2/absences/3", "/mcp", "/s/x/mcp"] {
+            assert!(holds_health(path), "{path}");
+        }
+        for path in ["/api/v1/m/1/absences", "/teacher/absences", "/guardian/child/2/attendance"] {
+            assert!(!holds_health(path), "{path}");
         }
     }
 

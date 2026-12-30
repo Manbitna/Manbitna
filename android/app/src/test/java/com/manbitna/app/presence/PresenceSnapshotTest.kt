@@ -43,16 +43,24 @@ class PresenceSnapshotTest {
         OfficeTrackingContent(OfficeTrackingViewModel(api, "r1"), officeDetail(), zone, onOpenGroup = {})
     }
 
+    @Test fun trackingWithoutAGuardian() = snap("presence_tracking_no_guardian_390_ar_light") {
+        OfficeTrackingContent(
+            OfficeTrackingViewModel(api, "r1", justSent = true), officeDetail().copy(recipients = emptyList(), counts = null, noGuardian = true),
+            zone, onOpenGroup = {},
+        )
+    }
+
     @Test fun groupScreen() = snap("presence_group_390_ar_light") {
         GroupTrackingContent(
             PresenceGroup(
-                "g1", "الأولى أ · 08:00", "مكتب الإدارة", PresenceCounts(1, 0, 0, 1, 0, 0, 1, 2), "ردود الأولياء 1/2", null, emptyList(),
+                "g1", "الأولى أ · 08:00", "مكتب الإدارة", PresenceCounts(1, 0, 0, 1, 0, 0, 1, 3, noGuardian = 1), "ردود الأولياء 1/3", null, emptyList(), canCall = true,
             ),
             api, com.manbitna.app.api.FakeAttendanceApi(), onOpenRequest = {},
             preview = org.json.JSONObject(
                 """{"items":[{"requestId":"r1","studentName":"آدم منصور","firstGuardian":"لينا منصور","sinceLabel":"14 دقيقة","state":"noAnswer","stateLabel":"لا رد","answerLabel":null,"answered":false},
-                {"requestId":"r2","studentName":"مريم أمين","firstGuardian":"زكرياء أمين","sinceLabel":"14 دقيقة","state":"coming","stateLabel":"قادم","answerLabel":"سيأتي","answered":true}],
-                "views":[{"key":"noanswer","count":1},{"key":"coming","count":1},{"key":"all","count":2}],"total":2,"next_cursor":null}""",
+                {"requestId":"r2","studentName":"مريم أمين","firstGuardian":"زكرياء أمين","sinceLabel":"14 دقيقة","state":"coming","stateLabel":"قادم","answerLabel":"سيأتي","answered":true},
+                {"requestId":"r3","studentId":"s3","studentName":"سارة بوزيد","firstGuardian":null,"sinceLabel":"14 دقيقة","state":"notReached","noGuardian":true,"stateLabel":"بلا وليّ أمر موثّق","answerLabel":null,"answered":false}],
+                "views":[{"key":"noanswer","count":1},{"key":"coming","count":1},{"key":"all","count":3}],"total":3,"next_cursor":null}""",
             ),
         )
     }

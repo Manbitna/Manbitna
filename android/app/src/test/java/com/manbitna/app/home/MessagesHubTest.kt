@@ -18,6 +18,11 @@ class MessagesHubTest {
         assertEquals(7, MessagesSummary(inboxUnread = 2, roomUnread = 5).total)
     }
 
+    /** 054 FR-020: a reply in an older private thread is counted, and is gone once its reader opened it. */
+    @Test fun anUnreadPrivateThreadIsPartOfTheCountUntilItIsRead() {
+        assertEquals(1, roomUnread(listOf(room(1).copy(kind = "thread"), room(0).copy(kind = "thread"))))
+    }
+
     @Test fun theCountWaitsForTheInboxRatherThanShowingAWrongNumber() {
         assertNull(MessagesSummary(inboxUnread = null, roomUnread = 5).total)
     }

@@ -134,10 +134,11 @@ class BehaviourComposeState(
         motives = if (key in motives) motives - key else motives + key
     }
 
-    /** The first step's error, if any: a motive, and the text «أخرى» needs, within 280 characters. */
+    /** The first step's error, if any: the kind, a motive, and the text «أخرى» needs, within 280 characters. */
     val stepOneError: Int?
         get() = when {
-            kind == null || motives.isEmpty() -> R.string.behaviour_error_motives
+            kind == null -> R.string.behaviour_error_kind
+            motives.isEmpty() -> R.string.behaviour_error_motives
             otherTicked && text.isBlank() || text.trim().length > BEHAVIOUR_TEXT_MAX -> R.string.behaviour_error_body
             else -> null
         }
@@ -295,6 +296,7 @@ internal fun StepOne(state: BehaviourComposeState, words: BehaviourCompose) {
     val space = LocalMbSpacing.current
     val digits = LocalMbDigits.current
     val focus = remember { FocusRequester() }
+    val error = state.stepOneError?.takeIf { state.showErrors }
     Column(verticalArrangement = Arrangement.spacedBy(space.s2)) {
         BasicText(stringResource(R.string.behaviour_compose_kind), Modifier.semantics { heading() }, style = type.heading.copy(color = colors.fg))
         FlowRow(horizontalArrangement = Arrangement.spacedBy(space.s2), verticalArrangement = Arrangement.spacedBy(space.s2)) {
@@ -310,6 +312,7 @@ internal fun StepOne(state: BehaviourComposeState, words: BehaviourCompose) {
                 )
             }
         }
+        if (error == R.string.behaviour_error_kind) MbFieldMessage(text = stringResource(error), isError = true)
     }
     state.choice?.let { choice ->
         Column(verticalArrangement = Arrangement.spacedBy(space.s2)) {
@@ -328,16 +331,16 @@ internal fun StepOne(state: BehaviourComposeState, words: BehaviourCompose) {
                     })
                 }
             }
+            if (error == R.string.behaviour_error_motives) MbFieldMessage(text = stringResource(error), isError = true)
         }
     }
-    val error = state.stepOneError?.takeIf { state.showErrors }
     MbTextArea(
         value = state.text,
         onValueChange = { if (it.length <= BEHAVIOUR_TEXT_MAX) state.text = it },
         label = stringResource(if (state.otherTicked) R.string.behaviour_compose_text_required else R.string.behaviour_compose_text),
         modifier = Modifier.focusRequester(focus),
         required = state.otherTicked,
-        error = error?.let { stringResource(it) },
+        error = error?.takeIf { it == R.string.behaviour_error_body }?.let { stringResource(it) },
     )
     Column(verticalArrangement = Arrangement.spacedBy(space.s1)) {
         BasicText(
@@ -393,7 +396,7 @@ private fun StepTwo(state: BehaviourComposeState, timezone: String?) {
                 style = type.small.copy(color = colors.fg2),
             )
         }
-        MbFieldMessage(text = stringResource(R.string.behaviour_compose_push_line), isError = false)
+        MbFieldMessage(text = stringResource(R.string.behaviour_compose_push_line, LocalSchoolName.current), isError = false)
     }
 }
 
@@ -423,10 +426,7 @@ fun FamilyCopyCard(copy: BehaviourFamilyCopy, timezone: String?, modifier: Modif
             BasicText(it, style = type.body.copy(color = colors.fg))
         }
         val byline = listOfNotNull(
-            // «من المعلّمة …» / «من المعلّم …»; the strings take the name as their second argument.
-            copy.authorName.ifBlank { null }?.let {
-                stringResource(if (feminine(copy.authorGender)) R.string.behaviour_family_from_female else R.string.behaviour_family_from_male, "", it)
-            },
+            copy.authorName.ifBlank { null }?.let { signedBy(copy.authorRole, copy.authorGender, it) },
             copy.sentAt.ifBlank { null }?.let { behaviourDate(it, timezone) },
         ).joinToString(" · ")
         if (byline.isNotEmpty()) BasicText(byline, style = type.caption.copy(color = colors.fg2))

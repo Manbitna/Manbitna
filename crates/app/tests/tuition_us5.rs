@@ -376,7 +376,7 @@ async fn cash_and_transfers_reconcile_with_the_reversal_negative_and_the_home_ag
         (&t, "cash", "500"),
         (&t, "transfer", "2000"),
     ] {
-        let r = site.form(&pay_url(sids::GUARDIAN_KARIM), &finance, &[("received_on", on), ("method", method), ("amount", amount)]).await;
+        let r = site.form(&pay_url(sids::GUARDIAN_KARIM), &finance, &[("received_on", on), ("method", method), ("amount", amount), ("keep_credit", "1")]).await;
         assert_eq!(r.status, StatusCode::SEE_OTHER, "{}", r.body);
     }
     let first_cash: Uuid = site
@@ -412,4 +412,139 @@ async fn cash_and_transfers_reconcile_with_the_reversal_negative_and_the_home_ag
     }
     assert!(home.body.contains("data-testid=\"home-recent\""));
     let _ = late;
+}
+
+/// FR-014: a paid row shows what was paid; one row per family with its overdue months; the number only
+/// with the contact permission; the draft only fills a field.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn overdue_families_are_one_row_each_with_a_way_to_reach_them() {
+    let Some(site) = site().await else { return };
+    let finance = finance_officer(&site).await;
+    let contact = member(&site.db.owner, ids::SIDR, ids::MEMBERSHIP_SIDR_DIRECTOR, "finance_officer", &["tuition", "contact_visibility"]).await;
+    let contact = site.cookie_for(contact).await;
+    let karim = sids::GUARDIAN_KARIM;
+    let first = due(&site, &finance, sids::STUDENT_AMINE, karim, "3000", "2026-09", "2026-09-05").await;
+    due(&site, &finance, sids::STUDENT_AMINE, karim, "4000", "2026-10", "2026-10-05").await;
+    due(&site, &finance, sids::STUDENT_LEILA, sids::GUARDIAN_FATIMA, "8000", "2026-10", "2026-10-05").await;
+    let phone: String = site
+        .db
+        .owner
+        .query_one("SELECT n.number_e164 FROM contact_numbers n JOIN guardians g ON g.person_id = n.person_id WHERE g.id = $1 AND n.ends_on IS NULL", &[&karim])
+        .await
+        .unwrap()
+        .get(0);
+
+    let page = site.get(&fin("?by=family"), &finance).await.body;
+    assert_eq!(page.matches(&format!("name=\"id\" value=\"{karim}\"")).count(), 1, "one row per payer: {page}");
+    assert!(page.contains("7\u{202F}000.00"), "3,000 + 4,000");
+    let words = urlencode("سبتمبر 2026، أكتوبر 2026").replace("%20", "+");
+    assert!(page.contains("&#38;draft=") && page.contains(&words), "the draft names the months");
+    assert!(!page.contains(&phone) && !page.contains("tel:"), "no number without the grant");
+    let seen = site.get(&fin("?by=family"), &contact).await.body;
+    assert!(seen.contains(&format!("tel:{phone}")));
+    let print = site.form(&fin("/print"), &contact, &[("by", "family")]).await.body;
+    assert!(print.contains("الأشهر") && print.contains("15\u{202F}000.00"), "{print}");
+    // A child's name finds the whole family.
+    let found = site.get(&fin(&format!("?by=family&q={}", urlencode("أمين"))), &finance).await.body;
+    assert!(found.contains(&format!("value=\"{karim}\"")) && !found.contains(&format!("value=\"{}\"", sids::GUARDIAN_FATIMA)), "{found}");
+
+    // The charge offers the same, and nothing was sent.
+    let charge = site.get(&fin(&format!("/charges/{first}")), &contact).await.body;
+    assert!(charge.contains("مراسلة وليّ الأمر") && charge.contains(&format!("tel:{phone}")));
+    assert_eq!(site.count("conversation_posts").await, 0);
+
+    // A paid row reads what was paid, under «المدفوع».
+    let r = site.form(&pay_url(karim), &finance, &[("received_on", "2026-10-03"), ("method", "cash"), ("amount", "3000"), (&format!("alloc_{first}"), "3000")]).await;
+    assert_eq!(r.status, StatusCode::SEE_OTHER, "{}", r.body);
+    let paid = site.get(&fin("?view=paid"), &finance).await.body;
+    assert!(paid.contains(&format!("value=\"{first}\"")) && paid.contains("3\u{202F}000.00") && !paid.contains(">0.00"), "{paid}");
+}
+
+/// FR-014: the payer picker finds a family by child, number and, with the grant, phone.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn a_payer_is_found_by_child_number_and_phone() {
+    let Some(site) = site().await else { return };
+    let finance = finance_officer(&site).await;
+    let contact = member(&site.db.owner, ids::SIDR, ids::MEMBERSHIP_SIDR_DIRECTOR, "finance_officer", &["tuition", "contact_visibility"]).await;
+    let contact = site.cookie_for(contact).await;
+    let row = site
+        .db
+        .owner
+        .query_one(
+            "SELECT s.school_number, (SELECT n.number_e164 FROM contact_numbers n JOIN guardians g ON g.person_id = n.person_id WHERE g.id = $2 AND n.ends_on IS NULL) \
+               FROM students s WHERE s.id = $1",
+            &[&sids::STUDENT_AMINE, &sids::GUARDIAN_KARIM],
+        )
+        .await
+        .unwrap();
+    let (number, phone): (String, String) = (row.get(0), row.get(1));
+    let find = |q: &str, cookie: &str| {
+        let (site, url, cookie) = (&site, fin(&format!("/payers?view=all&q={}", urlencode(q))), cookie.to_string());
+        async move { site.get(&url, &cookie).await.body }
+    };
+    let link = format!("/payers/{}\"", sids::GUARDIAN_KARIM);
+    for q in ["كريم", "امين", number.as_str()] {
+        assert!(find(q, &finance).await.contains(&link), "{q}");
+    }
+    let last = phone[phone.len() - 6..].to_string();
+    let arabic: String = last.chars().map(|c| char::from_u32(0x0660 + c.to_digit(10).unwrap()).unwrap()).collect();
+    assert!(!find(&last, &finance).await.contains(&link), "a phone finds nobody without the grant");
+    for q in [&last, &arabic] {
+        let page = find(q, &contact).await;
+        assert!(page.contains(&link) && page.contains(&format!("tel:{phone}")), "{q}");
+    }
+    assert!(!find("كريم", &finance).await.contains("tel:"), "nor is it shown");
+}
+
+/// FR-019: a tuition holder sees what is owed on the pupil's record; nobody else sees a trace.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn the_pupils_record_shows_the_balance_to_a_tuition_holder_only() {
+    let Some(site) = site().await else { return };
+    let finance = finance_officer(&site).await;
+    let record = |role: &str| format!("/s/sidr/{role}/students/{}", sids::STUDENT_AMINE);
+    let none = site.get(&record("finance_officer"), &finance).await;
+    assert_eq!(none.status, StatusCode::OK, "{}", none.body);
+    assert!(none.body.contains("لا شيء مستحق على هذا التلميذ."));
+    due(&site, &finance, sids::STUDENT_AMINE, sids::GUARDIAN_KARIM, "9000", "2026-10", "2026-10-05").await;
+    let page = site.get(&record("finance_officer"), &finance).await.body;
+    let block = page.split("data-testid=\"student-money\"").nth(1).unwrap().split("</section>").next().unwrap();
+    assert!(block.contains("9\u{202F}000.00") && block.contains(&account_url(sids::GUARDIAN_KARIM)) && block.contains(&pay_url(sids::GUARDIAN_KARIM)), "{block}");
+
+    let admin = member(&site.db.owner, ids::SIDR, ids::MEMBERSHIP_SIDR_DIRECTOR, "administrator", &[]).await;
+    let admin = site.cookie_for(admin).await;
+    let teacher = site.cookie_for(ids::MEMBERSHIP_SIDR_AMINA_TEACHER).await;
+    for (role, cookie) in [("administrator", &admin), ("teacher", &teacher)] {
+        let r = site.get(&record(role), cookie).await;
+        assert!(!r.body.contains("student-money") && !r.body.contains("9\u{202F}000.00"), "{role}");
+    }
+}
+
+/// FR-015: the drawer's figures for the range, with today and this month one tap away.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn the_cash_up_adds_up_to_the_drawer() {
+    let Some(site) = site().await else { return };
+    let finance = finance_officer(&site).await;
+    let t = today_str(school_today(&site).await);
+    // Five cash and two transfer payments, one of them reversed, and one refund.
+    for (method, amount) in [("cash", "100"), ("cash", "200"), ("cash", "300"), ("cash", "400"), ("cash", "500"), ("transfer", "1000"), ("transfer", "2000")] {
+        let r = site.form(&pay_url(sids::GUARDIAN_KARIM), &finance, &[("received_on", &t), ("method", method), ("amount", amount)]).await;
+        assert_eq!(r.status, StatusCode::SEE_OTHER, "{}", r.body);
+    }
+    let wrong: Uuid = site.db.owner.query_one("SELECT id FROM payments WHERE amount = 10000", &[]).await.unwrap().get(0);
+    site.form(&fin(&format!("/payments/{wrong}/reverse")), &finance, &[("reason", "دفعة مسجلة خطأ")]).await;
+    let refund = [("received_on", t.as_str()), ("method", "cash"), ("amount", "50"), ("reason", "إرجاع جزء")];
+    assert_eq!(site.form(&fin(&format!("/payers/{}/refunds/new", sids::GUARDIAN_KARIM)), &finance, &refund).await.status, StatusCode::SEE_OTHER);
+    let page = site.get(&fin("/reconciliation"), &finance).await.body;
+    let totals = page.split("class=\"dv-totals\"").nth(1).unwrap().split("</p>").next().unwrap();
+    for (label, amount) in [("المقبوض", "4\u{202F}500.00"), ("المُرجَع", "-50.00"), ("الملغى", "-100.00"), ("الصافي", "4\u{202F}350.00")] {
+        let after = totals.split(label).nth(1).unwrap_or_else(|| panic!("{label}: {totals}"));
+        assert!(after.split("</span>").next().unwrap().contains(amount), "{label} {amount}: {totals}");
+    }
+    assert!(page.contains(&format!("?from={}-01&#38;to={t}", &t[..7])), "this month is one tap away");
+    let print = site.form(&fin("/reconciliation/print"), &finance, &[]).await.body;
+    assert!(print.contains("الصافي: "), "{print}");
+    let empty = site.get(&fin("/reconciliation?from=2020-01-01&to=2020-01-01"), &finance).await.body;
+    assert!(empty.contains("الصافي") && empty.contains("0.00"));
+    // 009 FR-036: the chosen days read as the school writes them.
+    assert!(empty.contains("<bdi>1 جانفي 2020 ·") && !empty.contains("<bdi>2020-01-01</bdi>"), "{empty}");
 }

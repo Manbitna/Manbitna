@@ -48,6 +48,7 @@ pub mod timetable;
 pub mod tuition;
 pub mod activities;
 mod insurance;
+mod pupil_absences;
 pub mod inventory;
 pub mod progress;
 pub mod suggestions;
@@ -65,7 +66,7 @@ pub mod data_views;
 mod operator;
 
 /// The template's version: bumped when the content changes (`demo_template.version`, research R9).
-pub const VERSION: i32 = 30;
+pub const VERSION: i32 = 31;
 
 /// A date from a year, month and day known to be valid.
 pub const fn day(y: i32, m: u32, d: u32) -> NaiveDate {
@@ -374,6 +375,8 @@ pub fn build() -> Rows {
     personas::build(&mut rows, &mut ids);
     // Feature 004: after the personas, whose memberships it uses.
     attendance::build(&mut rows, &mut ids);
+    // Feature 059
+    pupil_absences::build(&mut rows);
     // Feature 012: after the families and the personas, whose people it addresses and opens for.
     let inbox = inbox::build(&mut rows, &mut ids);
     rows.inbox = inbox;
@@ -590,6 +593,8 @@ async fn write(tx: &Transaction<'_>, r: &Rows) -> Result<()> {
     activities::write(tx, r).await?;
     // Feature 049
     insurance::write(tx, r).await?;
+    // Feature 059: after the registers and the personas.
+    pupil_absences::write(tx, r).await?;
     voice_lessons::write(tx).await?;
     tx.execute(
         "INSERT INTO notification_center_entries
@@ -607,7 +612,10 @@ async fn write(tx: &Transaction<'_>, r: &Rows) -> Result<()> {
          FROM presence_request_events WHERE school_id = $1 AND kind = 'escalated'
          UNION ALL
          SELECT school_id, $2, 'extra_session', id, session_id, at
-         FROM extra_session_events WHERE school_id = $1 AND kind IN ('added', 'edited', 'cancelled')",
+         FROM extra_session_events WHERE school_id = $1 AND kind IN ('added', 'edited', 'cancelled')
+         UNION ALL
+         SELECT school_id, $2, 'pupil_absence', id, student_id, created_at
+         FROM pupil_absence_notices WHERE school_id = $1 AND channel IN ('app', 'web')",
         &[&SCHOOL, &r.director],
     ).await?;
     tx.execute(

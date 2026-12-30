@@ -137,6 +137,8 @@ internal class RoomOfflineWork(private val context: Context) : OfflineWork {
 
     override suspend fun unsentMarks(accountKey: String): Int = housekeeping.unsentMarks(accountKey)
 
+    override suspend fun differingMarks(accountKey: String): Int = housekeeping.differingMarks(accountKey)
+
     override suspend fun trySend(accountKey: String, membershipIds: Set<String>, token: String) {
         for ((membershipId, sessionId) in housekeeping.queued(accountKey, membershipIds)) {
             val scope = scopeOf(accountKey, membershipId, sessionId) ?: continue

@@ -75,7 +75,8 @@ interface SchedulingApi : com.manbitna.app.followup.QueueSource {
     /** The office's roster as a list (046): `view`, `q` and the `on` date; the whole view at once. */
     suspend fun browseRoster(groupId: String, query: Map<String, String>): DataPage<RosterEntry> =
         DataPage(getGroupRoster(groupId, query["on"]).entries)
-    suspend fun addStudentToGroup(groupId: String, studentId: String, startsOn: String, capacityOverrideReason: String? = null): GroupEnrolment
+    /** 003 FR-010a: all or nothing; students already in the group are skipped and counted. */
+    suspend fun addStudentsToGroup(groupId: String, studentIds: List<String>, startsOn: String, capacityOverrideReason: String? = null): GroupPlacement
     suspend fun endEnrolment(enrolmentId: String, effectiveOn: String, reason: String): GroupEnrolment
     suspend fun transferStudent(
         studentId: String,
@@ -132,7 +133,8 @@ interface SchedulingApi : com.manbitna.app.followup.QueueSource {
     ): SessionChange
     suspend fun discardSessionChange(id: String): SessionChange
     suspend fun previewChangesPublish(sessionChangeIds: List<String>, calendarExceptionIds: List<String>): ChangesPreview
-    suspend fun publishChanges(sessionChangeIds: List<String>, calendarExceptionIds: List<String>): ChangesPreview
+    /** The teachers concerned are always told; the groups' guardians when [notifyFamilies] (003 FR-025). */
+    suspend fun publishChanges(sessionChangeIds: List<String>, calendarExceptionIds: List<String>, notifyFamilies: Boolean = true): ChangesPreview
 
     // US6: Schedules & Today
     suspend fun getMySessions(from: String, to: String): List<SessionView>
@@ -509,23 +511,17 @@ class HttpSchedulingApi(
         return DataPage(entries, views = views, total = body.getInt("total"))
     }
 
-    override suspend fun addStudentToGroup(
+    override suspend fun addStudentsToGroup(
         groupId: String,
-        studentId: String,
+        studentIds: List<String>,
         startsOn: String,
         capacityOverrideReason: String?,
-    ): GroupEnrolment = parseEnrolment(
-        JSONObject(
-            request(
-                "POST",
-                "/groups/$groupId/enrolments",
-                JSONObject()
-                    .put("student_id", studentId)
-                    .put("starts_on", startsOn)
-                    .apply { if (!capacityOverrideReason.isNullOrBlank()) put("capacity_override_reason", capacityOverrideReason) },
-            ),
-        ),
-    )
+    ): GroupPlacement {
+        val body = JSONObject().put("group_id", groupId).put("student_ids", JSONArray(studentIds)).put("starts_on", startsOn)
+        capacityOverrideReason?.takeIf { it.isNotBlank() }?.let { body.put("capacity_override_reason", it) }
+        val o = JSONObject(request("POST", "/students/groups", body))
+        return GroupPlacement(o.getInt("added"), o.getInt("already"))
+    }
 
     override suspend fun endEnrolment(enrolmentId: String, effectiveOn: String, reason: String): GroupEnrolment =
         parseEnrolment(JSONObject(request("POST", "/group-enrolments/$enrolmentId/end", JSONObject().put("effective_on", effectiveOn).put("reason", reason))))
@@ -729,7 +725,7 @@ class HttpSchedulingApi(
             ),
         )
 
-    override suspend fun publishChanges(sessionChangeIds: List<String>, calendarExceptionIds: List<String>): ChangesPreview =
+    override suspend fun publishChanges(sessionChangeIds: List<String>, calendarExceptionIds: List<String>, notifyFamilies: Boolean): ChangesPreview =
         parseChangesPreview(
             JSONObject(
                 request(
@@ -737,7 +733,8 @@ class HttpSchedulingApi(
                     "/changes/publish",
                     JSONObject()
                         .put("session_change_ids", JSONArray(sessionChangeIds))
-                        .put("calendar_exception_ids", JSONArray(calendarExceptionIds)),
+                        .put("calendar_exception_ids", JSONArray(calendarExceptionIds))
+                        .put("notify_families", notifyFamilies),
                 ),
             ),
         )
@@ -905,6 +902,8 @@ internal fun parseProblem(status: Int, body: String): ApiProblem = try {
         clashes = clashes,
         canOverride = o.optBoolean("can_override", false),
         check = o.optJSONObject("check")?.let(::parseCheckResult),
+        absence = o.optJSONObject("notice")?.let { runCatching { parseAbsenceNotice(it) }.getOrNull() },
+        existingAbsenceId = o.optNullableString("existing_absence_id"),
     )
 } catch (_: Throwable) {
     ApiProblem(status = status, code = "http_$status", title = "")
@@ -951,6 +950,7 @@ private fun parseRoom(o: JSONObject) = Room(
     name = o.getString("name"),
     campusId = o.optNullableString("campus_id"),
     archived = o.optBoolean("archived", false),
+    futureSessions = o.optInt("future_sessions"),
 )
 
 private fun parseException(o: JSONObject) = CalendarException(
@@ -1224,7 +1224,10 @@ internal fun parseCheckResult(o: JSONObject) = CheckResult(
     }.orEmpty(),
     freeRooms = o.optJSONArray("free_rooms")?.mapObjects(::parseNamedRef).orEmpty(),
     freeTeachers = o.optJSONArray("free_teachers")?.mapObjects { t ->
-        FreeTeacher(t.getString("id"), t.optString("name"), t.optBoolean("free", false), t.optNullableString("why_not"))
+        FreeTeacher(
+            t.getString("id"), t.optString("name"), t.optBoolean("free", false), t.optNullableString("why_not"),
+            teaching = t.optBoolean("teaching", true), groupTeacher = t.optBoolean("group_teacher"),
+        )
     }.orEmpty(),
 )
 

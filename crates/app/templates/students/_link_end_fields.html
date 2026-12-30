@@ -10,9 +10,12 @@
   <p class="t-body" data-testid="last-guardian-warning">{{ tr.t("links-last-guardian-warning") }}</p>
   {% call choices::checkbox("leave_without_guardian", tr.t("links-last-guardian-confirm"), f.confirmed) %}{% endcall %}
   {% endif %}
+  {% if !f.payers.is_empty() %}
+  {% call inputs::select("new_payer", tr.t("links-field-new-payer"), &f.payers, f.new_payer, tr.t("links-new-payer-help"), f.errors.get("new_payer_id"), true, false, f.uid) %}{% endcall %}
+  {% endif %}
   {% call dates::date("ends_on", tr.t("links-field-ends-on"), f.date_cfg, f.ends_on, false, "", tr.t("links-ends-help"), f.errors.get("ends_on"), true, false, f.uid) %}{% endcall %}
   <div class="field" data-kind="textarea"{% if !f.errors.get("reason").is_empty() %} data-invalid="true"{% endif %}>
-    <label class="field-label" for="{{ f.uid }}reason">{{ tr.t("field-reason") }}</label>
+    <label class="field-label" for="{{ f.uid }}reason">{{ tr.t("field-reason") }}<span class="req" aria-hidden="true"></span></label>
     <textarea class="field-input dialog-reason-input" id="{{ f.uid }}reason" name="reason" rows="3" required minlength="3" dir="auto" data-reason>{{ f.reason }}</textarea>
     {% if !f.errors.get("reason").is_empty() %}{% call inputs::field_message(f.uid ~ "reason-error", "error", f.errors.get("reason")) %}{% endcall %}{% endif %}
   </div>

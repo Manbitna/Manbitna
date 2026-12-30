@@ -1,0 +1,19 @@
+{% extends "layouts/app.html" %}
+{# One change to the selected items (021 FR-013): the room, the condition or the reason, then all or none.
+   A plain form: the selection comes from the list and is posted again with the answer. #}
+{% import "components/inputs.html" as inputs %}
+{% import "components/actions.html" as actions %}
+{% import "components/navigation.html" as nav %}
+{% block page %}
+{{ nav::page_header(title, no_actions, back_href, tr.t("action-back")) }}
+<form method="post" action="{{ action }}" class="stack form-body" novalidate data-testid="inventory-bulk">
+  {% for id in ids %}<input type="hidden" name="id" value="{{ id }}">{% endfor %}
+  {% for (name, value) in state %}<input type="hidden" name="{{ name }}" value="{{ value }}">{% endfor %}
+  <input type="hidden" name="apply" value="1">
+  <p class="t-body">{{ count }}</p>
+  {% if change == "move" %}{% call inputs::select("to_room", tr.t("inventory-room"), rooms, room, "", error, true) %}{% endcall %}
+  {% else if change == "condition" %}{% call inputs::select("condition", tr.t("inventory-condition"), conditions, condition, "", error, true) %}{% endcall %}
+  {% else %}{% call inputs::field("reason", tr.t("inventory-reason"), "text", reason, tr.t("inventory-retire-effect"), error, true) %}{% endcall %}{% endif %}
+  <div class="xs-actions">{% if change == "retire" %}{% call actions::button(title, "danger", "submit") %}{% endcall %}{% else %}{% call actions::button(title, "primary", "submit") %}{% endcall %}{% endif %}<a class="btn" data-variant="secondary" href="{{ back_href }}">{{ tr.t("action-cancel") }}</a></div>
+</form>
+{% endblock %}

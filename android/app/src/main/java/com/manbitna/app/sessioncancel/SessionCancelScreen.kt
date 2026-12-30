@@ -9,6 +9,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.pluralStringResource
@@ -21,16 +22,22 @@ import com.manbitna.app.presence.CoverPresenceBlock
 import com.manbitna.app.presence.CoverPresenceOption
 import com.manbitna.app.presence.PresencePage
 import com.manbitna.app.presence.PresenceProblem
+import com.manbitna.app.presence.PresenceUnloaded
 import com.manbitna.app.presence.PresenceState
 import com.manbitna.app.presence.PresenceText
 import com.manbitna.app.ui.LocalMbDigits
 import com.manbitna.app.ui.components.MbBanner
+import com.manbitna.app.ui.components.MbBandButton
 import com.manbitna.app.ui.components.MbBannerKind
+import com.manbitna.app.ui.components.MbBottomSheet
 import com.manbitna.app.ui.components.MbButton
 import com.manbitna.app.ui.components.MbButtonVariant
 import com.manbitna.app.ui.components.MbCheckbox
+import com.manbitna.app.ui.components.MbDataAction
+import com.manbitna.app.ui.components.MbDataRow
 import com.manbitna.app.ui.components.MbOption
 import com.manbitna.app.ui.components.MbRadioGroup
+import com.manbitna.app.ui.components.MbRowMenu
 import com.manbitna.app.ui.components.MbSkeleton
 import com.manbitna.app.ui.components.MbTextArea
 import com.manbitna.app.ui.theme.LocalMbSpacing
@@ -129,7 +136,7 @@ fun SessionCancelScreen(vm: SessionCancelViewModel, onOpenGroup: (String) -> Uni
     LoadEffect("session-cancel", vm) { if (!vm.load()) markFailed() }
     val p = vm.preview
     if (p == null) {
-        if (vm.problem != null) PresencePage(modifier) { PresenceProblem(vm.problem) } else MbSkeleton(modifier = modifier)
+        vm.problem?.let { PresenceUnloaded(it, modifier) { vm.load() } } ?: MbSkeleton(modifier = modifier)
         return
     }
     SessionCancelContent(vm, p, onOpenGroup, modifier)
@@ -208,6 +215,40 @@ private fun FamiliesNotice(vm: SessionCancelViewModel, p: SessionCancelPreview) 
  */
 @Composable
 fun SessionCancelEntry(api: SessionCancelApi, sessionId: String, onOpen: () -> Unit, modifier: Modifier = Modifier) {
+    val (label, variant) = cancelAction(rememberCancelPreview(api, sessionId) ?: return) ?: return
+    val space = LocalMbSpacing.current
+    MbButton(stringResource(label), onOpen, modifier.fillMaxWidth().padding(horizontal = space.s4), variant)
+}
+
+/**
+ * The same on a register (FR-052): one item of the header's «⋮». It is there too when the lesson cannot be
+ * cancelled any more, and the page it opens says why.
+ */
+@Composable
+fun SessionCancelMenu(api: SessionCancelApi, sessionId: String, onOpen: () -> Unit) {
+    val p = rememberCancelPreview(api, sessionId) ?: return
+    val (label, variant) = cancelAction(p)
+        ?: (R.string.session_cancel_action to MbButtonVariant.Danger).takeIf { p.refusal != null } ?: return
+    var open by rememberSaveable(sessionId) { mutableStateOf(false) }
+    MbBandButton(R.drawable.ic_ellipsis_vertical, stringResource(R.string.nav_more), { open = true })
+    if (open) {
+        val danger = variant == MbButtonVariant.Danger
+        val item = MbDataAction(stringResource(label), if (danger) R.drawable.ic_x else R.drawable.ic_bell, danger = danger, onClick = onOpen)
+        MbBottomSheet(onDismiss = { open = false }, title = stringResource(R.string.nav_more)) {
+            MbRowMenu(MbDataRow(id = sessionId, title = "", menu = listOf(item))) { open = false }
+        }
+    }
+}
+
+private fun cancelAction(p: SessionCancelPreview): Pair<Int, MbButtonVariant>? = when {
+    p.canCancel -> R.string.session_cancel_action to MbButtonVariant.Danger
+    p.canCallGuardians -> R.string.session_cancel_call to MbButtonVariant.Primary
+    p.canRestore -> R.string.session_restore_action to MbButtonVariant.Secondary
+    else -> null
+}
+
+@Composable
+private fun rememberCancelPreview(api: SessionCancelApi, sessionId: String): SessionCancelPreview? {
     var preview by rememberKept("session-cancel-entry", sessionId) { mutableStateOf<SessionCancelPreview?>(null) }
     LoadEffect("session-cancel-entry", api, sessionId) {
         preview = try {
@@ -218,13 +259,5 @@ fun SessionCancelEntry(api: SessionCancelApi, sessionId: String, onOpen: () -> U
             null
         }
     }
-    val p = preview ?: return
-    val (label, variant) = when {
-        p.canCancel -> R.string.session_cancel_action to MbButtonVariant.Danger
-        p.canCallGuardians -> R.string.session_cancel_call to MbButtonVariant.Primary
-        p.canRestore -> R.string.session_restore_action to MbButtonVariant.Secondary
-        else -> return
-    }
-    val space = LocalMbSpacing.current
-    MbButton(stringResource(label), onOpen, modifier.fillMaxWidth().padding(horizontal = space.s4), variant)
+    return preview
 }

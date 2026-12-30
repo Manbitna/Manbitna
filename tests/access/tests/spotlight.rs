@@ -86,10 +86,25 @@ async fn tasks_follow_the_role() {
     };
     let director = tasks(&spotlight(&site, Who::Director, "all=true").await);
     let teacher = tasks(&spotlight(&site, Who::Morning, "all=true").await);
+    let unverified = tasks(&spotlight(&site, Who::AminaGuardian, "all=true").await);
+    assert!(!unverified.contains("child-enquiry"), "an unverified link may not write about the child: {unverified:?}");
+    site.db.owner.execute("UPDATE guardian_links SET verified_at = now(), verified_by = $1, verification_document = 'id_card' WHERE school_id = $2 AND verified_at IS NULL", &[&seed::ids::MEMBERSHIP_SIDR_DIRECTOR, &ids::SIDR]).await.unwrap();
     let guardian = tasks(&spotlight(&site, Who::AminaGuardian, "all=true").await);
     assert!(director.contains("enrol"), "{director:?}");
     assert!(!teacher.contains("enrol") && !teacher.contains("pay"), "{teacher:?}");
-    assert!(guardian.iter().all(|t| t.starts_with("child-")), "{guardian:?}");
+    assert!(guardian.iter().all(|t| t.starts_with("child-") || t == "statement"), "{guardian:?}");
+
+    // FR-005: the statement is a payer's; writing to the school is about one's own children; «الحضور» shows once.
+    assert!(guardian.contains("statement") && guardian.contains("child-enquiry"), "she pays for her daughter: {guardian:?}");
+    let rows = async |who, q: &str| spotlight(&site, who, &format!("all=true&places=1&q={q}")).await["rows"].as_array().unwrap().clone();
+    let has = |rows: &[Value], screen: &str| rows.iter().filter(|r| r["target"]["screen"] == screen).count();
+    assert_eq!(has(&rows(Who::AminaGuardian, "%D9%83%D8%B4%D9%81").await, "statement"), 1, "«كشف»");
+    assert!(rows(Who::AminaGuardian, "%D9%85%D8%B1%D8%A7%D8%B3%D9%84%D8%A9").await.iter().any(|r| r["task"] == "child-enquiry"), "«مراسلة»");
+    site.db.owner.execute("UPDATE guardian_links SET is_payer = false", &[]).await.unwrap();
+    assert_eq!(has(&rows(Who::AminaGuardian, "%D9%83%D8%B4%D9%81").await, "statement"), 0, "not a payer");
+    let attendance = rows(Who::AminaGuardian, "%D8%A7%D9%84%D8%AD%D8%B6%D9%88%D8%B1").await;
+    assert!(attendance.iter().any(|r| r["task"] == "child-attendance"), "{attendance:?}");
+    assert!(attendance.iter().all(|r| r["id"] != "page:attendance" && !r["title"].as_str().unwrap().contains("ابني")), "{attendance:?}");
 
     // A record the membership cannot open gives no task list.
     let (other, _) = pupils(&site, ids::SIDR).await.into_iter().next().expect("a pupil");
@@ -506,7 +521,9 @@ async fn every_stage_2_link_opens_its_page_with_its_values() {
         let answer = spotlight_as(&site, *member, q).await;
         for target in rows(&answer).iter().map(|r| &r["target"]).filter(|t| !t.is_null()) {
             let path = target["webPath"].as_str().unwrap();
-            let (status, body) = page_as(&site, *member, path).await;
+            // The payment form answers once with its request id in the address (006 FR-018).
+            let form = if target["screen"] == "payment_new" { format!("{path}&request={}", Uuid::from_u128(1)) } else { path.to_string() };
+            let (status, body) = page_as(&site, *member, &form).await;
             assert_eq!(status, StatusCode::OK, "{q}: {path}: {}", body.split("<main").nth(1).unwrap_or(&body).chars().take(1500).collect::<String>());
             let screen = target["screen"].as_str().unwrap();
             match screen {
@@ -630,4 +647,33 @@ async fn old_names_find_the_new_pages() {
     for new in ["closures", "rooms", "years", "programmes", "presence", "tuition-reconciliation", "admin"] {
         assert!(!old.contains(new), "{new} for an installed app: {old:?}");
     }
+}
+
+/// 044 FR-011 and FR-019, 006 FR-014: the apps are offered no receipts; a finance officer finds a payer and
+/// only their account; a teacher finds no payer.
+#[tokio::test]
+async fn a_finance_officer_finds_payers_and_the_apps_get_no_receipts_task() {
+    let Some(site) = AttendanceSite::start().await else { return };
+    let finance = access_tests::tuition::member(&site.db.owner, ids::SIDR, ids::MEMBERSHIP_SIDR_DIRECTOR, "finance_officer", &["tuition"]).await;
+    let idle = spotlight_as(&site, finance, "").await;
+    let tasks: Vec<&str> = idle["rows"].as_array().unwrap().iter().filter_map(|r| r["task"].as_str()).collect();
+    assert!(tasks.contains(&"pay") && !tasks.contains(&"receipts"), "{idle}");
+    let row = site
+        .db
+        .owner
+        .query_one(
+            "SELECT g.id, p.name_ar FROM guardian_links l JOIN guardians g ON g.id = l.guardian_id JOIN persons p ON p.id = g.person_id \
+              WHERE l.school_id = $1 AND l.is_payer AND l.ends_on IS NULL AND p.name_ar IS NOT NULL ORDER BY g.id LIMIT 1",
+            &[&ids::SIDR],
+        )
+        .await
+        .unwrap();
+    let (payer, name): (Uuid, String) = (row.get(0), row.get(1));
+    let found = spotlight_as(&site, finance, &name).await;
+    let hit = found["rows"].as_array().unwrap().iter().find(|r| r["kind"] == "guardian" && r["target"]["id"] == payer.to_string()).unwrap_or_else(|| panic!("{found}"));
+    assert_eq!(hit["target"]["screen"], "payer");
+    assert!(hit["target"]["webPath"].as_str().unwrap().ends_with(&format!("/finance/tuition/payers/{payer}")), "{hit}");
+    assert!(!found.to_string().contains("+213"), "no number without the grant");
+    let teacher = spotlight(&site, Who::Morning, &format!("all=true&q={}", encode(&name))).await;
+    assert!(!teacher.to_string().contains(&payer.to_string()), "{teacher}");
 }

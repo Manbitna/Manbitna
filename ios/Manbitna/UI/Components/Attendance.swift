@@ -118,12 +118,13 @@ struct MbRegisterRow: View {
         let words = words ?? .localized(l10n)
         // At large text the four marks sit two by two, so no word is cut to a few letters (015 FR-034).
         let columns = typeSize >= .xxxLarge ? 2 : 4
-        VStack(alignment: .leading, spacing: Tokens.Space.s2) {
-            HStack(alignment: .firstTextBaseline, spacing: Tokens.Space.s2) {
+        // The note button brings its own room above and below the name.
+        VStack(alignment: .leading, spacing: onNote == nil ? Tokens.Space.s2 : 0) {
+            HStack(spacing: Tokens.Space.s2) {
                 Text(verbatim: studentName)
                     .mbText(theme.type.bodyStrong)
                     .foregroundStyle(isActive ? colors.fg : colors.stone)
-                    .lineLimit(2)
+                    .lineLimit(3)
                     .frame(maxWidth: .infinity, alignment: .leading)
                 if let onNote { noteButton(onNote) } // 040 behaviour notes
             }
@@ -141,7 +142,7 @@ struct MbRegisterRow: View {
                 .padding(.top, Tokens.Space.s1)
                 .accessibilityHidden(true)
         }
-        .padding(.top, Tokens.Space.s3)
+        .padding(.top, onNote == nil ? Tokens.Space.s3 : Tokens.Space.s1)
         .frame(maxWidth: .infinity, alignment: .leading)
         .accessibilityElement(children: .contain)
         .accessibilityLabel(studentName)
@@ -155,8 +156,11 @@ struct MbRegisterRow: View {
     }
 
     private func noteButton(_ action: @escaping () -> Void) -> some View {
-        MbButton(Self.noteLabel(noteCount, l10n, digits: digits), variant: .quiet, icon: "pencil", enabled: isActive, action: action)
-            .accessibilityLabel("\(l10n.t("behaviour-note-action")), \(studentName)")
+        // 040 FR-002: an icon, with the count once this lesson has notes.
+        MbIconButton(
+            icon: "pencil", label: Self.noteLabel(noteCount, l10n, digits: digits), badgeCount: noteCount.flatMap { $0 > 0 ? $0 : nil },
+            enabled: isActive, action: action
+        )
             .accessibilityIdentifier("register-note")
     }
 
@@ -245,11 +249,14 @@ struct MbRegisterProgress: View {
         let order: [MbAttendanceMark?] = [.present, .absent, .late, .excused, nil]
         let cells = order.flatMap { mark in Array(repeating: mark, count: counts.of(mark)) }
         VStack(alignment: .leading, spacing: Tokens.Space.s3) {
-            HStack(spacing: 6) {
+            // The counts follow the title, so the first tap does not push the rows down; many counts wrap below it.
+            MbChipFlowLayout(spacing: 6, lineSpacing: 6) {
                 Text(verbatim: markedOfTotal).mbText(theme.type.heading).foregroundStyle(colors.fg)
-                    .frame(maxWidth: .infinity, alignment: .leading)
                 if let remaining {
                     Text(verbatim: remaining).mbText(theme.type.small).foregroundStyle(colors.fg2)
+                }
+                ForEach(MbAttendanceMark.allCases.filter { counts.of($0) > 0 }, id: \.self) { mark in
+                    chip(mark, words: words)
                 }
             }
             HStack(spacing: cells.count > 30 ? 2 : 4) {
@@ -260,11 +267,6 @@ struct MbRegisterProgress: View {
                 }
             }
             .accessibilityHidden(true)
-            HStack(spacing: 6) {
-                ForEach(MbAttendanceMark.allCases.filter { counts.of($0) > 0 }, id: \.self) { mark in
-                    chip(mark, words: words)
-                }
-            }
         }
         .padding(.horizontal, Tokens.Space.s4)
         .padding(.vertical, 14)

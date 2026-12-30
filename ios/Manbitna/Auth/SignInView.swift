@@ -55,7 +55,7 @@ struct SignInView: View {
         MbTextField(
             label: l10n.t("sign-in-email-label"),
             text: Binding(get: { model.email }, set: { model.setEmail($0) }),
-            kind: .ltr, error: model.fieldError("email"), labelCentered: true
+            kind: .ltr, error: model.emailInvalid ? l10n.t("validation-email-invalid") : model.fieldError("email"), labelCentered: true
         )
         .textContentType(.emailAddress)
         .submitLabel(.go)
@@ -69,6 +69,10 @@ struct SignInView: View {
     @ViewBuilder private var codeStep: some View {
         heading(l10n.t("sign-in-code-title"))
         paragraph(l10n.t("sign-in-code-intro", 10))
+        Text(verbatim: mbLtr(model.email.trimmingCharacters(in: .whitespacesAndNewlines)))
+            .mbText(theme.type.bodyStrong).foregroundStyle(theme.colors.fg)
+            .multilineTextAlignment(.center).frame(maxWidth: .infinity)
+            .accessibilityIdentifier("sign-in.address")
         // The same words whether or not the address has an account (015 FR-008).
         if model.codeRequested, model.error == nil {
             MbBanner(kind: .info, text: l10n.t("sign-in-code-requested"))
@@ -76,7 +80,7 @@ struct SignInView: View {
         errorBanner
         MbCodeInput(
             code: Binding(get: { model.code }, set: { model.setCode($0) }),
-            error: model.fieldError("code") ?? attemptsText, locked: model.loading,
+            error: model.fieldError("code") ?? attemptsText, locked: model.loading, autofocus: true,
             onComplete: { Task { await model.verifyCode() } }
         )
         // Six 42 pt boxes and five gaps: the row's own width, so the boxes sit centred like the rest.

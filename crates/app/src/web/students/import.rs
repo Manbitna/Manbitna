@@ -24,8 +24,9 @@ use db::imports::{Batch, RowFilter};
 use i18n::{Args, Translator};
 use uuid::Uuid;
 
-use super::common::{allow, base_path, chrome, day, home_path};
+use super::common::{allow, base_path, chrome, home_path};
 use crate::Config;
+use crate::school_host::school_path;
 use crate::api::read_json;
 use crate::api::students::imports::refusal;
 use crate::auth::Auth;
@@ -60,6 +61,7 @@ pub fn routes() -> Router<Config> {
         // The pages.
         .route(&one, get(show))
         .route(&format!("{one}/rows"), get(rows_fragment))
+        .route(&format!("{one}/left-out.csv"), get(left_out))
         .route(&format!("{one}/decisions"), post(decisions))
         .route(&format!("{one}/confirm"), post(confirm))
         .route(&format!("{one}/cancel"), post(cancel))
@@ -124,7 +126,7 @@ fn island_text(tr: Translator) -> IslandText {
 }
 
 fn mapping_groups(tr: Translator, with_phone: bool) -> Vec<MapGroup> {
-    let student = ["name_ar", "name_latin", "date_of_birth", "sex", "school_number", "enrolled_on", "adult_learner"];
+    let student = ["name_ar", "name_latin", "date_of_birth", "sex", "school_number", "enrolled_on", "adult_learner", "group"];
     let mut groups = vec![MapGroup {
         title: tr.t("students-section-student"),
         fields: student
@@ -167,8 +169,9 @@ pub struct HistoryRow {
 }
 
 fn history_row(req: &Request<'_>, tr: Translator, b: &Batch) -> HistoryRow {
+    let fmt = SchoolFormat::new(&req.actor.school, tr);
     let by = display_name(b.created_by_name_ar.as_deref(), b.created_by_name_latin.as_deref());
-    let date = day(b.created_at.date_naive(), tr);
+    let date = fmt.date(fmt.local_date(b.created_at));
     HistoryRow {
         file: b.file_name.clone(),
         secondary: tr.t_args("import-history-by", &Args::new().str("name", by).str("date", date)),
@@ -215,6 +218,8 @@ pub struct RowView {
     pub row_no: i32,
     pub row_text: String,
     pub name: String,
+    /// The record of a created pupil; empty otherwise.
+    pub href: String,
     pub status: String,
     pub status_word: String,
     pub issues: Vec<IssueLine>,
@@ -247,11 +252,12 @@ pub struct RowsView {
     pub count_text: String,
 }
 
-fn row_view(tr: Translator, r: &RowItem) -> RowView {
+fn row_view(req: &Request<'_>, tr: Translator, r: &RowItem) -> RowView {
     RowView {
         row_no: r.row_no,
         row_text: arabic::digits::localise_digits(&r.row_no.to_string(), tr.digits),
         name: r.student_name.clone().unwrap_or_else(|| tr.t("ui-empty-cell")),
+        href: r.student_id.filter(|_| r.outcome == "created").map(|id| super::common::record_path(&req.actor, id)).unwrap_or_default(),
         status: r.status.clone(),
         status_word: r.status_word.clone(),
         issues: r.issues.iter().map(|i| IssueLine { text: i.message.clone(), error: i.severity == "error" }).collect(),
@@ -278,7 +284,7 @@ async fn rows_view(req: &Request<'_>, tr: Translator, b: &Batch, filter: RowFilt
     let total = counts.iter().find(|c| c.0 == filter.as_str()).map_or(0, |c| c.2);
     let count_text = tr.t_args("dv-count", &Args::new().str("loaded", digits(items.len() as i64)).str("total", digits(total)));
     Ok(RowsView {
-        rows: items.iter().map(|r| row_view(tr, r)).collect(),
+        rows: items.iter().map(|r| row_view(req, tr, r)).collect(),
         next_href: next.map(|n| format!("{base}?filter={}&cursor={n}", filter.as_str())),
         decisions_href: format!("{base}/decisions"),
         rows_href: format!("{base}/rows"),
@@ -364,6 +370,12 @@ struct BatchPage {
     rows: Option<RowsView>,
     filter: String,
     counts: Vec<(String, String)>,
+    /// The list of the pupils this import created; empty when it created none.
+    created_href: String,
+    /// New guardians still to verify: the list that shows them.
+    guardians_href: String,
+    /// The download of the rows that will not be created; empty when every row will.
+    left_out_href: String,
     purged: bool,
     batch_href: String,
     cancel_action: String,
@@ -394,6 +406,7 @@ fn failure_page(auth: &Auth, tr: Translator, f: Failure) -> Result<Response, Pro
 
 /// The finished batches, newest first; the one still open has its own banner.
 fn history_list(req: &Request<'_>, tr: Translator, batches: &[Batch], state: &ListState) -> DataView {
+    let fmt = SchoolFormat::new(&req.actor.school, tr);
     let mut list = listing::empty_list(tr, "imports", tr.t("import-history-title"), import_path(req), state, tr.t("import-history-empty"));
     list.columns = vec![
         listing::column(tr, "file", "import-col-file", 0),
@@ -408,7 +421,7 @@ fn history_list(req: &Request<'_>, tr: Translator, batches: &[Batch], state: &Li
         .map(|b| {
             let row = history_row(req, tr, b);
             let by = display_name(b.created_by_name_ar.as_deref(), b.created_by_name_latin.as_deref());
-            let date = day(b.created_at.date_naive(), tr);
+            let date = fmt.date(fmt.local_date(b.created_at));
             Row {
                 id: b.batch_id.to_string(),
                 name: row.file.clone(),
@@ -541,6 +554,13 @@ async fn page_of(req: &Request<'_>, auth: &Auth, batch: &Batch, filter: RowFilte
         rows,
         filter: filter.as_str().to_string(),
         counts,
+        created_href: if batch.status == "completed" && batch.students_created > 0 { format!("{}?import={}", super::common::base_path(&req.actor), batch.batch_id) } else { String::new() },
+        guardians_href: if batch.status == "completed" && batch.guardians_created > 0 {
+            school_path(&req.actor.school.slug, format_args!("/{}/guardians?view=identity", req.actor.role.as_str()))
+        } else {
+            String::new()
+        },
+        left_out_href: if batch.status == "analysed" && batch.will_skip > 0 { format!("{base}/left-out.csv") } else { String::new() },
         purged: batch.payload_purged,
         batch_href: base.clone(),
         cancel_action: format!("{base}/cancel"),
@@ -598,6 +618,23 @@ async fn rows_fragment(
         Err(f) => return failure_page(&auth, tr, f),
     };
     Ok(no_store(render(StatusCode::OK, &RowsFragment { tr, rows }, &headers)?))
+}
+
+/// The rows confirming would not create, with their reasons (FR-031); only while the preview has names.
+async fn left_out(auth: Auth, Extension(db): Extension<Db>, Path(params): Path<HashMap<String, String>>) -> Result<Response, Problem> {
+    let id = batch_id_of(&auth, &params)?;
+    let mut conn = db.lease().await.map_err(|e| auth.internal(e))?;
+    let req = auth.begin(&mut conn).await?;
+    allow(&auth, &req.actor, Action::ImportStudents)?;
+    let tr = crate::page::translator_for_actor(&req.actor);
+    match imports::left_out_csv(&req, tr, id).await {
+        Ok(Some(csv)) => {
+            req.commit().await.map_err(|e| auth.internal(e))?;
+            Ok(imports::csv_response(csv))
+        }
+        Ok(None) => Ok(see_other(&batch_path(&req, id))),
+        Err(f) => failure_page(&auth, tr, f),
+    }
 }
 
 /// One decision of the preview (a form per row). With htmx the answer is the redrawn rows and, out of
@@ -754,7 +791,7 @@ async fn island_apply(auth: Auth, Extension(db): Extension<Db>, log: Option<Exte
     let tr = crate::page::translator_for_actor(&req.actor);
     let result = match log {
         Some(Extension(log)) => imports::apply_logged(&req, id, &log).await,
-        None => imports::apply(&req, id).await,
+        None => imports::apply(&req, id, 0).await,
     };
     match result {
         Ok(batch) => {

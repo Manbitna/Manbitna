@@ -1,14 +1,13 @@
 package com.manbitna.app.admin.attendance
 
+import androidx.annotation.StringRes
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -27,9 +26,17 @@ import com.manbitna.app.api.AttendanceApi
 import com.manbitna.app.api.AttendanceSettingsDto
 import com.manbitna.app.api.AttendanceSettingsUpdate
 import com.manbitna.app.api.ProblemException
+import com.manbitna.app.ui.LocalMbDigits
+import com.manbitna.app.ui.components.MbBanner
+import com.manbitna.app.ui.components.MbBannerKind
+import com.manbitna.app.ui.components.MbButton
+import com.manbitna.app.ui.components.MbFieldKind
 import com.manbitna.app.ui.components.MbOption
 import com.manbitna.app.ui.components.MbSelect
 import com.manbitna.app.ui.components.MbSwitch
+import com.manbitna.app.ui.components.MbTextField
+import com.manbitna.app.ui.components.MbTimePicker
+import com.manbitna.app.ui.problemText
 import kotlinx.coroutines.launch
 
 /** State holder for AttendanceSettingsScreen (feature 004 US1 T061, US7 T150). */
@@ -48,6 +55,11 @@ class AttendanceSettingsViewModel(private val api: AttendanceApi) {
     suspend fun save(update: AttendanceSettingsUpdate): Boolean = runCatchingProblem {
         settings = api.updateAttendanceSettings(update)
         saved = true
+    }
+
+    fun clearOutcome() {
+        problem = null
+        saved = false
     }
 
     private suspend fun runCatchingProblem(block: suspend () -> Unit): Boolean {
@@ -76,13 +88,10 @@ fun AttendanceSettingsScreen(
         modifier = modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(16.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
-        Text(stringResource(R.string.attendance_settings_title))
-        vm.problem?.let { Text(it.title.ifBlank { stringResource(R.string.android_school_work_unavailable) }) }
-        if (vm.saved) Text(stringResource(R.string.attendance_settings_saved))
         val s = vm.settings
         if (s == null) {
-            if (vm.problem == null) CircularProgressIndicator()
-            else Button(onClick = { scope.launch { vm.load() } }) { Text(stringResource(R.string.sync_retry)) }
+            vm.problem?.let { MbBanner(MbBannerKind.Error, problemText(it), actionLabel = stringResource(R.string.sync_retry), onAction = { scope.launch { vm.load() } }) }
+                ?: CircularProgressIndicator()
             return@Column
         }
         var windowDays by rememberSaveable { mutableStateOf(s.correctionWindowTeachingDays.toString()) }
@@ -92,6 +101,8 @@ fun AttendanceSettingsScreen(
         var selfCheckIn by rememberSaveable { mutableStateOf(s.selfCheckIn) }
         var arrivalNotifications by rememberSaveable { mutableStateOf(s.arrivalNotifications) }
         var lead by rememberSaveable { mutableStateOf(s.checkInLeadMinutes.toString()) }
+        // Set by a save with a number out of range: each such field then says its range until it is right.
+        var refused by rememberSaveable { mutableStateOf(false) }
         Text(
             stringResource(
                 if (s.attendanceMode == "daily") R.string.attendance_settings_mode_daily
@@ -110,32 +121,60 @@ fun AttendanceSettingsScreen(
             onSelect = { releasePolicy = it },
             label = stringResource(R.string.attendance_settings_release_label),
         )
-        OutlinedTextField(value = windowDays, onValueChange = { windowDays = it }, label = { Text(stringResource(R.string.attendance_settings_window_label)) }, modifier = Modifier.fillMaxWidth())
-        OutlinedTextField(value = cutoff, onValueChange = { cutoff = it }, label = { Text(stringResource(R.string.attendance_settings_cutoff_label)) }, modifier = Modifier.fillMaxWidth())
-        OutlinedTextField(value = grace, onValueChange = { grace = it }, label = { Text(stringResource(R.string.attendance_settings_grace_label)) }, modifier = Modifier.fillMaxWidth())
+        BoundedField(windowDays, { windowDays = it }, R.string.attendance_settings_window_label, WINDOW_DAYS, R.string.attendance_settings_error_window, refused)
+        MbTimePicker(stringResource(R.string.attendance_settings_cutoff_label), cutoff, { cutoff = it }, error = vm.problem?.errors?.get("daily_cutoff_time"))
+        BoundedField(grace, { grace = it }, R.string.attendance_settings_grace_label, GRACE_MINUTES, R.string.attendance_settings_error_grace, refused)
         Text(stringResource(R.string.attendance_settings_check_in_title))
         MbSwitch(selfCheckIn, { selfCheckIn = it }, stringResource(R.string.attendance_settings_self_check_in))
         MbSwitch(arrivalNotifications, { arrivalNotifications = it }, stringResource(R.string.attendance_settings_arrival_notifications))
-        OutlinedTextField(value = lead, onValueChange = { lead = it }, label = { Text(stringResource(R.string.attendance_settings_check_in_lead)) }, modifier = Modifier.fillMaxWidth())
-        Button(enabled = !saving && windowDays.toIntOrNull() != null && grace.toIntOrNull() != null && lead.toIntOrNull() != null, onClick = {
-            saving = true
-            scope.launch {
-                try {
-                    vm.save(
-                        AttendanceSettingsUpdate(
-                            releasePolicy = releasePolicy,
-                            correctionWindowTeachingDays = windowDays.toIntOrNull(),
-                            dailyCutoffTime = cutoff,
-                            sessionGraceMinutes = grace.toIntOrNull(),
-                            selfCheckIn = selfCheckIn,
-                            arrivalNotifications = arrivalNotifications,
-                            checkInLeadMinutes = lead.toIntOrNull(),
+        BoundedField(lead, { lead = it }, R.string.attendance_settings_check_in_lead, LEAD_MINUTES, R.string.attendance_settings_error_check_in_lead, refused)
+        // Right above the button that caused it (015 FR-042).
+        vm.problem?.let { MbBanner(MbBannerKind.Error, problemText(it)) }
+        if (vm.saved) MbBanner(MbBannerKind.Success, stringResource(R.string.attendance_settings_saved))
+        MbButton(
+            stringResource(R.string.attendance_settings_save),
+            {
+                val days = windowDays.number(WINDOW_DAYS)
+                val graceMinutes = grace.number(GRACE_MINUTES)
+                val leadMinutes = lead.number(LEAD_MINUTES)
+                refused = days == null || graceMinutes == null || leadMinutes == null
+                if (refused) vm.clearOutcome() else scope.launch {
+                    saving = true
+                    try {
+                        vm.save(
+                            AttendanceSettingsUpdate(
+                                releasePolicy = releasePolicy,
+                                correctionWindowTeachingDays = days,
+                                dailyCutoffTime = cutoff,
+                                sessionGraceMinutes = graceMinutes,
+                                selfCheckIn = selfCheckIn,
+                                arrivalNotifications = arrivalNotifications,
+                                checkInLeadMinutes = leadMinutes,
+                            )
                         )
-                    )
-                } finally {
-                    saving = false
+                    } finally {
+                        saving = false
+                    }
                 }
-            }
-        }) { Text(stringResource(R.string.attendance_settings_save)) }
+            },
+            Modifier.fillMaxWidth(), loading = saving, enabled = !saving,
+        )
     }
+}
+
+/** The limits of the school's settings (004), checked again by the server. */
+private val WINDOW_DAYS = 0..5
+private val GRACE_MINUTES = 0..240
+private val LEAD_MINUTES = 0..60
+
+/** The number typed, in any digits, when it is within [range]. */
+private fun String.number(range: IntRange): Int? = trim().toIntOrNull()?.takeIf { it in range }
+
+@Composable
+private fun BoundedField(value: String, onChange: (String) -> Unit, @StringRes label: Int, range: IntRange, @StringRes error: Int, refused: Boolean) {
+    val digits = LocalMbDigits.current
+    MbTextField(
+        value, onChange, stringResource(label), kind = MbFieldKind.Number,
+        error = if (refused && value.number(range) == null) stringResource(error, digits.format(range.first), digits.format(range.last)) else null,
+    )
 }

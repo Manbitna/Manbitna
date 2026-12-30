@@ -488,3 +488,51 @@ async fn a_receipt_is_data_for_finance_and_for_its_payer_only() {
     let t = site.api(Method::GET, &url(ids::MEMBERSHIP_SIDR_AMINA_TEACHER, &format!("/tuition/receipts/{rid}")), &teacher, None).await;
     assert_eq!(t.status, StatusCode::FORBIDDEN, "{}", t.body);
 }
+
+/// FR-018, FR-014, FR-019 as the contract says them.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn a_request_id_records_once_and_the_follow_up_reaches_the_payer() {
+    let Some(site) = site().await else { return };
+    let f = finance(&site).await;
+    let (karim, amine) = (sids::GUARDIAN_KARIM, sids::STUDENT_AMINE);
+    let charge = f.ok(&site, Method::POST, "/charges", Some(new_charge(amine, karim, 1_000_000))).await;
+    let id = charge["id"].as_str().unwrap().to_string();
+    let body = |amount: i64, request: Uuid| json!({"payerId": karim, "receivedOn": "2026-10-03", "method": "cash", "amount": amount, "allocations": [{"chargeId": id, "amount": amount}], "requestId": request});
+    let request = new_id();
+    let first = f.ok(&site, Method::POST, "/payments", Some(body(100_000, request))).await;
+    let again = f.ok(&site, Method::POST, "/payments", Some(body(100_000, request))).await;
+    assert_eq!(first["id"], json!(request));
+    assert_eq!(first, again);
+    let other = f.call(&site, Method::POST, "/payments", Some(body(90_000, request))).await;
+    assert_eq!((other.status, other.json()["code"].as_str()), (StatusCode::UNPROCESSABLE_ENTITY, Some("validation_failed")), "{}", other.body);
+    assert_eq!(payments(&site, karim).await.len(), 1);
+
+    let list = f.ok(&site, Method::GET, "/charges?view=overdue&by=family", None).await;
+    let row = &list["items"][0];
+    shape(row, ROW);
+    assert_eq!((&row["id"], &row["overdueAmount"], &row["months"]), (&json!(karim), &json!(900_000), &json!(["2026-10-01"])), "{list}");
+    assert!(row["reminder"].as_str().is_some_and(|t| t.contains("9\u{202F}000.00") && t.contains("أكتوبر 2026")), "{row}");
+    assert!(row["payerPersonId"].is_string() && row.get("payerPhone").is_none(), "no number without the grant: {row}");
+    let by = list["filters"].as_array().unwrap().iter().find(|f| f["name"] == "by").unwrap();
+    assert_eq!(by["choices"][0]["value"], "family", "{list}");
+    let one = f.ok(&site, Method::GET, &format!("/charges/{id}"), None).await;
+    assert!(one["reminder"].is_string() && one.get("payerPhone").is_none());
+
+    let holder = member(&site.db.owner, ids::SIDR, ids::MEMBERSHIP_SIDR_DIRECTOR, "finance_officer", &["tuition", "contact_visibility"]).await;
+    let holder = Finance { membership: holder, token: site.token_for(holder).await };
+    assert!(holder.ok(&site, Method::GET, &format!("/charges/{id}"), None).await["payerPhone"].as_str().is_some_and(|n| n.starts_with('+')));
+
+    let balance = f.ok(&site, Method::GET, &format!("/students/{amine}"), None).await;
+    assert_eq!((&balance["outstanding"], &balance["payers"][0]["payerId"], &balance["payers"][0]["overdue"]), (&json!(900_000), &json!(karim), &json!(900_000)), "{balance}");
+    assert_eq!(f.call(&site, Method::GET, &format!("/students/{}", new_id()), None).await.status, StatusCode::NOT_FOUND);
+    let teacher = site.token_for(ids::MEMBERSHIP_SIDR_AMINA_TEACHER).await;
+    let r = site.api(Method::GET, &url(ids::MEMBERSHIP_SIDR_AMINA_TEACHER, &format!("/tuition/students/{amine}")), &teacher, None).await;
+    assert_eq!(r.status, StatusCode::FORBIDDEN, "{}", r.body);
+
+    // The statement's unpaid view holds no payment (FR-012).
+    let token = site.token_for(sids::MEMBERSHIP_SIDR_KARIM).await;
+    for (view, held) in [("outstanding", 0), ("all", 1)] {
+        let s = site.api(Method::GET, &url(sids::MEMBERSHIP_SIDR_KARIM, &format!("/statement?view={view}")), &token, None).await.json();
+        assert_eq!(s["payments"].as_array().unwrap().len(), held, "{view}");
+    }
+}

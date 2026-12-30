@@ -303,6 +303,7 @@ async fn only_the_school_office_reaches_the_inventory_api() {
             (M::POST, base.clone(), Some(json!({"type": "طاولة", "condition": "good"}))),
             (M::PUT, format!("{base}/{item}"), Some(json!({"number": 9, "type": "x", "condition": "good"}))),
             (M::POST, format!("{base}/{item}/retire"), Some(json!({"reason": "سبب"}))),
+            (M::POST, format!("{base}/bulk"), Some(json!({"change": "retire", "reason": "سبب", "ids": [item]}))),
         ] {
             let r = site.call(method.clone(), &path, &t, body).await;
             assert_eq!(r.status, StatusCode::FORBIDDEN, "{role} {method} {path}: {}", r.body);
@@ -321,4 +322,35 @@ async fn only_the_school_office_reaches_the_inventory_api() {
     let put = site.call(M::PUT, &format!("{nm}/inventory/{item}"), &nt, Some(json!({"number": 9, "type": "x", "condition": "good"}))).await;
     assert_eq!(put.status, StatusCode::NOT_FOUND);
     assert_eq!(site.count("inventory_items WHERE retired_at IS NOT NULL").await, 0);
+}
+
+/// 021 FR-013, `changeInventoryItems`.
+#[tokio::test]
+async fn a_selection_changes_all_or_none() {
+    let Some(site) = site().await else { return };
+    let m = ids::MEMBERSHIP_SIDR_DIRECTOR;
+    let t = site.token_for(m).await;
+    let path = format!("{m}/inventory/bulk");
+    let (one, two) = (site.item(1).await, site.item(2).await);
+    let send = |body: Value| site.call(M::POST, &path, &t, Some(body));
+
+    let moved = send(json!({ "change": "move", "roomId": null, "ids": [one, two] })).await;
+    assert_eq!(moved.status, StatusCode::OK, "{}", moved.body);
+    assert_eq!(site.count(&format!("inventory_items WHERE number IN (1, 2) AND room_id IS NOT NULL AND school_id = '{}'", ids::SIDR)).await, 0);
+    assert_eq!(send(json!({ "change": "move", "ids": [one, two] })).await.json()["changed"], 0, "nothing to change, no entry");
+    let repair = send(json!({ "change": "condition", "condition": "repair", "all": true, "view": "good" })).await.json();
+    assert!(repair["changed"].as_i64().unwrap() > 0);
+    for (body, field) in [
+        (json!({ "change": "condition", "ids": [one] }), "condition"),
+        (json!({ "change": "retire", "reason": "x", "ids": [one] }), "reason"),
+        (json!({ "change": "move", "roomId": Uuid::nil(), "ids": [one] }), "room"),
+    ] {
+        let refused = send(body).await;
+        assert_eq!(refused.status, StatusCode::UNPROCESSABLE_ENTITY, "{field}");
+        assert!(refused.json()["errors"][field].is_string(), "{}", refused.body);
+    }
+    let nour: Uuid = site.db.owner.query_one("SELECT id FROM inventory_items WHERE school_id = $1 LIMIT 1", &[&ids::NOUR]).await.unwrap().get(0);
+    assert_eq!(send(json!({ "change": "retire", "reason": "سبب كافٍ", "ids": [one, nour] })).await.status, StatusCode::NOT_FOUND);
+    assert_eq!(site.count("inventory_items WHERE retired_at IS NOT NULL").await, 0);
+    assert_eq!(send(json!({ "change": "retire", "reason": "سبب كافٍ", "ids": [one] })).await.json()["changed"], 1);
 }

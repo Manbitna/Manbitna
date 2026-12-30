@@ -68,7 +68,7 @@
   ];
   let [lo, hi] = range();
   const same = (a, b) => Boolean(a && b && a.day === b.day && a.s === b.s && a.e === b.e);
-  const label = (w) => `${days.find(([d]) => d === w.day)[1]} ${dig(hhmm(w.s))}–${dig(hhmm(w.e))}`;
+  const label = (w) => `${days.find(([d]) => d === w.day)[1]} \u2066${dig(hhmm(w.s))}\u200e–\u200e${dig(hhmm(w.e))}\u2069`;
 
   const place = (block, w) => {
     block.style.top = `${((w.s - lo) / (hi - lo)) * 100}%`;

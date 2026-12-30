@@ -85,6 +85,7 @@ struct OfficePupilRow {
     correction_reason: String,
     /// How the mark was recorded: by hand, or by card with the operator and the time (027 FR-013).
     origin: String,
+    announced: bool,
     pupil_href: String,
     profile_href: String,
     // 040 behaviour notes (FR-002): the director's «ملاحظة» button and this lesson's count.
@@ -165,6 +166,9 @@ struct OfficeRegisterPage {
     /// 038: cancel, call the guardians, restore.
     actions: crate::web::session_cancel::SessionActions,
     words: crate::ui::AttendanceWords,
+    can_excuse: bool,
+    rendered_at: i64,
+    conflict_names: String,
     correction: CorrectionFeedback,
     corrected_id: String,
     suggested: Suggested,
@@ -244,8 +248,7 @@ pub(crate) async fn render_unavailable(
     let root = school_path(slug, format_args!("/{}", req.actor.role.as_str()));
     let changed = if cancelled { String::new() } else { crate::schedule::row(&v, tr, &fmt, "").notes.join(" · ") };
     let title = tr.t_args("session-title", &i18n::Args::new().str("group", v.group_label.clone()));
-    let time_range = fmt.digits(&format!("{}\u{2013}{}", v.start.format("%H:%M"), v.end.format("%H:%M")));
-    let sub = format!("{}\u{3000}\u{2022}\u{3000}\u{2066}{time_range}\u{2069}", fmt.date(v.date));
+    let sub = format!("{}\u{3000}\u{2022}\u{3000}{}", fmt.session_day(v.date), fmt.time_range(v.start, v.end));
     let (tr, layout, shell) = chrome(req, auth, &title).await?;
     let ret = auth.return_to(slug);
     let shell = match &ret {
@@ -464,12 +467,8 @@ async fn office_rows(
                 (false, _) if e.marked_at.is_some() => tr.t("register-origin-manual"),
                 _ => String::new(),
             };
-            // 047 FR-025: said on the row's second line; the mark stays the office's to give.
-            let origin = match (e.activity, origin.is_empty()) {
-                (true, true) => tr.t("activities-register-mark"),
-                (true, false) => format!("{} \u{b7} {origin}", tr.t("activities-register-mark")),
-                (false, _) => origin,
-            };
+            // 047 FR-025, 059 FR-007: said on the row's second line; the mark stays the office's to give.
+            let origin = [crate::web::attendance_ui::roster_flags(tr, e), origin].into_iter().filter(|s| !s.is_empty()).collect::<Vec<_>>().join(" \u{b7} ");
             OfficePupilRow {
                 student_id: e.student_id.to_string(),
                 name: e.name.clone(),
@@ -479,6 +478,7 @@ async fn office_rows(
                 recorded_at: e.marked_at.map(|at| fmt.time(at)).unwrap_or_else(|| tr.t("records-time-unrecorded")),
                 correction_reason: latest.get(&e.student_id).copied().unwrap_or_default().to_string(),
                 origin,
+                announced: e.announced,
                 pupil_href: format!("{root}/students/{}/attendance", e.student_id),
                 profile_href: crate::web::students::common::record_path(&req.actor, e.student_id),
                 note_href: if director { crate::web::behaviour::compose_href(&req.actor, &[e.student_id], Some(session_id), Some(view.session.group_id), &auth.path) } else { String::new() },
@@ -517,14 +517,14 @@ pub(crate) async fn render_register_page(
     let words = attendance_words(&tr, &view.labels);
     let slug = &req.actor.school.slug;
     let root = school_path(slug, format_args!("/{}", req.actor.role.as_str()));
-    let scope_lbl = tr.t(if view.scope == Scope::Day { "register-scope-day" } else { "register-scope-session" });
+    let scope_lbl = tr.t(if view.scope == Scope::Day { "register-scope-daily" } else { "register-scope-session" });
     let dated = db::timetable::reads::office_session(&req.tx, session_id).await.map_err(|e| auth.internal(e))?.filter(|v| v.status != "cancelled");
     let changed = dated.map(|v| crate::schedule::row(&v, tr, &fmt, "").notes.join(" · ")).unwrap_or_default();
     let title = tr.t_args("session-title", &i18n::Args::new().str("group", view.session.group_label.clone()));
-    let time_range = fmt.digits(&format!("{}\u{2013}{}", view.session.start_time.format("%H:%M"), view.session.end_time.format("%H:%M")));
-    let date_label = fmt.date(view.session.session_date);
+    let time_range = fmt.time_range(view.session.start_time, view.session.end_time);
+    let date_label = fmt.session_day(view.session.session_date);
     // The range is isolated left to right, so it reads 13:30–14:30 inside right-to-left text.
-    let sub = format!("{date_label}\u{3000}\u{2022}\u{3000}\u{2066}{time_range}\u{2069}");
+    let sub = format!("{date_label}\u{3000}\u{2022}\u{3000}{time_range}");
     let (tr, layout, shell) = chrome(req, auth, &title).await?;
     // Where the page was opened from (027 FR-007): the back link names it and brings the same row into view;
     // its entry stays selected in the navigation, and without one the page falls back to the late list.
@@ -689,6 +689,9 @@ pub(crate) async fn render_register_page(
         change_href,
         actions,
         words,
+        can_excuse: view.can.excuse,
+        rendered_at: view.server_time.timestamp_millis(),
+        conflict_names: crate::web::teacher::attendance::registers::conflict_template(tr),
         correction: correction.unwrap_or_default(),
         corrected_id,
         suggested,
@@ -740,7 +743,7 @@ pub(crate) async fn print_register(
     let roster = office_rows(&req, auth, &view, &hist).await?;
     let state = list_state(listing::posted(form));
     let mut listing = register_listing(tr, &req.actor, &view, &roster, &state);
-    let title = format!("{} · {}", view.session.group_label, fmt.date(view.session.session_date));
+    let title = format!("{} · {}", view.session.group_label, fmt.session_day(view.session.session_date));
     listing.views.iter_mut().for_each(|v| v.1 = format!("{title} · {}", v.1));
     listing::print_listing(listing, req, auth, services, tr, &state, form).await
 }
@@ -796,7 +799,7 @@ async fn show_pupil(
         .iter()
         .map(|e| PupilEntryRow {
             group_label: e.session.group_label.clone(),
-            date_label: fmt.date(e.register_date),
+            date_label: fmt.session_day(e.register_date),
             mark_label: Mark::parse(&e.mark)
                 .map(|mk| mark_label(&tr, &stored.settings.mark_labels, mk))
                 .unwrap_or_else(|| e.mark.clone()),
@@ -837,7 +840,13 @@ async fn show_pupil(
         shell,
         title,
         student_name: view.student_name,
-        no_actions: Vec::new(),
+        // 059 FR-005: the family's announced absences, and recording one for it.
+        no_actions: if req.actor.role.is_office() {
+            let href = crate::page::with_return(&crate::web::pupil_absences::path(&req.actor, student_id), &auth.path);
+            vec![HeaderAction { icon: "calendar".into(), label: tr.t("absence-notice-title"), href }]
+        } else {
+            Vec::new()
+        },
         back_href: home_path(&req.actor),
         entries,
         attempts,

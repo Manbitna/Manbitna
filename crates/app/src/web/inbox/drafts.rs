@@ -158,7 +158,8 @@ async fn confirm(auth: Auth, State(cfg): State<Config>, Extension(db): Extension
         let Some(d) = drafts.iter().find(|d| d.id == item.id) else { continue };
         let preview = match inbox::preview(&req, d.id).await {
             // A selected pupil nobody can be reached for needs the draft's own confirmation (FR-030).
-            Ok(p) if p.pupils.iter().all(|x| !x.flagged()) => Some(p),
+            // Nor can one that reaches nobody be sent at all (FR-037).
+            Ok(p) if p.recipient_count > 0 && p.pupils.iter().all(|x| !x.flagged()) => Some(p),
             Ok(_) | Err(Refusal::Invalid | Refusal::GroupUnavailable) => None,
             Err(e) => return Err(problem(&auth, e)),
         };

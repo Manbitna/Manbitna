@@ -13,12 +13,18 @@ struct OfficeTrackingView: View {
     @State private var cancelReason = ""
     @State private var calling: CallTarget?
 
+    @WrittenDates private var dates
     @Environment(\.mbTheme) private var theme
     @Environment(\.l10n) private var l10n
     @Environment(\.schoolDigits) private var digits
 
     var body: some View {
         AbsenceScroll {
+            // FR-065: the sender knows it left, whatever the read back does.
+            if model.justSent && (model.detail?.isOpen ?? true) {
+                MbBanner(kind: .success, text: l10n.t("presence-app-sent")).padding(.horizontal, Tokens.Space.s4)
+                    .accessibilityIdentifier("presence.sent")
+            }
             if let detail = model.detail {
                 content(detail)
             } else if let failure = model.failure {
@@ -58,23 +64,18 @@ struct OfficeTrackingView: View {
     @ViewBuilder private func content(_ d: PresenceWire.PresenceRequestDetail) -> some View {
         PresenceHeader(detail: d)
         if let failure = model.failure { MbBanner(kind: .error, text: failure.userMessage(l10n)).padding(.horizontal, Tokens.Space.s4) }
-        if let done = model.done { MbBanner(kind: .success, text: digits.format(model.doneCount.map { l10n.t(done, String($0)) } ?? l10n.t(done))).padding(.horizontal, Tokens.Space.s4) }
-        PresenceFacts(detail: d)
-        if let counts = d.counts {
-            let lines = PresenceCounts.lines(counts, l10n: l10n)
-            if !lines.isEmpty {
-                Text(verbatim: digits.format(lines.joined(separator: " · ")))
-                    .mbText(theme.type.small).foregroundStyle(theme.colors.fg2)
-                    .padding(.horizontal, Tokens.Space.s4)
-                    .accessibilityIdentifier("presence.counts")
-            }
+        if let done = model.done { MbBanner(kind: .success, text: l10n.t(done)).padding(.horizontal, Tokens.Space.s4) }
+        if let told = model.reminder {
+            MbBanner(kind: told.reminded == 0 ? .warning : .success, text: told.text(l10n, digits)).padding(.horizontal, Tokens.Space.s4)
         }
+        PresenceFacts(detail: d)
         if let groupId = d.groupId {
             MbLink(l10n.t(PresenceText.groupTitle)) { open(SchoolRoute(.PresenceGroup, id: groupId)) }
                 .padding(.horizontal, Tokens.Space.s4)
         }
         MbSectionHeader(text: l10n.t(PresenceText.trackingTitle))
         let rows = d.recipients ?? []
+        if d.noGuardian == true { withoutGuardian(d) }
         VStack(spacing: 0) {
             ForEach(Array(rows.enumerated()), id: \.element.guardianId) { index, row in
                 MbListRow(
@@ -93,18 +94,36 @@ struct OfficeTrackingView: View {
         history(d.history ?? [])
     }
 
+    /// FR-065: nobody received it, so the office adds or verifies a guardian, and calls the family.
+    @ViewBuilder private func withoutGuardian(_ d: PresenceWire.PresenceRequestDetail) -> some View {
+        MbStatusChip(kind: .absent, label: l10n.t("presence-row-no-guardian")).padding(.horizontal, Tokens.Space.s4)
+            .accessibilityIdentifier("presence.no-guardian")
+        MbButtonRow {
+            MbButton(l10n.t("presence-manage-guardians"), variant: .secondary, size: .wide) { open(Presence.familyTab(studentId: d.studentId)) }
+            if d.isOpen && d.canCall == true {
+                MbButton(l10n.t("presence-app-call"), variant: .secondary, icon: "phone", size: .wide) {
+                    open(CallTopic.presenceRoute(studentId: d.studentId, requestId: d.id))
+                }
+            }
+        }
+        .padding(.horizontal, Tokens.Space.s4)
+    }
+
     @ViewBuilder private func actions(_ d: PresenceWire.PresenceRequestDetail) -> some View {
-        VStack(spacing: Tokens.Space.s2) {
+        let cancel = MbDataAction(label: l10n.t(PresenceText.cancel), icon: "x", danger: true) {
+            cancelReason = ""
+            cancelling = true
+        }
+        MbButtonRow(more: [cancel]) {
+            // FR-065: a reminder only while a guardian who received the request still has to answer.
+            if (d.recipients ?? []).contains(where: { $0.answer == nil }) {
+                MbButton(l10n.t(PresenceText.remind), variant: .secondary, size: .wide, loading: model.busy) { Task { await model.remind() } }
+            }
             if d.isUrgent {
                 MbButton(l10n.t(PresenceText.handover), size: .wide, loading: model.busy) { handingOver = true }
                     .accessibilityIdentifier("presence.handover")
             } else {
                 MbButton(l10n.t(PresenceText.close), size: .wide, loading: model.busy) { Task { await model.close() } }
-            }
-            MbButton(l10n.t(PresenceText.remind), variant: .secondary, size: .wide, loading: model.busy) { Task { await model.remind() } }
-            MbButton(l10n.t(PresenceText.cancel), variant: .danger, size: .wide) {
-                cancelReason = ""
-                cancelling = true
             }
         }
         .padding(.horizontal, Tokens.Space.s4)
@@ -116,7 +135,7 @@ struct OfficeTrackingView: View {
             VStack(spacing: 0) {
                 ForEach(Array(events.enumerated()), id: \.offset) { index, e in
                     MbListRow(
-                        primary: e.label, secondary: "\(e.actor) · \(Presence.clock(e.at, zone: zone, digits: digits))",
+                        primary: e.label, secondary: "\(e.actor) · \(dates.moment(e.at))",
                         showDivider: index < events.count - 1
                     )
                 }
@@ -171,7 +190,7 @@ struct HandoverSheet: View {
         VStack(alignment: .leading, spacing: Tokens.Space.s3) {
             MbRadioGroup(
                 legend: l10n.t(PresenceText.handoverTitle),
-                options: [MbOption(id: "guardian", label: l10n.t(PresenceText.handoverGuardian))]
+                options: (detail.recipients?.isEmpty == false ? [MbOption(id: "guardian", label: l10n.t(PresenceText.handoverGuardian))] : [])
                     + (named.map { [MbOption(id: "namedPerson", label: l10n.t(PresenceText.handoverNamed), detail: $0.answer?.label)] } ?? [])
                     + [MbOption(id: "other", label: l10n.t(PresenceText.handoverOther))],
                 selectedId: kind.rawValue
@@ -195,6 +214,12 @@ struct HandoverSheet: View {
             .accessibilityIdentifier("presence.handover.confirm")
         }
         .padding(Tokens.Space.s4)
+        .onAppear {
+            let recipients = detail.recipients ?? []
+            // Nobody received it: only someone the office names.
+            if recipients.isEmpty { kind = .other }
+            if recipients.count == 1 { guardianId = recipients[0].guardianId }
+        }
     }
 }
 

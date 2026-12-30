@@ -98,6 +98,14 @@ internal const val CREATE_OUTBOX_BEHAVIOUR_NOTE_INDEX =
     "CREATE INDEX IF NOT EXISTS `index_outbox_behaviour_note_accountKey_membershipId_sessionId` " +
         "ON `outbox_behaviour_note` (`accountKey`, `membershipId`, `sessionId`)"
 
+/** Version 4 → 5 (004 FR-026): what each tap replaces, and refused changes; marks and batches stay as they are. */
+val MIGRATION_4_5: Migration = object : Migration(4, 5) {
+    override fun migrate(db: SupportSQLiteDatabase) {
+        db.execSQL("ALTER TABLE `local_mark` ADD COLUMN `fromMark` TEXT")
+        db.execSQL("ALTER TABLE `local_register` ADD COLUMN `conflictsJson` TEXT")
+    }
+}
+
 /** Version 3 → 4 (040): adds the empty behaviour notes outbox; every mark and batch stays as it is. */
 val MIGRATION_3_4: Migration = object : Migration(3, 4) {
     override fun migrate(db: SupportSQLiteDatabase) {

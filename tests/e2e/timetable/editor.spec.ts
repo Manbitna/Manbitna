@@ -55,7 +55,7 @@ test('V8 to V12 the director drafts a week, is refused a clash, assigns a teache
         await expectRtl(page);
         await expect(page.getByRole('heading', { level: 1, name: 'النسخ والمسوّدات' })).toBeVisible();
 
-        editor = await createSpecial(page, `رمضان ${stamp}`, 8, 40);
+        editor = await createSpecial(page, `رمضان ${stamp}`, 8, 33);
         await expectRtl(page);
         // The days start at the school's first teaching day: Sunday first, and Saturday for the Arabic programme.
         // (A wide screen with JavaScript hides the tabs behind the grid, so they are found by class, not by role.)

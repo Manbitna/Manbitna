@@ -189,6 +189,18 @@ class ImportWizardViewModel(
         }
     }
 
+    /** The rows that will not be created, as CSV; null when refused, which the page says. */
+    fun leftOut(): String? {
+        val batchId = uiState.batch?.batchId ?: return null
+        return when (val r = api.importLeftOut(membershipId, batchId)) {
+            is ApiResult.Ok -> r.value
+            is ApiResult.Err -> {
+                uiState = uiState.copy(errorCode = r.problem.code, errorMessage = r.problem.title)
+                null
+            }
+        }
+    }
+
     fun decide(rowNo: Int, decision: String) {
         val batchId = uiState.batch?.batchId ?: return
         when (val r = api.decideImportRows(membershipId, batchId, listOf(ImportDecision(rowNo, decision)))) {
@@ -232,6 +244,8 @@ class ImportWizardViewModel(
                             step = if (b.status == "completed") ImportStep.Completed else ImportStep.Preview,
                             busy = false,
                         )
+                        // The created rows now carry the pupil's own name and page (FR-031).
+                        if (b.status == "completed") loadRows(filter = "all")
                         return
                     }
                 }

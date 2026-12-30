@@ -104,9 +104,8 @@ export async function openChange(page: Page, date: string, group: string) {
   await expect(page.getByTestId('change-form')).toBeVisible();
 }
 
-/** Drafts a one-off change from the change page that is open: the kind by its label, the fields, the reason. */
-export async function draftChange(page: Page, kindLabel: string, fields: Record<string, string>, reason: string) {
-  await page.getByText(kindLabel, { exact: true }).click();
+/** Drafts a one-off change from the change page that is open: the fields that change (003 FR-024), the reason. */
+export async function draftChange(page: Page, fields: Record<string, string>, reason: string) {
   for (const [id, value] of Object.entries(fields)) await page.locator(`#${id}`).selectOption(value);
   await page.locator('#reason').fill(reason);
   await page.getByRole('button', { name: 'حفظ المسودّة' }).click();
@@ -114,13 +113,14 @@ export async function draftChange(page: Page, kindLabel: string, fields: Record<
 }
 
 /**
- * Ticks every drafted session change of the drafts-to-publish page and, when `exceptionLabel` is given, the drafted
- * holiday of that name (the seeded draft holiday is never ticked: publishing it cannot be undone), previews, and
+ * Keeps every drafted session change of the drafts-to-publish page ticked and, when `exceptionLabel` is given, the
+ * drafted holiday of that name (the seeded draft holiday is unticked: publishing it cannot be undone), previews, and
  * publishes them together as one publication.
  */
 export async function publishAll(page: Page, exceptionLabel?: string) {
   await page.goto(CHANGES);
   for (const box of await page.locator('input[name=session_change_ids]').all()) await box.check({ force: true });
+  for (const box of await page.locator('input[name=calendar_exception_ids]').all()) await box.uncheck({ force: true });
   if (exceptionLabel) await page.locator('[data-testid=exception-draft-row]', { hasText: exceptionLabel }).locator('input[name=calendar_exception_ids]').check({ force: true });
   await page.getByRole('button', { name: 'معاينة ونشر' }).click();
   await expect(page.getByTestId('cp-items')).toBeVisible();

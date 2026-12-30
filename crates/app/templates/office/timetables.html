@@ -7,12 +7,7 @@
 {% import "components/navigation.html" as nav %}
 {% block page_head %}<script nonce="{{ layout.nonce }}" src="/js/date-picker.js" defer></script><script src="/js/data-view.js" defer></script>{% endblock %}
 {% block page %}
-<header class="band lattice">
-  <div class="band-titles"><h1 class="band-title t-display">{{ title }}</h1></div>
-  {% if manage && versions_page %}<div class="band-actions">
-    <a class="hdr-btn header-action" href="#prepare-sheet" data-sheet-open aria-haspopup="dialog"><svg class="icon icon-lg" aria-hidden="true"><use href="#i-plus"/></svg><span>{{ tr.t("tt-prepare") }}</span></a>
-  </div>{% endif %}
-</header>
+{{ nav::page_header(title, no_actions, "", tr.t("action-back"), "", false, true) }}
 {% include "layouts/_place_tabs.html" %}
 {% if versions_page %}<p><a class="btn" data-variant="secondary" href="{{ drafts_href }}">{{ tr.t("changes-drafts-link") }}</a></p>{% endif %}
 {% if let Some(text) = notice %}{{ fb::banner("success", text, "", "", tr.t("action-close")) }}{% endif %}
@@ -26,8 +21,8 @@
   <div class="of-scroll"><table class="of-week">
     <thead><tr><th scope="col">{{ tr.t("ui-col-time") }}</th>{% for d in overview.days %}<th scope="col"{% if d.is_today %} data-today{% endif %}>{{ d.name }}<span class="cell-sub">{% if d.is_today %}{{ tr.t("tt-overview-today") }}{% endif %}</span>{% if !d.reason.is_empty() %}<span class="cell-sub">{{ d.reason }}</span>{% endif %}</th>{% endfor %}</tr></thead>
     <tbody>{% for r in overview.rows %}<tr><th scope="row"><bdi>{{ r.time }}</bdi></th>
-      {% for c in r.cells %}<td>{% if c.lessons.len() == 1 %}{% for l in c.lessons %}<a class="of-lesson" data-testid="overview-lesson" href="{{ l.href }}"{% if l.cancelled %} data-cancelled{% endif %}><strong>{{ l.group }}</strong><bdi>{{ l.time }}</bdi>{% if !l.room.is_empty() %}<span>{{ l.room }}</span>{% endif %}{% if l.cancelled %}<span>{{ tr.t("tt-overview-cancelled") }}</span>{% endif %}</a>{% endfor %}
-        {% else if c.lessons.len() > 1 %}<a class="of-lesson" data-many{% if c.picked %} aria-current="true"{% endif %} data-testid="overview-many" href="{{ c.pick_href }}"><strong>{{ c.count }}</strong><span>{{ tr.t("tt-overview-details") }}</span></a>
+      {% for c in r.cells %}<td>{# 027 FR-006: up to three lessons are named; more are a count that opens the table below. #}{% if c.lessons.len() >= 1 && c.lessons.len() <= 3 %}{% for l in c.lessons %}<a class="of-lesson" data-testid="overview-lesson" href="{{ l.href }}"{% if l.cancelled %} data-cancelled{% endif %}><strong>{{ l.group }}</strong><bdi>{{ l.time }}</bdi>{% if !l.teacher.is_empty() %}<span>{{ l.teacher }}</span>{% endif %}{% if !l.room.is_empty() %}<span>{{ l.room }}</span>{% endif %}{% if l.cancelled %}<span>{{ tr.t("tt-overview-cancelled") }}</span>{% endif %}</a>{% endfor %}
+        {% else if c.lessons.len() > 3 %}<a class="of-lesson" data-many{% if c.picked %} aria-current="true"{% endif %} data-testid="overview-many" href="{{ c.pick_href }}"><strong>{{ c.count }}</strong><span>{{ tr.t("tt-overview-details") }}</span></a>
         {% else %}<span aria-hidden="true">{{ tr.t("ui-empty-cell") }}</span>{% endif %}</td>{% endfor %}</tr>{% endfor %}</tbody>
   </table></div>
   {% endif %}

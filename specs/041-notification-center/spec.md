@@ -83,7 +83,7 @@ A user can get to notification preferences in their signed-in school role. They 
 
 **Center content and follow-up**
 
-- **FR-006** — The center MUST show the eligible events below with a translated title, event time, unread state, urgency where applicable and a route to the authorised source. Order by newest event first with a consistent tie-breaker. Present «الكل», «غير مقروءة» and «تحتاج متابعة». The first two filters show recent visible alerts plus older alerts that still need action. The third follows current source work and includes read and unread alerts.
+- **FR-006** — The center MUST show the eligible events below with a translated title, and a subject that names the pupil, teacher, group and date, or activity it is about, event time, unread state, urgency where applicable and a route to the authorised source. Order by newest event first with a consistent tie-breaker. Present «الكل», «غير مقروءة» and «تحتاج متابعة». The first two filters show recent visible alerts plus older alerts that still need action. The third follows current source work and includes read and unread alerts. Suggestion entries stay generic (FR-010). A source that is missing or no longer readable gives the title alone. A cover alert opens the desk on the date of the absence.
 - **FR-007** — The first release MUST include the following center events. Apply the source's audience and current access in addition to the center's role gate. Use the existing source workflow to decide whether action is outstanding. Routine alerts stay out of «تحتاج متابعة».
 
   | Event | Eligible recipient in the center | Destination | Follow-up condition |
@@ -93,6 +93,7 @@ A user can get to notification preferences in their signed-in school role. They 
   | Behaviour note or incident addressed to the direction | Director under 040 FR-019 and FR-035 | Note | Unacknowledged incident or due, active follow-up under 040 FR-044 |
   | Suggestion submitted | Current director under 030 FR-005–007 | Suggestion review list | Review is still outstanding for an eligible director |
   | Teacher adds, edits or cancels an exceptional extra session | Current director or administrator, excluding the actor, under 039 FR-034 | Authorised session or its retained cancellation record | Informational |
+  | A guardian reports, changes or cancels an absence of their child (059 FR-011) | Current director and administrators | The child's absence reports | Informational |
 
 - **FR-008** — Opening an authorised alert destination from the center MUST mark that alert read for the recipient membership. Mark all as read MUST apply to all alerts visible in «الكل» to the recipient at the time of the action, independent of the current filter and loaded page. Read changes MUST sync across clients for that membership. These actions change only alert read state. A source may independently record opening, acknowledgement or a decision under its own requirements.
 - **FR-009** — The center MUST display ordinary alerts for the rolling 30 days from their event time. An alert that still needs action remains visible while current access permits it. The display window MUST preserve source records, audit history and any applicable retention policy. Alert deduplication and read state MUST survive retries and concurrent clients. Alerts first received before launch remain in their source destinations.

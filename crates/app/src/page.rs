@@ -98,6 +98,12 @@ pub fn with_return(href: &str, here: &str) -> String {
     format!("{href}{sep}ret={}", crate::forms::url_encode(here))
 }
 
+/// `href` with the message of what was just done, for a page that reads `notice`.
+pub fn with_notice(href: &str, key: &str) -> String {
+    let sep = if href.contains('?') { '&' } else { '?' };
+    format!("{href}{sep}notice={key}")
+}
+
 /// The base layout for a school's page: the school's palette, the default style (012 research
 /// R14), the person's language and appearance.
 fn form_messages(tr: Translator) -> [String; 3] {
@@ -248,8 +254,6 @@ pub struct Shell {
     suggestions: bool,
     /// The tab row of the page (051 FR-014): empty without a second tab. `layouts/_place_tabs.html` prints it.
     pub tabs: Vec<PlaceTab>,
-    /// The note about the new menu (051 FR-022), on the home only.
-    pub menu_note: bool,
     /// The accessible name of that row.
     pub tabs_label: String,
     /// Where the back arrow of a page under «إدارة المدرسة» leads (051); empty on every other page.
@@ -323,7 +327,6 @@ impl Shell {
             member: member(actor),
             slug: actor.school.slug.clone(),
             tabs: Vec::new(),
-            menu_note: false,
             tabs_label: tr.t("nav-label"),
             row_back: String::new(),
             back_label: tr.t("action-back"),
@@ -409,7 +412,6 @@ impl Shell {
         } else {
             String::new()
         };
-        self.menu_note = self.path == root.trim_end_matches('/');
         self.with_tabs(None)
     }
 

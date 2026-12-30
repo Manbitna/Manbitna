@@ -12,7 +12,7 @@ struct DraftsPublisher {
     struct Ready: Identifiable {
         let id: String
         let label: String
-        /// Nil when the draft cannot be sent as it is: no preview, or a pupil nobody would reach (FR-030).
+        /// Nil when the draft cannot be sent as it is: no preview, nobody to receive it (FR-037), or a pupil nobody would reach (FR-030).
         let preview: InboxSchemas.Preview?
         /// Made once per review, so that a lost answer is retried safely.
         let key: String
@@ -28,7 +28,7 @@ struct DraftsPublisher {
             var preview: InboxSchemas.Preview?
             do throws(APIError) {
                 let found = try await service.preview(draft: draft.id)
-                if !(found.pupils ?? []).contains(where: \.flagged) { preview = found }
+                if found.recipientCount > 0, !(found.pupils ?? []).contains(where: \.flagged) { preview = found }
             } catch {
                 onFailure(error)
             }

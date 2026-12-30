@@ -1,22 +1,10 @@
 package com.manbitna.app.home
 
-import androidx.annotation.DrawableRes
-import androidx.compose.foundation.border
-import androidx.compose.foundation.horizontalScroll
-import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.text.BasicText
-import androidx.compose.material3.Icon
-import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.res.painterResource
-import androidx.compose.ui.semantics.contentDescription
-import com.manbitna.app.ui.theme.LocalMbSpacing
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.State
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.setValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
@@ -58,7 +46,7 @@ internal data class MessagesSummary(
     val total: Int? get() = inboxUnread?.plus(roomUnread)
 }
 
-/** Unread conversations; a muted one adds nothing (054 FR-020). */
+/** Unread conversations, older private threads included; a muted one adds nothing (054 FR-020). */
 internal fun roomUnread(rooms: List<ConversationSummary>): Int = rooms.count { !it.muted && it.unreadCount > 0 }
 
 /** Whether the suggestion box is offered to this person: the school opted in, or the person is the director (030). */
@@ -120,7 +108,7 @@ internal fun rememberMessagesSummary(
         }
         val rooms = if (access.allows(SchoolPage.Conversations)) {
             try {
-                clients.conversations.list()
+                clients.conversations.messages("all", "unread")
             } catch (cancelled: CancellationException) {
                 throw cancelled
             } catch (_: Exception) {
@@ -132,7 +120,7 @@ internal fun rememberMessagesSummary(
     return state
 }
 
-/** The segment row above Inbox, Conversations and Suggestions; nothing when only one segment remains. */
+/** The segment row under the title of Inbox, Conversations and Suggestions; nothing when only one segment remains. */
 @Composable
 internal fun MessagesSegmentRow(
     access: SchoolAccess,
@@ -142,11 +130,7 @@ internal fun MessagesSegmentRow(
     modifier: Modifier = Modifier,
 ) {
     val segments = messageSegments(access, summary)
-    // One segment: no row, but the page keeps a header, since the segment row is its only one (028 FR-033).
-    if (segments.size < 2) {
-        com.manbitna.app.ui.components.MbTopBar(title = stringResource(R.string.nav_messages))
-        return
-    }
+    if (segments.size < 2) return
     val tabs = segments.map {
         when (it) {
             SchoolPage.Conversations -> MbTabItem(it.name, stringResource(R.string.conversations_title), summary.roomUnread.takeIf { n -> n > 0 })
@@ -181,80 +165,26 @@ internal fun MessagesSegmentRow(
     }
 }
 
-/** A filter chip of [MessagesFilterRow]: [id] is handed back on tap. */
-data class MessagesFilter(val id: String, val label: String)
-
-/**
- * The row under the Messages segments, the same on every segment (028 FR-033, after التواصل): the filter chips,
- * then a settings button and a create button when the person may use them. Chips scroll when they do not fit.
- */
-@Composable
-fun MessagesFilterRow(
-    filters: List<MessagesFilter>,
-    selected: String?,
-    onSelect: (String) -> Unit,
-    modifier: Modifier = Modifier,
-    settingsLabel: String? = null,
-    onSettings: (() -> Unit)? = null,
-    createLabel: String? = null,
-    onCreate: (() -> Unit)? = null,
-) {
-    val colors = LocalMbColors.current
-    val type = LocalMbType.current
-    val space = LocalMbSpacing.current
-    Row(modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(space.s2)) {
-        Row(
-            Modifier.weight(1f).horizontalScroll(rememberScrollState()),
-            horizontalArrangement = Arrangement.spacedBy(space.s2),
-        ) {
-            filters.forEach { filter ->
-                val active = filter.id == selected
-                Box(
-                    Modifier
-                        .height(34.dp)
-                        .clip(CircleShape)
-                        .background(if (active) colors.mainTint else colors.surface)
-                        .border(space.hair, if (active) colors.main.copy(alpha = 0.28f) else colors.line, CircleShape)
-                        .clickable(role = Role.Button) { onSelect(filter.id) }
-                        .semantics { this.selected = active }
-                        .padding(horizontal = space.s3),
-                    contentAlignment = Alignment.Center,
-                ) {
-                    BasicText(
-                        filter.label,
-                        style = (if (active) type.bodyStrong else type.small).copy(color = if (active) colors.mainText else colors.fg2),
-                        maxLines = 1,
-                    )
-                }
-            }
-        }
-        if (onSettings != null && settingsLabel != null) {
-            RoundAction(R.drawable.ic_settings, settingsLabel, colors.surface, colors.fg2, onSettings)
-        }
-        if (onCreate != null && createLabel != null) {
-            RoundAction(R.drawable.ic_plus, createLabel, colors.main, colors.onMain, onCreate)
-        }
-    }
-}
-
-@Composable
-private fun RoundAction(@DrawableRes icon: Int, label: String, fill: Color, tint: Color, onClick: () -> Unit) {
-    Box(
-        Modifier
-            .size(34.dp)
-            .clip(CircleShape)
-            .background(fill)
-            .clickable(role = Role.Button, onClick = onClick)
-            .semantics { contentDescription = label },
-        contentAlignment = Alignment.Center,
-    ) {
-        Icon(painterResource(icon), contentDescription = null, tint = tint, modifier = Modifier.size(18.dp))
-    }
-}
-
 /** 054: where an older private thread of the list opens. Staff read it in the inbox page, families on its own page. */
 internal fun threadRoute(role: String, id: String, handover: Boolean): SchoolRoute = when {
     role == "guardian" || role == "student" -> SchoolRoute(SchoolPage.FamilyThread, id)
     handover -> SchoolRoute(SchoolPage.Inbox, relatedId = "handover")
     else -> SchoolRoute(SchoolPage.Inbox, id = id, relatedId = "thread")
+}
+
+/** 005 FR-017: whether the school lets this guardian or student write to it. Yes until it says no. */
+@Composable
+internal fun rememberCanMessageSchool(api: KtorManbitnaApi, membershipId: String, role: String): Boolean {
+    if (role != "guardian" && role != "student") return false
+    var allowed by rememberKept("can-message-school", membershipId) { mutableStateOf(true) }
+    LoadEffect("can-message-school", membershipId) {
+        try {
+            allowed = api.home(membershipId).canMessageSchool != false
+        } catch (cancelled: CancellationException) {
+            throw cancelled
+        } catch (_: Exception) {
+            markFailed()
+        }
+    }
+    return allowed
 }

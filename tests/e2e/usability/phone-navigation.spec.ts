@@ -17,7 +17,11 @@ async function signIn(browser: Parameters<typeof sessionCookies>[0], baseURL: st
   await page.setViewportSize(PHONE);
 }
 
-const largeText = (page: Page) => page.evaluate(() => { document.documentElement.style.fontSize = '200%'; });
+/** Large text, and two frames for the tabs to fit themselves again (046 FR-007). */
+const largeText = (page: Page) => page.evaluate(() => {
+  document.documentElement.style.fontSize = '200%';
+  return new Promise<void>((done) => requestAnimationFrame(() => requestAnimationFrame(() => setTimeout(done, 50))));
+});
 
 /** The box of each link of a locator, in the order the document lists them. */
 async function boxes(links: Locator) {
@@ -76,7 +80,8 @@ test('the office staff-absences destination is found on a phone without swiping'
   await signIn(browser, baseURL!, page, DIRECTOR);
   await page.goto('/s/sidr/director/office/today');
   const absences = page.locator('main nav.tabs a.tab[href$="/cover"]');
-  // One line, the rest under «المزيد» (046 FR-007): named, not found by swiping.
+  // One line, the rest under «المزيد» (046 FR-007): named, not found by swiping. The counts arrive after the page.
+  await page.waitForLoadState('networkidle');
   const more = page.locator('main nav.tabs .tab-more summary');
   if (!(await absences.isVisible())) await more.click();
   await expect(absences).toBeVisible();
@@ -170,7 +175,7 @@ test('at 200% text the last action of a long form is not covered by the bar', as
   await page.goto('/s/sidr/director/admin/settings');
   await largeText(page);
   await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight));
-  const save = page.locator('[data-branding-picker]').getByRole('button', { name: 'حفظ المظهر' });
+  const save = page.getByRole('button', { name: 'حفظ إعدادات المدرسة' });
   await expect(save).toBeVisible();
   const [s, b] = await Promise.all([save.boundingBox(), page.locator('.bottom-bar').boundingBox()]);
   expect(s!.y + s!.height, 'the last Save ends above the bar').toBeLessThanOrEqual(b!.y + 0.5);
@@ -186,9 +191,11 @@ test('French mirrors it: destinations wrap from the left, the bar keeps its name
 
   const nav = page.locator('main nav.tabs').first();
   await expect(nav).toBeVisible();
+  // The counts arrive after the page and the row fits itself again: wait for them before measuring.
+  await page.waitForLoadState('networkidle');
+  await expect.poll(() => nav.evaluate((el) => el.scrollWidth - el.clientWidth), 'the row does not scroll').toBeLessThanOrEqual(1);
   const all = await boxes(nav.locator('a.tab'));
   expect(all.length).toBeGreaterThan(2);
-  expect(await nav.evaluate((el) => el.scrollWidth - el.clientWidth), 'the row does not scroll').toBeLessThanOrEqual(1);
   for (let i = 0; i < all.length; i++) {
     const b = all[i];
     expect(b.x, `${b.name} inside the screen`).toBeGreaterThanOrEqual(-0.5);

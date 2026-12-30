@@ -1,5 +1,9 @@
 package com.manbitna.app.students
 
+import com.manbitna.app.ui.components.MbSheetButtons
+import com.manbitna.app.groups.GroupPick
+import com.manbitna.app.groups.GroupField
+import com.manbitna.app.api.SchedulingApi
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -18,15 +22,12 @@ import com.manbitna.api.students.StudentDetail
 import com.manbitna.api.students.StudentStatus
 import com.manbitna.app.R
 import com.manbitna.app.home.studentRequest
+import com.manbitna.app.ui.LocalMbDateSettings
 import com.manbitna.app.ui.components.MbBanner
 import com.manbitna.app.ui.components.MbBannerKind
 import com.manbitna.app.ui.components.MbBottomSheet
-import com.manbitna.app.ui.components.MbButton
-import com.manbitna.app.ui.components.MbButtonSize
-import com.manbitna.app.ui.components.MbButtonVariant
-import com.manbitna.app.ui.components.MbFieldKind
+import com.manbitna.app.ui.components.MbDateField
 import com.manbitna.app.ui.components.MbTextArea
-import com.manbitna.app.ui.components.MbTextField
 import com.manbitna.app.ui.theme.LocalMbColors
 import com.manbitna.app.ui.theme.LocalMbSpacing
 import com.manbitna.app.ui.theme.LocalMbType
@@ -37,6 +38,7 @@ import kotlinx.coroutines.launch
 @Composable
 fun StatusSheet(
     viewModel: StatusSheetViewModel,
+    groups: SchedulingApi,
     student: StudentDetail,
     targetStatus: StudentStatus,
     onUpdated: (StudentDetail) -> Unit,
@@ -48,8 +50,11 @@ fun StatusSheet(
     val space = LocalMbSpacing.current
     val state = viewModel.uiState
     val scope = rememberCoroutineScope()
+    val approving = student.status == StudentStatus.Applicant && targetStatus == StudentStatus.Enrolled
+    var group by remember(student.studentId, targetStatus) { mutableStateOf(GroupPick()) }
     val female = student.sex == Sex.Female
-    var effectiveOn by remember(student.studentId, targetStatus) { mutableStateOf(LocalDate.now().toString()) }
+    val zone = LocalMbDateSettings.current.zoneId
+    var effectiveOn by remember(student.studentId, targetStatus) { mutableStateOf(LocalDate.now(zone).toString()) }
     var reason by remember(student.studentId, targetStatus) { mutableStateOf("") }
 
     val (titleRes, bodyRes, confirmRes) = when {
@@ -84,6 +89,21 @@ fun StatusSheet(
         onDismiss = onDismiss,
         title = stringResource(titleRes, if (female) "female" else "male", student.displayName),
         modifier = modifier,
+        footer = {
+            MbSheetButtons(
+                confirm = stringResource(confirmRes),
+                onConfirm = {
+                    scope.launch {
+                        studentRequest { viewModel.submit(student, targetStatus, effectiveOn, reason, group) }
+                        viewModel.uiState.updatedStudent?.let(onUpdated)
+                    }
+                },
+                onCancel = onDismiss,
+                loading = state.busy,
+                enabled = viewModel.reasonAccepted(student.status, targetStatus, reason),
+                danger = targetStatus == StudentStatus.Withdrawn,
+            )
+        },
     ) {
         Column(
             modifier = Modifier.fillMaxWidth().padding(space.s4),
@@ -91,34 +111,21 @@ fun StatusSheet(
         ) {
             BasicText(text = stringResource(bodyRes), style = type.body.copy(color = colors.fg))
             if (state.errorMessage != null) MbBanner(kind = MbBannerKind.Error, text = state.errorMessage)
-            MbTextField(
+            MbDateField(
                 value = effectiveOn,
                 onValueChange = { effectiveOn = it },
                 label = stringResource(R.string.status_field_effective_on),
-                kind = MbFieldKind.Ltr,
                 help = stringResource(R.string.status_effective_help),
                 error = state.fieldErrors["effective_on"],
                 required = true,
             )
+            if (targetStatus == StudentStatus.Enrolled) GroupField(groups, group, { group = it }, state.fieldErrors)
             MbTextArea(
                 value = reason,
                 onValueChange = { reason = it },
-                label = stringResource(R.string.field_reason_required),
+                label = stringResource(if (approving) R.string.status_reason_optional else R.string.field_reason_required),
                 error = state.fieldErrors["reason"],
-                required = true,
-            )
-            MbButton(
-                text = stringResource(confirmRes),
-                variant = if (targetStatus == StudentStatus.Withdrawn) MbButtonVariant.DangerFill else MbButtonVariant.Primary,
-                size = MbButtonSize.Wide,
-                loading = state.busy,
-                enabled = reason.trim().length >= 3,
-                onClick = {
-                    scope.launch {
-                        studentRequest { viewModel.submit(student.studentId, targetStatus, effectiveOn, reason) }
-                        viewModel.uiState.updatedStudent?.let(onUpdated)
-                    }
-                },
+                required = !approving,
             )
         }
     }

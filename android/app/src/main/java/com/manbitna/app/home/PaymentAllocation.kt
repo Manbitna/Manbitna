@@ -1,5 +1,6 @@
 package com.manbitna.app.home
 
+import com.manbitna.app.api.PayerAccount
 import com.manbitna.app.api.PaymentAllocation
 import com.manbitna.app.api.TuitionCharge
 
@@ -21,4 +22,16 @@ internal fun planAllocation(amount: Long, charges: List<TuitionCharge>): Allocat
             if (part <= 0) null else PaymentAllocation(charge.id, part).also { left -= part }
         }
     return AllocationPlan(allocations, left)
+}
+
+/** The credit of [account] over its open charges, oldest due first, as one allocation per payment that has some left. */
+internal fun planCredit(account: PayerAccount): List<Pair<String, List<PaymentAllocation>>> {
+    var credit = account.credit
+    var charges = account.charges
+    return account.payments.filter { it.unapplied > 0 }.mapNotNull { payment ->
+        val lines = planAllocation(minOf(credit, payment.unapplied), charges).allocations
+        credit -= lines.sumOf { it.amount }
+        charges = charges.map { c -> c.copy(outstanding = c.outstanding - (lines.firstOrNull { it.chargeId == c.id }?.amount ?: 0)) }
+        lines.takeIf { it.isNotEmpty() }?.let { payment.id to it }
+    }
 }

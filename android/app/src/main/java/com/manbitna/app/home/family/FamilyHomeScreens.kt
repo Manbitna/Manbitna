@@ -1,5 +1,8 @@
 package com.manbitna.app.home.family
 
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.consumeWindowInsets
+import androidx.compose.foundation.layout.statusBars
 import com.manbitna.app.home.LoadEffect
 import com.manbitna.app.home.rememberKept
 import com.manbitna.app.ui.components.MbNoStretch
@@ -80,6 +83,7 @@ import com.manbitna.app.ui.components.MbMark
 import com.manbitna.app.ui.components.MbBandIdentity
 import com.manbitna.app.ui.components.MbMarkCounts
 import com.manbitna.app.ui.components.MbSkeleton
+import com.manbitna.app.ui.components.MbStatusBarBand
 import com.manbitna.app.ui.components.MbStatusChip
 import com.manbitna.app.ui.components.MbWeekDay
 import com.manbitna.app.ui.components.MbWeekStrip
@@ -89,6 +93,7 @@ import com.manbitna.app.ui.components.statusKind
 import com.manbitna.app.ui.formatDayDate
 import com.manbitna.app.ui.formatShortDate
 import com.manbitna.app.ui.isolate
+import com.manbitna.app.ui.timeRange
 import com.manbitna.app.ui.weekdayName
 import com.manbitna.app.ui.theme.LocalMbColors
 import com.manbitna.app.ui.theme.LocalMbSpacing
@@ -161,7 +166,9 @@ fun GuardianHomeScreen(
     /** 047: a guardian who supervises an activity. */
     onOpenSupervision: (String) -> Unit = {},
 ) {
+    val canMessage = com.manbitna.app.home.rememberCanMessageSchool(api, context.membershipId, context.role)
     val childItems = rememberOpenChildItems(api.inbox.withSession(session).forMembership(context.membershipId), context.membershipId)
+    val askable = rememberAskable(api, session, context.membershipId)
     val load = rememberFamilyData(
         api = api,
         clients = clients,
@@ -183,7 +190,7 @@ fun GuardianHomeScreen(
         onSwitchContext = onSwitchContext,
         onCall = dial,
         onSearch = onOpenSearch,
-        onMessageSchool = { onMessageSchool(selectedChild?.studentId) },
+        onMessageSchool = { onMessageSchool(selectedChild?.studentId) }.takeIf { canMessage },
         onOpenProfile = onOpenProfile,
         onOpenStatement = onOpenStatement,
         onOpenProgress = onOpenProgress,
@@ -193,6 +200,8 @@ fun GuardianHomeScreen(
         presence = clients.presence,
         activities = clients.activities,
         onOpenSupervision = onOpenSupervision,
+        mayAsk = askable == null || selectedChild?.studentId in askable,
+        absences = clients.absenceNotices,
         modifier = modifier,
     )
 }
@@ -213,7 +222,9 @@ fun StudentHomeScreen(
     onMessageSchool: (childId: String?) -> Unit = onOpenMessages,
     onOpenProfile: (() -> Unit)? = null,
     onOpenSearch: (() -> Unit)? = null,
+    onOpenProgress: ((studentId: String) -> Unit)? = null,
 ) {
+    val canMessage = com.manbitna.app.home.rememberCanMessageSchool(api, context.membershipId, context.role)
     var ownId by rememberKept("own-id", context.membershipId) { mutableStateOf<String?>(null) }
     var showCard by remember(context.membershipId) { mutableStateOf(false) }
     val load = rememberFamilyData(
@@ -238,15 +249,34 @@ fun StudentHomeScreen(
         onSwitchContext = onSwitchContext,
         onCall = dial,
         onSearch = onOpenSearch,
-        onMessageSchool = { onMessageSchool(null) },
+        onMessageSchool = { onMessageSchool(null) }.takeIf { canMessage },
         onOpenProfile = onOpenProfile,
+        // Their pupil id comes with the attendance read; without it there is no tile and the profile leads there (029 FR-031).
+        onOpenProgress = ownId?.let { id -> onOpenProgress?.let { open -> { open(id) } } },
         onRetry = load.retry,
         onOpenCard = { showCard = true },
+        mayAsk = rememberAskable(api, session, context.membershipId)?.isEmpty() != true,
         modifier = modifier,
     )
     if (showCard) {
         AttendanceCardDialog(clients.attendance, onClose = { showCard = false })
     }
+}
+
+/** Whom the school takes a private question about; null until it answers: then writing stays offered and its page says so. */
+@Composable
+private fun rememberAskable(api: KtorManbitnaApi, session: String, membershipId: String): Set<String>? {
+    var askable by rememberKept("askable", membershipId) { mutableStateOf<Set<String>?>(null) }
+    LoadEffect("askable", membershipId) {
+        try {
+            askable = api.inbox.withSession(session).forMembership(membershipId).threads("mine").questionChildren.orEmpty().map { it.id }.toSet()
+        } catch (cancelled: CancellationException) {
+            throw cancelled
+        } catch (_: Exception) {
+            markFailed()
+        }
+    }
+    return askable
 }
 
 /**
@@ -389,6 +419,7 @@ fun FamilyHomeContent(
     onCall: ((String) -> Unit)?,
     modifier: Modifier = Modifier,
     onSwitchContext: (() -> Unit)? = null,
+    /** Null for someone who may not write to the school (005 FR-017). */
     onMessageSchool: (() -> Unit)? = null,
     onOpenProfile: (() -> Unit)? = null,
     onRetry: (() -> Unit)? = null,
@@ -396,7 +427,7 @@ fun FamilyHomeContent(
     onOpenCard: (() -> Unit)? = null,
     onOpenProgress: (() -> Unit)? = null,
     logo: @Composable () -> Unit = { MbMark(kind = MbMarkKind.School, size = 36.dp) },
-    /** 005 FR-033: the guardian's open child-specific items, in the school's order; the cards sit above the child's day. */
+    /** 005 FR-033: the guardian's open child-specific items, in the school's order; only urgent requests sit above the child's day. */
     childItems: List<ChildItem> = emptyList(),
     /** 038: a presence request's Home card shows the guardian's answer (US4 AC1). */
     presence: com.manbitna.app.presence.PresenceApi? = null,
@@ -405,6 +436,10 @@ fun FamilyHomeContent(
     onOpenSupervision: (String) -> Unit = {},
     /** 047 FR-009: the invitations to come, each with its answer. */
     activities: com.manbitna.app.api.ActivitiesApi? = null,
+    /** Whether the school takes a question about this child, or from this learner. */
+    mayAsk: Boolean = true,
+    /** 059: «إبلاغ عن غياب» for the selected child. */
+    absences: com.manbitna.app.api.AbsenceNoticesApi? = null,
 ) {
     val colors = LocalMbColors.current
     val type = LocalMbType.current
@@ -434,11 +469,21 @@ fun FamilyHomeContent(
             }
         }
     }
+    Column(modifier.fillMaxSize().background(colors.bg)) {
+    // The green stays under the status bar when the page scrolls, as on the office home.
+    MbStatusBarBand()
     MbNoStretch { LazyColumn(
-        modifier = modifier.fillMaxSize().background(colors.bg),
+        modifier = Modifier.weight(1f).consumeWindowInsets(WindowInsets.statusBars),
         verticalArrangement = Arrangement.spacedBy(space.s3),
     ) {
         item(key = "band") { FamilyBand(data, onSelectChild, { if (onSwitchContext == null) onOpenAccount() else menu = true }, logo, onSearch) }
+        // 059 SC-001: first under the children, so that it is in reach however many invitations wait.
+        val child = data.selectedChildId
+        if (absences != null && child != null) item(key = "report-absence-$child") {
+            com.manbitna.app.absencenotices.ReportAbsenceButton(
+                absences, child, Modifier.padding(horizontal = space.s4), data.childName.takeIf { data.children.size > 1 },
+            )
+        }
         onOpenCard?.let { openCard ->
             item(key = "attendance-card") {
                 MbButton(
@@ -461,45 +506,47 @@ fun FamilyHomeContent(
                 )
             }
         }
-        if (activities != null) {
-            item(key = "activities") {
-                com.manbitna.app.activities.SupervisionCards(activities, data.monthNames, onOpenSupervision, Modifier.padding(horizontal = space.s4))
-                com.manbitna.app.activities.FamilyActivityCards(activities, data.monthNames, onOpenChildItem, Modifier.padding(horizontal = space.s4))
-            }
-        }
-        items(childItems, key = { "child-item-${it.noticeId}" }) { item ->
+        val card: @Composable (ChildItem, Modifier) -> Unit = { item, modifier ->
             val childName = data.children.firstOrNull { it.studentId == item.studentId }?.name
-            if (presence != null) {
-                com.manbitna.app.presence.GuardianItemCard(item, childName, presence, { onOpenChildItem(item.noticeId) }, Modifier.padding(horizontal = space.s4))
-            } else {
-                ChildItemCard(item, childName, { onOpenChildItem(item.noticeId) }, Modifier.padding(horizontal = space.s4))
-            }
+            if (presence != null) com.manbitna.app.presence.GuardianItemCard(item, childName, presence, { onOpenChildItem(item.noticeId) }, modifier)
+            else ChildItemCard(item, childName, { onOpenChildItem(item.noticeId) }, modifier)
         }
+        // Only what cannot wait goes above the child's day (005 FR-033).
+        val (requests, notes) = childItems.partition { it.itemType == com.manbitna.app.presence.PRESENCE_ITEM_TYPE }
+        val (urgent, waiting) = requests.partition { it.urgent }
+        items(urgent, key = { "child-item-${it.noticeId}" }) { card(it, Modifier.padding(horizontal = space.s4)) }
         item(key = "today") { FamilyTodayCard(data, onOpenAttendance, Modifier.padding(horizontal = space.s4)) }
         item(key = "actions") {
-            FlowRow(
-                Modifier.padding(horizontal = space.s4),
-                horizontalArrangement = Arrangement.spacedBy(space.s2),
-                verticalArrangement = Arrangement.spacedBy(space.s2),
-                maxItemsInEachRow = 3,
-            ) {
-                // Dial only the school's own number, when the school supplied one (015 FR-040).
-                if (dialTarget(data.schoolPhone) != null && onCall != null) {
-                    ActionTile(R.drawable.ic_phone, stringResource(R.string.family_action_call), { onCall(requireNotNull(data.schoolPhone)) }, Modifier.weight(1f))
+            Column(Modifier.padding(horizontal = space.s4), verticalArrangement = Arrangement.spacedBy(space.s3)) {
+                FlowRow(
+                    horizontalArrangement = Arrangement.spacedBy(space.s2),
+                    verticalArrangement = Arrangement.spacedBy(space.s2),
+                    maxItemsInEachRow = 3,
+                ) {
+                    // Dial only the school's own number, when the school supplied one (015 FR-040).
+                    if (dialTarget(data.schoolPhone) != null && onCall != null) {
+                        ActionTile(R.drawable.ic_phone, stringResource(R.string.family_action_call), { onCall(requireNotNull(data.schoolPhone)) }, Modifier.weight(1f))
+                    }
+                    // Straight to a private enquiry for the selected child, not to the inbox list; not where the school takes none.
+                    if (mayAsk) onMessageSchool?.let { ActionTile(R.drawable.ic_message_circle, stringResource(R.string.family_action_message), it, Modifier.weight(1f)) }
+                    onOpenProfile?.let { open ->
+                        val label = stringResource(if (data.role == "guardian") R.string.android_family_records else R.string.android_my_school_record)
+                        ActionTile(R.drawable.ic_user, label, open, Modifier.weight(1f))
+                    }
+                    onOpenStatement?.let { open ->
+                        ActionTile(R.drawable.ic_wallet, stringResource(R.string.tuition_statement_title), open, Modifier.weight(1f))
+                    }
+                    // The selected child's memorization and results, or the learner's own (029 FR-031), as the web's homes link them.
+                    onOpenProgress?.let { open ->
+                        ActionTile(R.drawable.ic_book_open, stringResource(R.string.progress_open), open, Modifier.weight(1f))
+                    }
                 }
-                // Straight to a private enquiry for the selected child, not to the inbox list.
-                ActionTile(R.drawable.ic_message_circle, stringResource(R.string.family_action_message), { (onMessageSchool ?: { onOpenMessages(null) })() }, Modifier.weight(1f))
-                onOpenProfile?.let { open ->
-                    val label = stringResource(if (data.role == "guardian") R.string.android_family_records else R.string.android_my_school_record)
-                    ActionTile(R.drawable.ic_user, label, open, Modifier.weight(1f))
-                }
-                onOpenStatement?.let { open ->
-                    ActionTile(R.drawable.ic_wallet, stringResource(R.string.tuition_statement_title), open, Modifier.weight(1f))
-                }
-                // The selected child's memorization and results (029 FR-031), as the web's family home links them.
-                onOpenProgress?.let { open ->
-                    ActionTile(R.drawable.ic_book_open, stringResource(R.string.progress_open), open, Modifier.weight(1f))
-                }
+                // Under the child's day (012 FR-023): the person's own supervisions, what waits for an answer about any
+                // child, then the answered invitations, one line each. 173 adds its announced absences here.
+                activities?.let { com.manbitna.app.activities.SupervisionCards(it, data.monthNames, onOpenSupervision) }
+                waiting.forEach { card(it, Modifier) }
+                val others = @Composable { notes.forEach { card(it, Modifier) } }
+                if (activities == null) others() else com.manbitna.app.activities.FamilyActivityCards(activities, data.monthNames, onOpenChildItem, others)
             }
         }
         data.notice?.let { n ->
@@ -562,7 +609,7 @@ fun FamilyHomeContent(
                             horizontalArrangement = Arrangement.spacedBy(space.s3),
                         ) {
                             BasicText(
-                                isolate(digits.format("${s.startTime}–${s.endTime}")),
+                                timeRange(s.startTime, s.endTime, digits),
                                 modifier = Modifier.width(96.dp),
                                 style = type.small.copy(color = colors.fg2, fontWeight = FontWeight(600)),
                             )
@@ -584,6 +631,7 @@ fun FamilyHomeContent(
         }
         item(key = "end") { Spacer(Modifier.height(space.s6)) }
     } }
+    }
 }
 
 /**
@@ -721,11 +769,15 @@ private fun FamilyBand(data: FamilyHomeData, onSelectChild: (String) -> Unit, on
         )
         // The stored names, whole: the first word of «عبد الرحمن» and «عبد الله» is the same (015 FR-035).
         val fullName = data.personName.trim()
-        BasicText(
-            stringResource(if (data.now.hour < 12) R.string.greeting_morning else R.string.greeting_evening, fullName),
-            modifier = Modifier.padding(top = space.s2).semantics { heading() },
-            style = type.title.copy(color = colors.onMain),
-        )
+        Row(Modifier.padding(top = space.s2), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(space.s3)) {
+            BasicText(
+                stringResource(if (data.now.hour < 12) R.string.greeting_morning else R.string.greeting_evening, fullName),
+                modifier = Modifier.weight(1f).semantics { heading() },
+                style = type.title.copy(color = colors.onMain),
+            )
+            // The account under the person's picture (051 FR-006): the same as the school row above.
+            MbBandButton(icon = R.drawable.ic_user, contentDescription = stringResource(R.string.nav_account), onClick = onOpenAccount)
+        }
         MbBandMeta(
             if (data.role == "guardian" && data.children.isNotEmpty()) {
                 // Generated gendered strings keep the selector as argument 1 (i18n-export).

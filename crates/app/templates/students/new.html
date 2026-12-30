@@ -9,7 +9,7 @@
 {% import "components/content.html" as content %}
 {% import "components/navigation.html" as nav %}
 {% import "components/profile_photo.html" as portrait %}
-{% block page_head %}<script src="/js/date-picker.js" defer></script><script src="/js/profile-photo.js" defer></script><script src="/js/enrol-guardian.js" defer></script>{% endblock %}
+{% block page_head %}<script src="/js/date-picker.js" defer></script><script src="/js/payer.js" defer></script><script src="/js/profile-photo.js" defer></script><script src="/js/enrol-guardian.js" defer></script>{% endblock %}
 {% block page %}
 {{ nav::page_header(title, no_actions, back_href, tr.t("action-back")) }}
 {% if let Some(text) = problem %}{{ fb::banner("error", text) }}{% endif %}
@@ -24,6 +24,8 @@
 </section></noscript>
 
 <form method="post" action="{{ action }}" enctype="multipart/form-data" class="stack student-form form-body" novalidate>
+  {# Enter in a field presses the first submit button: this one, never «هي نفس الشخص، اربطها». #}
+  <button type="submit" hidden></button>
   <input type="hidden" name="submission_id" value="{{ form.submission_id }}">
   {% if let Some(c) = conflict %}
   <section class="stack" role="alert" aria-label="{{ tr.t("students-conflict-hint") }}">
@@ -34,7 +36,7 @@
     {% endif %}
     {% if !c.phones.is_empty() %}
     {{ fb::banner("warning", tr.t("students-conflict-phone")) }}
-    <ul class="rows">{% for m in c.phones %}{{ content::row(m.primary, "", "", "", m.primary, "", "", "") }}{% endfor %}</ul>
+    {% include "students/_phone_matches.html" %}
     {% call choices::checkbox("confirm_phone", tr.t("students-confirm-phone"), false, false, false, "", "1", "") %}{% endcall %}
     {% endif %}
     <p class="t-small">{{ tr.t("students-conflict-hint") }}</p>
@@ -42,6 +44,7 @@
   {% endif %}
 
   {% call inputs::section(tr.t("students-section-student"), 2) %}
+    {% if photo_again %}{{ fb::banner("warning", tr.t("students-photo-again")) }}{% endif %}
     {{ portrait::picker(tr) }}
     <span hidden data-one-of="name_ar name_latin"></span>
     <div hx-get="{{ search_action }}" hx-trigger="input changed delay:300ms from:#name_ar" hx-include="#name_ar" hx-params="name_ar" hx-target="#student-name-matches" hx-sync="this:replace">
@@ -54,14 +57,15 @@
     {% call inputs::field("school_number", tr.t("students-field-school-number"), "ltr", form.school_number, tr.t("students-school-number-help"), errors.get("school_number"), false, false, false, "", "", "off", true) %}{% endcall %}
     {% call choices::checkbox("adult_learner", tr.t("students-field-adult"), form.adult_learner, false, false, "", "1", tr.t("students-adult-help")) %}{% endcall %}
     {% call choices::radio_group("status", tr.t("students-field-status"), statuses, form.status, errors.get("status"), false, true) %}{% endcall %}
+    {% include "students/_group_field.html" %}
   {% endcall %}
 
   {% call inputs::section(tr.t("students-section-guardians")) %}
     <p class="t-small">{{ tr.t("guardians-section-hint") }}</p>
     {% for g in guardians %}
-    {% if g.index == 2 %}
-    <details class="disclosure-card"{% if g3_open %} open{% endif %}>
-      <summary>{{ tr.t("enrol-guardian-3-toggle") }}</summary>
+    {% if g.index > 0 %}
+    <details class="disclosure-card" data-testid="guardian-{{ g.index }}"{% if (g.index == 1 && g2_open) || (g.index == 2 && g3_open) %} open{% endif %}>
+      <summary>{% if g.index == 1 %}{{ tr.t("enrol-guardian-2-toggle") }}{% else %}{{ tr.t("enrol-guardian-3-toggle") }}{% endif %}</summary>
       <div class="disclosure-body">{% include "students/_guardian_fields.html" %}</div>
     </details>
     {% else %}

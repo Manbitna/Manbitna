@@ -352,10 +352,15 @@ async fn the_direction_adds_for_any_teacher_or_drafts_and_the_published_draft_be
     let other = default_type(&req, "other").await;
     let draft = NewExtra { teacher_id: Some(staff::STAFF_SIDR_SAID), draft: true, ..extra(gid::SIDR_THIRD_A, date, "16:00", "17:00", None, other) };
     let Added::Draft { change_id } = add::add(&req, Channel::Web, &draft).await.unwrap() else { panic!("a draft") };
-    // The picker lists free teachers first.
-    let choices = check::teacher_choices(&req.tx, date, t("16:00"), t("17:00"), None).await.unwrap();
+    // The picker lists teachers before other employees, free ones first (003 FR-026), and names the group's teacher.
+    let choices = check::teacher_choices(&req.tx, Some(gid::SIDR_FIRST_A), date, t("16:00"), t("17:00"), None).await.unwrap();
     assert!(!choices.is_empty());
-    assert!(choices.windows(2).all(|w| w[0].free || !w[1].free), "free first");
+    assert!(choices.windows(2).all(|w| (!w[0].teaching, !w[0].free) <= (!w[1].teaching, !w[1].free)), "teachers first, then free first");
+    assert!(choices.iter().any(|c| !c.teaching), "other employees stay available");
+    assert!(choices.iter().any(|c| c.group_teacher && c.staff_id == staff::STAFF_SIDR_AMINA));
+    // The direction names a teacher (FR-014).
+    let nobody = NewExtra { teacher_id: None, ..extra(gid::SIDR_THIRD_A, date, "16:00", "17:00", None, other) };
+    assert!(matches!(add::add(&req, Channel::Web, &nobody).await, Err(Refusal::Invalid("teacher_id", _))));
     let today = db::timetable::today(&req).await.unwrap();
     let marks = db::registers::RegisterMarks::new(&req.tx);
     db::changes::publish::publish(&req, &marks, access_tests::new_id(), today, &db::changes::publish::ChangeSet { session_changes: vec![change_id], exceptions: vec![] })
@@ -403,7 +408,7 @@ async fn session_types_are_the_direction_s_and_stay_between_one_and_twelve_activ
     // A hidden type is refused on a new session.
     let hidden = all[1].id;
     let date = monday(&req, 7).await;
-    assert!(matches!(add::add(&req, Channel::Web, &extra(gid::SIDR_FIRST_A, date, "13:30", "14:30", None, hidden)).await, Err(Refusal::TypeInactive)));
+    assert!(matches!(add::add(&req, Channel::Web, &NewExtra { teacher_id: Some(staff::STAFF_SIDR_SAID), ..extra(gid::SIDR_FIRST_A, date, "13:30", "14:30", None, hidden) }).await, Err(Refusal::TypeInactive)));
     req.commit().await.unwrap();
     assert!(count(&db, "SELECT count(*) FROM audit_events WHERE entity_id = $1 AND action = 'extra_session_type.changed'", first).await >= 1);
 }
@@ -436,7 +441,7 @@ async fn nothing_crosses_schools_and_each_school_warns_on_its_own_rest_day() {
     let kinds: Vec<String> = check::run(&req.tx, &nour).await.unwrap().findings.into_iter().map(|f| f.kind).collect();
     assert!(kinds.contains(&"rest_day".to_string()), "{kinds:?}");
     // A warning never blocks: Nour's direction adds on its rest day, with its own type and history.
-    let nour_add = extra(gid::NOUR_FIRST, sunday, "10:00", "11:00", None, nour_types[0].id);
+    let nour_add = NewExtra { teacher_id: Some(staff::STAFF_NOUR_YUSUF), ..extra(gid::NOUR_FIRST, sunday, "10:00", "11:00", None, nour_types[0].id) };
     let nour_id = live(add::add(&req, Channel::Mcp, &nour_add).await.unwrap());
     req.commit().await.unwrap();
     assert_eq!(count(&db, "SELECT count(*) FROM extra_sessions WHERE session_id = $1 AND channel = 'mcp'", nour_id).await, 1);

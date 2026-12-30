@@ -36,3 +36,10 @@
 T001 precedes every implementation slice. T003 supplies the offline integration points for
 T004/T005, and T006/011 share server/client contracts with Android. T012 requires all slices.
 Tests accompany their owning slice; do not check off unverified scope.
+
+## Amendment 2026-12-29: nothing typed is lost (FR-042, FR-043)
+
+- [x] T013 School settings: one save, logo sent on its own (FR-042)
+- [x] T014 Attendance settings: typed values, field errors, the school's digits (FR-042)
+- [x] T015 Grants form and account page (FR-043)
+- [ ] T016 [and] [ios] The same on the phones (FR-042, FR-043)

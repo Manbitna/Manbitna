@@ -203,7 +203,8 @@ async fn free_students(site: &Site, not_in: &[Uuid], n: i64) -> Vec<Uuid> {
 }
 
 fn iso(offset: i64) -> String {
-    (chrono::Utc::now().date_naive() + chrono::Duration::days(offset)).to_string()
+    // The school's day, not UTC's: Algiers is an hour ahead all year.
+    ((chrono::Utc::now() + chrono::Duration::hours(1)).date_naive() + chrono::Duration::days(offset)).to_string()
 }
 
 fn problem_code(reply: &Reply) -> String {
@@ -669,4 +670,72 @@ async fn the_teacher_pages_show_the_groups_taught_today_and_the_roster_by_name_o
     site.db.owner.execute("UPDATE teaching_assignments SET ends_on = starts_on, ended_reason = 'test' WHERE group_id = $1", &[&gid::SIDR_FIRST_A]).await.unwrap();
     assert_eq!(site.get(&format!("{TEACHER}/{}", gid::SIDR_FIRST_A), &amina).await.status, StatusCode::FORBIDDEN);
     assert_eq!(site.get(TEACHER, &amina).await.body.matches(r#"data-testid="teacher-group-row""#).count(), 1);
+}
+
+/// FR-010a, 002 FR-024: several pupils from the group's sheet and from the list, and what a transfer to a
+/// full group asks on its first step.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn several_pupils_join_from_the_group_and_from_the_list_and_a_full_group_is_said_first() {
+    let Some(site) = site().await else { return };
+    let cookie = site.cookie_for(ids::MEMBERSHIP_SIDR_DIRECTOR).await;
+    let created = site
+        .form(DIRECTOR, &cookie, &[("create_programme_id", &cal::SIDR_QURAN.to_string()), ("create_academic_year_id", &cal::SIDR_YEAR.to_string()), ("create_label", "حلقة الضحى"), ("create_capacity", "4")])
+        .await;
+    let group = id_in(&created.header("location"));
+    let free: Vec<String> = free_students(&site, &[gid::SIDR_QURAN_CIRCLE], 5).await.iter().map(Uuid::to_string).collect();
+    let today = iso(0);
+
+    // A search keeps what is ticked, and a single result is a box too.
+    let sheet = site.get(&format!("{DIRECTOR}/{group}?pq={}&add_student_ids={}&add_student_ids={}", enc("سلمى بوزيد"), free[0], free[1]), &cookie).await;
+    for id in &free[..2] {
+        assert!(sheet.body.contains(&format!(r#"name="add_student_ids" value="{id}" checked"#)), "{id} stays ticked");
+    }
+    assert!(sheet.body.contains(&format!(r#"name="add_student_ids" value="{}""#, seed::students::ids::STUDENT_SALMA)));
+    let both = [("add_student_ids", free[0].as_str()), ("add_student_ids", free[1].as_str()), ("add_starts_on", today.as_str())];
+    let added = site.form(&format!("{DIRECTOR}/{group}/enrolments"), &cookie, &both).await;
+    assert_eq!(added.status, StatusCode::SEE_OTHER, "{}", added.body);
+    assert!(site.get(&added.header("location"), &cookie).await.body.contains("أُضيف طالبان إلى المجموعة."));
+    let nobody = site.form(&format!("{DIRECTOR}/{group}/enrolments"), &cookie, &[("add_starts_on", &today)]).await;
+    assert!(nobody.status == StatusCode::UNPROCESSABLE_ENTITY && nobody.body.contains("لم تختر أي طالب."));
+
+    // The list: the selection opens the form, one of the three is in already and is counted.
+    const LIST: &str = "/s/sidr/director/students";
+    let bar = site.get(LIST, &cookie).await;
+    assert!(bar.body.contains(&format!(r#"formaction="{LIST}/groups""#)) && bar.body.contains("إضافة إلى مجموعة"));
+    let chosen: Vec<(&str, &str)> = free[1..4].iter().map(|id| ("id", id.as_str())).chain([("all", ""), ("group", "none")]).collect();
+    let form = site.form(&format!("{LIST}/groups"), &cookie, &chosen).await;
+    assert_eq!(form.status, StatusCode::OK);
+    let posted: Vec<(&str, &str)> = free[1..4].iter().map(|id| ("student_ids", id.as_str())).chain([("group_id", group.as_str()), ("starts_on", today.as_str())]).collect();
+    let done = site.form(&format!("{LIST}/groups?ret={}", enc(&format!("{LIST}?group=none"))), &cookie, &posted).await;
+    assert_eq!(done.status, StatusCode::SEE_OTHER, "{}", done.body);
+    assert!(done.header("location").starts_with(&format!("{LIST}?group=none&grouped=2&already=1")), "{}", done.header("location"));
+    let back = site.get(&done.header("location"), &cookie).await;
+    assert!(back.body.contains("أُضيف طالبان إلى حلقة الضحى.") && back.body.contains("طالب واحد كان فيها من قبل."));
+    // Full: the same form with the reason, nothing written; a foreign `ret` is ignored.
+    let over = site.form(&format!("{LIST}/groups?ret=https://example.test/"), &cookie, &[("student_ids", &free[4]), ("group_id", &group), ("starts_on", &today)]).await;
+    assert_eq!(over.status, StatusCode::CONFLICT);
+    assert!(over.body.contains("حلقة الضحى · 4/4 · ممتلئة") && over.body.contains("capacity_override_reason") && !over.body.contains("example.test/"));
+
+    // Transfer: the choices show the places, and the full one is said before the review.
+    let from = gid::SIDR_FIRST_A.to_string();
+    let pupil: Uuid = site.db.owner.query_one("SELECT student_id FROM group_enrolments WHERE group_id = $1 AND ends_on IS NULL ORDER BY id LIMIT 1", &[&gid::SIDR_FIRST_A]).await.unwrap().get(0);
+    let pupil = pupil.to_string();
+    let transfer = "/s/sidr/director/office/enrolments/transfer";
+    let page = site.get(&format!("{transfer}?student={pupil}&from={from}"), &cookie).await;
+    assert!(page.body.contains("حلقة الضحى · 4/4 · ممتلئة"));
+    let mut fields = vec![("student_id", pupil.as_str()), ("from_group_id", &from), ("to_group_id", &group), ("effective_on", &today), ("reason", "نقل")];
+    let asked = site.form(transfer, &cookie, &fields).await;
+    assert_eq!(asked.status, StatusCode::CONFLICT, "asked on the first step, not after the review");
+    fields.push(("capacity_override_reason", "أخوه فيها"));
+    let review = site.form(transfer, &cookie, &fields).await;
+    assert_eq!(review.status, StatusCode::OK);
+    assert!(review.body.contains(r#"name="confirmed""#), "{}", review.body);
+
+    // Over the API, all or nothing.
+    let token = site.token_for(ids::MEMBERSHIP_SIDR_DIRECTOR).await;
+    let url = api(ids::MEMBERSHIP_SIDR_DIRECTOR, "/students/groups");
+    let full = site.api(Method::POST, &url, &token, Some(json!({ "group_id": group, "student_ids": [free[0], free[4]] }))).await;
+    assert_eq!((full.status, problem_code(&full).as_str(), full.json()["can_override"].as_bool()), (StatusCode::CONFLICT, "capacity_exceeded", Some(true)));
+    let done = site.api(Method::POST, &url, &token, Some(json!({ "group_id": group, "student_ids": [free[0], free[4]], "capacity_override_reason": "سبب كافٍ" }))).await;
+    assert_eq!((done.status, done.json()), (StatusCode::CREATED, json!({ "added": 1, "already": 1, "already_student_ids": [free[0]] })));
 }

@@ -707,6 +707,9 @@ async fn the_subject_week_api_answers_each_role_and_a_refusal_looks_like_an_unkn
     refused("a teacher, Salma (a colleague's pupil)", t, tt.clone(), format!("/students/{}/sessions?{window}", people::STUDENT_SALMA), format!("/students/{}/sessions?{window}", new_id())).await;
     refused("a teacher, Salma's calendar", t, tt.clone(), format!("/calendar/week?{window}&student_id={}", people::STUDENT_SALMA), format!("/calendar/week?{window}&student_id={}", new_id())).await;
     refused("a teacher, a colleague's week", t, tt.clone(), format!("/calendar/week?{window}&teacher_id={}", gid::STAFF_SIDR_HALA), format!("/calendar/week?{window}&teacher_id={}", new_id())).await;
+    let own = get(t, tt.clone(), format!("/calendar/week?{window}&teacher_id={}", staff::STAFF_SIDR_AMINA)).await;
+    assert_eq!(own.status, StatusCode::OK, "019 FR-010: her own week: {}", own.body);
+    assert_eq!(serde_json::from_str::<Value>(&own.body).unwrap().as_array().unwrap().len(), 7, "one row a day");
     refused("a teacher, a room", t, tt.clone(), format!("/calendar/week?{window}&room_id={room}"), format!("/calendar/week?{window}&room_id={}", new_id())).await;
     assert_eq!(get(t, tt.clone(), format!("/timetables/{exams}/projection?{window}&group_id={}", gid::SIDR_FIRST_A)).await.status, StatusCode::FORBIDDEN, "drafts are the office's");
 

@@ -20,7 +20,10 @@ final class SignInModel {
     private(set) var loading = false
     /// Why the last request failed, from the school's problem or the transport.
     private(set) var error: APIError?
-    /// A code was just asked for: the neutral sentence shows (web `sign-in-code-requested`).
+    /// The address has no plausible shape: nothing was sent (001 FR-028).
+    private(set) var emailInvalid = false
+    /// Another code was just asked for: the neutral sentence shows (web `sign-in-code-requested`). After the first
+    /// request the page's own sentence says it.
     private(set) var codeRequested = false
     private(set) var resendSecondsLeft = 0
 
@@ -47,6 +50,14 @@ final class SignInModel {
     /// The school's per-field sentence (`validation_failed`), for `email` or `code`.
     func fieldError(_ field: String) -> String? {
         problem?.errors?[field]
+    }
+
+    /// The shape the school accepts, in Latin letters: one `@`, a name, a domain with a dot inside.
+    static func isPlausible(_ address: String) -> Bool {
+        let parts = address.split(separator: "@", omittingEmptySubsequences: false)
+        guard parts.count == 2, !parts[0].isEmpty, address.utf8.count <= 254,
+              address.utf8.allSatisfy({ (0x21...0x7E).contains($0) }) else { return false }
+        return parts[1].contains(".") && !parts[1].hasPrefix(".") && !parts[1].hasSuffix(".")
     }
 
     var attemptsLeft: Int? { problem?.attemptsLeft }
@@ -92,14 +103,19 @@ final class SignInModel {
     /// Asks for a code (first time or resend). Always lands on the code step when the school accepted it.
     func requestCode() async {
         guard canRequestCode else { return }
-        loading = true
         clearError()
+        let address = email.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard Self.isPlausible(address) else {
+            emailInvalid = true
+            return
+        }
+        loading = true
         defer { loading = false }
         do throws(APIError) {
-            let wait = try await service.requestCode(email: email.trimmingCharacters(in: .whitespacesAndNewlines))
+            let wait = try await service.requestCode(email: address)
+            codeRequested = step == .code
             step = .code
             code = ""
-            codeRequested = true
             startCountdown(wait)
         } catch {
             self.error = error
@@ -149,6 +165,7 @@ final class SignInModel {
 
     private func clearError() {
         error = nil
+        emailInvalid = false
     }
 
     private func startCountdown(_ seconds: Int) {

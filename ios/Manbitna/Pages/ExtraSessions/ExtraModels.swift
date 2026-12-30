@@ -27,15 +27,31 @@ enum Extra {
         var name: String
         var free: Bool
         var whyNot: String?
+        /// A teacher (018 FR-002); the other employees come last.
+        var teaching = true
+        /// Teaches the group on the date: chosen until the person chooses (FR-014).
+        var groupTeacher = false
 
-        init(id: String, name: String, free: Bool, whyNot: String? = nil) {
+        init(id: String, name: String, free: Bool, whyNot: String? = nil, teaching: Bool = true, groupTeacher: Bool = false) {
             self.id = id
             self.name = name
             self.free = free
             self.whyNot = whyNot
+            self.teaching = teaching
+            self.groupTeacher = groupTeacher
         }
 
-        private enum CodingKeys: String, CodingKey { case id, name, free, whyNot = "why_not" }
+        init(from decoder: any Decoder) throws {
+            let c = try decoder.container(keyedBy: CodingKeys.self)
+            self.init(
+                id: try c.decode(String.self, forKey: .id), name: try c.decode(String.self, forKey: .name),
+                free: try c.decode(Bool.self, forKey: .free), whyNot: try c.decodeIfPresent(String.self, forKey: .whyNot),
+                teaching: try c.decodeIfPresent(Bool.self, forKey: .teaching) ?? true,
+                groupTeacher: try c.decodeIfPresent(Bool.self, forKey: .groupTeacher) ?? false
+            )
+        }
+
+        private enum CodingKeys: String, CodingKey { case id, name, free, teaching, whyNot = "why_not", groupTeacher = "group_teacher" }
     }
 
     struct Check: Equatable, Sendable, Decodable {

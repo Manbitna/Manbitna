@@ -293,3 +293,6 @@
     max-inline-size: 28rem;
   }
 }
+
+/* A disclosure in a button row takes the whole line once open. */
+.cluster > details[open] { flex-basis: 100%; }

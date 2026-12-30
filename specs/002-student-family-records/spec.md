@@ -254,6 +254,44 @@ archived one; verify rosters, history and the single person record.
   access. Guardian numbers and emails need the separate contact-number permission. Every one of
   these is checked each time data is read, so ending a link or an assignment removes access at once.
 
+**Groups, one record per parent, billing** *(amended 2026-12-29)*
+
+- **FR-024**: The office MUST be able to choose a group while enrolling a pupil, while approving an
+  applicant or re-enrolling, per imported row, from the pupil's record and for a selection of pupils.
+  The group is optional and nothing is preselected; the forms say that a pupil without a group appears
+  on no register. A pupil with no current group MUST be findable with a list filter. Membership rules,
+  capacity and history are those of feature 003. A refused group refuses the whole enrolment or
+  approval; in an import it does not: the pupil is created without a group and the row says why.
+- **FR-025**: When a typed guardian name or number matches an existing guardian, the enrolment and
+  add-guardian forms MUST offer to link that guardian, naming at most three of their children, never a
+  number. Creating a second guardian with a registered number stays possible only as an explicit
+  confirmation.
+- **FR-026**: The office MUST be able to merge a duplicate guardian into another, with a reason. The
+  merge rewrites nothing: each current or scheduled link of the duplicate ends that day and an equal
+  link to the kept guardian starts. Earlier links, charges, payments and history stay on the duplicate
+  and nothing is deleted. When both are linked to the same pupil only the duplicate's link ends, and
+  its flags pass to the kept guardian only when the office confirms it. The new links are unverified
+  unless the office checks a document at that moment (FR-008): notices and messages about the child wait
+  for it. The kept guardian sees the children of both records and nothing more. A pending invitation of
+  the duplicate is revoked. The merged guardian is marked and no longer offered in searches, matches or
+  imports. Both belong to the same school.
+- **FR-027**: The duplicate check MUST compare Arabic names and Latin spellings separately; a missing
+  spelling in one record MUST NOT lower the similarity of the other.
+- **FR-028**: Ending or changing the link of the only current payer MUST ask for the new payer among the
+  remaining guardians, or an explicit confirmation that nobody is billed. The new payer also sees
+  charges. Past charges stay with the former payer.
+- **FR-029**: The office MUST be able to approve or decline an applicant from the list of applicants.
+  Approving needs no reason (the history records `enrolment`); declining, withdrawing, graduating and
+  re-enrolling do.
+- **FR-030**: The pupil's overview MUST show the first guardian in call order with their relationship
+  and whether the relationship is verified, with the call action for holders of the contact permission.
+  The words for a verified relationship and a verified number MUST differ.
+- **FR-031**: The office MUST be able to open the list of the pupils an import created and, before
+  confirming, download the rows that will not be created with their reasons.
+- **FR-032**: The guardian directory MUST offer a filter of guardians whose identity is unverified, and
+  verifying from it MUST lead to the next one. Each verification stays one person on sight of a
+  document (FR-008).
+
 ### Key Entities
 
 - **Student**: a learner in one school. School ID, Arabic name, optional Latin name, date of birth,

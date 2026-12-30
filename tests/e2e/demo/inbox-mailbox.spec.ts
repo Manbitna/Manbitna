@@ -21,13 +21,14 @@ test('inbox push and fallback email appear in the publishing copy and reset clea
   await page.goto(`${inbox}/preferences`);
   // 050: email is chosen per category; a plain announcement is «school_notices».
   await page.locator('form:has(input[value="school_notices"]):has(input[value="email"]) button').click();
-  await page.goto(`${inbox}/drafts`);
-  await page.locator('form[method="post"][action$="/drafts"] > button').click();
+  await page.goto(`${inbox}/compose`);
   const text = 'هذا النص التجريبي خاص بصندوق المدرسة';
   await page.locator('#inbox-body').fill(text);
   const audience = page.locator('#inbox-audience');
-  // Groups, pupils (005 US8), all staff, teachers only, all guardians; selected staff sits under all staff.
-  await expect(audience.locator('option')).toHaveCount(5);
+  // Nothing chosen yet (005 FR-038), groups, pupils (US8), all staff, teachers only, all guardians; selected
+  // staff sits under all staff.
+  await expect(audience).toHaveValue('');
+  await expect(audience.locator('option')).toHaveCount(6);
   await expect(page.locator('[data-inbox-groups]')).toBeHidden();
   await expect(page.locator('[data-inbox-staff]')).toBeHidden();
   await audience.selectOption('groups');

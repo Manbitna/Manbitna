@@ -14,7 +14,24 @@ use tokio_postgres::types::Type;
 use uuid::Uuid;
 
 use crate::Result;
-use crate::context::Job;
+use crate::context::{Job, Request};
+
+/// The day of the absence a notice reports, for the action that opens the cover desk there (005 FR-028). The caller
+/// has already read the notice and checked that the reader may open the desk.
+pub async fn reported_absence_day(req: &Request<'_>, notice: Uuid) -> Result<Option<NaiveDate>> {
+    let rows = req
+        .tx
+        .query_typed(
+            "SELECT (a.starts_at AT TIME ZONE sc.timezone)::date \
+               FROM inbox_notices n JOIN schools sc ON sc.id = n.school_id \
+               JOIN attendance_outbox o ON o.school_id = n.school_id AND o.id = n.attendance_event_id AND o.kind::text = 'absence.reported' \
+               JOIN teacher_absences a ON a.school_id = o.school_id AND a.id = (o.payload->>'absence_id')::uuid \
+              WHERE n.school_id = (SELECT app.current_school_id()) AND n.id = $1",
+            &[(&notice, Type::UUID)],
+        )
+        .await?;
+    Ok(rows.first().map(|r| r.try_get(0)).transpose()?)
+}
 
 /// What a notice text needs to know about one event that is not processed yet.
 #[derive(Clone, Debug, PartialEq)]
@@ -24,6 +41,8 @@ pub struct EventFacts {
     pub kind: String,
     pub language: String,
     pub digit_system: String,
+    pub month_names: String,
+    pub calendar_display: String,
     pub school_label: String,
     pub child_name: Option<String>,
     pub group_label: Option<String>,
@@ -39,7 +58,8 @@ SELECT o.id, o.kind::text, sc.default_language, sc.digit_system::text, coalesce(
        coalesce(r.register_date, s.session_date, (a.starts_at AT TIME ZONE sc.timezone)::date), \
        s.start_time, \
        CASE WHEN o.kind::text = 'attendance.visible' THEN e.effective_mark::text \
-            WHEN o.kind::text = 'attendance.arrived' THEN 'present' END \
+            WHEN o.kind::text = 'attendance.arrived' THEN 'present' END, \
+       sc.month_names::text, sc.calendar_display::text \
   FROM attendance_outbox o \
   JOIN schools sc ON sc.id = o.school_id \
   LEFT JOIN registers r ON r.school_id = o.school_id AND r.id = (o.payload->>'register_id')::uuid \
@@ -71,6 +91,8 @@ pub async fn facts(job: &Job<'_>, ids: &[Uuid]) -> Result<Vec<EventFacts>> {
                 on_date: r.try_get(7)?,
                 start_time: r.try_get(8)?,
                 mark: r.try_get(9)?,
+                month_names: r.try_get(10)?,
+                calendar_display: r.try_get(11)?,
             })
         })
         .collect()

@@ -41,7 +41,7 @@ use crate::{
 
 pub(crate) mod drafts;
 mod followup;
-pub(crate) use followup::print_recipients;
+pub(crate) use followup::{finds, print_recipients};
 mod history;
 mod preferences;
 
@@ -64,7 +64,7 @@ pub fn routes() -> Router<Config> {
         .route("/inbox/open/{locator}", get(link))
         .route(BASE, get(list))
         .route(&format!("{BASE}/print"), post(print))
-        .route(&format!("{BASE}/drafts"), get(drafts).post(create))
+        .route(&format!("{BASE}/drafts"), get(drafts))
         .route(&format!("{BASE}/compose"), get(compose_unsaved).post(create_from))
         .route(&format!("{BASE}/drafts/{{id}}"), get(compose).post(save))
         .route(&format!("{BASE}/drafts/{{id}}/preview"), post(preview))
@@ -82,20 +82,27 @@ pub(crate) fn base(a: &Actor) -> String {
     school_path(&a.school.slug, format_args!("/{}/inbox", a.role.as_str()))
 }
 
+/// 054 FR-014: from a group page, a notice to the guardians of that class.
+pub(crate) fn class_notice(a: &Actor, tr: Translator, group: Uuid) -> HeaderAction {
+    HeaderAction { icon: "send".into(), label: tr.t("inbox-notice-to-class"), href: format!("{}/compose?groups={group}&recipients=guardians", base(a)) }
+}
+
 pub(crate) fn composer(a: &Actor) -> bool {
     a.role == Role::Teacher || a.role.is_office()
 }
 
 fn tabs(a: &Actor, tr: Translator, active: &str) -> Vec<Tab> {
     let prefix = base(a);
-    let mut destinations = vec![("received", "inbox-received", prefix.clone())];
+    // Named, because without a view an office with nothing received opens on what it sent.
+    let mut destinations = vec![("received", "inbox-received", if a.role.is_office() { format!("{prefix}?view=received") } else { prefix.clone() })];
     if composer(a) {
         destinations.push(("sent", "inbox-sent", format!("{prefix}?view=sent")));
         destinations.push(("drafts", "inbox-drafts", format!("{prefix}/drafts")));
     }
-    destinations.extend([
-        ("threads", "inbox-threads", format!("{prefix}/threads")),
-    ]);
+    // 054 FR-016: private threads are in the conversation list; a student has none, so keeps them here.
+    if a.role == Role::Student {
+        destinations.push(("threads", "inbox-threads", format!("{prefix}/threads")));
+    }
     destinations
         .into_iter()
         .map(|(id, key, href)| Tab {
@@ -136,7 +143,6 @@ struct ListPage {
     title: String,
     base: String,
     tabs: Vec<Tab>,
-    new_draft_command: Uuid,
     can_compose: bool,
     list: DataView,
     settings: Vec<Tab>,
@@ -183,7 +189,12 @@ async fn notice_list(req: &Request<'_>, tr: Translator, state: &ListState, limit
     if view != NoticeView::Sent {
         let unread = fmt.digits(&page.unread_count.to_string());
         list.views = [("unread", "inbox-view-unread", unread), ("received", "dv-all", String::new()), ("archived", "inbox-archive", String::new())]
-            .map(|(key, label, count)| ViewTab { label: tr.t(label), count: if view == NoticeView::Archived { String::new() } else { count }, href: state.with_view(&prefix, key), selected: key == state.view })
+            .map(|(key, label, count)| ViewTab {
+                label: tr.t(label),
+                count: if view == NoticeView::Archived { String::new() } else { count },
+                href: state.with_view(&prefix, key),
+                selected: key == state.view,
+            })
             .into();
     }
     if !children.is_empty() {
@@ -221,7 +232,7 @@ async fn notice_list(req: &Request<'_>, tr: Translator, state: &ListState, limit
                 .collect::<Vec<_>>()
                 .join(" · ");
             let text: String = n.title.clone().unwrap_or_else(|| n.body.chars().take(120).collect());
-            let (by, when) = (attribution(n, tr), fmt.datetime(n.published_at));
+            let (by, when) = (n.author.clone().filter(|_| view == NoticeView::Sent).unwrap_or_else(|| attribution(n, tr)), fmt.datetime(n.published_at));
             Row {
                 id: n.reference.id.to_string(),
                 name: text.clone(),
@@ -246,15 +257,19 @@ async fn notice_list(req: &Request<'_>, tr: Translator, state: &ListState, limit
 pub(crate) async fn list(
     auth: Auth,
     Extension(db): Extension<Db>,
-    State(cfg): State<Config>,
     Query(query): Query<Vec<(String, String)>>,
     headers: HeaderMap,
 ) -> Result<Response, Problem> {
     let mut conn = db.lease().await.map_err(|e| auth.internal(e))?;
     let req = auth.begin(&mut conn).await?;
     let tr = crate::page::translator_for_actor(&req.actor);
-    let state = ListState::parse(LIST, query.iter().map(|(k, v)| (k.as_str(), v.as_str())));
-    let list = notice_list(&req, tr, &state, PAGE_SIZE).await.map_err(|e| problem(&auth, e))?;
+    let mut state = ListState::parse(LIST, query.iter().map(|(k, v)| (k.as_str(), v.as_str())));
+    let mut list = notice_list(&req, tr, &state, PAGE_SIZE).await.map_err(|e| problem(&auth, e))?;
+    // FR-041: the office mostly writes; its announcements open on what was sent when nothing was received.
+    if query.is_empty() && req.actor.role.is_office() && list.total == 0 {
+        state.view = "sent".into();
+        list = notice_list(&req, tr, &state, PAGE_SIZE).await.map_err(|e| problem(&auth, e))?;
+    }
     if listing::wants_list(&headers) {
         return listing::fragment(list, &headers);
     }
@@ -267,7 +282,6 @@ pub(crate) async fn list(
         title: tr.t("inbox-title"),
         base: base(&req.actor),
         tabs: tabs(&req.actor, tr, if state.view == "sent" { "sent" } else { "received" }),
-        new_draft_command: uuid_v7((cfg.now_ms)()),
         can_compose: composer(&req.actor),
         list,
         settings: settings_links(&req.actor, tr),
@@ -300,7 +314,6 @@ struct DraftList {
     title: String,
     base: String,
     tabs: Vec<Tab>,
-    command: Uuid,
     list: crate::data_view::DataView,
     notice: Option<String>,
     problem: Option<String>,
@@ -313,7 +326,6 @@ pub(crate) const ALL: i64 = crate::web::directory_print::MAX_ROWS as i64 + 1;
 async fn drafts(
     auth: Auth,
     Extension(db): Extension<Db>,
-    State(cfg): State<Config>,
     Query(q): Query<Vec<(String, String)>>,
     headers: HeaderMap,
 ) -> Result<Response, Problem> {
@@ -341,7 +353,6 @@ async fn drafts(
         title: tr.t("inbox-drafts"),
         base: base(&req.actor),
         tabs: tabs(&req.actor, tr, "drafts"),
-        command: uuid_v7((cfg.now_ms)()),
         settings: settings_links(&req.actor, tr),
         list,
         notice,
@@ -351,38 +362,8 @@ async fn drafts(
     Ok(no_store(render(StatusCode::OK, &page, &headers)?))
 }
 
-async fn create(
-    auth: Auth,
-    Extension(db): Extension<Db>,
-    body: Bytes,
-) -> Result<Response, Problem> {
-    let command = command(&Form::parse(&body), &auth)?;
-    let mut conn = db.lease().await.map_err(|e| auth.internal(e))?;
-    let req = auth.begin(&mut conn).await?;
-    let selection = if req.actor.role.is_office() {
-        Selection::AllGuardians
-    } else {
-        Selection::Groups {
-            ids: vec![],
-            recipients: Some(GroupRecipients::Guardians),
-        }
-    };
-    let content = Content {
-        title: None,
-        body: String::new(),
-        selection,
-        flags: Flags::default(),
-    };
-    let draft = inbox::create_draft(&req, command, &content)
-        .await
-        .map_err(|e| problem(&auth, e))?;
-    let path = format!("{}/drafts/{}", base(&req.actor), draft.id);
-    req.commit().await.map_err(|e| auth.internal(e))?;
-    Ok(no_store(see_other(&path)))
-}
-
-/// 044 FR-017, FR-018: the composer Spotlight opens with its groups and recipient type, or a pupil,
-/// and no draft. Nothing is saved on open; the first save creates the draft (`create_from`).
+/// 005 FR-038: the empty composer, and 044 FR-017, FR-018: the one Spotlight opens with its groups and
+/// recipient type, or a pupil. Nothing is saved on open; the first save creates the draft (`create_from`).
 async fn compose_unsaved(
     auth: Auth,
     Extension(db): Extension<Db>,
@@ -406,19 +387,23 @@ async fn compose_unsaved(
             recipients: Some(q.get("recipients").and_then(|r| GroupRecipients::parse(r)).unwrap_or(GroupRecipients::Guardians)),
         }
     } else {
-        Selection::AllGuardians
+        NO_AUDIENCE
     };
+    let prefilled = selection.is_complete();
     let draft = Draft { id: Uuid::nil(), revision: 0, content: Content { title: None, body: String::new(), selection, flags: Flags { discussion_enabled: q.contains_key("discussion"), ..Flags::default() } } };
     let mut page = compose_page(&req, &auth, &cfg, draft, None, None).await?;
     page.action = format!("{}/compose", base(&req.actor));
-    // No recovery key, so no autosave: it starts on the draft page the first save opens.
-    page.recovery_key = String::new();
+    // A prefilled composer has no recovery key, or an older unsent text would replace the prefill; its
+    // autosave starts on the draft page the first save opens.
+    if prefilled {
+        page.recovery_key = String::new();
+    }
     req.commit().await.map_err(|e| auth.internal(e))?;
     Ok(no_store(render(StatusCode::OK, &page, &HeaderMap::new())?))
 }
 
 /// The first save of the unsaved composer: one draft per `command`, so a repeated save makes no second one.
-async fn create_from(auth: Auth, Extension(db): Extension<Db>, body: Bytes) -> Result<Response, Problem> {
+async fn create_from(auth: Auth, Extension(db): Extension<Db>, State(cfg): State<Config>, headers: HeaderMap, body: Bytes) -> Result<Response, Problem> {
     let form = Form::parse(&body);
     let command = command(&form, &auth)?;
     let content = form_content(&form, &auth)?;
@@ -426,10 +411,20 @@ async fn create_from(auth: Auth, Extension(db): Extension<Db>, body: Bytes) -> R
     let req = auth.begin(&mut conn).await?;
     let draft = inbox::create_draft(&req, command, &content).await.map_err(|e| problem(&auth, e))?;
     let suffix = if form.get("intent") == Some("preview") { "?preview=1" } else { "" };
-    let path = format!("{}/drafts/{}{suffix}", base(&req.actor), draft.id);
+    let path = format!("{}/drafts/{}", base(&req.actor), draft.id);
     req.commit().await.map_err(|e| auth.internal(e))?;
+    if headers.contains_key("x-inbox-autosave") {
+        return Ok(crate::api::reply(
+            StatusCode::OK,
+            &serde_json::json!({ "id": draft.id, "revision": draft.revision, "command": uuid_v7((cfg.now_ms)()), "action": path }),
+        ));
+    }
+    let path = format!("{path}{suffix}");
     Ok(no_store(see_other(&path)))
 }
+
+/// FR-038: a notice whose sender has chosen nobody yet.
+const NO_AUDIENCE: Selection = Selection::Groups { ids: Vec::new(), recipients: None };
 
 struct Choice {
     value: String,
@@ -440,10 +435,14 @@ struct Choice {
 struct Summary {
     title: String,
     school: String,
+    /// FR-039: recipient type and classes.
     audience: String,
     body: String,
-    classes: Vec<String>,
     count: String,
+    recipients: i64,
+    /// FR-037: nobody would receive it, so there is nothing to confirm.
+    blocked: bool,
+    excluded: Option<String>,
     digest: String,
     revision: i32,
     pupils: Vec<PupilSummary>,
@@ -487,6 +486,10 @@ struct ComposePage {
     publish_key: Uuid,
     summary: Option<Summary>,
     error: Option<String>,
+    /// Shown beside the audience field: nothing was chosen (FR-038).
+    audience_error: bool,
+    /// Where the office verifies guardian links (FR-037).
+    verify_href: Option<String>,
     recovery_key: String,
     discussions_allowed: bool,
     /// 054 FR-025: announcement or official discussion, chosen first.
@@ -545,7 +548,10 @@ async fn compose_page(
             .collect(),
         _ => unreachable!("asked for group options"),
     };
-    let mut modes = vec![("groups", "inbox-groups"), ("pupils", "inbox-pupils")];
+    // FR-038: an office notice starts with no audience; a teacher only has their own classes and pupils.
+    let unchosen = matches!(selection, Selection::Groups { ids, recipients: None } if ids.is_empty()) && req.actor.role.is_office();
+    let mut modes = if unchosen { vec![("", "inbox-choose-recipients")] } else { Vec::new() };
+    modes.extend([("groups", "inbox-groups"), ("pupils", "inbox-pupils")]);
     let pupils = inbox::pupil_options(req)
         .await
         .map_err(|e| problem(auth, e))?
@@ -593,8 +599,8 @@ async fn compose_page(
             .unwrap_or_default(),
         tr,
     );
-    let modes_c = choices(modes, selection.mode(), tr);
-    let audience_label = modes_c.iter().find(|m| m.checked).map(|m| m.label.clone()).unwrap_or_default();
+    let modes_c = choices(modes, if unchosen { "" } else { selection.mode() }, tr);
+    let audience_label = recipient_types.iter().chain(&modes_c).find(|m| m.checked).map(|m| m.label.clone()).unwrap_or_default();
     let draft_body = draft.content.body.clone();
     let draft_title = draft.content.title.clone();
     let path = format!("{}/drafts", base(&req.actor));
@@ -606,6 +612,9 @@ async fn compose_page(
         Kind { value: "on", label: tr.t("conversations-kind-discussion"), disabled: !discussions_allowed },
     ];
     let kind = if draft.content.flags.discussion_enabled && discussions_allowed { "on" } else { "" };
+    let may_verify = req.actor.role.is_office().then(|| {
+        school_path(&req.actor.school.slug, format_args!("/{}/students?attention=unverified_link", req.actor.role.as_str()))
+    });
     Ok(ComposePage {
         kinds,
         kind,
@@ -634,9 +643,11 @@ async fn compose_page(
         summary: summary.map(|p| Summary {
             title: draft_title.unwrap_or_else(|| draft_body.lines().map(str::trim).find(|l| !l.is_empty()).unwrap_or_default().chars().take(80).collect()),
             school: req.actor.school.name_ar.clone(),
-            audience: audience_label.clone(),
+            audience: std::iter::once(audience_label).chain((!p.class_labels.is_empty()).then(|| p.class_labels.join("، "))).collect::<Vec<_>>().join(" · "),
             body: draft_body.clone(),
-            classes: p.class_labels,
+            recipients: p.recipient_count,
+            blocked: p.recipient_count == 0 && p.pupils.is_empty(),
+            excluded: (p.excluded_unverified > 0).then(|| tr.t_args("inbox-excluded-unverified", &Args::new().num("count", p.excluded_unverified))),
             count: tr.t_args(
                 "inbox-preview-count",
                 &Args::new().num("count", p.recipient_count),
@@ -671,6 +682,8 @@ async fn compose_page(
                 .collect(),
         }),
         error,
+        audience_error: false,
+        verify_href: may_verify,
         recovery_key: auth.token.inbox_draft_key(req.actor.membership_id),
         discussions_allowed,
     })
@@ -690,9 +703,11 @@ async fn draw_compose(
         .await
         .map_err(|e| problem(auth, e))?;
     let tr = crate::page::translator_for_actor(&req.actor);
+    let audience_error = with_preview && !draft.content.selection.is_complete();
     let (summary, error) = if with_preview {
         match inbox::preview(&req, id).await {
             Ok(p) => (Some(p), None),
+            Err(Refusal::Invalid) if audience_error && !draft.content.body.trim().is_empty() => (None, None),
             Err(Refusal::Invalid | Refusal::GroupUnavailable) => {
                 (None, Some(tr.t("inbox-preview-unavailable")))
             }
@@ -702,7 +717,8 @@ async fn draw_compose(
         (None, None)
     };
     let error = warning.map(|code| tr.t(code.title_key())).or(error);
-    let page = compose_page(&req, auth, cfg, draft, summary, error).await?;
+    let mut page = compose_page(&req, auth, cfg, draft, summary, error).await?;
+    page.audience_error = audience_error;
     req.commit().await.map_err(|e| auth.internal(e))?;
     Ok(no_store(render(StatusCode::OK, &page, &HeaderMap::new())?))
 }
@@ -743,6 +759,7 @@ fn form_content(form: &Form, auth: &Auth) -> Result<Content, Problem> {
             .collect::<Result<Vec<_>, _>>()
     };
     let selection = match form.get("mode") {
+        Some("") => NO_AUDIENCE,
         Some("all_staff") => Selection::AllStaff,
         Some("teachers_only") => Selection::TeachersOnly,
         Some("all_guardians") => Selection::AllGuardians,
@@ -839,7 +856,8 @@ async fn publish(
     .await;
     match outcome {
         Ok(n) => {
-            let path = format!("{}/notices/{}", base(&req.actor), n.id);
+            // FR-040: the notice page confirms how many people it went to, as the review counted them.
+            let path = format!("{}/notices/{}?sent={}", base(&req.actor), n.id, form.get("recipients").and_then(|v| v.parse::<i64>().ok()).unwrap_or_default());
             let school = req.actor.school_id;
             let intents = inbox::dispatch::publication_intents(&req, n.id)
                 .await
@@ -861,11 +879,12 @@ async fn publish(
             *response.status_mut() = StatusCode::CONFLICT;
             Ok(response)
         }
-        Err(Refusal::PupilsUnconfirmed) => {
+        // FR-037: the redrawn review says why itself.
+        Err(error @ (Refusal::PupilsUnconfirmed | Refusal::NoRecipients)) => {
             req.rollback().await.map_err(|e| auth.internal(e))?;
             drop(conn);
-            let mut response =
-                draw_compose(&auth, &db, &cfg, draft_id, true, Some(ProblemCode::ValidationFailed)).await?;
+            let warning = matches!(error, Refusal::PupilsUnconfirmed).then_some(ProblemCode::ValidationFailed);
+            let mut response = draw_compose(&auth, &db, &cfg, draft_id, true, warning).await?;
             *response.status_mut() = StatusCode::UNPROCESSABLE_ENTITY;
             Ok(response)
         }
@@ -917,7 +936,15 @@ struct NoticePage {
     action: String,
     reply_children: Vec<Choice>,
     staff_reply: bool,
+    /// FR-042: `(label, href)` of the conversations this notice already has with its reader.
+    reply_threads: Vec<(String, String)>,
+    can_correct: bool,
+    can_archive: bool,
     discussion_href: Option<String>,
+    /// «فتح مكتب التعويض», on the notice of a reported absence (005 FR-028).
+    desk_href: Option<String>,
+    /// FR-040: what was just done, said once.
+    done: Option<String>,
 }
 
 /// A request a browser makes on its own guess, ahead of any tap: a prefetch or prerender from the
@@ -952,6 +979,7 @@ async fn notice(
     Extension(db): Extension<Db>,
     State(cfg): State<Config>,
     Path(p): Path<HashMap<String, String>>,
+    Query(q): Query<HashMap<String, String>>,
     method: Method,
     headers: HeaderMap,
 ) -> Result<Response, Problem> {
@@ -994,7 +1022,8 @@ async fn notice(
     )
     .await?;
     let fmt = SchoolFormat::new(&req.actor.school, tr);
-    let reply_children = if row.is_recipient && !row.archived {
+    let threads = inbox::reply_threads(&req, row.reference.id).await.map_err(|e| problem(&auth, e))?;
+    let mut reply_children: Vec<Choice> = if row.is_recipient && !row.archived {
         inbox::question_children(&req)
             .await
             .map_err(|e| problem(&auth, e))?
@@ -1009,20 +1038,38 @@ async fn notice(
     } else {
         Vec::new()
     };
-    let staff_reply = row.is_recipient
+    let named = threads.len() + reply_children.len() > 1;
+    let reply_threads = threads
+        .iter()
+        .map(|(child, thread)| {
+            let child = child.filter(|_| named).and_then(|id| reply_children.iter().find(|c| c.value == id.to_string()));
+            let label = [Some(tr.t("inbox-open-thread")), child.map(|c| c.label.clone())].into_iter().flatten().collect::<Vec<_>>().join(" · ");
+            (label, format!("{}/threads/{thread}", base(&req.actor)))
+        })
+        .collect();
+    reply_children.retain(|c| !threads.iter().any(|(child, _)| child.is_some_and(|id| id.to_string() == c.value)));
+    let staff_reply = threads.is_empty()
+        && row.is_recipient
         && !row.archived
         && row.attribution_kind == "office"
         && !matches!(req.actor.role, Role::Guardian | Role::Student);
+    let desk = crate::web::office::attendance::cover::notice_day(&req, row.reference.id, crate::web::attendance_ui::now_utc(&cfg)).await.map_err(|e| auth.internal(e))?;
+    let sent = q.get("sent").and_then(|v| v.parse::<i64>().ok()).filter(|n| row.is_sender && *n >= 0);
     let page = NoticePage {
+        desk_href: desk.map(|day| format!("{}?date={day}", crate::web::office::attendance::cover::cover_root(&req.actor))),
+        done: sent.map(|n| tr.t_args("inbox-sent-to", &Args::new().num("count", n))),
         reply_children,
         staff_reply,
+        reply_threads,
+        can_correct: !row.archived && row.can_correct,
+        can_archive: !row.archived && req.actor.role.is_office(),
         layout,
         tr,
         shell,
         title: tr.t("inbox-notice"),
         no_actions: vec![],
         back: base(&req.actor),
-        author: attribution(&row, tr),
+        author: row.author.clone().map_or_else(|| attribution(&row, tr), |name| format!("{} · {}", attribution(&row, tr), tr.t_args("inbox-written-by", &Args::new().str("name", name)))),
         when: fmt.datetime(row.published_at),
         corrected: row.corrected_at.map(|at| fmt.datetime(at)),
         reminded: row.last_reminded_at.map(|at| fmt.datetime(at)),
@@ -1234,6 +1281,8 @@ const STAFF_ALERT_ROUTES: &[(&str, fn(&Actor, Uuid) -> String)] = &[
     ("extra_session", crate::web::office::extra_sessions::staff_alert_path),
     // 038 FR-058: a cancelled or restored session opens its own page.
     ("session", |actor, id| school_path(&actor.school.slug, format_args!("/{}/sessions/{id}/register", actor.role.as_str()))),
+    // 059: the pupil's announced absences.
+    (db::pupil_absences::ROUTE, crate::web::pupil_absences::path),
     // 040 behaviour notes: the note's detail page.
     (db::behaviour::alerts::ROUTE, |a: &Actor, id: Uuid| crate::behaviour::web_href(&a.school.slug, a.role, id)),
 ];

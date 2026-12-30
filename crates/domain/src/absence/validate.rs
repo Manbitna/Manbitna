@@ -64,7 +64,9 @@ pub fn validate_range(starts_at: DateTime<Utc>, ends_at: DateTime<Utc>) -> Resul
     Ok(())
 }
 
-/// Validates a new absence report and derives `entered_after_start` + the FR-011 late-reason rule.
+/// Validates a new absence report and derives `entered_after_start` + the FR-011 late-reason rule: someone else
+/// enters it and `session_started`, one of the sessions it affects has already begun.
+#[allow(clippy::too_many_arguments)]
 pub fn validate_report(
     starts_at: DateTime<Utc>,
     ends_at: DateTime<Utc>,
@@ -72,6 +74,7 @@ pub fn validate_report(
     on_behalf: bool,
     reported_at: DateTime<Utc>,
     late_reason: Option<&str>,
+    session_started: bool,
 ) -> Result<ValidatedReport, AbsenceError> {
     validate_range(starts_at, ends_at)?;
     let reason = clean_optional_reason(reason)?;
@@ -81,7 +84,7 @@ pub fn validate_report(
         Some(s) => Some(s.to_string()),
         None => None,
     };
-    if on_behalf && entered_after_start {
+    if on_behalf && session_started {
         match cleaned_late.as_deref() {
             Some(s) if s.chars().count() >= MIN_REASON_CHARS => {}
             _ => return Err(AbsenceError::LateReasonRequired),

@@ -675,6 +675,7 @@ components:
             personId: { type: string, format: uuid }
             name: { type: string }
             role: { type: string }
+            formOfAddress: { type: string, nullable: true, description: "012 FR-019: f or m, for the role's title." }
             profile:
               type: object
               nullable: true
@@ -880,6 +881,16 @@ components:
         joined: { type: boolean }
         phone: { type: string, nullable: true }
         requestedId: { type: string, format: uuid, nullable: true }
+        formOfAddress: { type: string, nullable: true, description: "012 FR-019: f or m, for the role's title." }
+        pupils:
+          type: array
+          description: "054 FR-022: a guardian's pupils the viewer may see; show «وليّ <name> · <className>» (inbox-thread-guardian-of), joined with «، ». `q` also finds a guardian by a pupil's name. Empty with `ids`."
+          items:
+            type: object
+            required: [name]
+            properties:
+              name: { type: string }
+              className: { type: string, nullable: true }
 
     MessageItem:
       type: object
@@ -890,12 +901,27 @@ components:
         conversation: { $ref: "#/components/schemas/ConversationSummary" }
         thread:
           type: object
-          description: "The thread row of 005's listInboxThreads."
+          description: "The thread row of 005's listInboxThreads (its ThreadSummary, with the same meanings)."
           required: [id, label, updatedAt, canReply, canAssign, canResolve]
           properties:
             id: { type: string, format: uuid }
             title: { type: string, nullable: true }
             label: { type: string }
+            detail: { type: string }
+            kind: { type: string, enum: [enquiry, reply, contact] }
+            counterpart: { type: string }
+            sentByViewer: { type: boolean }
+            subject: { type: string }
+            noticeId: { type: string, format: uuid }
+            childName: { type: string }
+            lastMessage: { type: string }
+            unreadCount: { type: integer, format: int64 }
+            assignee:
+              type: object
+              required: [membershipId, name]
+              properties:
+                membershipId: { type: string, format: uuid }
+                name: { type: string }
             state: { type: string, enum: [open, resolved, unassigned] }
             updatedAt: { type: string, format: date-time }
             canReply: { type: boolean }

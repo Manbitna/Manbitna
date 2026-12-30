@@ -290,7 +290,8 @@ async fn siblings_are_enrolled_with_a_shared_mother_and_the_record_shows_the_gua
     // cases are in students_us2.rs).
     assert!(record.body.contains(r#"href="tel:+213555700001""#), "the call action for the grant holder");
     let overview = site.get(&format!("{SIDR_DIRECTOR}/{student}"), &director).await;
-    assert!(overview.body.contains("2014-04-04") && overview.body.contains("ذكر"), "the office sees date of birth and sex");
+    assert!(overview.body.contains("4 أفريل 2014") && overview.body.contains("ذكر"), "the office sees date of birth and sex");
+    assert!(!overview.body.contains(">2014-04-04<"), "009 FR-036: no ISO date in the text");
     // The Arabic-Indic digits were stored as E.164.
     let stored: String = site
         .db
@@ -822,4 +823,114 @@ async fn the_office_marks_filters_and_alone_sees_insurance() {
     assert_eq!((changed.status, changed.json()["changed"].clone()), (StatusCode::OK, json!(1)), "{}", changed.body);
     let rows = site.api(Method::GET, &format!("{api}?insurance=not-insured"), &token, None).await.json();
     assert!(rows["items"].as_array().unwrap().iter().all(|i| i["insured"] == false) && rows["items"].to_string().contains(&salma));
+}
+
+// ---------------------------------------------------------------------------------------------
+// A group at enrolment, the existing parent, and what a refused form keeps (FR-024, FR-025)
+
+async fn groups_of(site: &Site, student: Uuid) -> Vec<Uuid> {
+    let rows = site.db.owner.query("SELECT group_id FROM group_enrolments WHERE student_id = $1 AND ends_on IS NULL", &[&student]).await.unwrap();
+    rows.iter().map(|r| r.get(0)).collect()
+}
+
+/// A Sidr group of `capacity` places, empty.
+async fn small_group(site: &Site, label: &str, capacity: i32) -> Uuid {
+    let id = new_id();
+    site.db
+        .owner
+        .execute(
+            "INSERT INTO groups (id, school_id, programme_id, academic_year_id, active_from, active_until, label, capacity, created_by) \
+             SELECT $1, g.school_id, g.programme_id, g.academic_year_id, g.active_from, g.active_until, $2, $3, $4 FROM groups g WHERE g.school_id = $5 LIMIT 1",
+            &[&id, &label, &capacity, &ids::MEMBERSHIP_SIDR_DIRECTOR, &ids::SIDR],
+        )
+        .await
+        .unwrap();
+    id
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn a_pupil_is_enrolled_into_a_group_and_a_refused_group_saves_nothing() {
+    let Some(site) = site().await else { return };
+    let director = site.cookie_for(ids::MEMBERSHIP_SIDR_DIRECTOR).await;
+    let group = small_group(&site, "مجموعة المكان الواحد", 1).await;
+    let id = group.to_string();
+    let form = site.get(&format!("{SIDR_DIRECTOR}/new"), &director).await;
+    assert!(form.body.contains("المجموعة (اختياري)") && form.body.contains("بلا مجموعة لن يظهر في أي كشف حضور."));
+    assert!(form.body.contains("مجموعة المكان الواحد · 0/1") && !form.body.contains("مجموعة المكان الواحد · 0/1 · ممتلئة"));
+    // Only the first guardian is open.
+    assert!(form.body.contains(r#"<details class="disclosure-card" data-testid="guardian-1">"#) && form.body.contains("إضافة وليّ أمر ثانٍ"));
+    let mut fields = child("تلميذ المجموعة", "2014-03-03", "أم المجموعة");
+    fields.push(("group_id", &id));
+    let first = site.form(SIDR_DIRECTOR, &director, &fields).await;
+    assert_eq!(first.status, StatusCode::SEE_OTHER, "{}", first.body);
+    assert_eq!(groups_of(&site, first.student()).await, [group]);
+
+    // Full now: the choice says so, the form comes back with the reason, and nobody was half enrolled.
+    let before = (site.count("students").await, site.count("guardians").await);
+    let mut second = child("تلميذ ثانٍ", "2014-03-04", "أم ثانية");
+    second.push(("group_id", &id));
+    let full = site.form(SIDR_DIRECTOR, &director, &second).await;
+    assert_eq!(full.status, StatusCode::CONFLICT);
+    assert!(full.body.contains("مجموعة المكان الواحد · 1/1 · ممتلئة") && full.body.contains(r#"name="capacity_override_reason""#) && full.body.contains(r#"value="أم ثانية""#));
+    assert_eq!((site.count("students").await, site.count("guardians").await), before);
+    second.push(("capacity_override_reason", "أخ في المجموعة"));
+    let over = site.form(SIDR_DIRECTOR, &director, &second).await;
+    assert_eq!(over.status, StatusCode::SEE_OTHER, "{}", over.body);
+
+    // Over the API: 409 `capacity_exceeded`, then an archived group and another school's: 422, nothing saved.
+    let token = site.token_for(ids::MEMBERSHIP_SIDR_DIRECTOR).await;
+    let url = format!("/api/v1/m/{}/students", ids::MEMBERSHIP_SIDR_DIRECTOR);
+    let body = |group: Uuid| json!({ "name_ar": "تلميذ الواجهة", "sex": "male", "date_of_birth": "2014-09-09", "status": "enrolled", "group_id": group, "guardians": [{ "new_guardian": { "name_ar": "أم الواجهة" }, "link": { "relationship": "mother" } }] });
+    let before = site.count("students").await;
+    let full = site.api(Method::POST, &url, &token, Some(body(group))).await;
+    assert_eq!((full.status, full.json()["code"].as_str(), full.json()["can_override"].as_bool()), (StatusCode::CONFLICT, Some("capacity_exceeded"), Some(true)));
+    let archived = small_group(&site, "مجموعة مؤرشفة", 9).await;
+    site.db.owner.execute("UPDATE groups SET archived_at = now() WHERE id = $1", &[&archived]).await.unwrap();
+    for refused in [archived, seed::scheduling::groups::ids::NOUR_FIRST] {
+        let r = site.api(Method::POST, &url, &token, Some(body(refused))).await;
+        assert_eq!(r.status, StatusCode::UNPROCESSABLE_ENTITY, "{}", r.body);
+        assert!(r.json()["errors"]["group_id"].is_string());
+    }
+    assert_eq!(site.count("students").await, before);
+    // The teacher and the finance officer add nobody to a group.
+    for (role, membership) in [("teacher", ids::MEMBERSHIP_SIDR_AMINA_TEACHER), ("finance_officer", site.member("finance_officer", "money@example.test").await)] {
+        let cookie = site.cookie_for(membership).await;
+        let r = site.form(&format!("/s/sidr/{role}/students/groups"), &cookie, &[("student_ids", &sids::STUDENT_AMINE.to_string()), ("group_id", &id)]).await;
+        assert_eq!(r.status, StatusCode::FORBIDDEN, "{role}");
+        let token = site.token_for(membership).await;
+        let r = site.api(Method::POST, &format!("/api/v1/m/{membership}/students/groups"), &token, Some(json!({ "group_id": group, "student_ids": [sids::STUDENT_AMINE] }))).await;
+        assert_eq!(r.status, StatusCode::FORBIDDEN, "{role}");
+    }
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn a_number_conflict_offers_to_link_the_existing_mother_and_one_button_does_it() {
+    let Some(site) = site().await else { return };
+    let director = site.cookie_for(ids::MEMBERSHIP_SIDR_DIRECTOR).await;
+    // The suggestion says who it is: the children, never a number.
+    let hint = site.get_fragment(&format!("{SIDR_DIRECTOR}/new?g0_name_ar={}", enc("فاطمة بن علي")), &director).await;
+    assert!(hint.body.contains("موجود في المدرسة") && hint.body.contains("الأبناء: ") && hint.body.contains("أمين بن علي") && !hint.body.contains("0555"), "{}", hint.body);
+
+    let guardians = site.count("guardians").await;
+    let mut fields = child("أخت أمين", "2019-02-02", "فاطمه بنعلي");
+    fields.push(("g0_phone", "0555 11 22 33"));
+    fields.push(("g0_email", "typed@example.test"));
+    let asked = site.form(SIDR_DIRECTOR, &director, &fields).await;
+    assert_eq!(asked.status, StatusCode::CONFLICT);
+    let link = format!("0:{}", sids::GUARDIAN_FATIMA);
+    assert!(asked.body.contains("هي نفس الشخص، اربطها") && asked.body.contains(&format!(r#"name="link_guardian" value="{link}""#)) && asked.body.contains("أمين بن علي"));
+    assert!(asked.body.contains(r#"name="confirm_phone""#), "the confirmation of a truly shared number stays");
+    fields.push(("link_guardian", &link));
+    let done = site.form(SIDR_DIRECTOR, &director, &fields).await;
+    assert_eq!(done.status, StatusCode::SEE_OTHER, "{}", done.body);
+    assert_eq!(site.count("guardians").await, guardians, "one guardian, one more child");
+    let linked: Uuid = site.db.owner.query_one("SELECT guardian_id FROM guardian_links WHERE student_id = $1", &[&done.student()]).await.unwrap().get(0);
+    assert_eq!(linked, sids::GUARDIAN_FATIMA);
+    let typed: i64 = site.db.owner.query_one("SELECT count(*) FROM persons WHERE email = 'typed@example.test'", &[]).await.unwrap().get(0);
+    assert_eq!(typed, 0);
+    // The API names the section and the children, so the phones can offer the same.
+    let token = site.token_for(ids::MEMBERSHIP_SIDR_DIRECTOR).await;
+    let body = json!({ "name_ar": "طفل آخر", "sex": "male", "date_of_birth": "2015-02-02", "status": "enrolled", "guardians": [{ "new_guardian": { "name_ar": "فاطمة", "phone": "0555112233" }, "link": { "relationship": "mother" } }] });
+    let conflict = site.api(Method::POST, &format!("/api/v1/m/{}/students", ids::MEMBERSHIP_SIDR_DIRECTOR), &token, Some(body)).await.json();
+    assert_eq!((conflict["matches"][0]["guardian_index"].as_i64(), conflict["matches"][0]["guardian"]["children_names"].as_array().map(Vec::len)), (Some(0), Some(3)), "{conflict}");
 }

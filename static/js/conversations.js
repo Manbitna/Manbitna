@@ -176,7 +176,7 @@
     auto.showModal();
   }
 
-  // Dialog opener buttons (e.g. non-operational partnership storyboard preview).
+  // Dialog opener buttons.
   document.addEventListener("click", (ev) => {
     const opener = ev.target.closest("[data-open-dialog]");
     if (opener) {
@@ -254,6 +254,12 @@
   // Composer draft isolation + reply/quote targeting.
   const composer = root.querySelector("[data-conv-composer-form]");
   if (composer) {
+    // A draft given by the link is shown once: a reload after sending must not offer it again.
+    const here = new URL(window.location.href);
+    if (here.searchParams.has("draft")) {
+      here.searchParams.delete("draft");
+      window.history.replaceState(window.history.state, "", here);
+    }
     const ta = composer.querySelector("[data-conv-draft]");
     const parentIn = composer.querySelector("[data-parent-input]");
     const quoteIn = composer.querySelector("[data-quote-input]");

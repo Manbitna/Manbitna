@@ -31,6 +31,9 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.text.BasicText
 import androidx.compose.material3.Icon
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.unit.Density
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.compositionLocalOf
@@ -393,7 +396,10 @@ fun MbBottomBar(
                                 Box {
                                     Icon(painterResource(item.icon), null, tint = itemColor, modifier = Modifier.size(MbTokens.Size.iconLg))
                                     if (item.badgeCount != null && item.badgeCount > 0) {
-                                        Box(Modifier.align(Alignment.TopEnd).offset(x = 10.dp, y = (-6).dp)) { MbBadge(count = item.badgeCount) }
+                                        // The icon does not grow with the text, so neither does what sits on its corner; the name says the count.
+                                        CompositionLocalProvider(LocalDensity provides Density(LocalDensity.current.density, fontScale = 1f)) {
+                                            Box(Modifier.align(Alignment.TopEnd).offset(x = 10.dp, y = (-6).dp)) { MbBadge(count = item.badgeCount) }
+                                        }
                                     }
                                 }
                             }

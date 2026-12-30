@@ -61,6 +61,7 @@ pub mod insurance;
 pub mod grants;
 pub mod guardians;
 pub mod homes;
+pub mod setup;
 pub mod mcp;
 pub mod imports;
 pub mod inbox;
@@ -85,6 +86,7 @@ pub mod sessions;
 pub mod spotlight;
 pub mod staff;
 // Foundation 038–040 (2026-12-20): staff alerts
+pub mod pupil_absences;
 pub mod staff_alerts;
 pub mod settings;
 pub mod status;

@@ -6,6 +6,10 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import com.manbitna.app.R
+import androidx.compose.ui.res.pluralStringResource
+import com.manbitna.app.ui.LocalMbDigits
+import com.manbitna.app.ui.components.MbBanner
+import com.manbitna.app.ui.components.MbBannerKind
 import com.manbitna.app.ui.components.MbCheckbox
 import com.manbitna.app.ui.components.MbListCard
 import com.manbitna.app.ui.components.MbListRow
@@ -25,6 +29,9 @@ fun CoverPresenceBlock(option: CoverPresenceOption, modifier: Modifier = Modifie
         if (askable) MbCheckbox(option.ask, { option.ask = it }, stringResource(R.string.presence_app_group_ask))
         if (askable && !option.ask) return@Column
         PresenceText(stringResource(R.string.presence_app_group_counts, preview.pupilCount, preview.recipientCount, preview.withoutAppCount), quiet = true)
+        if (preview.withoutRecipient > 0) {
+            MbBanner(MbBannerKind.Warning, LocalMbDigits.current.format(pluralStringResource(R.plurals.presence_app_group_without_recipient, preview.withoutRecipient, preview.withoutRecipient)))
+        }
         if (preview.excluded.isNotEmpty()) {
             MbSectionHeader(stringResource(R.string.presence_app_group_excluded), count = preview.excluded.size.toString())
             MbListCard {

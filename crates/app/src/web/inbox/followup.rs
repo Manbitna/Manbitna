@@ -10,7 +10,7 @@ use axum::{Extension, Router};
 use db::context::Request;
 use domain::Role;
 use domain::directory_views::opened;
-use i18n::Translator;
+use i18n::{Args, Translator};
 use uuid::Uuid;
 
 use crate::data_view::{DataView, DvColumn, ListDef, ListState, Row};
@@ -51,6 +51,15 @@ struct StatusPage {
     back: String,
     list: DataView,
     reminder: Option<(Uuid, i32)>,
+    remind_label: String,
+    /// How many the reminder just reached.
+    reminded: Option<String>,
+}
+
+/// By the recipient's name or a pupil's.
+pub(crate) fn finds(p: &db::inbox::RecipientStatus, q: &str) -> bool {
+    let needle = arabic::normalise(q.trim());
+    std::iter::once(&p.label).chain(&p.pupils).any(|name| arabic::normalise(name).contains(&needle))
 }
 
 const RECIPIENTS: ListDef<'static> = ListDef { views: &["unopened", "opened", "all"], filters: &[], aliases: &[] };
@@ -66,11 +75,13 @@ async fn recipient_list(req: &Request<'_>, auth: &Auth, notice: Uuid, state: &Li
     let path = format!("{}/notices/{notice}/recipients", base(&req.actor));
     let mut list = listing::empty_list(tr, "recipients", tr.t("inbox-recipient-status"), path.clone(), state, tr.t("inbox-no-recipients"));
     list.views = listing::views(state, &path, &fmt, &counts);
-    people.retain(|p| (state.view == "all" || opened(&p.state) == (state.view == "opened")) && listing::chosen(ids, p.id));
+    people.retain(|p| (state.view == "all" || opened(&p.state) == (state.view == "opened")) && listing::chosen(ids, p.id) && finds(p, &state.q));
+    list.search = Some((tr.t("inbox-search-recipients"), state.q.clone()));
     list.columns = vec![
-        listing::column(tr, "person", "records-person", 40),
-        DvColumn { trail: true, ..listing::column(tr, "status", "ui-col-status", 24) },
-        DvColumn { optional: true, ..listing::column(tr, "relationship", "records-relationship", 24) },
+        listing::column(tr, "person", "records-person", 30),
+        listing::column(tr, "pupils", "inbox-col-pupil", 32),
+        DvColumn { trail: true, ..listing::column(tr, "status", "ui-col-status", 18) },
+        DvColumn { optional: true, ..listing::column(tr, "relationship", "records-relationship", 18) },
     ];
     list.rows = people
         .iter()
@@ -84,8 +95,8 @@ async fn recipient_list(req: &Request<'_>, auth: &Auth, notice: Uuid, state: &Li
             Row {
                 id: p.id.to_string(),
                 name: p.label.clone(),
-                second: role.clone(),
-                cells: vec![Cell::plain(p.label.clone()), Cell::chip("neutral", status), Cell::plain(role)],
+                second: if p.pupils.is_empty() { role.clone() } else { format!("{role} · {}", p.pupils.join("، ")) },
+                cells: vec![Cell::plain(p.label.clone()), Cell::plain(p.pupils.join("، ")), Cell::chip("neutral", status), Cell::plain(role)],
                 testid: format!("recipient-{}", p.id),
                 data_state: p.state.clone(),
                 ..Row::default()
@@ -115,8 +126,9 @@ async fn status(
     let current = db::inbox::get_notice(&req, notice)
         .await
         .map_err(|e| problem(&auth, e))?;
+    let asks = current.as_ref().is_some_and(|n| n.flags.request_acknowledgement);
     let reminder = current
-        .filter(|n| !n.archived && n.flags.request_acknowledgement)
+        .filter(|n| !n.archived)
         .map(|n| (crate::http::uuid_v7((cfg.now_ms)()), n.reference.sequence));
     let title = crate::page::translator_for_actor(&req.actor).t("inbox-recipient-status");
     let (tr, layout, shell) = chrome(&req, &auth, &title).await?;
@@ -129,6 +141,8 @@ async fn status(
         back: format!("{}/notices/{notice}", base(&req.actor)),
         list,
         reminder,
+        remind_label: tr.t(if asks { "inbox-remind" } else { "inbox-remind-unopened" }),
+        reminded: q.get("reminded").and_then(|v| v.parse::<i64>().ok()).map(|n| tr.t_args("inbox-reminder-sent", &Args::new().num("count", n))),
     };
     req.commit().await.map_err(|e| auth.internal(e))?;
     Ok(no_store(render(StatusCode::OK, &page, &HeaderMap::new())?))
@@ -170,7 +184,7 @@ async fn remind(
     )
     .await
     .map_err(|e| problem(&auth, e))?;
-    let path = format!("{}/notices/{notice}/recipients", base(&req.actor));
+    let path = format!("{}/notices/{notice}/recipients?reminded={}", base(&req.actor), reminder.target_count);
     let school = req.actor.school_id;
     req.commit().await.map_err(|e| auth.internal(e))?;
     drop(conn);

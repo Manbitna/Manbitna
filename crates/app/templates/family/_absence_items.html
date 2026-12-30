@@ -1,0 +1,14 @@
+{# The reports of a pupil (059): `items` is web::pupil_absences::Item. The history opens in place. #}
+{% if !items.is_empty() %}<ul class="stack" data-testid="absence-list">
+  {% for i in items %}
+  <li class="card stack" data-testid="absence-item">
+    <div class="cluster"><b>{{ i.days }}</b><span class="chip" data-kind="neutral"><span>{{ i.state }}</span></span></div>
+    {% if !i.category.is_empty() %}<p>{{ i.category }}</p>{% endif %}
+    <details><summary class="t-small">{{ tr.t("absence-notice-history") }}</summary><ul class="stack">{% for h in i.history %}<li class="t-small"><bdi>{{ h }}</bdi></li>{% endfor %}</ul></details>
+    {% if !i.change_href.is_empty() %}<div class="cluster">
+      <a class="btn" data-variant="secondary" href="{{ i.change_href }}">{{ tr.t("absence-notice-change") }}</a>
+      <a class="btn" data-variant="danger" href="{{ i.cancel_href }}">{{ tr.t("absence-notice-cancel") }}</a>
+    </div>{% endif %}
+  </li>
+  {% endfor %}
+</ul>{% endif %}

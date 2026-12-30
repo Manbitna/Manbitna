@@ -293,3 +293,55 @@ struct MbLink: View {
     .mbTheme(paletteId: nil, styleId: "daftar", appearance: .dark)
     .environment(\.layoutDirection, .rightToLeft)
 }
+
+/// One row of buttons, the primary last; give each `size: .wide` so that they share the width (DESIGN.md "Never
+/// stack buttons"). Stacked at accessibility text sizes instead of shrinking their words. `more` holds what does
+/// not fit beside them, and anything destructive, behind «⋮» at the start.
+struct MbButtonRow<Content: View>: View {
+    var more: [MbDataAction]
+    let content: Content
+
+    @State private var menu = false
+    @Environment(\.l10n) private var l10n
+    @Environment(\.dynamicTypeSize) private var typeSize
+
+    init(more: [MbDataAction] = [], @ViewBuilder content: () -> Content) {
+        self.more = more
+        self.content = content()
+    }
+
+    var body: some View {
+        let layout = typeSize.isAccessibilitySize
+            ? AnyLayout(VStackLayout(spacing: Tokens.Space.s2))
+            : AnyLayout(HStackLayout(alignment: .top, spacing: Tokens.Space.s2))
+        layout {
+            if !more.isEmpty {
+                MbIconButton(icon: "ellipsis-vertical", label: l10n.t("nav-more")) { menu = true }
+                    .accessibilityIdentifier("buttons.more")
+            }
+            content
+        }
+        .mbBottomSheet(isPresented: $menu, title: l10n.t("nav-more")) {
+            MbRowMenu(row: MbDataRow(id: "", title: "", menu: more)) { menu = false }
+        }
+    }
+}
+
+/// The end of a sheet: Cancel beside its one action (DESIGN.md "Never stack buttons").
+struct MbSheetButtons: View {
+    let confirm: String
+    var loading = false
+    var enabled = true
+    var danger = false
+    let onConfirm: () -> Void
+
+    @Environment(\.l10n) private var l10n
+    @Environment(\.dismiss) private var dismiss
+
+    var body: some View {
+        MbButtonRow {
+            MbButton(l10n.t("action-cancel"), variant: .secondary, size: .wide) { dismiss() }
+            MbButton(confirm, variant: danger ? .dangerFill : .primary, size: .wide, loading: loading, enabled: enabled, action: onConfirm)
+        }
+    }
+}

@@ -11,6 +11,13 @@ struct AbsencePageSetting: Equatable, Sendable {
     /// The school's rest days (ISO weekdays); empty while a saved copy predates them, so no day is shaded.
     var weekendDays: Set<Int>
 
+    init(zone: TimeZone, monthNames: String, showHijri: Bool, weekendDays: Set<Int>) {
+        self.zone = zone
+        self.monthNames = monthNames
+        self.showHijri = showHijri
+        self.weekendDays = weekendDays
+    }
+
     @MainActor
     init(_ app: AppModel) {
         let school = app.context?.school
@@ -24,50 +31,47 @@ struct AbsencePageSetting: Equatable, Sendable {
 /// The three ways a text is shown from a moment: a day and time, a day, a clock range.
 enum AbsenceFormat {
     static func moment(_ date: Date, _ setting: AbsencePageSetting, language: String, digits: SchoolDigits) -> String {
-        guard let day = localDay(date, setting.zone) else { return date.formatted() }
-        let parts = absenceCalendar(setting.zone).dateComponents([.hour, .minute], from: date)
-        let time = String(format: "%02d:%02d", parts.hour ?? 0, parts.minute ?? 0)
-        return "\(formatDayDate(day, language: language, monthNames: setting.monthNames, digits: digits)) \(isolate(digits.format(time)))"
+        formatMoment(date, zone: setting.zone, language: language, monthNames: setting.monthNames, digits: digits)
     }
 
-    /// A whole-day absence reads as its days; any other as its two moments.
-    static func range(_ absence: AbsenceRecord, _ setting: AbsencePageSetting, language: String, digits: SchoolDigits) -> String {
-        range(absence.startsAt, absence.endsAt, setting, language: language, digits: digits)
-    }
-
-    static func range(_ startsAt: Date, _ endsAt: Date, _ setting: AbsencePageSetting, language: String, digits: SchoolDigits) -> String {
+    /// The time of an absence (004 FR-043): a whole day by its day, several by the first and the last, anything else
+    /// with its times.
+    static func range(_ startsAt: Date, _ endsAt: Date, _ setting: AbsencePageSetting, l10n: L10n, digits: SchoolDigits) -> String {
+        let language = l10n.language.rawValue
         let calendar = absenceCalendar(setting.zone)
         let wholeDays = calendar.startOfDay(for: startsAt) == startsAt
             && calendar.startOfDay(for: endsAt) == endsAt
-        guard wholeDays, let first = localDay(startsAt, setting.zone),
-              let beforeEnd = calendar.date(byAdding: .day, value: -1, to: endsAt),
-              let last = localDay(beforeEnd, setting.zone), last >= first
+        let first = LocalDate(startsAt, zone: setting.zone)
+        guard wholeDays, let beforeEnd = calendar.date(byAdding: .day, value: -1, to: endsAt),
+              case let last = LocalDate(beforeEnd, zone: setting.zone), last >= first
         else {
-            let start = moment(startsAt, setting, language: language, digits: digits)
-            let end = moment(endsAt, setting, language: language, digits: digits)
-            return "\(start) · \(end)"
+            if LocalDate(endsAt, zone: setting.zone) == first {
+                func time(_ date: Date) -> String {
+                    let parts = calendar.dateComponents([.hour, .minute], from: date)
+                    return MbTimeLogic.text(parts.hour ?? 0, parts.minute ?? 0)
+                }
+                return "\(formatSessionDay(first, language: language, monthNames: setting.monthNames, digits: digits)) \(timeRange(time(startsAt), time(endsAt), digits))"
+            }
+            return l10n.t(
+                "absence-range", moment(startsAt, setting, language: language, digits: digits),
+                moment(endsAt, setting, language: language, digits: digits)
+            )
         }
-        let start = formatFullDate(first, language: language, monthNames: setting.monthNames, digits: digits)
-        guard last != first else { return start }
-        return "\(start) · \(formatFullDate(last, language: language, monthNames: setting.monthNames, digits: digits))"
+        let start = formatSessionDay(first, language: language, monthNames: setting.monthNames, digits: digits)
+        guard last != first else { return l10n.t("absence-whole-day", start) }
+        return l10n.t("absence-range", start, formatSessionDay(last, language: language, monthNames: setting.monthNames, digits: digits))
     }
 
     /// "08:00–09:30", isolated so it keeps its order in a right-to-left sentence.
     static func clock(_ start: String, _ end: String, digits: SchoolDigits) -> String {
-        isolate(digits.format("\(start)–\(end)"))
+        timeRange(start, end, digits)
     }
 
     /// "Thursday 3 December 08:00–09:30" for a session of the desk.
     static func session(_ item: CoverDeskItem, _ setting: AbsencePageSetting, language: String, digits: SchoolDigits) -> String {
         let clock = clock(item.startTime, item.endTime, digits: digits)
         guard let day = LocalDate(iso: item.sessionDate) else { return "\(isolate(digits.format(item.sessionDate))) \(clock)" }
-        return "\(formatDayDate(day, language: language, monthNames: setting.monthNames, digits: digits)) \(clock)"
-    }
-
-    private static func localDay(_ date: Date, _ zone: TimeZone) -> LocalDate? {
-        let parts = absenceCalendar(zone).dateComponents([.year, .month, .day], from: date)
-        guard let year = parts.year, let month = parts.month, let day = parts.day else { return nil }
-        return LocalDate(year: year, month: month, day: day)
+        return "\(formatSessionDay(day, language: language, monthNames: setting.monthNames, digits: digits)) \(clock)"
     }
 }
 

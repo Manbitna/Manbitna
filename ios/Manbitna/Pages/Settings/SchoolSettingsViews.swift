@@ -32,6 +32,8 @@ struct SettingsView: View {
             VStack(alignment: .leading, spacing: Tokens.Space.s3) {
                 if let school = model.settings {
                     form(school)
+                        // The saved answer fills the form again: nothing is typed while it is on its way (015 FR-042).
+                        .disabled(model.loading && model.lastAction == .save)
                 } else if model.loading || model.failure == nil {
                     MbSkeleton(rows: 4)
                 } else {
@@ -46,7 +48,8 @@ struct SettingsView: View {
         .scrollDismissesKeyboard(.interactively)
         // A form: no pull, which would replace what is being typed (FR-037).
         .mbLoad(owner: model, refreshable: false) { await model.load(); return model.failure == nil }
-        .onChange(of: model.settings) { _, school in if let school { draft = SettingsDraft(school) } }
+        // A saved or reloaded school starts the draft afresh; the logo is no part of it, so a new one keeps it (015 FR-042).
+        .onChange(of: model.settings.map { SettingsDraft($0) }) { _, saved in if let saved { draft = saved } }
         .task(id: SettingsChoiceLists.Key(model.settings, language: l10n.language.rawValue, digits: digits)) {
             lists = SettingsChoiceLists(model.settings, language: l10n.language.rawValue, digits: digits)
         }
@@ -84,7 +87,7 @@ struct SettingsView: View {
         }
         // The outcome of the save sits right above the button that caused it (015 FR-041).
         if model.lastAction == .save { SettingsOutcome(model: model, ignoring: Self.fieldsShownInPlace) }
-        MbButton(l10n.t("action-save"), loading: model.loading, enabled: !model.loading) {
+        MbButton(l10n.t("action-save"), size: .wide, loading: model.loading, enabled: !model.loading) {
             Task { await model.save(draft.update) }
         }
     }
@@ -101,7 +104,8 @@ struct SettingsView: View {
             )
             VStack(alignment: .leading, spacing: Tokens.Space.s2) {
                 Text(verbatim: l10n.t("setting-logo")).mbText(theme.type.caption).foregroundStyle(theme.colors.fg)
-                SettingsHint(l10n.t("setting-logo-hint"))
+                // The sentence opens with a Latin word: the mark keeps the language's direction.
+                SettingsHint((l10n.language == .ar ? "\u{200F}" : "") + l10n.t("setting-logo-hint"))
                 HStack(spacing: Tokens.Space.s2) {
                     MbButton(l10n.t("logo-choose"), variant: .secondary, icon: "upload", enabled: !model.loading) {
                         pickingLogo = true

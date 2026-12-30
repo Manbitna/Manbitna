@@ -178,3 +178,37 @@ async fn student_notices_stay_in_the_addressed_group_and_exact_student_role() {
         req.commit().await.unwrap();
     }
 }
+
+/// 005 FR-017: an adult learner writes to the office whatever the school's age bands say, even with no settings;
+/// a minor outside them does not.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn an_adult_learner_may_always_write_to_the_office_about_themself() {
+    let Some(db) = TestDb::start().await else {
+        return;
+    };
+    let (account, membership) = (new_id(), new_id());
+    db.owner.execute("INSERT INTO accounts (id, email) VALUES ($1, 'adult.student@example.test')", &[&account]).await.unwrap();
+    db.owner.execute(
+        "INSERT INTO memberships (id, school_id, person_id, account_id, role, status, starts_on)
+         VALUES ($1, $2, $3, $4, 'student', 'active', current_date)",
+        &[&membership, &ids::SIDR, &family::PERSON_SALMA, &account],
+    ).await.unwrap();
+    db.owner.execute("DELETE FROM inbox_settings WHERE school_id = $1", &[&ids::SIDR]).await.unwrap();
+    let mut conn = db.app().await;
+    for adult in [false, true] {
+        db.owner.execute("UPDATE students SET adult_learner = $2 WHERE id = $1", &[&family::STUDENT_SALMA, &adult]).await.unwrap();
+        let req = db.act_as(&mut conn, membership).await;
+        assert_eq!(!inbox::question_children(&req).await.unwrap().is_empty(), adult, "adult learner: {adult}");
+        let sent = inbox::start_thread(&req, NewThread::OfficeEnquiry { child: family::STUDENT_SALMA }, "سؤال", None, new_id()).await;
+        match sent {
+            Ok(_) => assert!(adult),
+            Err(refusal) => assert!(!adult && matches!(refusal, Refusal::Forbidden)),
+        }
+        // Never about somebody else.
+        if adult {
+            let other = inbox::start_thread(&req, NewThread::OfficeEnquiry { child: family::STUDENT_AMINE }, "سؤال", None, new_id()).await;
+            assert!(matches!(other, Err(Refusal::Forbidden)));
+        }
+        req.commit().await.unwrap();
+    }
+}

@@ -256,6 +256,19 @@ async fn the_grants_page_is_for_those_who_manage_roles_and_grants_open_only_thei
     assert_eq!(site.get("/s/sidr/teacher/admin/grants", &amina).await.status, StatusCode::FORBIDDEN);
     assert_eq!(site.get("/s/sidr/director/admin/grants", "").await.status, StatusCode::SEE_OTHER, "to sign-in");
 
+    // 015 FR-043: only people to whom a permission can apply, and another person keeps the chosen one.
+    let choices = |body: &str, id: &str| {
+        let from = body.find(&format!(r#"<select class="field-input" id="{id}""#)).unwrap_or_else(|| panic!("no {id}"));
+        body[from..].split("</select>").next().unwrap().to_string()
+    };
+    let holders = choices(&page.body, "membership_id");
+    assert!(holders.contains(&ids::MEMBERSHIP_SIDR_YUSUF.to_string()) && holders.contains(&ids::MEMBERSHIP_SIDR_AMINA_TEACHER.to_string()));
+    assert!(!holders.contains("وليّ أمر") && !holders.contains(&access_tests::seed::students::ids::MEMBERSHIP_SIDR_FATIMA.to_string()), "{holders}");
+    let pick = |member: Uuid| format!("/s/sidr/director/admin/grants?membership_id={member}&permission=contact_visibility");
+    let kept = choices(&site.get(&pick(ids::MEMBERSHIP_SIDR_AMINA_TEACHER), &director).await.body, "permission");
+    assert!(kept.contains(r#"value="contact_visibility" selected"#), "{kept}");
+    assert!(!kept.contains("manage_roles") && !kept.contains("salary_visibility"), "a teacher's own permissions only: {kept}");
+
     // Before: neither area opens for the administrator.
     assert_eq!(site.get(&format!("{YUSUF_AREA}/tuition"), &yusuf).await.status, StatusCode::FORBIDDEN);
     assert_eq!(site.get(&format!("{YUSUF_AREA}/pay"), &yusuf).await.status, StatusCode::FORBIDDEN);

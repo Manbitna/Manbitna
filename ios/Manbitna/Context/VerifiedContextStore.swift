@@ -70,6 +70,8 @@ struct VerifiedContext: Codable, Equatable, Sendable {
     var personName: String?
     /// `Context.person.form_of_address` (`f` or `m`); nil until the school sets it.
     var formOfAddress: String?
+    /// `Context.office_web_url`: the role's home on the web, for what the app has no screen for.
+    var officeWebUrl: String?
 
     var owner: ContextOwner {
         ContextOwner(accountId: accountId, schoolId: schoolId, membershipId: membershipId)

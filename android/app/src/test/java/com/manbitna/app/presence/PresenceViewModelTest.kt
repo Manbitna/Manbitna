@@ -118,6 +118,27 @@ class PresenceViewModelTest {
         assertNull(vm.call)
     }
 
+    /** 038 FR-065: after a send the read back gets a second try; the page says «أُرسل الطلب.» meanwhile. */
+    @Test fun theReadRightAfterASendIsTriedTwice() = runBlocking {
+        api.failingReads = 1
+        val sent = OfficeTrackingViewModel(api, "r1", justSent = true)
+        assertTrue(sent.load())
+        assertNull(sent.problem)
+        api.failingReads = 2
+        val stillDown = OfficeTrackingViewModel(api, "r1", justSent = true)
+        assertFalse(stillDown.load())
+        assertEquals(503, stillDown.problem?.status)
+        api.failingReads = 1
+        assertFalse("any other opening shows the error at once", OfficeTrackingViewModel(api, "r1").load())
+    }
+
+    @Test fun aReminderSaysWhomItReachedAndWhomItDidNot() = runBlocking {
+        val vm = OfficeTrackingViewModel(api, "r1")
+        api.reminder = PresenceReminder(1, 1)
+        assertTrue(vm.remind())
+        assertEquals(PresenceReminder(1, 1), vm.reminded)
+    }
+
     @Test fun handOverAndCancelSayWhoAndWhy() = runBlocking {
         val vm = OfficeTrackingViewModel(api, "r1")
         assertFalse(vm.handover(PresenceHandoverInput("other", collectorName = " ")))
@@ -126,15 +147,5 @@ class PresenceViewModelTest {
         assertFalse(vm.cancel("  "))
         assertEquals("presence_cancel_reason_required", vm.problem?.code)
         assertTrue(vm.cancel("تلميذ خطأ"))
-    }
-
-    @Test fun theCancelSendsTheGroupRequestOnlyAfterAPreview() = runBlocking {
-        val option = CoverPresenceOption(api)
-        assertNull(option.member())
-        option.load("session-1")
-        assertEquals(true to null, option.member())
-        option.waitingPlace = " قاعة المطالعة "
-        option.ask = false
-        assertEquals(false to "قاعة المطالعة", option.member())
     }
 }

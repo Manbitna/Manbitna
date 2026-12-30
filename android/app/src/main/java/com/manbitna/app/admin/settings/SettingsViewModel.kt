@@ -125,7 +125,8 @@ class SettingsViewModel(
         }
     }
 
-    fun addCampus(name: String) {
+    /** [onAdded] empties the field; a refused name stays in it. */
+    fun addCampus(name: String, onAdded: () -> Unit = {}) {
         scope.launch {
             _state.update { it.copy(loading = true, errorTitle = null, failure = null, noticeCode = null, fieldErrors = emptyMap()) }
             runCatching { api.createCampus(membershipId, name.trim()) }
@@ -137,6 +138,7 @@ class SettingsViewModel(
                             noticeCode = "campus_added",
                         )
                     }
+                    onAdded()
                 }
                 .onFailure(::handleError)
         }

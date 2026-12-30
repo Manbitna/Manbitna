@@ -35,6 +35,8 @@ struct StudentFailure: Error, Sendable, Equatable {
     }
 
     var code: String? { problem?.code }
+    /// No answer came back: the school may have done what was asked.
+    var unanswered: Bool { if case .transport = api { true } else { false } }
     var fieldErrors: [String: String] { problem?.errors ?? [:] }
 
     /// The school's own sentence when it sent one, else what went wrong with the connection.
@@ -63,12 +65,25 @@ protocol StudentImportService: Sendable {
     func decideImportRow(batchId: String, rowNo: Int, decision: String) async throws(StudentFailure) -> StudentSchemas.ImportBatch
     func confirmImport(batchId: String, skipErrors: Bool) async throws(StudentFailure) -> StudentSchemas.ImportBatch
     func applyImportChunk(_ batchId: String) async throws(StudentFailure) -> StudentSchemas.ImportBatch
+    /// The rows confirming would not create, as CSV (FR-031).
+    func importLeftOut(_ batchId: String) async throws(StudentFailure) -> Data
     func cancelImport(_ batchId: String) async throws(StudentFailure) -> StudentSchemas.ImportBatch
+}
+
+/// What enrolling and adding a guardian need from the school (their models are tested with a stand-in).
+protocol EnrolmentService: Sendable {
+    func listStudents(
+        query: String?, statuses: [StudentSchemas.StudentStatus], attention: StudentSchemas.Attention?, cursor: String?, limit: Int
+    ) async throws(StudentFailure) -> StudentSchemas.StudentPage
+    func guardianCandidates(query: String) async throws(StudentFailure) -> [StudentSchemas.GuardianCandidate]
+    func createStudent(_ body: StudentSchemas.StudentCreate) async throws(StudentFailure) -> StudentSchemas.StudentDetail
+    func attachGuardian(_ studentId: String, _ body: StudentSchemas.GuardianAttach) async throws(StudentFailure) -> StudentSchemas.StudentDetail
+    func getStudent(_ studentId: String) async throws(StudentFailure) -> StudentSchemas.StudentDetail
 }
 
 /// The 002 operations of one school membership as the screens use them (port of Android `StudentsApi`).
 /// The shared `API.students` client carries the 409 advisory body in `APIProblem.needs` and `matches`.
-struct StudentsService: Sendable, StudentImportService {
+struct StudentsService: Sendable, StudentImportService, GuardianMergeService, EnrolmentService {
     let client: Students002.Client
     let membershipId: String
 
@@ -102,15 +117,15 @@ struct StudentsService: Sendable, StudentImportService {
     }
 
     /// The list of the data view (046): `view`, `q`, `group`, `guardian`, `attention`, `sort`.
-    func listDirectory(_ q: [String: String], cursor: String?) async throws(StudentFailure) -> StudentSchemas.StudentPage {
+    func listDirectory(_ q: [String: String], cursor: String?, limit: Int = 25) async throws(StudentFailure) -> StudentSchemas.StudentPage {
         let (client, id) = (client, membershipId)
         return try await call {
             try await client.listStudents(
                 path: .init(membershipId: id),
                 query: .init(
                     q: q["q"], attention: q["attention"].flatMap { .init(rawValue: $0) }, view: q["view"].flatMap { .init(rawValue: $0) },
-                    group: q["group"], guardian: q["guardian"].flatMap { .init(rawValue: $0) }, sort: q["sort"].flatMap { .init(rawValue: $0) },
-                    cursor: cursor, limit: 25
+                    group: q["group"], _import: q["import"], guardian: q["guardian"].flatMap { .init(rawValue: $0) }, sort: q["sort"].flatMap { .init(rawValue: $0) },
+                    cursor: cursor, limit: limit
                 )
             ).ok.body.json
         }
@@ -268,6 +283,20 @@ struct StudentsService: Sendable, StudentImportService {
         }
     }
 
+    func reviewMerge(_ guardianId: String, into: String) async throws(StudentFailure) -> StudentSchemas.GuardianMergeReview {
+        let (client, id) = (client, membershipId)
+        return try await call {
+            try await client.reviewGuardianMerge(path: .init(membershipId: id, guardianId: guardianId), query: .init(into: into)).ok.body.json
+        }
+    }
+
+    func merge(_ guardianId: String, _ body: StudentSchemas.GuardianMerge) async throws(StudentFailure) -> StudentSchemas.GuardianDetail {
+        let (client, id) = (client, membershipId)
+        return try await call {
+            try await client.mergeGuardian(path: .init(membershipId: id, guardianId: guardianId), body: .json(body)).ok.body.json
+        }
+    }
+
     // MARK: Duplicates
 
     func listDuplicates(cursor: String?) async throws(StudentFailure) -> StudentSchemas.DuplicatePage {
@@ -361,6 +390,14 @@ struct StudentsService: Sendable, StudentImportService {
         }
     }
 
+    func importLeftOut(_ batchId: String) async throws(StudentFailure) -> Data {
+        let (client, id) = (client, membershipId)
+        return try await call {
+            let csv = try await client.downloadImportLeftOut(path: .init(membershipId: id, batchId: batchId)).ok.body.csv
+            return try await Data(collecting: csv, upTo: 4 << 20)
+        }
+    }
+
     func cancelImport(_ batchId: String) async throws(StudentFailure) -> StudentSchemas.ImportBatch {
         let (client, id) = (client, membershipId)
         return try await call {
@@ -377,7 +414,7 @@ enum StudentImportRows {
             rowNo: row.rowNo,
             student: .init(
                 nameAr: s.nameAr, nameLatin: s.nameLatin, dateOfBirth: s.dateOfBirth, sex: s.sex,
-                schoolNumber: s.schoolNumber, enrolledOn: s.enrolledOn, adultLearner: s.adultLearner
+                schoolNumber: s.schoolNumber, enrolledOn: s.enrolledOn, adultLearner: s.adultLearner, group: s.group
             ),
             guardians: row.guardians.map {
                 .init(

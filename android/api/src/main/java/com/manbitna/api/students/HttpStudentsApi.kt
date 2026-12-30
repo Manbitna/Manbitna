@@ -113,7 +113,7 @@ class HttpStudentsApi(
             request.submissionId?.let { put("submission_id", it) }
             request.nameAr?.let { put("name_ar", it) }
             request.nameLatin?.let { put("name_latin", it) }
-            put("sex", request.sex.wire)
+            request.sex?.let { put("sex", it.wire) }
             put("date_of_birth", request.dateOfBirth)
             request.schoolNumber?.takeIf { it.isNotBlank() }?.let { put("school_number", it) }
             put("adult_learner", request.adultLearner)
@@ -121,6 +121,7 @@ class HttpStudentsApi(
             request.enrolledOn?.takeIf { it.isNotBlank() }?.let { put("enrolled_on", it) }
             put("guardians", JSONArray().apply { request.guardians.forEach { put(encodeAttach(it)) } })
             request.photo?.let { put("photo", it) }
+            putGroup(request.groupId, request.capacityOverrideReason)
             request.confirmations?.takeIf { !it.isEmpty() }?.let { put("confirmations", encodeConfirmations(it)) }
         }
         return request("POST", "/m/$membershipId/students", json) { parseStudentDetail(JSONObject(it)) }
@@ -146,7 +147,8 @@ class HttpStudentsApi(
         val json = JSONObject().apply {
             put("to", request.to.wire)
             put("effective_on", request.effectiveOn)
-            put("reason", request.reason)
+            request.reason.takeIf { it.isNotBlank() }?.let { put("reason", it) }
+            putGroup(request.groupId, request.capacityOverrideReason)
             request.confirmations?.takeIf { !it.isEmpty() }?.let { put("confirmations", encodeConfirmations(it)) }
         }
         return request("POST", "/m/$membershipId/students/$studentId/status", json) { parseStudentDetail(JSONObject(it)) }
@@ -192,6 +194,8 @@ class HttpStudentsApi(
             request.receivesAttendance?.let { put("receives_attendance", it) }
             request.canSeeCharges?.let { put("can_see_charges", it) }
             request.isPayer?.let { put("is_payer", it) }
+            request.newPayerId?.let { put("new_payer_id", it) }
+            request.confirmations?.takeIf { !it.isEmpty() }?.let { put("confirmations", encodeConfirmations(it)) }
         }
         return request("POST", "/m/$membershipId/students/$studentId/guardians/$guardianId/change", json) {
             parseStudentDetail(JSONObject(it))
@@ -207,6 +211,7 @@ class HttpStudentsApi(
         val json = JSONObject().apply {
             put("ends_on", request.endsOn)
             put("reason", request.reason)
+            request.newPayerId?.let { put("new_payer_id", it) }
             request.confirmations?.takeIf { !it.isEmpty() }?.let { put("confirmations", encodeConfirmations(it)) }
         }
         return request("POST", "/m/$membershipId/students/$studentId/guardians/$guardianId/end", json) {
@@ -283,6 +288,35 @@ class HttpStudentsApi(
             request.studentIds?.let { put("student_ids", JSONArray(it)) }
         }
         return request("POST", "/m/$membershipId/guardians/$guardianId/verify", json) { parseGuardianDetail(JSONObject(it)) }
+    }
+
+    override fun reviewGuardianMerge(membershipId: String, guardianId: String, into: String): ApiResult<GuardianMergeReview> =
+        request("GET", "/m/$membershipId/guardians/$guardianId/merge${queryString("into" to into)}") { text ->
+            val o = JSONObject(text)
+            GuardianMergeReview(
+                duplicate = parseGuardianBrief(o.getJSONObject("duplicate")),
+                keep = parseGuardianBrief(o.getJSONObject("keep")),
+                children = o.optJSONArray("children").mapObjects { c ->
+                    MergeChild(
+                        studentId = c.getString("student_id"),
+                        name = c.optNullableString("name_ar")?.takeIf { it.isNotBlank() } ?: c.optNullableString("name_latin").orEmpty(),
+                        relationship = Relationship.fromWire(c.optNullableString("relationship")) ?: Relationship.Other,
+                        flags = parseLinkFlags(c.getJSONObject("flags")),
+                        shared = c.optBoolean("shared"),
+                        flagsDiffer = c.optBoolean("flags_differ"),
+                    )
+                },
+                duplicateHasAccount = o.optBoolean("duplicate_has_account"),
+                pendingInvitation = o.optBoolean("pending_invitation"),
+                outstanding = if (o.has("outstanding")) o.getLong("outstanding") else null,
+            )
+        }
+
+    override fun mergeGuardian(membershipId: String, guardianId: String, request: GuardianMerge): ApiResult<GuardianDetail> {
+        val json = JSONObject().put("into_guardian_id", request.intoGuardianId).put("reason", request.reason)
+        request.uniteFlags?.let { json.put("unite_flags", it) }
+        request.verificationDocument?.let { json.put("verification_document", it.wire) }
+        return request("POST", "/m/$membershipId/guardians/$guardianId/merge", json) { parseGuardianDetail(JSONObject(it)) }
     }
 
     override fun listGuardianCandidates(membershipId: String, q: String?): ApiResult<List<GuardianCandidate>> {
@@ -397,6 +431,9 @@ class HttpStudentsApi(
     override fun cancelImport(membershipId: String, batchId: String): ApiResult<ImportBatch> =
         request("POST", "/m/$membershipId/student-imports/$batchId/cancel") { parseImportBatch(JSONObject(it)) }
 
+    override fun importLeftOut(membershipId: String, batchId: String): ApiResult<String> =
+        request("GET", "/m/$membershipId/student-imports/$batchId/left-out") { it }
+
     override fun listChildren(membershipId: String): ApiResult<List<ChildSummary>> =
         request("GET", "/m/$membershipId/children") {
             JSONArray(it).mapObjects { o ->
@@ -418,10 +455,16 @@ class HttpStudentsApi(
     // -----------------------------------------------------------------------------------------
     // Encoders & parsers
 
+    private fun JSONObject.putGroup(groupId: String?, reason: String?) {
+        groupId?.takeIf { it.isNotEmpty() }?.let { put("group_id", it) }
+        reason?.takeIf { it.isNotBlank() }?.let { put("capacity_override_reason", it) }
+    }
+
     private fun encodeConfirmations(c: Confirmations): JSONObject = JSONObject().apply {
         if (c.distinctFrom.isNotEmpty()) put("distinct_from", JSONArray(c.distinctFrom))
         c.sharedPhone?.let { put("shared_phone", it) }
         c.leaveWithoutGuardian?.let { put("leave_without_guardian", it) }
+        c.leaveWithoutPayer?.let { put("leave_without_payer", it) }
     }
 
     private fun encodeAttach(a: GuardianAttach): JSONObject = JSONObject().apply {
@@ -443,7 +486,7 @@ class HttpStudentsApi(
         put(
             "link",
             JSONObject().apply {
-                put("relationship", a.link.relationship.wire)
+                a.link.relationship?.let { put("relationship", it.wire) }
                 a.link.priority?.let { put("priority", it) }
                 put("receives_attendance", a.link.receivesAttendance)
                 put("can_see_charges", a.link.canSeeCharges)
@@ -467,6 +510,7 @@ class HttpStudentsApi(
                 r.student.schoolNumber?.let { put("school_number", it) }
                 r.student.enrolledOn?.let { put("enrolled_on", it) }
                 r.student.adultLearner?.let { put("adult_learner", it) }
+                r.student.group?.let { put("group", it) }
             },
         )
         put(
@@ -509,6 +553,7 @@ class HttpStudentsApi(
                 basis = m.optString("basis"),
                 student = m.optJSONObject("student")?.let(::parseStudentSummary),
                 guardian = m.optJSONObject("guardian")?.let(::parseGuardianSummary),
+                guardianIndex = if (m.has("guardian_index")) m.optInt("guardian_index") else null,
             )
         }
         ApiProblem(
@@ -519,6 +564,7 @@ class HttpStudentsApi(
             errors = errors,
             needs = needs,
             matches = matches,
+            canOverride = o.optBoolean("can_override", false),
         )
     } catch (_: Exception) {
         ApiProblem(title = unavailableTitle(), status = status, code = "http_$status")
@@ -549,6 +595,12 @@ private fun parseGuardianBrief(o: JSONObject): GuardianBrief = GuardianBrief(
         attention = o.optJSONArray("attention").toStringList().mapNotNull(Attention::fromWire),
         groups = o.optJSONArray("groups").toStringList(),
         insured = if (o.has("insured")) o.optBoolean("insured") else null,
+        guardiansAccount = o.optJSONObject("guardians_account")?.let { a ->
+            GuardiansAccount(
+                a.getString("state"),
+                a.optJSONArray("to_invite").mapObjects { PersonToInvite(it.getString("person_id"), it.optString("name"), it.getString("state")) },
+            )
+        },
     )
 
     private fun parseStudentPage(o: JSONObject): StudentPage = StudentPage(
@@ -666,6 +718,7 @@ private fun parseGuardianBrief(o: JSONObject): GuardianBrief = GuardianBrief(
         phoneDisplay = o.optNullableString("phone_display"),
         phoneVerified = if (o.has("phone_verified") && !o.isNull("phone_verified")) o.optBoolean("phone_verified") else null,
         invite = o.invite(),
+        childrenNames = o.optJSONArray("children_names").toStringList(),
     )
 
     private fun parseGuardianDetail(o: JSONObject): GuardianDetail = GuardianDetail(
@@ -705,6 +758,7 @@ private fun parseGuardianBrief(o: JSONObject): GuardianBrief = GuardianBrief(
             )
         },
         invite = o.invite(),
+        mergedInto = o.optJSONObject("merged_into")?.let(::parseGuardianBrief),
     )
 
     private fun parseGuardianCandidate(o: JSONObject): GuardianCandidate = GuardianCandidate(
@@ -714,6 +768,8 @@ private fun parseGuardianBrief(o: JSONObject): GuardianBrief = GuardianBrief(
         nameLatin = o.optNullableString("name_latin"),
         roles = o.optJSONArray("roles").toStringList(),
         alreadyGuardian = o.optBoolean("already_guardian", false),
+        childrenCount = o.optInt("children_count", 0),
+        childrenNames = o.optJSONArray("children_names").toStringList(),
     )
 
     private fun parseImportBatch(o: JSONObject): ImportBatch = ImportBatch(

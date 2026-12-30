@@ -41,8 +41,15 @@ the grading rules on the web first. Slice 6 adds them read only (FR-031): one JS
 returns the values already worded by the school's translator and digits, so the three surfaces cannot disagree.
 The printout is the web's A4 document served under the API and handed to the system print sheet. Android
 (`students/progress/`) and iPhone (`Pages/Student/Progress*`) add the same `StudentProgress` page in one change;
-the juz ring is drawn by each page, not a catalogue component, so `tokens parity` stays green. Recording stays on
-the web.
+the juz ring is drawn by each page, not a catalogue component, so `tokens parity` stays green.
+
+**Recording (amended 2026-12-29, issue #175).** Slice 7 adds the class sheet on the web and recording in the apps
+(FR-032 to FR-037). The API writes call the functions the web forms call (`web/progress.rs`), so rules, messages and
+audit are shared. The client id is the row’s own id: `db::progress` takes the lesson’s lock, looks the id up before
+any other check and compares the content, so no table or migration is needed. The sheet reads the whole class with
+one query per source. `domain::progress::next_passage` proposes the passage from the existing unit boundaries. The
+progress push (037, 050 FR-011) comes from the triggers on the records, so it is the same for every way of recording
+and a repeated send adds none.
 
 **MCP (026).** Director progress actions are not added to the MCP server in this release.
 
@@ -66,6 +73,8 @@ Each slice ends with its tests, demo data and Fluent copy, and is demonstrable a
    deduction setting, roster filters, feedback note, printout.
 4. **Homework** (US2): exercises, hand-ins, outstanding list, subject counts.
 5. **Goals and recognition** (US4): targets, revision suggestion, five awards, certificate.
+6. **Android and iPhone** (FR-031): the same pages, read only.
+7. **Recording for a class and in the apps** (US9): repeatable writes, the web sheet, the write API, both apps.
 
 ## Structure
 

@@ -59,7 +59,7 @@ private struct NotificationCenterView: View {
             let target = try await context.app.api.notificationCenter.openNotificationCenterAlert(
                 path: .init(membershipId: membership, alertId: id), headers: .init(idempotencyKey: UUID().uuidString)
             ).ok.body.json.target
-            if let route = destination(target) { context.open(route) }
+            if let route = NotificationCenterPages.route(target) { context.open(route) }
         }
     }
 
@@ -74,15 +74,19 @@ private struct NotificationCenterView: View {
             }
         }
     }
+}
 
-    private func destination(_ target: Wire.Target) -> SchoolRoute? {
+extension NotificationCenterPages {
+    /// Where an alert leads; a cover alert opens the desk on the day of the absence (041 FR-006).
+    static func route(_ target: NotificationCenter041.Components.Schemas.Target) -> SchoolRoute? {
         switch target.screen.rawValue {
         case "presence_request": target.recordId.map { SchoolRoute(.PresenceRequest, id: $0) }
-        case "cover_desk": SchoolRoute(.CoverDesk)
+        case "cover_desk": SchoolRoute(.CoverDesk, date: target.date)
         case "cover_assignment": target.recordId.map { SchoolRoute(.CoverHistory, id: $0) }
         case "behaviour_note": target.recordId.map { SchoolRoute(.BehaviourNotes, id: $0) }
         case "suggestion_review": SchoolRoute(.Suggestions)
         case "extra_session": target.recordId.map { SchoolRoute(.ExtraSessions, id: $0) }
+        case "pupil_absences": target.recordId.map { SchoolRoute(.PupilAbsences, id: $0) }
         case "activity": target.recordId.map { SchoolRoute(.Activities, id: $0) }
         default: nil
         }

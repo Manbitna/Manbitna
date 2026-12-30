@@ -38,6 +38,7 @@ async fn make_history(db: &TestDb, today: NaiveDate) {
             effective_on: plus(today, 20),
             reason: "الأب لم يعد الدافع",
             edit: LinkEdit { is_payer: Some(false), ..LinkEdit::default() },
+            payer: db::links::PayerChoice::Nobody,
             today,
         },
         &mut next,
@@ -76,7 +77,8 @@ async fn make_history(db: &TestDb, today: NaiveDate) {
         &request.tx,
         &request.actor,
         request.request_id,
-        &EndLink { student_id: sids::STUDENT_AMINE, guardian_id: sids::GUARDIAN_KARIM, ends_on: plus(today, 60), reason: "انتهاء مجدول", leave_without_guardian: false, today },
+        &EndLink { student_id: sids::STUDENT_AMINE, guardian_id: sids::GUARDIAN_KARIM, ends_on: plus(today, 60), reason: "انتهاء مجدول", leave_without_guardian: false, payer: db::links::PayerChoice::Nobody, today },
+        &mut new_id,
     )
     .await
     .unwrap();

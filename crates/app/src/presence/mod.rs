@@ -109,6 +109,7 @@ pub fn answer_label(tr: Translator, fmt: &SchoolFormat, a: &AnswerRow, g: Gender
 pub fn row_state_label(tr: Translator, s: RowState) -> String {
     tr.t(match s {
         RowState::CallMe => "presence-row-call-me",
+        RowState::NoGuardian => "presence-row-no-guardian",
         RowState::NotReached => "presence-row-not-reached",
         RowState::NoAnswer => "presence-row-no-answer",
         RowState::Coming => "presence-row-coming",
@@ -150,6 +151,17 @@ pub fn duration_label(tr: Translator, minutes: i64) -> String {
     }
 }
 
+/// What a reminder did, in words (FR-065); empty when everybody had already answered.
+pub fn reminded_label(tr: Translator, told: db::presence::Reminded) -> String {
+    let args = Args::new().num("total", told.reminded).num("unreachable", told.unreachable);
+    match (told.reminded, told.unreachable) {
+        (0, 0) => String::new(),
+        (0, _) => tr.t("presence-app-remind-nobody"),
+        (_, 0) => tr.t_args("presence-app-reminded", &args),
+        _ => tr.t_args("presence-app-reminded-some", &args),
+    }
+}
+
 /// «ردود الأولياء 13/18» (FR-022).
 pub fn replies_label(tr: Translator, answered: i64, total: i64) -> String {
     tr.t_args("presence-replies", &Args::new().num("answered", answered).num("total", total))
@@ -181,6 +193,7 @@ pub struct Counts {
     pub coming: i64,
     pub someone_else: i64,
     pub call_me: i64,
+    pub no_guardian: i64,
     pub no_answer: i64,
     pub not_reached: i64,
     pub handed_over: i64,
@@ -199,6 +212,7 @@ impl Counts {
                 RowState::SomeoneElse => c.someone_else += 1,
                 RowState::CallMe => c.call_me += 1,
                 RowState::NoAnswer => c.no_answer += 1,
+                RowState::NoGuardian => c.no_guardian += 1,
                 RowState::NotReached => c.not_reached += 1,
                 RowState::HandedOver => c.handed_over += 1,
                 _ => {}
@@ -209,7 +223,7 @@ impl Counts {
 
     pub fn json(&self) -> Value {
         json!({"coming": self.coming, "someoneElse": self.someone_else, "callMe": self.call_me,
-               "noAnswer": self.no_answer, "notReached": self.not_reached, "handedOver": self.handed_over,
+               "noAnswer": self.no_answer, "notReached": self.not_reached, "noGuardian": self.no_guardian, "handedOver": self.handed_over,
                "answered": self.answered, "total": self.total})
     }
 }
@@ -224,7 +238,8 @@ pub fn row_json(tr: Translator, fmt: &SchoolFormat, s: &Summary, now: DateTime<U
         "requestId": s.request.id, "groupId": s.request.group_id, "studentId": s.request.student_id,
         "studentName": s.request.student_name, "urgent": s.request.urgent,
         "firstGuardian": first.map(|g| format!("{} ({})", g.name, relationship(tr, &g.relationship))),
-        "state": s.state.json(), "stateLabel": row_state_label(tr, s.state), "answerLabel": answer,
+        "state": s.state.json(), "noGuardian": s.state == RowState::NoGuardian,
+        "stateLabel": row_state_label(tr, s.state), "answerLabel": answer,
         "minutesSince": minutes_since(s.request.sent_at, now),
         "sinceLabel": duration_label(tr, minutes_since(s.request.sent_at, now)),
         "answered": s.answered(), "escalated": s.escalated(),
@@ -357,6 +372,7 @@ pub fn office_json(tr: Translator, fmt: &SchoolFormat, d: &OfficeDetail, viewer:
     v["history"] = history_json(tr, fmt, d);
     v["escalatedTo"] = json!(d.escalated_to);
     v["minutesSince"] = json!(minutes_since(r.sent_at, now));
+    v["noGuardian"] = json!(summary.state == RowState::NoGuardian);
     v
 }
 
@@ -456,7 +472,7 @@ mod tests {
 }
 
 /// The schools a tick job of 038 visits (the demo copies in a demo build).
-async fn job_schools(db: &crate::http::Db, now_ms: u64) -> Result<Vec<Uuid>, crate::jobs::JobError> {
+pub(crate) async fn job_schools(db: &crate::http::Db, now_ms: u64) -> Result<Vec<Uuid>, crate::jobs::JobError> {
     let conn = db.lease().await.map_err(|e| crate::jobs::JobError(e.to_string()))?;
     #[cfg(feature = "demo")]
     let schools = db::demo::inbox_copies(&*conn, None).await?;

@@ -182,7 +182,7 @@ fn table_columns(sort: &str) -> Vec<Column> {
     vec![
         col("رقم القيد", "id", false),
         col("الاسم", "name", false),
-        col("الفوج", "group", false),
+        col("المجموعة", "group", false),
         col("الرصيد (دج)", "balance", true),
         col("ملاحظات", "", false),
     ]
@@ -223,7 +223,7 @@ fn details() -> Vec<Detail> {
     vec![
         d("الاسم", "أمين بن علي", false),
         d("رقم القيد", "S-2041", true),
-        d("الفوج", "الصف الأول أ", false),
+        d("المجموعة", "الصف الأول أ", false),
         d("هاتف ولي الأمر", "+213 555 01 02 03", true),
         d("البريد الإلكتروني", "parent@example.com", true),
         d("تاريخ الالتحاق", "15 سبتمبر 2026", false),
@@ -365,7 +365,7 @@ fn receipt(f: &ReceiptFacts) -> DocumentData {
         reprint: if f.reprint { s("نسخة") } else { String::new() },
         details: vec![
             d("التلميذ", s(f.pupil), false),
-            d("الفوج", s(f.group), false),
+            d("المجموعة", s(f.group), false),
             d("تاريخ الدفع", n("15 سبتمبر 2026"), false),
             d("طريقة الدفع", s("نقدًا"), false),
         ],
@@ -668,7 +668,7 @@ async fn style(State(c): State<Config>, Query(q): Q) -> Response {
             columns: vec![
                 col("رقم القيد"),
                 col("الاسم"),
-                col("الفوج"),
+                col("المجموعة"),
                 col("وليّ الأمر"),
                 col("اليوم"),
             ],
@@ -693,7 +693,7 @@ async fn style(State(c): State<Config>, Query(q): Q) -> Response {
                 stat("1", "بعذر", "excused"),
             ],
             groups: vec![
-                Choice::new("", "اختر الفوج"),
+                Choice::new("", "اختر المجموعة"),
                 Choice::new("g1", "الأول أ"),
                 Choice::new("g2", "الثاني ب"),
             ],
@@ -734,6 +734,7 @@ fn sample_list(id: &str, label: &str) -> DataView {
             day: None,
             actions: RowActions { button: None, items: vec![Action::link("phone", s("اتصال"), s("#")), Action { danger: true, ..Action::link("x", s("إلغاء"), s("#")) }] },
             selected: false,
+            other: None,
         })
         .collect();
     let view = |label: &str, count: &str, selected: bool| ViewTab { label: s(label), count: s(count), href: s("#"), selected };
@@ -748,7 +749,7 @@ fn sample_list(id: &str, label: &str) -> DataView {
         search: Some((s("ابحث بالاسم"), String::new())),
         sort: String::new(),
         view: String::new(),
-        filters: vec![Filter { name: s("group"), label: s("المجموعة"), choices: vec![(s("a"), s("الأولى أ"))], value: String::new(), any: String::new(), date: false, remove_href: s("#") }],
+        filters: vec![Filter { name: s("group"), label: s("المجموعة"), choices: vec![(s("a"), s("الأولى أ"))], value: String::new(), any: String::new(), date: false, written: String::new(), remove_href: s("#") }],
         clear_href: s("#"),
         heading: String::new(),
         more: Vec::new(),

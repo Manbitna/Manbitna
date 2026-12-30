@@ -95,6 +95,7 @@ async fn standings(req: &Request<'_>, tr: Translator, group: Uuid, periods: &Per
     let owing: std::collections::HashSet<Uuid> =
         records.homework.iter().filter(|h| domain::progress::outstanding(h.due_on, today, h.received)).map(|h| h.student).collect();
     let kept = periods.query();
+    let kept = if kept.is_empty() { kept } else { format!("&{kept}") };
     let pupils = pupils
         .into_iter()
         .map(|p| {
@@ -106,7 +107,7 @@ async fn standings(req: &Request<'_>, tr: Translator, group: Uuid, periods: &Per
             );
             let report = href(&actor.school.slug, actor.role, p.student_id);
             Standing {
-                report: if kept.is_empty() { report } else { format!("{report}?{kept}") },
+                report: format!("{report}?group={group}{kept}"),
                 results: [results.absence(tr, &fmt), results.mark(tr, &fmt), results.repetition(tr, &fmt)],
                 incomplete: results.totals.credited < results.totals.assigned,
                 homework: owing.contains(&p.student_id),
@@ -129,6 +130,8 @@ struct RosterPage {
     title: String,
     actions: Vec<HeaderAction>,
     back_href: String,
+    /// Empty for a reader who does not record.
+    recitation_href: String,
     exercises_href: String,
     period: Nav,
     list: DataView,
@@ -247,11 +250,9 @@ async fn roster(
         shell,
         title,
         actions: Vec::new(),
+        recitation_href: if actor.role == Role::Teacher { super::recitation::href(&actor.school.slug, group) } else { String::new() },
         exercises_href: school_path(&actor.school.slug, format_args!("/{}/groups/{group}/exercises", actor.role.as_str())),
-        back_href: match actor.role {
-            Role::Teacher => school_path(&actor.school.slug, format_args!("/{}/groups/{group}", actor.role.as_str())),
-            _ => school_path(&actor.school.slug, format_args!("/{}/office/groups/{group}", actor.role.as_str())),
-        },
+        back_href: super::back(actor, Some(group)),
         period: nav,
         list,
     };

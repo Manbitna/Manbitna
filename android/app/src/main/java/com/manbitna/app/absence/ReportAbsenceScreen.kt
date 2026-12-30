@@ -4,7 +4,6 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.BasicText
@@ -20,7 +19,9 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import com.manbitna.app.R
+import com.manbitna.app.api.AbsenceDto
 import com.manbitna.app.api.ApiProblem
+import com.manbitna.app.home.AskBeforeLeaving
 import com.manbitna.app.home.rememberScreenDraft
 import com.manbitna.app.ui.LocalMbDigits
 import com.manbitna.app.ui.components.MbBanner
@@ -29,8 +30,8 @@ import com.manbitna.app.ui.components.MbButton
 import com.manbitna.app.ui.components.MbDatePicker
 import com.manbitna.app.ui.components.MbOption
 import com.manbitna.app.ui.components.MbSegmented
-import com.manbitna.app.ui.components.MbSelect
 import com.manbitna.app.ui.components.MbTextArea
+import com.manbitna.app.ui.components.MbTimePicker
 import com.manbitna.app.ui.components.monthStyleOf
 import com.manbitna.app.ui.problemText
 import com.manbitna.app.ui.theme.LocalMbColors
@@ -42,6 +43,7 @@ import java.time.Instant
 import java.time.LocalDate
 import java.time.LocalDateTime
 import java.time.LocalTime
+import java.time.OffsetDateTime
 import java.time.ZoneId
 import java.time.format.TextStyle
 import java.util.Locale
@@ -83,13 +85,10 @@ internal fun absenceWindow(
     return window.takeIf { it.endsAt.isAfter(it.startsAt) }
 }
 
-/** Quarter-hour choices for a whole day: every value is a real time, none needs typing. */
-internal val QUARTER_HOURS: List<LocalTime> = (0 until 96).map { LocalTime.of(it / 4, (it % 4) * 15) }
-
 /**
  * Teacher and on-behalf absence entry (feature 004 US1 T059, T060; 015 FR-041).
  *
- * Dates come from the localized date control and times from a list, in the school's time zone,
+ * Dates come from the localized date control and times from the time control, in the school's time zone,
  * which the screen names. Dates, times and the span survive rotation; the free-text reasons are
  * kept for the screen's life only, not in the OS bundle. A refusal is shown beside the action.
  */
@@ -105,6 +104,10 @@ fun ReportAbsenceScreen(
     monthNames: String? = null,
     /** 044: the day typed in Spotlight (ISO date), used as the first and last day until changed (FR-013). */
     initialDate: String? = null,
+    /** The teacher's own report to change instead of a new one (004 FR-043). */
+    editing: AbsenceDto? = null,
+    /** The absence that already covers the period, when the school refuses a second one. */
+    onOpenExisting: (String) -> Unit = {},
 ) {
     val colors = LocalMbColors.current
     val type = LocalMbType.current
@@ -116,14 +119,20 @@ fun ReportAbsenceScreen(
     }
     val today = remember(zone) { LocalDate.now(zone) }
 
-    var spanName by rememberSaveable { mutableStateOf(AbsenceSpan.AllDay.name) }
+    val before = remember(editing, zone) {
+        editing?.let { a -> runCatching { OffsetDateTime.parse(a.startsAt).atZoneSameInstant(zone) to OffsetDateTime.parse(a.endsAt).atZoneSameInstant(zone) }.getOrNull() }
+    }
+    val wholeDays = before == null || before.first.toLocalTime() == LocalTime.MIDNIGHT && before.second.toLocalTime() == LocalTime.MIDNIGHT
+    var spanName by rememberSaveable { mutableStateOf((if (wholeDays) AbsenceSpan.AllDay else AbsenceSpan.Hours).name) }
     val openingDay = initialDate?.takeIf { runCatching { LocalDate.parse(it) }.isSuccess } ?: today.toString()
-    var startDay by rememberSaveable { mutableStateOf(openingDay) }
-    var endDay by rememberSaveable { mutableStateOf(openingDay) }
-    var startClock by rememberSaveable { mutableStateOf("08:00") }
-    var endClock by rememberSaveable { mutableStateOf("12:00") }
-    var reasonDraft by rememberScreenDraft("absence-reason") { mutableStateOf("") }
+    var startDay by rememberSaveable { mutableStateOf(before?.first?.toLocalDate()?.toString() ?: openingDay) }
+    // A whole day is kept as midnight to the next midnight.
+    var endDay by rememberSaveable { mutableStateOf(before?.second?.toLocalDate()?.minusDays(if (wholeDays) 1 else 0)?.toString() ?: openingDay) }
+    var startClock by rememberSaveable { mutableStateOf(before?.first?.takeIf { !wholeDays }?.toLocalTime()?.toString() ?: "08:00") }
+    var endClock by rememberSaveable { mutableStateOf(before?.second?.takeIf { !wholeDays }?.toLocalTime()?.toString() ?: "12:00") }
+    var reasonDraft by rememberScreenDraft("absence-reason") { mutableStateOf(editing?.reason.orEmpty()) }
     var lateDraft by rememberScreenDraft("absence-late-reason") { mutableStateOf("") }
+    AskBeforeLeaving { vm.created == null && (reasonDraft != editing?.reason.orEmpty() || lateDraft.isNotBlank()) }
     var tried by rememberSaveable { mutableStateOf(false) }
 
     val span = AbsenceSpan.entries.firstOrNull { it.name == spanName } ?: AbsenceSpan.AllDay
@@ -135,9 +144,7 @@ fun ReportAbsenceScreen(
         runCatching { LocalTime.parse(endClock) }.getOrNull(),
         zone,
     )
-    val onBehalf = !staffId.isNullOrBlank()
-    val needsLate = window != null && vm.needsLateReason(onBehalf, window.startsAt.toString())
-    val lateMissing = needsLate && lateDraft.trim().length < 3
+    val lateMissing = vm.lateReasonNeeded && lateDraft.trim().length < 3
     val orderError = if (tried && window == null) stringResource(R.string.android_absence_error_order) else null
     val problem = vm.problem
     val fieldErrors = problem?.errors.orEmpty()
@@ -145,13 +152,11 @@ fun ReportAbsenceScreen(
     val weekend = remember(weekendDays) { weekendDays.mapNotNull { runCatching { DayOfWeek.of(it) }.getOrNull() }.toSet() }
     val pickerWeekend = weekend.ifEmpty { setOf(DayOfWeek.FRIDAY, DayOfWeek.SATURDAY) }
     val firstDay = DayOfWeek.SUNDAY
-    val timeOptions = remember(digits) { QUARTER_HOURS.map { MbOption(it.toString(), digits.format(it.toString())) } }
 
     Column(
         modifier = modifier
             .fillMaxWidth()
             .verticalScroll(rememberScrollState())
-            .imePadding()
             .padding(16.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
@@ -186,13 +191,7 @@ fun ReportAbsenceScreen(
             error = fieldErrors["starts_at"],
         )
         if (span == AbsenceSpan.Hours) {
-            MbSelect(
-                options = timeOptions,
-                selectedId = startClock,
-                onSelect = { startClock = it },
-                label = stringResource(R.string.android_absence_start_time),
-                placeholder = stringResource(R.string.action_choose),
-            )
+            MbTimePicker(stringResource(R.string.android_absence_start_time), startClock, { startClock = it })
         }
         MbDatePicker(
             label = stringResource(R.string.android_absence_end_date),
@@ -205,20 +204,8 @@ fun ReportAbsenceScreen(
             error = fieldErrors["ends_at"] ?: orderError.takeIf { span == AbsenceSpan.AllDay },
         )
         if (span == AbsenceSpan.Hours) {
-            MbSelect(
-                options = timeOptions,
-                selectedId = endClock,
-                onSelect = { endClock = it },
-                label = stringResource(R.string.android_absence_end_time),
-                placeholder = stringResource(R.string.action_choose),
-                error = orderError,
-            )
+            MbTimePicker(stringResource(R.string.android_absence_end_time), endClock, { endClock = it }, error = orderError)
         }
-        BasicText(
-            stringResource(R.string.android_absence_zone_note, zoneLabel(zone, language, digits.arabicIndic)),
-            style = type.small.copy(color = colors.fg2),
-        )
-
         MbTextArea(
             value = reasonDraft,
             onValueChange = { reasonDraft = it },
@@ -226,27 +213,35 @@ fun ReportAbsenceScreen(
             help = stringResource(R.string.absence_reason_hint),
             error = fieldErrors["reason"],
         )
-        if (needsLate) {
+        if (vm.lateReasonNeeded) {
             MbTextArea(
                 value = lateDraft,
                 onValueChange = { lateDraft = it },
                 label = stringResource(R.string.absence_field_late_reason),
+                help = stringResource(R.string.absence_late_reason_hint),
                 error = fieldErrors["late_reason"] ?: stringResource(R.string.android_absence_error_late_reason).takeIf { tried && lateMissing },
                 required = true,
             )
         }
 
         // The outcome of the save sits right above the button that caused it.
-        problem?.let { MbBanner(kind = MbBannerKind.Error, text = absenceProblemText(it)) }
+        problem?.let {
+            MbBanner(
+                kind = MbBannerKind.Error, text = absenceProblemText(it),
+                actionLabel = it.existingAbsenceId?.let { _ -> stringResource(R.string.action_open) },
+                onAction = it.existingAbsenceId?.let { id -> { onOpenExisting(id) } },
+            )
+        }
         MbButton(
-            text = stringResource(R.string.absence_action_report),
+            text = stringResource(if (editing != null) R.string.absence_action_save else if (staffId != null) R.string.absence_record else R.string.absence_action_report),
+            modifier = Modifier.fillMaxWidth(),
             loading = vm.submitting,
             onClick = {
                 tried = true
                 val ready = window
                 if (ready == null || lateMissing) return@MbButton
                 scope.launch {
-                    if (vm.submit(staffId, ready.startsAt.toString(), ready.endsAt.toString(), reasonDraft, lateDraft)) {
+                    if (vm.submit(staffId, ready.startsAt.toString(), ready.endsAt.toString(), reasonDraft, lateDraft, editing?.id)) {
                         vm.created?.id?.let(onReported)
                     }
                 }

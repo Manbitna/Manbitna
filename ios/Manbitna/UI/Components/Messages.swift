@@ -134,11 +134,14 @@ struct MbNotice: View {
                 Spacer(minLength: Tokens.Space.s2)
                 Text(verbatim: notice.time).mbText(theme.type.caption).monospacedDigit().foregroundStyle(colors.fg2)
             }
-            Text(verbatim: notice.title)
-                .mbText(theme.type.title)
-                .foregroundStyle(colors.fg)
-                .frame(maxWidth: .infinity, alignment: .leading)
-                .accessibilityAddTraits(.isHeader)
+            // A notice without a title has only its text.
+            if !notice.title.isEmpty {
+                Text(verbatim: notice.title)
+                    .mbText(theme.type.title)
+                    .foregroundStyle(colors.fg)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .accessibilityAddTraits(.isHeader)
+            }
             if let note = notice.correctionNote, !note.isEmpty {
                 MbBanner(kind: .info, text: note)
             }
@@ -238,7 +241,7 @@ struct MbThread: View {
         let shape = RoundedRectangle(cornerRadius: theme.radius.control)
         return VStack(alignment: .leading, spacing: Tokens.Space.s1) {
             HStack {
-                Text(verbatim: "\(message.author) · \(message.role)")
+                Text(verbatim: [message.author, message.role].filter { !$0.isEmpty }.joined(separator: " · "))
                     .mbText(theme.type.caption)
                     .foregroundStyle(colors.fg2)
                 Spacer(minLength: Tokens.Space.s2)

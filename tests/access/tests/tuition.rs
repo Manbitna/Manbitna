@@ -93,6 +93,7 @@ async fn another_school_reads_nothing_and_its_ids_are_unknown() {
             amount: 100,
             allocations: Vec::new(),
             replaces_id: None,
+            request_id: None,
         }
     ));
     let n: i64 = db.owner.query_one("SELECT count(*) FROM payments WHERE school_id = $1", &[&ids::SIDR]).await.unwrap().get(0);
@@ -248,6 +249,7 @@ async fn only_finance_writes() {
                 amount: 100,
                 allocations: Vec::new(),
                 replaces_id: None,
+                request_id: None,
             },
         )
         .await;
@@ -266,4 +268,24 @@ async fn only_finance_writes() {
         .await
         .unwrap_err();
     assert_eq!(access_tests::sqlstate(&err).as_deref(), Some("42501"));
+}
+
+/// FR-014: the payer search stops at the school, and a number is read only with the contact permission.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn payers_are_searched_in_their_school_and_numbers_need_the_grant() {
+    let Some(db) = TestDb::start().await else { return };
+    let (sidr, _) = seed_both_schools(&db.owner).await;
+    let plain = member(&db.owner, ids::SIDR, ids::MEMBERSHIP_SIDR_DIRECTOR, "finance_officer", &["tuition"]).await;
+    let contact = member(&db.owner, ids::SIDR, ids::MEMBERSHIP_SIDR_DIRECTOR, "finance_officer", &["tuition", "contact_visibility"]).await;
+    let nour = member(&db.owner, ids::NOUR, ids::MEMBERSHIP_NOUR_DIRECTOR, "finance_officer", &["tuition", "contact_visibility"]).await;
+    let today = sidr_today(&db).await;
+    for (who, finds, phone) in [(plain, true, false), (contact, true, true), (nour, false, false)] {
+        let mut conn = db.app().await;
+        let req = db.act_as(&mut conn, who).await;
+        let rows = reads::payer_rows(&req.tx, today, "أمين", 100).await.unwrap();
+        let row = rows.iter().find(|r| r.id == sidr.payer);
+        assert_eq!(row.is_some(), finds, "the child's name finds the payer in his school only");
+        assert_eq!(row.is_some_and(|r| r.phone.is_some()), phone);
+        assert_eq!(reads::phones(&req.tx, today, &[sidr.payer]).await.unwrap().len(), usize::from(phone));
+    }
 }

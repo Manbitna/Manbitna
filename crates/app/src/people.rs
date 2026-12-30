@@ -24,7 +24,7 @@ use uuid::Uuid;
 use crate::auth::Token;
 use crate::code::normalise_email;
 use crate::http::{Db, Lease, uuid_v7};
-use crate::jobs::{JobError, submit_invitation};
+use crate::jobs::{JobError, submit_invitation, submit_invitations};
 use crate::mail::{InvitationContent, InvitationSender, QueuedInvitation, SchoolIdentity, Submitted};
 use crate::page::display_name;
 
@@ -301,6 +301,37 @@ pub fn school_identity(actor: &Actor, origin: &str) -> SchoolIdentity {
     }
 }
 
+/// The email of an invitation: who it greets, the school's identity and the one link.
+fn message(
+    actor: &Actor,
+    origin: &crate::school_host::WebOrigin,
+    invitation_id: Uuid,
+    to: String,
+    recipient_name: String,
+    role: Role,
+    token: &Token,
+    now_ms: u64,
+) -> QueuedInvitation {
+    let school_install = matches!(origin.zone(), Some((_, true)));
+    let origin = origin.for_school(&actor.school.slug);
+    QueuedInvitation {
+        school_id: actor.school_id,
+        invitation_id,
+        to,
+        content: InvitationContent {
+            recipient_name,
+            school: school_identity(actor, &origin),
+            role: role.as_str().to_string(),
+            school_install,
+            link: format!("{}/i/{}", origin.trim_end_matches('/'), token.encode()),
+            expires_in_days: INVITATION_VALIDITY_DAYS,
+            lang: actor.school.default_language.clone(),
+            digits: actor.school.digit_system.clone(),
+        },
+        not_before_ms: now_ms,
+    }
+}
+
 async fn message_for(
     req: &Request<'_>,
     record: &InvitationRecord,
@@ -311,25 +342,8 @@ async fn message_for(
     let person = db::persons::get_person(&req.tx, record.person_id)
         .await?
         .ok_or(InviteError::NotFound)?;
-    let actor = &req.actor;
-    let school_install = matches!(origin.zone(), Some((_, true)));
-    let origin = origin.for_school(&actor.school.slug);
-    Ok(QueuedInvitation {
-        school_id: actor.school_id,
-        invitation_id: record.invitation_id,
-        to: record.email.clone(),
-        content: InvitationContent {
-            recipient_name: display_name(person.name_ar.as_deref(), person.name_latin.as_deref()),
-            school: school_identity(actor, &origin),
-            role: record.role.as_str().to_string(),
-            school_install,
-            link: format!("{}/i/{}", origin.trim_end_matches('/'), token.encode()),
-            expires_in_days: INVITATION_VALIDITY_DAYS,
-            lang: actor.school.default_language.clone(),
-            digits: actor.school.digit_system.clone(),
-        },
-        not_before_ms: now_ms,
-    })
+    let name = display_name(person.name_ar.as_deref(), person.name_latin.as_deref());
+    Ok(message(&req.actor, origin, record.invitation_id, record.email.clone(), name, record.role, token, now_ms))
 }
 
 fn now_utc(now_ms: u64) -> DateTime<Utc> {
@@ -444,6 +458,131 @@ pub async fn dispatch(
         sent.record.queued_until = DateTime::from_timestamp_millis(i64::try_from(until_ms).unwrap_or(0));
     }
     Ok(sent.record)
+}
+
+/// The most people one bulk request invites (057 research R3); the client asks again for the rest.
+pub const INVITE_CHUNK: usize = 50;
+/// The most people or pupils one bulk request may name.
+pub const INVITE_MAX: usize = 1000;
+
+/// What a bulk invitation will do or did (057 data-model `Bulk.counts`; openapi `InviteManyResult`).
+#[derive(Clone, Debug, Default, PartialEq, Eq, serde::Serialize)]
+pub struct InviteCounts {
+    /// Emails that go out today, and those held until tomorrow.
+    pub invited: usize,
+    pub queued: usize,
+    pub no_email: usize,
+    pub already_sent: usize,
+    pub has_account: usize,
+    /// Of the invited and the queued: a link of theirs is not verified. They may sign in, as after a single
+    /// invitation, and get no notices about that pupil before it is (002 FR-020).
+    pub unverified: usize,
+    pub remaining: Vec<Uuid>,
+}
+
+/// The sorted people of a bulk invitation, before the day's allowance is known.
+pub struct InvitePlan {
+    /// The guardians to invite, in the order named, and whether a link of theirs is unverified.
+    pub eligible: Vec<(Uuid, bool)>,
+    pub counts: InviteCounts,
+}
+
+impl InvitePlan {
+    /// The summary to confirm (FR-010): nothing is written.
+    pub fn summary(&self, room: usize) -> InviteCounts {
+        let invited = self.eligible.len().min(room);
+        InviteCounts {
+            invited,
+            queued: self.eligible.len() - invited,
+            unverified: self.eligible.iter().filter(|(_, unverified)| *unverified).count(),
+            ..self.counts.clone()
+        }
+    }
+}
+
+/// The current guardians of `students`, as people, in the order of the students.
+pub async fn guardians_of(req: &Request<'_>, students: &[Uuid]) -> db::Result<Vec<Uuid>> {
+    let mut families = db::invitations::family_states(&req.tx, students, req.actor.school.today).await?;
+    Ok(students.iter().filter_map(|s| families.remove(s)).flatten().map(|g| g.person_id).collect())
+}
+
+/// Sorts `people` for a bulk invitation of guardians: whom it invites and why the others are skipped.
+/// Another school's people and people who are not guardians are not counted at all (FR-012, FR-019).
+pub async fn plan_invitations(req: &Request<'_>, people: &[Uuid]) -> db::Result<InvitePlan> {
+    let guardians = db::invitations::guardians_among(&req.tx, people, req.actor.school.today).await?;
+    let states = db::invitations::account_states(&req.tx, people).await?;
+    let mut plan = InvitePlan { eligible: Vec::new(), counts: InviteCounts::default() };
+    let mut seen = std::collections::HashSet::new();
+    for id in people.iter().filter(|id| seen.insert(**id)) {
+        let (Some(unverified), Some(state)) = (guardians.get(id), states.get(id)) else { continue };
+        match state {
+            s if s.has_account => plan.counts.has_account += 1,
+            s if s.pending.is_some() => plan.counts.already_sent += 1,
+            s if !s.has_email => plan.counts.no_email += 1,
+            _ => plan.eligible.push((*id, *unverified)),
+        }
+    }
+    Ok(plan)
+}
+
+/// Invites the first [`INVITE_CHUNK`] of the plan as guardians, with the role's defaults only (FR-008), in the
+/// request's transaction. After its commit the messages go to [`dispatch_many`].
+pub async fn invite_many(
+    req: &Request<'_>,
+    plan: InvitePlan,
+    origin: &crate::school_host::WebOrigin,
+    now_ms: u64,
+) -> db::Result<(InviteCounts, Vec<QueuedInvitation>)> {
+    let InvitePlan { mut eligible, mut counts } = plan;
+    let rest = eligible.split_off(eligible.len().min(INVITE_CHUNK));
+    let mut tokens = std::collections::HashMap::new();
+    let people: Vec<db::invitations::ManyInvitation> = eligible
+        .iter()
+        .map(|(person_id, _)| {
+            let (token, invitation_id) = (Token::generate(), uuid_v7(now_ms));
+            let token_hash = token.hash();
+            tokens.insert(invitation_id, token);
+            db::invitations::ManyInvitation { person_id: *person_id, invitation_id, membership_id: uuid_v7(now_ms), token_hash }
+        })
+        .collect();
+    let created = if people.is_empty() {
+        Vec::new()
+    } else {
+        db::invitations::create_many(req, Role::Guardian, &people, invitation_expires_at(now_utc(now_ms))).await?
+    };
+    counts.invited = created.len();
+    // Someone else invited them since the plan was read.
+    counts.already_sent += people.len() - created.len();
+    counts.unverified = eligible.iter().filter(|(_, unverified)| *unverified).count().min(created.len());
+    counts.remaining = rest.into_iter().map(|(id, _)| id).collect();
+    let messages = created
+        .into_iter()
+        .filter_map(|c| {
+            let token = tokens.get(&c.invitation_id)?;
+            let name = display_name(c.name_ar.as_deref(), c.name_latin.as_deref());
+            Some(message(&req.actor, origin, c.invitation_id, c.email, name, Role::Guardian, token, now_ms))
+        })
+        .collect();
+    Ok((counts, messages))
+}
+
+/// Queues the emails of a committed [`invite_many`] and moves what today's allowance does not take from
+/// `invited` to `queued` (FR-011).
+pub async fn dispatch_many(
+    db: &Db,
+    request_conn: Lease,
+    sender: &InvitationSender,
+    school_id: Uuid,
+    mut counts: InviteCounts,
+    messages: Vec<QueuedInvitation>,
+    now_ms: u64,
+) -> Result<InviteCounts, JobError> {
+    drop(request_conn);
+    if !messages.is_empty() {
+        counts.queued = submit_invitations(db, sender, school_id, messages, now_ms).await?;
+        counts.invited -= counts.queued;
+    }
+    Ok(counts)
 }
 
 /// The message key of a refusal to create, revoke or resend an invitation, for the field it

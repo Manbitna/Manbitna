@@ -51,6 +51,7 @@ pub fn routes() -> Router<Config> {
         .route(&format!("{m}/groups/{{groupId}}/teachers"), get(teachers).post(assign))
         .route(&format!("{m}/teaching-assignments/{{assignmentId}}/end"), post(end_assignment))
         .route(&format!("{m}/groups/{{groupId}}/enrolments"), get(enrolments).post(add))
+        .route(&format!("{m}/students/groups"), post(add_many))
         .route(&format!("{m}/group-enrolments/transfer"), post(transfer))
         .route(&format!("{m}/group-enrolments/{{enrolmentId}}/end"), post(end_enrolment))
         .route(&format!("{m}/groups/{{groupId}}/roster"), get(roster))
@@ -402,6 +403,37 @@ async fn add(
         Ok(enrolment) => {
             req.commit().await.map_err(|e| auth.internal(e))?;
             Ok(reply(StatusCode::CREATED, &enrolment_json(&enrolment, true)))
+        }
+        Err(failed) => Err(problem_of_failed(failed, &req, &auth)),
+    }
+}
+
+/// `POST /students/groups` (FR-010a): several students in one action; the answer counts, and names who was
+/// in the group already.
+async fn add_many(
+    auth: Auth,
+    State(config): State<Config>,
+    Extension(db): Extension<Db>,
+    headers: axum::http::HeaderMap,
+    body: Bytes,
+) -> Result<Response, Problem> {
+    let input = object(&headers, &body)?;
+    begin!(auth, db, conn, req, Action::ManageEnrolments);
+    let bad = |field: &'static str| {
+        let errors = crate::calendar::Errors::from([(field, "validation-choice-invalid")]);
+        problem_of_failed(Failed::Refused(crate::calendar::Refused::Invalid(errors)), &req, &auth)
+    };
+    let group_id = text(&input, "group_id").and_then(|g| Uuid::parse_str(&g).ok()).ok_or_else(|| bad("group_id"))?;
+    let list = input.get("student_ids").and_then(Value::as_array).ok_or_else(|| bad("student_ids"))?;
+    let ids: Vec<Uuid> = list.iter().filter_map(|v| v.as_str().and_then(|s| Uuid::parse_str(s).ok())).collect();
+    if ids.len() != list.len() {
+        return Err(bad("student_ids"));
+    }
+    let reason = text(&input, "capacity_override_reason").unwrap_or_default();
+    match groups::add_students(&req, (config.now_ms)(), group_id, &ids, &text(&input, "starts_on").unwrap_or_default(), &reason).await {
+        Ok(placed) => {
+            req.commit().await.map_err(|e| auth.internal(e))?;
+            Ok(reply(StatusCode::CREATED, &json!({ "added": placed.added.len(), "already": placed.already.len(), "already_student_ids": placed.already })))
         }
         Err(failed) => Err(problem_of_failed(failed, &req, &auth)),
     }

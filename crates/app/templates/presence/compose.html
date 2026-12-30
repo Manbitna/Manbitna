@@ -63,7 +63,14 @@
   {% endif %}
   <fieldset class="field" data-testid="presence-recipients">
     <legend class="field-label">{{ tr.t("presence-app-recipients") }}</legend>
-    {% if recipients.is_empty() %}<p class="t-small">{{ tr.t("guardians-empty") }}</p>{% endif %}
+    {% if recipients.is_empty() && unverified.is_empty() %}<p class="t-small">{{ tr.t("guardians-empty") }}</p>{% endif %}
+    {% if !unverified.is_empty() %}
+    <div class="stack" data-testid="presence-unverified">
+      <p class="t-small">{{ unverified_text }}</p>
+      <ul class="rows">{% for g in unverified %}<li class="row"><span class="row-main"><span class="row-text"><span class="row-primary"><bdi>{{ g.0 }}</bdi></span><span class="row-secondary">{{ tr.t("link-unverified") }}</span></span></span><a class="btn" data-variant="secondary" href="{{ g.1 }}">{{ tr.t("guardians-verify-now") }}</a></li>{% endfor %}</ul>
+      {% if !call_href.is_empty() %}<p><a class="link" href="{{ call_href }}">{{ tr.t("students-action-call") }}</a></p>{% endif %}
+    </div>
+    {% endif %}
     {% for g in recipients %}
     <label class="choice" data-guardian="{{ g.id }}"><input type="checkbox" name="guardian" value="{{ g.id }}"{% if g.checked %} checked{% endif %}> <span><bdi>{{ g.name }}</bdi> ({{ g.relationship }})<small class="t-small"> · {{ g.flags }}</small></span></label>
     {% endfor %}

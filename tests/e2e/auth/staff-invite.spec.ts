@@ -75,7 +75,8 @@ test('an invitation lands the teacher on their home, and a direct link outside t
   const invitation = page.locator('input[name="send_invitation"]');
   await expect(page.locator('#access_role')).toHaveCount(0);
   await expect(invitation).toBeHidden();
-  await expect(page.getByText('يجب أن يكون تاريخ السريان اليوم أو بعده.')).toBeVisible();
+  // 003 FR-008d: a contract may have started before today, so the form no longer says otherwise.
+  await expect(page.getByText('يجب أن يكون تاريخ السريان اليوم أو بعده.')).toHaveCount(0);
   await page.locator('#name_ar').fill(name);
   await page.locator('#email').fill(email);
   await page.locator('#title').fill('موظفة');
@@ -85,7 +86,7 @@ test('an invitation lands the teacher on their home, and a direct link outside t
   await expect(invitation).toBeChecked();
   await page.locator('main form[action$="/office/staff"]').getByRole('button', { name: 'إضافة', exact: true }).click();
   await expect(page).toHaveURL(/\/office\/staff\/[0-9a-f-]+[?]notice=invite-submitted$/);
-  await expect(page.locator('.banner')).toContainText('أُضيف الموظف وقُبلت الدعوة للمعالجة');
+  await expect(page.locator('.banner')).toContainText('أُضيف الموظف وأُرسلت الدعوة');
   const [, link] = await mailTo(request, email, /https?:\/\/[^/\s]+(\/i\/[A-Za-z0-9_-]{43})/);
 
   // The invitee opens the link in a browser of their own.

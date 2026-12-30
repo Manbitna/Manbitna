@@ -140,6 +140,28 @@ struct ContactAttemptRecord: Equatable, Sendable, Identifiable {
     var attendanceMarkId: String?
     var startedAt: Date
     var outcome: String?
+    var startedBy = ""
+}
+
+/// What a call from the follow-up page is about: an attendance entry, or a pickup request (038 FR-065).
+enum CallTopic: Equatable, Sendable {
+    case absence(markId: String?)
+    case presence(requestId: String)
+
+    /// As the route's `relatedId` carries it.
+    init(relatedId: String?) {
+        if let relatedId, relatedId.hasPrefix(Self.presencePrefix) {
+            self = .presence(requestId: String(relatedId.dropFirst(Self.presencePrefix.count)))
+        } else {
+            self = .absence(markId: relatedId)
+        }
+    }
+
+    static func presenceRoute(studentId: String, requestId: String) -> SchoolRoute {
+        SchoolRoute(.CallGuardian, id: studentId, relatedId: presencePrefix + requestId)
+    }
+
+    private static let presencePrefix = "presence:"
 }
 
 struct CallContext: Equatable, Sendable {
@@ -170,7 +192,7 @@ protocol OfficeFollowupService: Sendable {
     func absentPupils() async throws(APIError) -> [AbsentPupil]
     func callContext(studentId: String) async throws(APIError) -> CallContext
     /// Starts the attempt (idempotent by `clientId`) and returns it with the `tel:` link.
-    func startCall(studentId: String, guardianId: String, markId: String?, clientId: String) async throws(APIError)
+    func startCall(studentId: String, guardianId: String, topic: CallTopic, clientId: String) async throws(APIError)
         -> (attempt: ContactAttemptRecord, tel: String?)
     func recordOutcome(attemptId: String, outcome: String) async throws(APIError) -> ContactAttemptRecord
 }
@@ -226,9 +248,12 @@ struct LiveOfficeService: OfficeTodayService, OfficeSettingsService, OfficeRegis
 
     // Registers
 
-    func outstanding() async throws(APIError) -> [OutstandingRegister] {
+    func outstanding() async throws(APIError) -> [OutstandingRegister] { try await outstanding(from: nil, to: nil) }
+
+    /// Without days, today's.
+    func outstanding(from: String?, to: String?) async throws(APIError) -> [OutstandingRegister] {
         try await API.run {
-            try await attendance.listOutstandingRegisters(path: .init(membershipId: membershipId), query: .init())
+            try await attendance.listOutstandingRegisters(path: .init(membershipId: membershipId), query: .init(from: from, to: to))
                 .ok.body.json.items.map(OutstandingRegister.init)
         }
     }
@@ -287,15 +312,19 @@ struct LiveOfficeService: OfficeTodayService, OfficeSettingsService, OfficeRegis
         )
     }
 
-    func startCall(studentId: String, guardianId: String, markId: String?, clientId: String) async throws(APIError)
+    func startCall(studentId: String, guardianId: String, topic: CallTopic, clientId: String) async throws(APIError)
         -> (attempt: ContactAttemptRecord, tel: String?)
     {
+        let body: Wire.ContactAttemptCreate = switch topic {
+        case .absence(let markId):
+            .init(clientId: clientId, guardianId: guardianId, attendanceMarkId: markId, purpose: .absenceFollowUp)
+        case .presence(let requestId):
+            .init(clientId: clientId, guardianId: guardianId, purpose: .presenceRequest, presenceRequestId: requestId)
+        }
         let output = try await API.run {
             try await attendance.startContactAttempt(
                 path: .init(membershipId: membershipId, studentId: studentId),
-                body: .json(.init(
-                    clientId: clientId, guardianId: guardianId, attendanceMarkId: markId, purpose: .absenceFollowUp
-                ))
+                body: .json(body)
             )
         }
         let started: Wire.ContactAttemptStarted
@@ -380,7 +409,8 @@ private extension ContactAttemptRecord {
     init(_ attempt: Wire.ContactAttempt) {
         self.init(
             id: attempt.id, studentId: attempt.studentId, guardianId: attempt.guardianId,
-            attendanceMarkId: attempt.attendanceMarkId, startedAt: attempt.startedAt, outcome: attempt.outcome?.rawValue
+            attendanceMarkId: attempt.attendanceMarkId, startedAt: attempt.startedAt, outcome: attempt.outcome?.rawValue,
+            startedBy: attempt.startedBy
         )
     }
 }

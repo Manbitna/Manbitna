@@ -1,5 +1,6 @@
 //! Cash and transfers (006 T027, FR-015): per method, the net total of a range and the rows behind it.
-//! Refunds and reversed payments count negative, each on its own date.
+//! Refunds and reversed payments count negative, each on its own date. The range's received, refunded,
+//! reversed and net figures are above the footer and in the document, to check against the drawer.
 
 use askama::Template;
 use axum::body::Bytes;
@@ -17,7 +18,7 @@ use uuid::Uuid;
 use super::{Frame, Money, base, frame, guard};
 use crate::Config;
 use crate::auth::Auth;
-use crate::data_view::{DataView, Filter, ListDef, ListState, Part, Row};
+use crate::data_view::{DataView, DvColumn, Filter, ListDef, ListState, Part, Row, ViewTab};
 use crate::forms::Form;
 use crate::http::{Db, Problem};
 use crate::layout::Layout;
@@ -60,6 +61,23 @@ async fn listing_of(req: &Request<'_>, state: &ListState, ids: Option<&[Uuid]>) 
     list.filters = [("from", "tuition-from", from), ("to", "tuition-to", to)]
         .map(|(name, label, day)| Filter { name: name.into(), label: tr.t(label), date: true, value: day.to_string(), remove_href: state.without(&action, name), ..Filter::default() })
         .into();
+    list.filters.iter_mut().for_each(|f| f.write_day(&fmt));
+    // «اليوم» and «هذا الشهر»: shortcuts to a range, without a count.
+    let first = chrono::Datelike::with_day(&today, 1).unwrap_or(today);
+    list.views = [("tuition-range-today", today), ("tuition-range-month", first)]
+        .map(|(key, start)| ViewTab { label: tr.t(key), href: format!("{action}?from={start}&to={today}"), selected: (from, to) == (start, today), ..ViewTab::default() })
+        .into();
+    // Signs come from the query. A reversed refund is money back in, so it lowers what was refunded.
+    let chosen: Vec<_> = found.iter().flat_map(|t| &t.payments).filter(|p| listing::chosen(ids, p.id)).collect();
+    let sum = |kind: &str| chosen.iter().filter(|p| p.kind == kind).map(|p| p.amount).sum::<i64>();
+    list.totals = [
+        ("tuition-received-net", sum("payment")),
+        ("tuition-refunded-total", sum("refund")),
+        ("tuition-reversed-total", sum("reversal")),
+        ("tuition-net-total", chosen.iter().map(|p| p.amount).sum()),
+    ]
+    .map(|(key, amount)| (tr.t(key), money.show(amount)))
+    .into();
     let block = |method: &str| {
         let payments: Vec<_> = found.iter().filter(|t| t.method == method).flat_map(|t| &t.payments).filter(|p| listing::chosen(ids, p.id)).collect();
         let total = money.show(payments.iter().map(|p| p.amount).sum());
@@ -72,8 +90,8 @@ async fn listing_of(req: &Request<'_>, state: &ListState, ids: Option<&[Uuid]>) 
                 let kind = [tr.t(&format!("tuition-payment-kind-{}", p.kind)), p.reference.clone().unwrap_or_default()].into_iter().filter(|s| !s.is_empty()).collect::<Vec<_>>().join(" · ");
                 Row {
                     id: p.id.to_string(),
-                    name: format!("{day} · {}", p.payer),
-                    second: format!("\u{2066}{}\u{2069} · {}", money.show(p.amount), p.payer),
+                    name: day.clone(),
+                    second: [kind.clone(), number.clone(), p.payer.clone()].into_iter().filter(|s| !s.is_empty()).collect::<Vec<_>>().join(" · "),
                     cells: vec![Cell::plain(day), Cell::link(p.payer.clone(), format!("{b}/payers/{}", p.payer_guardian_id)), Cell::plain(kind), Cell::ltr_text(money.show(p.amount)), Cell::link(number, receipt_href.clone())],
                     href: receipt_href,
                     testid: format!("recon-{}", p.id),
@@ -89,7 +107,7 @@ async fn listing_of(req: &Request<'_>, state: &ListState, ids: Option<&[Uuid]>) 
             listing::column(tr, "date", "tuition-date", 18),
             listing::column(tr, "payer", "tuition-payer", 0),
             listing::column(tr, "kind", "tuition-kind", 22),
-            listing::numeric(listing::column(tr, "amount", "tuition-amount", 16)),
+            DvColumn { trail: true, ..listing::numeric(listing::column(tr, "amount", "tuition-amount", 16)) },
             listing::column(tr, "receipt", "tuition-receipt-number", 14),
         ]
     };
@@ -131,5 +149,6 @@ pub(crate) async fn print_range(req: Request<'_>, auth: &Auth, services: &Servic
     if let Some(part) = table.more.first_mut() {
         part.total = transfer;
     }
+    table.chips.extend(list.totals.iter().map(|(label, amount)| format!("{label}: \u{2066}{amount}\u{2069}")));
     listing::print(req, auth, services, form, table).await
 }

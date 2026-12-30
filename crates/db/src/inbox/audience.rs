@@ -14,6 +14,8 @@ const PUBLISH: &str = include_str!("publish.sql");
 pub struct Preview {
     pub class_labels: Vec<String>,
     pub recipient_count: i64,
+    /// FR-037: guardians of the selection left out because their link to the pupil is not verified.
+    pub excluded_unverified: i64,
     pub draft_revision: i32,
     pub audience_digest: String,
     /// FR-030: one row per selected pupil, empty for the other audiences.
@@ -52,7 +54,8 @@ pub async fn preview(req: &Request<'_>, id: Uuid) -> Result<Preview, Refusal> {
                    SELECT jsonb_agg(jsonb_build_object('id', l.guardian_id, 'label', l.label,
                        'relationship', l.relationship, 'ticked', l.ticked) ORDER BY l.label, l.guardian_id)
                    FROM pupil_links l WHERE l.student_id = p.id), '[]'))
-                   FROM selected_pupils p ORDER BY p.label, p.id)
+                   FROM selected_pupils p ORDER BY p.label, p.id),
+               excluded_unverified
         FROM resolved"
     );
     let rows = req.tx.query_typed(&sql, &[(&id, Type::UUID)]).await?;
@@ -92,6 +95,7 @@ pub async fn preview(req: &Request<'_>, id: Uuid) -> Result<Preview, Refusal> {
         draft_revision: row.get(0),
         class_labels: row.get(1),
         recipient_count: row.get(2),
+        excluded_unverified: row.get(7),
         audience_digest: row.get(3),
         pupils,
     })
@@ -213,6 +217,9 @@ pub async fn publish_confirmed(
     }
     if !row.get::<_, bool>(3) {
         return Err(Refusal::PupilsUnconfirmed);
+    }
+    if !row.get::<_, bool>(4) {
+        return Err(Refusal::NoRecipients);
     }
     if !row.get::<_, bool>(1) || !row.get::<_, bool>(2) {
         return Err(Refusal::AudienceChanged);

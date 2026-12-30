@@ -10,7 +10,7 @@ use std::sync::{Arc, Mutex};
 
 use access_tests::seed::ids;
 use access_tests::tuition::member;
-use access_tests::TestDb;
+use access_tests::{TestDb, new_id};
 use app::auth::Token;
 use app::homes::{AttentionAction, AttentionCard, AttentionProvider, AttentionProviders, Presentation};
 use app::http::{BoxFuture, Db, Holder, Lease, Source};
@@ -294,9 +294,9 @@ async fn cards_come_in_the_same_order_on_the_web_and_in_the_json_and_show_five()
     assert!(web.body.contains("data-presentation=\"sheet\" href=\"/s/sidr/director/test/b\""));
     assert!(!web.body.to_lowercase().contains("drawer"));
 
-    // The block is the first block of the page, above the late-registers strip and the rest.
+    // The block is the first block of the page, above the decision rows and the rest.
     let at = web.body.find("data-block=\"attention\"").unwrap();
-    for later in ["data-testid=\"home-alert\"", "class=\"of-grid\"", "data-block=\"quick-tasks\""] {
+    for later in ["data-block=\"decisions\"", "class=\"of-grid\"", "data-block=\"quick-tasks\""] {
         if let Some(i) = web.body.find(later) {
             assert!(at < i, "{later} comes after the block");
         }
@@ -482,4 +482,148 @@ fn the_block_styles_use_logical_properties_and_no_side_drawer() {
 fn the_toggle_script_flips_aria_expanded_and_the_hidden_rows() {
     let js = std::fs::read_to_string(concat!(env!("CARGO_MANIFEST_DIR"), "/../../static/js/ui.js")).unwrap();
     assert!(js.contains("[data-attention-toggle]") && js.contains("aria-expanded") && js.contains("[data-attention-extra]") && js.contains("r.hidden = !open"));
+}
+
+// ---------------------------------------------------------------------------------------------
+// 008 FR-011 to FR-012: the setup checklist and the forms that need a record that does not exist yet
+
+const EMPTY: Uuid = Uuid::from_u128(0x0008_0011);
+
+impl Site {
+    /// A school with nothing in it but its director.
+    async fn empty_school(&self) -> Uuid {
+        let o = &self.db.owner;
+        o.execute(
+            "INSERT INTO schools (id, slug, name_ar, timezone, currency, currency_minor_units, palette_id, typeface, status) \
+             VALUES ($1, 'jadida', 'مدرسة جديدة', 'Africa/Algiers', 'DZD', 2, 'sidr', 'readex_pro', 'provisioning')",
+            &[&EMPTY],
+        )
+        .await
+        .unwrap();
+        let person = new_id();
+        db::persons::insert_person(o, EMPTY, &db::persons::NewPerson { id: person, name_ar: Some("مديرة جديدة"), name_latin: None, email: None }).await.unwrap();
+        let (account, director) = (new_id(), new_id());
+        o.execute("INSERT INTO accounts (id, email) VALUES ($1, 'new-director@example.test')", &[&account]).await.unwrap();
+        o.execute(
+            "INSERT INTO memberships (id, school_id, person_id, account_id, role, status, starts_on) VALUES ($1, $2, $3, $4, 'director', 'active', DATE '2025-09-01')",
+            &[&director, &EMPTY, &person, &account],
+        )
+        .await
+        .unwrap();
+        for grant in ["manage_roles", "tuition", "contact_visibility"] {
+            o.execute(
+                "INSERT INTO permission_grants (id, school_id, membership_id, permission, reason) VALUES (app.uuid_v7(), $1, $2, $3::text::permission, 'role default')",
+                &[&EMPTY, &director, &grant],
+            )
+            .await
+            .unwrap();
+        }
+        self.run(&format!("UPDATE schools SET status = 'active' WHERE id = '{EMPTY}'")).await;
+        director
+    }
+
+    async fn page(&self, membership: Uuid, path: &str) -> String {
+        let cookie = format!("__Host-mb_session={}", self.token_for(membership).await);
+        let reply = self.send(Request::builder().uri(path).header("cookie", cookie).body(Body::empty()).unwrap()).await;
+        assert_eq!(reply.status, StatusCode::OK, "{path}: {}", reply.body);
+        reply.body
+    }
+
+    async fn run(&self, sql: &str) {
+        self.db.owner.batch_execute(sql).await.unwrap_or_else(|e| panic!("{sql}: {e:?}"));
+    }
+}
+
+/// `(id, done)` of the summary's steps.
+fn steps(summary: &Value) -> Vec<(String, bool)> {
+    summary["setup"].as_array().map(|s| s.iter().map(|s| (s["id"].as_str().unwrap().to_string(), s["done"].as_bool().unwrap())).collect()).unwrap_or_default()
+}
+
+#[tokio::test]
+async fn a_new_school_is_led_through_its_setup_until_every_required_step_is_done() {
+    let Some(site) = site().await else { return };
+    let director = site.empty_school().await;
+    let home = "/s/jadida/director/";
+    let order = ["details", "year", "programme", "rooms", "teacher", "group", "students", "timetable", "fees"];
+
+    // Another school's records tick nothing.
+    let json = site.api(director).await.json();
+    assert_eq!(steps(&json), order.map(|id| (id.to_string(), false)).to_vec(), "{}", json["setup"]);
+    assert_eq!(json["setup"][0]["target"]["screen"], "school_settings");
+    assert_eq!(json["setup"][1]["target"]["webPath"], "/s/jadida/director/office/calendar?tab=years");
+    assert_eq!((&json["setup"][8]["webOnly"], &json["setup"][8]["target"]), (&Value::Bool(true), &Value::Null));
+    let web = site.page(director, home).await;
+    let block = web.split("data-block=\"setup\"").nth(1).expect("the block").split("</section>").next().unwrap().to_string();
+    let shown: Vec<&str> = block.split("data-step=\"").skip(1).map(|s| s.split('"').next().unwrap()).collect();
+    assert_eq!(shown, order);
+    assert!(block.contains("إعداد المدرسة") && block.contains("0 من 7"), "{block}");
+    for href in ["admin/settings", "office/calendar?tab=years#new-year", "office/staff/new", "office/groups#new-group", "students/new", "students/import", "office/timetables"] {
+        assert!(block.contains(&format!("href=\"/s/jadida/director/{href}\"")), "{href}: {block}");
+    }
+    assert!(!web.contains("home-overdue"), "a school with no fees is not told that none is overdue");
+    let first = web.find("data-block=\"setup\"").unwrap();
+    assert!(first < web.find("class=\"of-grid\"").unwrap());
+
+    // A step ticks as its record appears. Contact details alone are not enough: the weekend is a choice.
+    site.run(&format!("UPDATE schools SET contact_phone = '021 00 00 00' WHERE id = '{EMPTY}'")).await;
+    assert!(!steps(&site.api(director).await.json())[0].1);
+    let (year, programme, group, person) = (new_id(), new_id(), new_id(), new_id());
+    site.run(&format!(
+        "UPDATE schools SET weekend_days = '{{5,6}}' WHERE id = '{EMPTY}';
+         INSERT INTO academic_years (id, school_id, label, starts_on, ends_on, created_by) VALUES ('{year}', '{EMPTY}', '2026-2027', '2026-09-01', '2027-07-01', '{director}');"
+    ))
+    .await;
+    let json = site.api(director).await.json();
+    assert_eq!(steps(&json).iter().filter(|(_, done)| *done).map(|(id, _)| id.as_str()).collect::<Vec<_>>(), ["details", "year"]);
+    assert!(site.page(director, home).await.contains("2 من 7"));
+
+    // An administrator without the grants sees the steps, and links only where they may go.
+    let plain = member(&site.db.owner, EMPTY, director, "administrator", &[]).await;
+    let json = site.api(plain).await.json();
+    let step = |id: &str| json["setup"].as_array().unwrap().iter().find(|s| s["id"] == id).cloned();
+    assert!(step("details").unwrap()["target"].is_null() && step("group").unwrap()["target"].is_object());
+    assert!(step("fees").is_none(), "the fees are for whoever may view tuition");
+    // A finance officer has no checklist.
+    let finance = member(&site.db.owner, EMPTY, director, "finance_officer", &["tuition"]).await;
+    assert!(site.api(finance).await.json().get("setup").is_none());
+    assert!(!site.page(finance, "/s/jadida/finance_officer/").await.contains("data-block=\"setup\""));
+
+    db::persons::insert_person(&site.db.owner, EMPTY, &db::persons::NewPerson { id: person, name_ar: Some("معلّمة"), name_latin: None, email: None }).await.unwrap();
+    site.run(&format!(
+        "INSERT INTO programmes (id, school_id, name, enabled) VALUES ('{programme}', '{EMPTY}', 'تحفيظ', true);
+         INSERT INTO staff (id, school_id, person_id, kind, starts_on, teaching, created_by) VALUES (app.uuid_v7(), '{EMPTY}', '{person}', 'regular', '2024-09-01', true, '{director}');
+         INSERT INTO groups (id, school_id, programme_id, academic_year_id, label, created_by) VALUES ('{group}', '{EMPTY}', '{programme}', '{year}', 'الأولى', '{director}');
+         INSERT INTO students (id, school_id, person_id, school_number, sex, date_of_birth, status, status_since, created_by) VALUES (app.uuid_v7(), '{EMPTY}', '{person}', '20260001', 'female', '2015-01-01', 'enrolled', '2026-09-01', '{director}');"
+    ))
+    .await;
+    let left: Vec<String> = steps(&site.api(director).await.json()).into_iter().filter(|(_, done)| !done).map(|(id, _)| id).collect();
+    assert_eq!(left, ["rooms", "timetable", "fees"]);
+    site.run(&format!("INSERT INTO timetables (id, school_id, kind, label, status, effective_from, created_by, published_by, published_at) VALUES (app.uuid_v7(), '{EMPTY}', 'regular', 'الجدول', 'published', '2026-09-01', '{director}', '{director}', now())")).await;
+    assert!(site.api(director).await.json().get("setup").is_none(), "optional steps do not keep it");
+    assert!(!site.page(director, home).await.contains("data-block=\"setup\""));
+}
+
+#[tokio::test]
+async fn a_form_names_the_record_it_needs_and_leads_to_it() {
+    let Some(site) = site().await else { return };
+    let director = site.empty_school().await;
+    let root = "/s/jadida/director";
+    let expect = [
+        ("office/groups", "لا توجد سنة دراسية بعد.", "office/calendar?tab=years#new-year"),
+        ("office/sessions/new", "لا توجد مجموعة بعد.", "office/groups#new-group"),
+        ("finance/tuition/schedules", "لا يوجد برنامج بعد.", "office/calendar?tab=programmes#new-programme"),
+        ("finance/tuition/generate", "لا يوجد جدول رسوم بعد.", "finance/tuition/schedules#new-schedule"),
+    ];
+    for (path, text, to) in expect {
+        let page = site.page(director, &format!("{root}/{path}")).await;
+        assert!(page.contains(text) && page.contains(&format!("href=\"{root}/{to}\"")), "{path}");
+    }
+    // The year exists: the next missing record is named.
+    site.run(&format!("INSERT INTO academic_years (id, school_id, label, starts_on, ends_on, created_by) VALUES (app.uuid_v7(), '{EMPTY}', '2026-2027', '2026-09-01', '2027-07-01', '{director}')")).await;
+    let page = site.page(director, &format!("{root}/office/groups")).await;
+    assert!(page.contains("لا يوجد برنامج بعد.") && !page.contains("data-testid=\"group-create\""));
+    // Who may not create it reads the message only.
+    let finance = member(&site.db.owner, EMPTY, director, "finance_officer", &["tuition"]).await;
+    let page = site.page(finance, "/s/jadida/finance_officer/finance/tuition/schedules").await;
+    assert!(page.contains("لا يوجد برنامج بعد.") && !page.contains("tab=programmes"));
 }

@@ -3,7 +3,7 @@ import { needsDatabase } from '../auth/support';
 import { SIDR_WEEKEND } from '../week';
 
 // Every list of the demo school in one walk (feature 046): each view has a row (FR-031), every row has the one
-// height (SC-002), and the first row is on screen without scrolling (SC-003).
+// height on the web and at least 72 px on a phone (SC-002, 009 FR-040), and the first row is on screen without scrolling (SC-003).
 needsDatabase(test.skip);
 
 /** Views the demo school has nothing for on every day and hour, each with its reason. */
@@ -12,10 +12,10 @@ const EMPTY: Record<string, string> = {
   'registers/outstanding ': 'nothing of today is late before the first lesson ends',
   'attendance/absent ': 'nobody is absent before the first register', 'attendance/absent called': 'the same', 'attendance/absent all': 'the same',
   'cover ': 'one day, which may have no absence', 'cover decided': 'the same',
-  'registers sent': 'today only, and no register is sent before the first lesson',
+  'registers ': 'today only, and nothing is left to take after the last lesson', 'registers sent': 'today only, and no register is sent before the first lesson',
   'inbox/threads handover': 'every private thread has someone answering it', 'inbox/threads ': 'the administrator answers them', 'inbox/threads office': 'the administrator answers them',
   'office/groups/* ended': 'one class has a pupil who left, not this one',
-  'finance/tuition/reconciliation': 'the current month may have no payment yet',
+  'finance/tuition/reconciliation': 'the current month may have no payment yet', 'finance/tuition/reconciliation ': 'its views are «today» and «this month»: the same',
   'students/import': 'a copy starts with no import (FR-013 of 010)',
   'admin/people address-unset': 'every adult of the demo has a form of address (a seed test holds it)',
   // The demo school keeps Sidr's Friday and Saturday weekend.
@@ -71,13 +71,17 @@ for (const [role, lists] of Object.entries(LISTS)) {
       }
       const seen = await page.locator('.dv').first().evaluate((dv) => ({
         top: dv.querySelector('.dv-r')?.getBoundingClientRect(),
-        heights: [...new Set([...dv.querySelectorAll('.dv-r')].map((r) => Math.round(r.getBoundingClientRect().height)))],
+        // A phone row grows for a second line of details, and for a status and a button, or two buttons, under the text (046 FR-005).
+        heights: [...new Set([...dv.querySelectorAll('.dv-r')].filter((r) => {
+          const h = r.getBoundingClientRect().height;
+          const style = getComputedStyle(r);
+          return style.display === 'flex' ? h < 71 || h > (style.flexWrap === 'wrap' ? 119 : 88) : Math.abs(h - 56) > 1;
+        }).map((r) => Math.round(r.getBoundingClientRect().height)))],
         views: [...dv.querySelectorAll('.dv-view')].map((a) => ({ href: a.getAttribute('href')!, text: a.textContent!.replace(/\s+/g, ' ').trim() })),
-        card: getComputedStyle(dv.querySelector('.dv-r') ?? dv).display === 'flex',
         wide: document.documentElement.scrollWidth - innerWidth,
       }));
       if (!LOWER.includes(list) && seen.top && seen.top.bottom > page.viewportSize()!.height) wrong.push(`${list}: first row ends at ${Math.round(seen.top.bottom)}`);
-      if (seen.heights.length > 1 || seen.heights.some((h) => Math.abs(h - (seen.card ? 72 : 56)) > 1)) wrong.push(`${list}: row heights ${seen.heights}`);
+      if (seen.heights.length) wrong.push(`${list}: row heights ${seen.heights}`);
       if (seen.wide > 2) wrong.push(`${list}: page scrolls sideways by ${seen.wide}`);
       if (!seen.top && !seen.views.length && !EMPTY[list]) wrong.push(`${list}: no row`);
       for (const view of seen.views) {

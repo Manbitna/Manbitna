@@ -32,9 +32,8 @@ pub struct Preview {
     pub can_call_after: bool,
 }
 
-pub fn label(tr: Translator, fmt: &SchoolFormat, group: &str, date: NaiveDate, start: NaiveTime, end: NaiveTime) -> String {
-    let day = tr.t(&format!("weekday-{}", date.weekday().number_from_monday()));
-    format!("{group} · {day} {} · \u{2066}{}\u{2069}", fmt.date(date), crate::schedule::span(fmt, start, end))
+pub fn label(fmt: &SchoolFormat, group: &str, date: NaiveDate, start: NaiveTime, end: NaiveTime) -> String {
+    format!("{group} · {} · {}", fmt.session_day(date), fmt.time_range(start, end))
 }
 
 /// The confirmation of one session for the actor; `None` when the school has no such session.
@@ -69,7 +68,7 @@ pub async fn preview(req: &Request<'_>, tr: Translator, session: Uuid) -> db::Re
         )
     });
     Ok(Some(Preview {
-        label: label(tr, &fmt, &view.group_label, view.date, view.start, view.end),
+        label: label(&fmt, &view.group_label, view.date, view.start, view.end),
         refusal,
         offer,
         notice,

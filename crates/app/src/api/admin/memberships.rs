@@ -92,6 +92,7 @@ async fn membership_json(req: &db::context::Request<'_>, person_id: Uuid, member
         "status": m.status,
         "starts_on": m.starts_on.to_string(),
         "ends_on": m.ends_on.map(|d| d.to_string()),
+        "applicable_permissions": super::people::applicable_permissions(m.role),
         "grants": m.grants.iter().map(|g| json!({
             "grant_id": g.grant_id,
             "membership_id": m.membership_id,

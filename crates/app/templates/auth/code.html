@@ -16,7 +16,7 @@
   <p class="t-small"><bdi class="ltr">{{ email }}</bdi> · <a class="link" href="{{ change_href }}">{{ tr.t("sign-in-change-email") }}</a></p>
   <form method="post" action="/sign-in/code" class="stack" novalidate>
     <input type="hidden" name="email" value="{{ email }}">
-    {% call inputs::code_input("code", tr.t("sign-in-code-label"), "", error, locked, locked_message) %}{% endcall %}
+    {% call inputs::code_input("code", tr.t("sign-in-code-label"), "", error, locked, locked_message, autofocus=true) %}{% endcall %}
     {% call actions::button(tr.t("sign-in-code-submit"), "primary", "submit", "", "wide", false, locked) %}{% endcall %}
   </form>
   <form method="post" action="/sign-in" class="stack">

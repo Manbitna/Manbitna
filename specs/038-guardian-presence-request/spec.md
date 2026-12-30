@@ -353,9 +353,9 @@ unticked. Check الرسائل, the demo mailbox and the child's week as لين�
   send one as a teacher.
 - Adult pupil (FR-012) in a cancelled group: left out of the group request and listed as such; the office can
   still send a single request to their guardians from the pupil page if any are linked.
-- A cover coordinator who is not director or administrator cancels a session at the cover desk: the
-  confirmation shows no request option. Their cover-desk right is unchanged and does not extend to other
-  sessions (FR-048).
+- A cover coordinator who is not director or administrator cannot cancel a session at the cover desk
+  *(amended 2026-12-29)*: they assign a substitute or leave the session uncovered, and may still cancel a
+  session of their own under FR-049 (FR-048).
 - A school assigned the urgent follow-up to a teacher: for presence requests that teacher gets no
   escalation and sees no request or reason; an administrator, then the director, is alerted instead
   (FR-005, FR-027).
@@ -590,7 +590,9 @@ In this spec "the office" means the director and administrators. 038 does not us
   confirmation in place of its own cancel option.
 - **FR-048**: The director and administrators MUST be able to cancel any session of the school, extra
   sessions included, while its register holds no mark. After the session's end time nothing is offered to
-  families. The cover coordinator keeps only the 004 cover-desk decision.
+  families. The cover coordinator, unless they hold one of those roles, cannot cancel
+  from the cover desk *(amended 2026-12-29)*; they confirm absences, assign a substitute or leave a session
+  uncovered (004 FR-005).
 - **FR-049**: A teacher MUST be able to cancel a session only when they are its regular teacher, are still
   assigned to the group on that date, it has not started and its register holds no mark. It applies at once
   and needs no approval. A substitute, or a teacher whose session is covered by someone else, cannot cancel
@@ -617,7 +619,7 @@ In this spec "the office" means the director and administrators. 038 does not us
   | Published weekly timetable («الجداول الأسبوعية») | Direction | Slot menu, then the date (FR-051) |
   | «جدولي» and the teacher's Home | Teacher | Open the session, action on its page |
   | Dated session page, before and during the session | Direction; teacher until the start | Button visible without scrolling |
-  | «مكتب التعويض» | Direction, cover coordinator | «قرار التعويض», as today |
+  | «مكتب التعويض» | Direction | Button on the decision page, on every channel |
   | «الحصص الإضافية» | Direction; the teacher who added it | Action in the session's details |
   | Spotlight (044) | Direction; the teacher for their own | «إلغاء حصة» with a group, teacher or date, or as an action on a group, teacher or session found |
   | Director's MCP server (026) | Director | A tool, marked destructive (FR-063) |
@@ -626,6 +628,8 @@ In this spec "the office" means the director and administrators. 038 does not us
   extra session's details and the change form open the confirmation directly. The weekly slot of FR-051 is on
   the web only. A session that cannot be cancelled says why on
   its page: already cancelled, register started, or started (for a teacher).
+  *(Amended 2026-12-29.)* On a register, «إلغاء الحصة» is in the header's menu, and the reason it cannot be
+  cancelled is said when that menu item is used.
 - **FR-053**: Calling the guardians to collect their children MUST be offered to request handlers only, for
   a session today that has not ended. It is ticked when the session has started or starts within 60 minutes,
   and unticked otherwise. The 60 minutes are the same for every school. This rule also applies in the 004
@@ -671,6 +675,13 @@ In this spec "the office" means the director and administrators. 038 does not us
   that has started or one of another school, by page, API or Spotlight; that a finance officer, student or
   guardian cannot cancel any; and that a teacher cannot send a group request. The demo school MUST include a
   session cancelled by a teacher with its card and notice, and every new message goes to the demo mailbox.
+- **FR-065**: Each row of the office's group tracking MUST offer the call and, for an open urgent request, the
+  hand-over, without opening the pupil's page first; both return to the group. A pupil with no verified
+  recipient guardian MUST be shown as «بلا وليّ أمر موثّق» with a link to the pupil's family tab, and the
+  confirmation of a group request MUST say how many such pupils there are. A reminder MUST count only the
+  guardians it can reach (an active device, or email alerts to a verified address), MUST say how many cannot be
+  reached and need a call, and is not recorded when nobody can be reached. Guardians' numbers stay on the call
+  sheet (FR-024).
 
 ### Key Entities *(include if feature involves data)*
 

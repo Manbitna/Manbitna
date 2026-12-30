@@ -206,7 +206,8 @@ async fn a_scan_records_presence_once_and_never_over_the_teacher() {
     assert_eq!(scan(&site, Who::Amina, session, &code).await, "already_taken");
 
     let roster: Vec<Value> = reg["roster"].as_array().unwrap().iter().map(|r| r["student_id"].clone()).collect();
-    let ops: Vec<_> = roster.iter().map(|s| json!({"op_id": new_id(), "student_id": s, "mark": "present", "marked_at": now})).collect();
+    // 004 FR-026: changing her own absence names it; the scanned marks of the others need nothing.
+    let ops: Vec<_> = roster.iter().map(|s| json!({"op_id": new_id(), "student_id": s, "mark": "present", "from_mark": (*s == json!(student)).then_some("absent"), "marked_at": now})).collect();
     let submit = json!({"batch_id": new_id(), "ops": ops, "submit": {"submitted_at": now, "student_ids": roster}});
     let sent = site.api(Who::Amina, Method::POST, &format!("{path}/sync"), Some(submit)).await;
     assert_eq!(sent.status, StatusCode::OK, "{}", sent.body);

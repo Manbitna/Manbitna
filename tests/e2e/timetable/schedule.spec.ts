@@ -41,11 +41,11 @@ test('V18 V20 the teacher, the guardian and the director each see their own time
 
   await withLock(port, 'timetable', async () => {
     await openChange(director, sunday, SECOND_B);
-    await draftChange(director, 'تغيير الغرفة', { room_id: ROOM_3 }, 'غرفة ٢ في الصيانة');
+    await draftChange(director, { room_id: ROOM_3 }, 'غرفة ٢ في الصيانة');
     await openChange(director, monday, FIRST_A);
-    await draftChange(director, 'تغيير الغرفة', { room_id: ROOM_3 }, 'نشاط في غرفة ١');
+    await draftChange(director, { room_id: ROOM_3 }, 'نشاط في غرفة ١');
     await openChange(director, tuesday, THIRD_A);
-    await draftChange(director, 'تغيير المعلّم', { teacher_id: '' }, 'المعلّمة في إجازة');
+    await draftChange(director, { teacher_id: '' }, 'المعلّمة في إجازة');
     await publishAll(director);
 
     // --- the teacher: her own week, her group's change marked with the usual room, never a colleague's session
@@ -110,11 +110,11 @@ test('V18 V20 the teacher, the guardian and the director each see their own time
 
     // --- put back
     await openChange(director, sunday, SECOND_B);
-    await draftChange(director, 'تغيير الغرفة', { room_id: ROOM_2 }, 'عادت الغرفة المعتادة');
+    await draftChange(director, { room_id: ROOM_2 }, 'عادت الغرفة المعتادة');
     await openChange(director, monday, FIRST_A);
-    await draftChange(director, 'تغيير الغرفة', { room_id: ROOM_1 }, 'عادت الغرفة المعتادة');
+    await draftChange(director, { room_id: ROOM_1 }, 'عادت الغرفة المعتادة');
     await openChange(director, tuesday, THIRD_A);
-    await draftChange(director, 'تغيير المعلّم', { teacher_id: AMINA }, 'عادت المعلّمة');
+    await draftChange(director, { teacher_id: AMINA }, 'عادت المعلّمة');
     await publishAll(director);
     await director.goto(`/s/sidr/director/office/today?date=${tuesday}`);
     await expect(director.getByTestId('session-row').filter({ hasText: 'بلا معلّم' })).toHaveCount(0);

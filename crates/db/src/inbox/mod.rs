@@ -15,7 +15,7 @@ mod receipts;
 mod revisions;
 mod settings;
 mod threads;
-pub(crate) use threads::recent_threads;
+pub(crate) use threads::{recent_threads, unread_threads};
 
 pub use access::{
     AudienceOptions, FamilyOption, OptionRow, StaffOption, children, family_options, options, pupil_options,
@@ -32,10 +32,10 @@ pub use followup::{NoticeReach, RecipientStatus, Reminder, latest_notice_reach, 
 pub(crate) use followup::notice_reach_ctes;
 pub use receipts::{ReceiptEvent, record_receipt};
 pub use revisions::{Change, Version, change_notice, history};
-pub use settings::{Settings, get_settings, set_settings, student_question_scope};
+pub use settings::{Settings, ages_fit, get_settings, set_settings, student_question_scope};
 pub use threads::{
-    NewThread, ThreadAction, ThreadDetail, ThreadEntry, ThreadSummary, ThreadView, change_thread,
-    get_thread, list_thread_view, list_threads, review_thread, send_thread_message, start_thread,
+    NewThread, ThreadAction, ThreadDetail, ThreadEntry, ThreadSummary, ThreadView, assigned_to, change_thread,
+    get_thread, list_thread_view, list_threads, reply_threads, review_thread, send_thread_message, start_thread,
 };
 
 #[derive(Debug)]
@@ -50,6 +50,8 @@ pub enum Refusal {
     AcknowledgementUnavailable,
     /// FR-030: a selected pupil reaches no guardian and the sender did not confirm.
     PupilsUnconfirmed,
+    /// FR-037: the audience resolves to nobody.
+    NoRecipients,
     Db(crate::Error),
 }
 

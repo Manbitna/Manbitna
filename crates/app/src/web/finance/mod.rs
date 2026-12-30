@@ -100,20 +100,20 @@ pub(crate) struct Frame {
 }
 
 /// The frame of a finance page titled `title_key`. A page below one of the entry's tabs gets a back link to `back`
-/// instead of the tab row.
+/// instead of the tab row, and no header actions: they would leave a form and lose what was typed.
 pub(crate) async fn frame(req: &Request<'_>, auth: &Auth, title_key: &str, _tab: &str, back: Option<String>) -> Result<(Layout, Shell, Frame), Problem> {
     let actor = &req.actor;
     let tr = translator_for_actor(actor);
     let memberships = db::context::my_memberships(&req.tx, &auth.token.hash()).await.map_err(|e| auth.internal(e))?;
     let b = base(actor);
     let mut actions = Vec::new();
-    if may(actor, Action::RecordTuition) {
+    if back.is_none() && may(actor, Action::RecordTuition) {
         actions.push(HeaderAction { icon: "banknote".into(), label: tr.t("tuition-record-payment"), href: format!("{b}/payers") });
         actions.push(HeaderAction { icon: "plus".into(), label: tr.t("tuition-new-charge-title"), href: format!("{b}/charges/new") });
         actions.push(HeaderAction { icon: "calendar".into(), label: tr.t("tuition-generate-title"), href: format!("{b}/generate") });
     }
     // The approval limit lives under the school administration tabs; the finance officer reaches it here.
-    if may(actor, Action::ManageTuitionSettings) {
+    if back.is_none() && may(actor, Action::ManageTuitionSettings) {
         let href = school_path(&actor.school.slug, format_args!("/{}/admin/settings/tuition", actor.role.as_str()));
         actions.push(HeaderAction { icon: "settings".into(), label: tr.t("tuition-settings-title"), href });
     }
@@ -129,6 +129,11 @@ pub(crate) async fn frame(req: &Request<'_>, auth: &Auth, title_key: &str, _tab:
         back_href: back.unwrap_or_default(),
         tr,
     }))
+}
+
+/// «نوفمبر 2026».
+pub(crate) fn month_text(fmt: &crate::render::SchoolFormat, d: chrono::NaiveDate) -> String {
+    format!("{} {}", fmt.month_name(chrono::Datelike::month(&d)), fmt.digits(&chrono::Datelike::year(&d).to_string()))
 }
 
 /// The month input's value (`2026-10`) of a month's first day.

@@ -56,9 +56,11 @@ import com.manbitna.app.ui.components.MbBottomSheet
 import com.manbitna.app.ui.components.MbButton
 import com.manbitna.app.ui.components.MbButtonVariant
 import com.manbitna.app.ui.components.MbOption
+import com.manbitna.app.ui.LocalMbDateSettings
 import com.manbitna.app.ui.theme.LocalMbColors
 import com.manbitna.app.ui.theme.LocalMbSpacing
 import com.manbitna.app.ui.theme.LocalMbType
+import java.time.LocalDate
 import kotlinx.coroutines.launch
 
 private const val LOG_PREVIEW = 5
@@ -175,7 +177,10 @@ internal fun MapBody(vm: StudentProgressViewModel, map: ProgressMap, scroll: Scr
         ProgressCard(
             stringResource(R.string.progress_plan),
             Modifier.onGloballyPositioned { planAt = it.positionInParent().y.toInt() },
-        ) { PassageList(map.plan, titleFirst = false) { vm.hizb = it.hizb } }
+        ) { PassageList(map.plan, titleFirst = false) { passage ->
+            // A teacher recites the plan with the pupil; the others look the passage up on the map.
+            if (map.canRecord && passage.passage != null) scope.launch { vm.record(passage.passage) } else vm.hizb = passage.hizb
+        } }
     }
     if (map.revise.isNotEmpty()) {
         ProgressCard(stringResource(R.string.progress_revise)) { PassageList(map.revise, titleFirst = true) { vm.hizb = it.hizb } }
@@ -230,11 +235,34 @@ internal fun MapBody(vm: StudentProgressViewModel, map: ProgressMap, scroll: Scr
     }
 
     sheet?.let { unit ->
-        MbBottomSheet(onDismiss = { sheet = null }, title = unit.title.ifBlank { unit.range }) {
+        val record: (@Composable () -> Unit)? = unit.passage?.takeIf { map.canRecord }?.let { passage ->
+            {
+                MbButton(stringResource(R.string.progress_add), { sheet = null; scope.launch { vm.record(passage) } }, Modifier.fillMaxWidth())
+            }
+        }
+        val today = LocalDate.now(LocalMbDateSettings.current.zoneId).toString()
+        MbBottomSheet(onDismiss = { sheet = null }, title = unit.title.ifBlank { unit.range }, footer = record) {
             Column(Modifier.fillMaxWidth().padding(space.s4), verticalArrangement = Arrangement.spacedBy(space.s3)) {
                 if (unit.range.isNotBlank()) Line(unit.range, strong = true)
                 MarkChip(unit.mark)
                 if (unit.detail.isNotBlank()) Line(unit.detail)
+                if (map.canRecord) unit.assignments.forEach { a ->
+                    Rule()
+                    Row(horizontalArrangement = Arrangement.spacedBy(space.s3), verticalAlignment = Alignment.CenterVertically) {
+                        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(space.s1)) {
+                            Line(a.line, secondary = true)
+                            Line(a.label, strong = true)
+                            Meter(a.done, a.target, fill = if (a.done >= a.target) colors.present else colors.late)
+                        }
+                        if (a.done < a.target) {
+                            MbButton(
+                                stringResource(R.string.progress_add_practice),
+                                { sheet = null; vm.practise(a.lessonId, "${a.line} · ${a.label}", today) },
+                                variant = MbButtonVariant.Secondary,
+                            )
+                        }
+                    }
+                }
             }
         }
     }

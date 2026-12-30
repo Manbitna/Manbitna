@@ -83,6 +83,11 @@ both homes (supervisor card); presence-style enrichment of child items (`web/hom
 (two segments); `db/notification_center*`; `app/mcp/catalog.rs`; `tools/tokens/src/parity.rs`;
 `tests/access/src/lib.rs`, `tests/main.rs`; seed `VERSION` 25 → next.
 
+## Amendment 2026-12-29: answered invitations and answers from the list (FR-032, FR-033)
+
+The family page folds the form of an answered invitation in a `<details>`. The direction's list posts one
+answer per row to the existing answer route, whose address carries the view and the search. No migration.
+
 ## Gates not settled locally
 
 - G1 Arabic copy review by a school user.

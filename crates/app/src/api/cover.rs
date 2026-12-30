@@ -47,12 +47,13 @@ fn candidate_json(c: &CandidateRow) -> Value {
         "name": c.name,
         "kind": c.kind,
         "has_account": c.has_account,
+        "teaching": c.teaching,
         "override_flags": c.override_flags.iter().map(|f| f.as_str()).collect::<Vec<_>>(),
         "blocked_reasons": c.blocked_reasons.iter().map(|b| b.as_str()).collect::<Vec<_>>(),
     })
 }
 
-fn options_json(o: &CoverOptions) -> Value {
+fn options_json(o: &CoverOptions, can_cancel: bool) -> Value {
     let s = &o.session;
     let room = s.room_id.map(|id| json!({ "id": id, "name": s.room_name.clone().unwrap_or_default() }));
     json!({
@@ -65,6 +66,11 @@ fn options_json(o: &CoverOptions) -> Value {
             "room": room,
             "status": s.status,
         },
+        "absence": s.absence_id.zip(s.absence_status).map(|(id, status)| json!({ "id": id, "status": status.as_str() })),
+        "current_decision": o.current_decision.as_ref().map(decision_json),
+        "late": o.late,
+        "change_reason_required": o.change_reason_required(),
+        "can_cancel": can_cancel,
         "free": o.free.iter().map(candidate_json).collect::<Vec<_>>(),
         "override": o.override_list.iter().map(candidate_json).collect::<Vec<_>>(),
         "blocked": o.blocked.iter().map(candidate_json).collect::<Vec<_>>(),
@@ -74,6 +80,7 @@ fn options_json(o: &CoverOptions) -> Value {
 pub fn map_cover_refusal(r: Refusal, auth: &Auth) -> Problem {
     match r {
         Refusal::NotFound => auth.problem(ProblemCode::NotFound),
+        Refusal::Forbidden => auth.problem(ProblemCode::SessionCancelForbidden),
         Refusal::AbsenceStatusInvalid => auth.problem(ProblemCode::AbsenceStatusInvalid),
         Refusal::CoverConflict(current) => {
             let mut p = auth.problem(ProblemCode::CoverConflict);
@@ -140,10 +147,10 @@ async fn get_options(
     if !allow_action(&req, Action::CoverDesk, &Resource::School(req.actor.school_id), today).await {
         return Err(auth.problem(ProblemCode::Forbidden));
     }
-    let Some(opts) = cover::options(&req.tx, session_id).await.map_err(|e| auth.internal(e))? else {
+    let Some(opts) = cover::options(&req.tx, session_id, now_utc(&config)).await.map_err(|e| auth.internal(e))? else {
         return Err(auth.problem(ProblemCode::NotFound));
     };
-    Ok(reply(StatusCode::OK, &options_json(&opts)))
+    Ok(reply(StatusCode::OK, &options_json(&opts, req.actor.role.is_office())))
 }
 
 async fn decide(
@@ -200,7 +207,7 @@ async fn decide(
         .unwrap_or(false);
 
     let tok = Token::generate();
-    let res = cover::decide(
+    let res = cover::decide_at_desk(
         &req,
         &DecideInput {
             decision_id: uuid_v7((config.now_ms)()),

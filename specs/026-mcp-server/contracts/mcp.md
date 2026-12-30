@@ -173,6 +173,10 @@ Every tool carries `annotations`:
 - `register_remind` (`POST /sessions/{sessionId}/register/remind`)
 - `attendance_today_get` (`GET /attendance/today`)
 - `attendance_absent_pupils_list` (`GET /attendance/absent-pupils`)
+- `pupil_absence_notices_list` (`GET /children/{studentId}/absence-notices`), without the reasons (059 FR-013)
+- `pupil_absence_notice_report` (`POST /children/{studentId}/absence-notices`)
+- `pupil_absence_notice_change` (`PUT /absence-notices/{noticeId}`)
+- `pupil_absence_notice_cancel` (`POST /absence-notices/{noticeId}/cancel`) [destructive]
 - `student_attendance_get` (`GET /students/{studentId}/attendance`)
 - `student_contact_attempts_list` (`GET /students/{studentId}/contact-attempts`)
 - `student_contact_attempt_start` (`POST /students/{studentId}/contact-attempts`)
@@ -215,6 +219,7 @@ Every tool carries `annotations`:
 - `tuition_fee_schedule_archive` (`POST /tuition/fee-schedules/{scheduleId}/archive`) [destructive]
 - `tuition_generation_preview` (`GET /tuition/generations/preview`)
 - `tuition_generation_run` (`POST /tuition/generations`) [destructive]
+- `tuition_student_balance_get` (`GET /tuition/students/{studentId}`)
 - `tuition_payer_get` (`GET /tuition/payers/{payerId}`)
 - `tuition_payment_record` (`POST /tuition/payments`)
 - `tuition_payment_allocate` (`POST /tuition/payments/{paymentId}/allocations`)
@@ -230,6 +235,7 @@ Every tool carries `annotations`:
 - `inventory_get` (`GET /inventory/{itemId}`)
 - `inventory_add` (`POST /inventory`)
 - `inventory_update` (`PUT /inventory/{itemId}`)
+- `inventory_change_many` (`POST /inventory/bulk`) [destructive]
 - `inventory_retire` (`POST /inventory/{itemId}/retire`) [destructive]
 - `inventory_restore` (`POST /inventory/{itemId}/restore`)
 

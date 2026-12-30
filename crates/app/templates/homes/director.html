@@ -1,14 +1,14 @@
 {% extends "layouts/app.html" %}
 {# Director and administrator home (012 US1, FR-021, FR-025 to FR-027), as in the Waha reference:
-   the band with the greeting and the two main actions, the shared needs-attention list (027 FR-028), what needs a decision, today's marks, the
-   rest of the day, the groups, then the latest notice. Each fact appears once (FR-046). Every block is
+   the band with the greeting and the two main actions, the shared needs-attention list (027 FR-028), the rows that need a decision (FR-045), then
+   today's sessions, the quick tasks and the fees. Each fact appears once (FR-046). Every block is
    built only from what the viewer may read (crate::homes::office_view, `OfficeAccess`); a finance
    officer's home shows no school counts. Variables: `v`
    (homes::OfficeHomeView), `tuition` (006 US5), `tr`. #}
 {% import "components/home.html" as home %}
 {% import "components/feedback.html" as fb %}
 {% import "components/install.html" as install %}
-{% block page_head %}<script src="/js/toast.js" defer></script><script src="/js/menu-note.js" defer></script>{% endblock %}
+{% block page_head %}<script src="/js/toast.js" defer></script>{% endblock %}
 {% block page %}
 {#- The whole home refreshes itself every few minutes while it is visible (FR-047): static/js/ui.js sends
     `mb:refresh` and htmx swaps in the same block of a fresh copy of this page. -#}
@@ -30,23 +30,27 @@
 </form>
 {% endfor %}
 {% if layout.school_install() %}{{ install::offer(tr, shell.school, true, layout.stores()) }}{% endif %}
+{#- 174: the setup checklist goes here, above the day's work. -#}
 {% if !duties.is_empty() %}<section aria-label="{{ tr.t("activities-duty-section") }}" data-block="activity-duties">{% include "activities/_duty_cards.html" %}</section>{% endif %}
+{% if let Some(setup) = setup %}{% include "homes/_setup.html" %}{% endif %}
 {% if let Some(b) = v.attention %}{{ home::attention(b) }}{% endif %}
-{% if let Some(a) = v.alert %}{{ home::alert(a) }}{% endif %}
+{% if v.decisions_shown && (!v.decisions.is_empty() || !v.calm.is_empty() || !v.info.is_empty()) %}{{ home::decisions(v.decisions_title, v.decisions, v.calm, v.info) }}{% endif %}
+{% if let Some(a) = announced %}<ul class="card home-info" data-block="announced-absences"><li data-info="{{ a.id }}"><span>{{ a.text }}</span><a class="home-more" href="{{ a.action_href }}">{{ a.action_label }}</a></li></ul>{% endif %}
 {% if let Some(r) = v.running %}{{ home::classes_now(r) }}{% endif %}
 {% if let Some(s) = v.summary %}{{ home::day_summary(tr, s) }}{% endif %}
 {% if v.day.is_none() && v.quick.is_empty() && tuition.is_none() %}<p class="home-muted">{{ tr.t("home-finance-empty") }}</p>{% endif %}
+{% if let Some(t) = tuition %}{% if let Some(f) = t.finance %}{% include "homes/_finance.html" %}{% endif %}{% endif %}
 <div class="of-grid">
-  {% if let Some(d) = v.day %}{{ home::day_panel(v.day_title, d, tr.t("ui-col-time"), tr.t("ui-col-group"), tr.t("ui-col-teacher")) }}{% endif %}
+  {% if let Some(d) = v.day %}{{ home::day_panel(v.day_title, d, tr.t("ui-col-time"), tr.t("ui-col-group"), tr.t("ui-col-teacher"), tr.t("ui-col-status")) }}{% endif %}
   <div class="of-stack">
     {% if !v.quick.is_empty() %}{{ home::quick_tasks(v.quick_title, v.quick) }}{% endif %}
-    {% if let Some(t) = tuition %}
+    {% if let Some(t) = tuition %}{% if t.finance.is_none() %}
     <section class="of-panel money-figures" data-block="tuition" aria-labelledby="home-tuition">
       <div class="of-panel-head"><h2 class="of-title" id="home-tuition">{{ tr.t("home-fees-title") }}</h2><a class="of-more" href="{{ t.href }}">{{ tr.t("tuition-home-open") }}</a></div>
       {% if t.overdue_count > 0 %}<a class="of-short" data-testid="home-overdue" href="{{ t.overdue_href }}"><span class="of-tile"><svg class="icon icon-md" aria-hidden="true"><use href="#i-clock"/></svg></span><span class="of-short-text"><b>{{ t.overdue_line }}</b></span><svg class="icon icon-md" aria-hidden="true" data-mirror="true"><use href="#i-chevron-right"/></svg></a>
-      {% else %}<p class="of-foot" data-testid="home-overdue"><svg class="icon icon-md" aria-hidden="true"><use href="#i-circle-check"/></svg>{{ tr.t("home-fees-clear") }}</p>{% endif %}
+      {% else if setup.is_none() %}<p class="of-foot" data-testid="home-overdue"><svg class="icon icon-md" aria-hidden="true"><use href="#i-circle-check"/></svg>{{ tr.t("home-fees-clear") }}</p>{% endif %}
     </section>
-    {% endif %}
+    {% endif %}{% endif %}
   </div>
 </div>
 </div>

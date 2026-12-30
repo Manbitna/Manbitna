@@ -86,7 +86,7 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
 
 /**
- * One pupil's progress, read only (029 FR-031): the results, the absences and the two maps of the whole Qur'an,
+ * One pupil's progress (029 FR-031), where an assigned teacher records too: the results, the absences and the two maps of the whole Qur'an,
  * laid out as the mobile web pages (static/css/progress.css). The server words every value in the school's language
  * and digits; the screen shows each as sent.
  */
@@ -147,6 +147,7 @@ internal fun StudentProgressScreen(
                     MbHeaderBand(Modifier.consumeWindowInsets(WindowInsets.statusBars), bottomPadding = space.s4) { ProgressHead(vm, name) }
                 }
             }
+            val canRecord = vm.report?.canRecord == true
             val page: @Composable ColumnScope.() -> Unit = {
                 TrackTabs(
                     options = buildList {
@@ -182,12 +183,17 @@ internal fun StudentProgressScreen(
                     source, "students/$studentId/$name", "/students/$studentId/progress/$name/print", stringResource(title), stringResource(empty),
                     Modifier.weight(1f),
                     fixed = buildMap { put("period", vm.kind); vm.on?.let { put("on", it) } },
+                    refreshKey = vm.retries,
+                    onOpen = if (canRecord && name == "lessons") ({ id -> scope.launch { vm.correct(id) } }) else null,
                     header = {
                         Column(Modifier.padding(bottom = space.s4), verticalArrangement = Arrangement.spacedBy(space.s4)) {
                             // Out past the list's own padding, so the green runs on from the bar.
                             Box(Modifier.bleed(space.s3)) { head() }
                             page()
                             MbSectionHeader(stringResource(title))
+                            if (canRecord && name == "lessons") {
+                                MbButton(stringResource(R.string.progress_add), { scope.launch { vm.record() } }, Modifier.fillMaxWidth())
+                            }
                         }
                     },
                 )
@@ -199,6 +205,7 @@ internal fun StudentProgressScreen(
             }
         }
     }
+    vm.task?.let { RecordSheet(vm, it, scope) }
 }
 
 /**
@@ -451,7 +458,8 @@ private fun ProgressHead(vm: StudentProgressViewModel, name: String) {
                         verticalArrangement = Arrangement.spacedBy(space.s1),
                     ) {
                         BasicText(r.label, style = type.small.copy(color = soft, textAlign = TextAlign.Center))
-                        BasicText(r.value, style = type.bodyStrong.copy(color = ProgressArt.heroAccent, fontWeight = FontWeight(700), textAlign = TextAlign.Center))
+                        BasicText(r.short, style = type.bodyStrong.copy(color = ProgressArt.heroAccent, fontWeight = FontWeight(700), textAlign = TextAlign.Center))
+                        r.detail?.let { BasicText(it, style = type.caption.copy(color = soft, textAlign = TextAlign.Center)) }
                     }
                 }
             }

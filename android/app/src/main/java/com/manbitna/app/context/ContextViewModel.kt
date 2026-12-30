@@ -173,7 +173,7 @@ class ContextViewModel(
             }
             val unsent = safely<Int?>(null) { offline.unsentMarks(accountKey) }
             if (unsent != 0) {
-                _state.update { it.copy(signOutPending = PendingSignOut(allDevices, unsent)) }
+                _state.update { it.copy(signOutPending = PendingSignOut(allDevices, unsent, safely(0) { offline.differingMarks(accountKey) })) }
                 return@launchSerial
             }
         }

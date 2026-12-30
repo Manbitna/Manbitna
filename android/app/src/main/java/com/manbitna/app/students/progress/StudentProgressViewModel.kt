@@ -4,6 +4,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import com.manbitna.app.api.PassageRef
 import com.manbitna.app.api.ProgressAbsences
 import com.manbitna.app.api.ProgressApi
 import com.manbitna.app.api.ProgressMap
@@ -22,8 +23,9 @@ internal sealed interface ProgressLoad {
 }
 
 /**
- * One pupil's progress (029 FR-031): the tab, period and juz on screen and what the server sent for them. Read only;
- * every change of tab, period or juz loads again, and the period and date carry across the tabs.
+ * One pupil's progress (029 FR-031): the tab, period and juz on screen and what the server sent for them. An assigned
+ * teacher records through [task]. Every change of tab, period or juz loads again, and the period and date carry across
+ * the tabs.
  */
 internal class StudentProgressViewModel(private val api: ProgressApi, private val studentId: String) {
     var tab by mutableStateOf(ProgressTab.Report)
@@ -95,6 +97,87 @@ internal class StudentProgressViewModel(private val api: ProgressApi, private va
     }
 
     fun close() = artPages.values.forEach(ArtPage::destroy)
+
+    /** The sheet the teacher records in; null when closed. */
+    var task by mutableStateOf<RecordTask?>(null)
+        private set
+
+    /** A new recitation, at [passage] or at the one the school proposes. */
+    suspend fun record(passage: String? = null) = start(RecordTask(RecordTask.Kind.Record, LessonDraft()), passage)
+
+    /** A row of the report: the lesson as it was typed, to correct. */
+    suspend fun correct(lessonId: String) {
+        val lesson = report?.lessons?.firstOrNull { it.lessonId == lessonId } ?: return
+        val values = lesson.values ?: return
+        val draft = LessonDraft().apply { fill(values) }
+        start(RecordTask(RecordTask.Kind.Correct, draft, lessonId, lesson.passage, assigned = values.target > 0), values.passage)
+    }
+
+    fun void(lessonId: String, about: String) {
+        task = RecordTask(RecordTask.Kind.Void, LessonDraft(), lessonId, about)
+    }
+
+    fun practise(lessonId: String, about: String, today: String) {
+        task = RecordTask(RecordTask.Kind.Practise, LessonDraft(date = today), lessonId, about)
+    }
+
+    private suspend fun start(next: RecordTask, passage: String?) {
+        task = next
+        prepare(next, passage)
+    }
+
+    private var askedPassage: String? = null
+
+    /** Reads what the lesson fields offer; again after a failure. */
+    suspend fun prepare(of: RecordTask, passage: String? = askedPassage) {
+        askedPassage = passage
+        of.failure = null
+        try {
+            val options = api.passages(studentId, passage)
+            of.draft.choice = options.selected
+            of.draft.choosing = options.selected == null
+            if (of.draft.date.isEmpty()) of.draft.date = options.today
+            of.options = options
+        } catch (c: CancellationException) {
+            throw c
+        } catch (e: Exception) {
+            of.failure = e
+        }
+    }
+
+    suspend fun step(of: RecordTask, to: PassageRef) = of.draft.step(api, studentId, to)
+
+    /** True once the school has it: the sheet closes and the page reads again. */
+    suspend fun save(of: RecordTask): Boolean {
+        val draft = of.draft
+        val saved = draft.send { id ->
+            when (of.kind) {
+                RecordTask.Kind.Record -> api.record(studentId, id, draft.input())
+                RecordTask.Kind.Correct -> api.correct(studentId, requireNotNull(of.lesson), id, draft.reason.trim(), draft.input())
+                RecordTask.Kind.Void -> api.void(studentId, requireNotNull(of.lesson), id, draft.reason.trim())
+                // Zero is refused, as a count that is not a number is.
+                RecordTask.Kind.Practise -> api.practise(
+                    studentId, requireNotNull(of.lesson), id, draft.count.trim().toIntOrNull() ?: 0, draft.date, draft.reason.trim(),
+                )
+            }
+        }
+        if (saved) {
+            if (task === of) task = null
+            reload()
+        }
+        return saved
+    }
+
+    fun closeTask() {
+        // A save without an answer may have reached the school.
+        if (task?.draft?.problem != null) reload()
+        task = null
+    }
+
+    private fun reload() {
+        reportOf = null
+        retries++
+    }
 
     suspend fun printable(): ByteArray = api.printable(studentId, kind, on)
 }

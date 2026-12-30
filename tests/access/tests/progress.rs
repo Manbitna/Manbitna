@@ -85,7 +85,9 @@ async fn a_former_teacher_and_a_substitute_get_nothing() {
     let sub = &substitute.actor;
     let actor = Actor::Member(Member { school_id: sub.school_id, membership_id: sub.membership_id, person_id: sub.person_id, role: sub.role, grants: sub.permissions.clone() });
     let roster = Resource::Group { school_id: sub.school_id, group_id: sidr.rows.group };
-    assert!(!domain::can_with(&actor, Action::ViewProgress, &roster, &Family::new(&substitute.tx), today).await.is_allowed(), "cover gives no roster");
+    for action in [Action::ViewProgress, Action::RecordProgress] {
+        assert!(!domain::can_with(&actor, action, &roster, &Family::new(&substitute.tx), today).await.is_allowed(), "cover gives no roster and no sheet: {action:?}");
+    }
     drop(substitute);
 
     let mut app = db.app().await;
@@ -185,6 +187,64 @@ async fn nothing_is_recited_on_a_day_the_pupil_missed() {
     let refused = progress::record(&director, new_id(), sidr.rows.student, &on_that_day).await;
     assert!(matches!(refused, Err(Refusal::Absent)), "{refused:?}");
     progress::record(&director, new_id(), sidr.rows.student, &Lesson { taught_on: today, ..lesson(&director, 1) }).await.unwrap();
+    // FR-033: the sheet shows absent exactly the days the write refuses, released to families or not.
+    let absent = |on| progress::absent_on(&director.tx, std::slice::from_ref(&sidr.rows.student), on);
+    assert!(absent(missed).await.unwrap().contains(&sidr.rows.student));
+    assert!(absent(today).await.unwrap().is_empty());
+}
+
+/// FR-035: the client's id makes every write repeatable. The same content answers as before and adds nothing,
+/// whatever happened to the lesson since; anything else under that id is refused.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn a_repeated_client_id_adds_nothing_and_another_content_is_refused() {
+    let Some(db) = TestDb::start().await else { return };
+    let mut app = db.app().await;
+    let teacher = db.act_as(&mut app, sids::MEMBERSHIP_SIDR_TEACHER2).await;
+    let today = teacher.actor.school.today;
+    let (id, correction, void, practice) = (new_id(), new_id(), new_id(), new_id());
+    let first = lesson(&teacher, 562);
+    let corrected = Lesson { mark: Some(12), ..first.clone() };
+    let reused = |r: Result<bool, Refusal>| assert!(matches!(r, Err(Refusal::Reused)), "{r:?}");
+
+    assert!(progress::record(&teacher, id, PUPIL, &first).await.unwrap());
+    assert!(!progress::record(&teacher, id, PUPIL, &first).await.unwrap());
+    reused(progress::record(&teacher, id, PUPIL, &corrected).await);
+    reused(progress::record(&teacher, id, sids::STUDENT_AMINE, &first).await);
+
+    // Ten of ten: the repeat is not refused at the target.
+    assert!(progress::practise(&teacher, practice, PUPIL, id, 10, today, None).await.unwrap());
+    assert!(!progress::practise(&teacher, practice, PUPIL, id, 10, today, None).await.unwrap());
+    reused(progress::practise(&teacher, practice, PUPIL, id, 9, today, None).await);
+
+    assert!(progress::correct(&teacher, correction, PUPIL, id, &corrected, "خطأ في العلامة").await.unwrap());
+    assert!(!progress::correct(&teacher, correction, PUPIL, id, &corrected, "خطأ في العلامة").await.unwrap());
+    reused(progress::correct(&teacher, correction, PUPIL, id, &corrected, "سبب آخر").await);
+    reused(progress::record(&teacher, correction, PUPIL, &corrected).await);
+
+    assert!(progress::void(&teacher, void, PUPIL, id, "سُجّل خطأً").await.unwrap());
+    assert!(!progress::void(&teacher, void, PUPIL, id, "سُجّل خطأً").await.unwrap());
+    reused(progress::void(&teacher, void, PUPIL, id, "سبب آخر").await);
+    // Late repeats of what came before the void.
+    assert!(!progress::record(&teacher, id, PUPIL, &first).await.unwrap());
+    assert!(!progress::correct(&teacher, correction, PUPIL, id, &corrected, "خطأ في العلامة").await.unwrap());
+    assert!(!progress::practise(&teacher, practice, PUPIL, id, 10, today, None).await.unwrap());
+    teacher.commit().await.unwrap();
+
+    let count = async |sql: &str| -> i64 { db.owner.query_one(sql, &[]).await.unwrap().get(0) };
+    assert_eq!(count("SELECT count(*) FROM progress_lessons").await, 3);
+    assert_eq!(count("SELECT count(*) FROM progress_practice").await, 1);
+    assert_eq!(count("SELECT count(*) FROM audit_events WHERE action LIKE 'progress_lesson.%'").await, 2);
+
+    // Two sends at once: the second waits for the first and finds it.
+    let (mut one, mut two) = (db.app().await, db.app().await);
+    let (one, two) = (db.act_as(&mut one, sids::MEMBERSHIP_SIDR_TEACHER2).await, db.act_as(&mut two, sids::MEMBERSHIP_SIDR_TEACHER2).await);
+    let twice = new_id();
+    assert!(progress::record(&one, twice, PUPIL, &first).await.unwrap());
+    let (second, ()) = tokio::join!(progress::record(&two, twice, PUPIL, &first), async {
+        tokio::time::sleep(std::time::Duration::from_millis(200)).await;
+        one.commit().await.unwrap();
+    });
+    assert!(!second.unwrap());
 }
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
@@ -522,4 +582,174 @@ async fn the_apps_read_progress_with_the_webs_access_rules() {
     assert!(report["results"].as_array().unwrap().iter().all(|r| r["key"] != "absence"));
     let absences = site.api(Who::AminaGuardian, Method::GET, &format!("/students/{PUPIL}/progress/absences"), None).await;
     assert_eq!(absences.status, StatusCode::FORBIDDEN);
+}
+
+/// 029 FR-031 to FR-036: an assigned teacher records from the apps by the web's rules; nobody else does (SC-009).
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn the_apps_record_with_the_webs_rules_and_nobody_else_does() {
+    use crate::common::AttendanceSite;
+    use access_tests::attendance::Who;
+    use axum::http::{Method, StatusCode};
+    use serde_json::{Value, json};
+
+    let Some(site) = AttendanceSite::start().await else { return };
+    let today: String = site.db.owner.query_one("SELECT (now() AT TIME ZONE 'Africa/Algiers')::date::text", &[]).await.unwrap().get(0);
+    let sheet = format!("/groups/{}/recitation", gid::SIDR_SECOND_B);
+    let base = format!("/students/{PUPIL}/progress");
+    let id = new_id();
+    let lesson = format!("{base}/lessons/{id}");
+    let body = json!({ "date": today, "kind": "new", "page": 562, "mark": 17, "target": 10 });
+    let count = async |sql: &str| -> i64 { site.db.owner.query_one(sql, &[]).await.unwrap().get(0) };
+
+    // The pupil's guardian, the office, another teacher, a pupil and another school.
+    for who in [Who::AminaGuardian, Who::Director, Who::Yusuf, Who::Amina, Who::Omar, Who::NourYusuf, Who::NourDirector] {
+        let refused = |status: StatusCode| matches!(status, StatusCode::FORBIDDEN | StatusCode::NOT_FOUND);
+        for path in [&sheet, &format!("{base}/passages")] {
+            assert!(refused(site.api(who, Method::GET, path, None).await.status), "{who:?} {path}");
+        }
+        assert!(refused(site.api(who, Method::PUT, &lesson, Some(body.clone())).await.status), "{who:?}");
+        for (path, body) in [
+            ("corrections", json!({ "id": new_id(), "reason": "سبب", "date": today, "kind": "new", "page": 562 })),
+            ("void", json!({ "id": new_id(), "reason": "سبب" })),
+            ("practice", json!({ "id": new_id(), "count": 1, "date": today })),
+        ] {
+            assert!(refused(site.api(who, Method::POST, &format!("{lesson}/{path}"), Some(body)).await.status), "{who:?} {path}");
+        }
+    }
+    assert_eq!(count("SELECT count(*) FROM progress_lessons").await, 0);
+
+    // The sheet: every pupil by name, nothing proposed without history (FR-032, FR-034).
+    let who = Who::Busy;
+    let pupil = async || -> Value {
+        let page = site.api(who, Method::GET, &sheet, None).await;
+        assert_eq!(page.status, StatusCode::OK, "{}", page.body);
+        let page = page.json();
+        assert_eq!((page["date"].as_str(), page["kinds"].as_array().unwrap().len(), page["surahs"].as_array().unwrap().len()), (Some(today.as_str()), 3, 114));
+        page["pupils"].as_array().unwrap().iter().find(|p| p["studentId"] == PUPIL.to_string()).unwrap().clone()
+    };
+    let before = pupil().await;
+    assert_eq!((&before["suggested"], &before["absent"], before["recorded"].as_array().unwrap().len()), (&Value::Null, &json!(false), 0));
+
+    // Refused fields under the contract's names, and nothing stored.
+    let wrong = site.api(who, Method::PUT, &lesson, Some(json!({ "date": today, "kind": "new", "page": 605, "mark": 21, "errors": -1 }))).await;
+    assert_eq!(wrong.status, StatusCode::UNPROCESSABLE_ENTITY, "{}", wrong.body);
+    let errors = wrong.json()["errors"].clone();
+    assert!(errors["passage"].is_string() && errors["errors"].is_string(), "{errors}");
+    assert_eq!(site.api(who, Method::PUT, &lesson, Some(json!({ "date": "2999-01-01", "kind": "new", "page": 1 }))).await.json()["errors"].as_object().unwrap().len(), 1);
+
+    // Recorded once, then the same answer (FR-035).
+    assert_eq!(site.api(who, Method::PUT, &lesson, Some(body.clone())).await.status, StatusCode::CREATED);
+    let again = site.api(who, Method::PUT, &lesson, Some(body.clone())).await;
+    assert_eq!((again.status, again.json()["lessonId"].clone()), (StatusCode::OK, json!(id)));
+    let mut other = body.clone();
+    other["mark"] = json!(3);
+    let reused = site.api(who, Method::PUT, &lesson, Some(other)).await;
+    assert_eq!((reused.status, reused.json()["code"].clone()), (StatusCode::CONFLICT, json!("idempotency_key_reused")));
+    assert_eq!(count("SELECT count(*) FROM progress_lessons").await, 1);
+
+    // The next page is proposed, with its neighbours, and the options route walks on from any of them.
+    let after = pupil().await;
+    let next = page(563).unwrap();
+    assert_eq!(after["suggested"]["passage"], format!("{}-{}", next.from, next.to));
+    assert_eq!(after["recorded"][0]["lessonId"], json!(id));
+    let step = after["suggested"]["next"]["passage"].as_str().unwrap().to_owned();
+    let options = site.api(who, Method::GET, &format!("{base}/passages?passage={step}"), None).await.json();
+    assert_eq!(options["selected"]["previous"]["passage"], after["suggested"]["passage"]);
+    assert_eq!(site.api(who, Method::GET, &format!("{base}/passages?passage=1500-2500"), None).await.status, StatusCode::UNPROCESSABLE_ENTITY);
+    assert_eq!(site.api(who, Method::GET, &format!("{base}/passages"), None).await.json()["selected"]["passage"], after["suggested"]["passage"]);
+
+    // Practice, a correction and a void, each sent twice. All ten repetitions, so a second credit would be refused.
+    let writes = [
+        ("practice", json!({ "id": new_id(), "count": 10, "date": today })),
+        ("corrections", json!({ "id": new_id(), "reason": "خطأ في العلامة", "date": today, "kind": "new", "page": 562, "mark": 12, "target": 10 })),
+    ];
+    for (path, body) in &writes {
+        for _ in 0..2 {
+            let sent = site.api(who, Method::POST, &format!("{lesson}/{path}"), Some(body.clone())).await;
+            assert_eq!(sent.status, StatusCode::OK, "{path}: {}", sent.body);
+        }
+    }
+    let beyond = site.api(who, Method::POST, &format!("{lesson}/practice"), Some(json!({ "id": new_id(), "count": 1, "date": today }))).await;
+    assert!(beyond.status == StatusCode::UNPROCESSABLE_ENTITY && beyond.json()["errors"]["count"].is_string(), "{}", beyond.body);
+    let silent = site.api(who, Method::POST, &format!("{lesson}/void"), Some(json!({ "id": new_id(), "reason": " " }))).await;
+    assert!(silent.status == StatusCode::UNPROCESSABLE_ENTITY && silent.json()["errors"]["reason"].is_string(), "{}", silent.body);
+
+    // The teacher's reads hold what the forms need; the guardian's hold nothing more than before (FR-031).
+    let report = site.api(who, Method::GET, &base, None).await.json();
+    assert_eq!((&report["canRecord"], &report["lessons"][0]["lessonId"]), (&json!(true), &json!(id)));
+    let values = &report["lessons"][0]["values"];
+    assert_eq!((&values["mark"], &values["target"], &values["done"]), (&json!(12), &json!(10), &json!(10)));
+    let page_562 = page(562).unwrap();
+    assert_eq!(values["passage"], format!("{}-{}", page_562.from, page_562.to));
+    let family = site.api(Who::AminaGuardian, Method::GET, &base, None).await.json();
+    assert_eq!(family["canRecord"], json!(false));
+    assert!(family["lessons"][0].get("lessonId").is_none() && family["lessons"][0].get("values").is_none());
+    let map = site.api(who, Method::GET, &format!("{base}/repetition?hizb={}", domain::progress::hizb_of(page_562.from)), None).await.json();
+    let unit = map["units"].as_array().unwrap().iter().find(|u| u["at"] == json!(page_562.from)).unwrap();
+    assert_eq!((&map["canRecord"], &unit["assignments"][0]["lessonId"], &unit["passage"]), (&json!(true), &json!(id), &values["passage"]));
+
+    let void = json!({ "id": new_id(), "reason": "سُجّل خطأً" });
+    for _ in 0..2 {
+        assert_eq!(site.api(who, Method::POST, &format!("{lesson}/void"), Some(void.clone())).await.status, StatusCode::OK);
+    }
+    assert_eq!(count("SELECT count(*) FROM progress_lessons").await, 3);
+    assert_eq!(count("SELECT count(*) FROM progress_practice").await, 1);
+    assert_eq!(count("SELECT count(*) FROM audit_events WHERE action LIKE 'progress_lesson.%'").await, 2);
+}
+
+/// 029 FR-033 and FR-021: a pupil absent that day is refused without holding back another, and the teacher who
+/// only covers the group reaches neither its sheet nor its pupils.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn an_absent_pupil_is_refused_alone_and_cover_records_nothing() {
+    use crate::common::AttendanceSite;
+    use access_tests::attendance::Who;
+    use axum::http::{Method, StatusCode};
+    use serde_json::json;
+
+    let Some(site) = AttendanceSite::start().await else { return };
+    let (sidr, _) = attendance::seed_both_schools(&site.db.owner).await;
+    site.db
+        .owner
+        .execute(
+            "INSERT INTO attendance_corrections (id, school_id, mark_id, register_id, student_id, seq, from_mark, to_mark, reason, corrected_by, marked_at, batch_id, op_id) \
+             VALUES ($1, $2, $3, $4, $5, 2, 'late', 'absent', 'تصحيح', $6, now(), $7, $8)",
+            &[&new_id(), &ids::SIDR, &sidr.mark, &sidr.register, &sidr.rows.student, &sidr.rows.created_by, &sidr.batch, &new_id()],
+        )
+        .await
+        .unwrap();
+    // The fixture's group holds one pupil: a second one was there.
+    let joined = "INSERT INTO group_enrolments (id, school_id, group_id, student_id, starts_on, created_by) \
+                  SELECT $1, school_id, group_id, $2, starts_on, created_by FROM group_enrolments WHERE group_id = $3";
+    site.db.owner.execute(joined, &[&new_id(), &PUPIL, &sidr.rows.group]).await.unwrap();
+    let missed: String = site.db.owner.query_one("SELECT register_date::text FROM registers WHERE id = $1", &[&sidr.register]).await.unwrap().get(0);
+    let sheet = format!("/groups/{}/recitation?date={missed}", sidr.rows.group);
+    let page = site.api(Who::Amina, Method::GET, &sheet, None).await;
+    assert_eq!(page.status, StatusCode::OK, "{}", page.body);
+    let page = page.json();
+    let pupils = page["pupils"].as_array().unwrap();
+    let absent = pupils.iter().find(|p| p["studentId"] == json!(sidr.rows.student)).unwrap();
+    assert_eq!(absent["absent"], json!(true));
+    let present = pupils.iter().find(|p| p["absent"] == json!(false)).unwrap()["studentId"].as_str().unwrap().to_owned();
+
+    let body = json!({ "date": missed, "kind": "new", "page": 1, "mark": 15 });
+    let put = async |who, pupil: &str| site.api(who, Method::PUT, &format!("/students/{pupil}/progress/lessons/{}", new_id()), Some(body.clone())).await;
+    let refused = put(Who::Amina, &sidr.rows.student.to_string()).await;
+    assert!(refused.status == StatusCode::UNPROCESSABLE_ENTITY && refused.json()["errors"]["date"].is_string(), "{}", refused.body);
+    assert_eq!(put(Who::Amina, &present).await.status, StatusCode::CREATED);
+
+    assert_eq!(site.api(Who::Morning, Method::GET, &sheet, None).await.status, StatusCode::FORBIDDEN);
+    let covered: Uuid = site
+        .db
+        .owner
+        .query_one(
+            "SELECT e.student_id FROM group_enrolments e WHERE e.group_id = $1 AND NOT EXISTS ( \
+                 SELECT FROM group_enrolments o JOIN teaching_assignments a ON a.school_id = o.school_id AND a.group_id = o.group_id \
+                  WHERE o.student_id = e.student_id AND a.staff_id = $2) LIMIT 1",
+            &[&sidr.rows.group, &sidr.substitute],
+        )
+        .await
+        .unwrap()
+        .get(0);
+    assert_eq!(put(Who::Morning, &covered.to_string()).await.status, StatusCode::FORBIDDEN);
+    assert_eq!(site.db.owner.query_one("SELECT count(*) FROM progress_lessons", &[]).await.unwrap().get::<_, i64>(0), 1);
 }

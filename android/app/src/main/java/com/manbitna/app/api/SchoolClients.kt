@@ -24,6 +24,7 @@ class SchoolClients(
     val progress: ProgressApi = HttpProgressApi(apiBaseUrl, membershipId, token, language)
     val presence: com.manbitna.app.presence.PresenceApi = com.manbitna.app.presence.HttpPresenceApi(apiBaseUrl, membershipId, token, language)
     val sessionCancel: com.manbitna.app.sessioncancel.SessionCancelApi = com.manbitna.app.sessioncancel.HttpSessionCancelApi(apiBaseUrl, membershipId, token, language)
+    val absenceNotices: AbsenceNoticesApi = HttpAbsenceNoticesApi(apiBaseUrl, membershipId, token, language)
     // 040 behaviour notes
     val behaviour: BehaviourNotesApi = HttpBehaviourNotesApi(apiBaseUrl, membershipId, token, language)
 }

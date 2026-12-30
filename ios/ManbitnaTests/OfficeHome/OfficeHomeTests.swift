@@ -1,4 +1,5 @@
 import Foundation
+import NotificationCenter041
 import Testing
 @testable import Manbitna
 
@@ -24,7 +25,8 @@ import Testing
     static let finance = """
     {"role":"finance_officer","date":"2026-12-12","weekday":6,"now":"13:00","refreshSeconds":300,"quickActions":[],
      "fees":{"outstanding":888500,"overdue":156500,"collectedThisMonth":0,"overdueCharges":3,"overduePayers":2,
-             "recentPayments":[],"target":{"screen":"tuition_follow_up","webPath":"/t"},
+             "recentPayments":[],"todayByMethod":[{"method":"cash","amount":70000}],
+             "recordTarget":{"screen":"payers","webPath":"/p"},"target":{"screen":"tuition_follow_up","webPath":"/t"},
              "overdueTarget":{"screen":"tuition_follow_up","webPath":"/t"}}}
     """
 
@@ -50,12 +52,29 @@ import Testing
         #expect(summary.fees?.overdue == 156_500)
         #expect(summary.decisions == nil && summary.attendance == nil && summary.groups == nil)
         #expect(summary.quickActions.isEmpty)
+        // 012 FR-025: today's receipts by method, and recording only for who may.
+        #expect(summary.fees?.todayByMethod?.map(\.method) == ["cash"] && summary.fees?.recordTarget != nil)
+        let reader = try decode(Self.finance.replacingOccurrences(of: #"{"screen":"payers","webPath":"/p"}"#, with: "null"))
+        #expect(reader.fees?.recordTarget == nil)
+    }
+
+    /// 012 FR-021: the pupils to contact are a field of their own; without any there is no key.
+    @Test func thePupilsToContactComeBesideTheDecisions() throws {
+        #expect(try decode(Self.director).absentToContact == nil)
+        let some = try decode(Self.director.replacingOccurrences(of: #""uncoveredNone":true"#, with: #""absentToContact":4,"uncoveredNone":true"#))
+        #expect(some.absentToContact == 4)
+    }
+
+    /// 041 FR-006: a cover alert opens the desk on the day of the absence.
+    @Test func aCoverAlertOpensTheDeskOnItsDay() throws {
+        let target = try JSONDecoder().decode(NotificationCenter041.Components.Schemas.Target.self, from: Data(#"{"screen":"cover_desk","date":"2026-12-24"}"#.utf8))
+        #expect(NotificationCenterPages.route(target) == SchoolRoute(.CoverDesk, date: "2026-12-24"))
     }
 
     @Test func targetsOpenTheSameScreensAsTheWeb() throws {
         let decisions = try #require(try decode(Self.director).decisions)
         #expect(HomeAction(decisions.items[0].action).route == SchoolRoute(.Outstanding))
-        #expect(HomeAction(decisions.items[1].action).route == SchoolRoute(.Students))
+        #expect(HomeAction(decisions.items[1].action).route == SchoolRoute(.Students, prefill: ["view": "applicant"]), "002 FR-029")
         #expect(HomeAction(decisions.items[1].action).webPath == "/s")
         // A target that needs an id and has none opens nothing: the web path is the way out.
         let withoutId = try JSONDecoder().decode(HomeWire.Target.self, from: Data(#"{"screen":"payer","webPath":"/p"}"#.utf8))
@@ -71,6 +90,44 @@ import Testing
         }
         #expect(HomeAction(try target("notice")).route == SchoolRoute(.Inbox, id: "n-1"))
         #expect(HomeAction(try target("notice_recipients")).route == SchoolRoute(.Inbox, id: "n-1", relatedId: "status"))
+    }
+
+    /// 008 FR-011: the checklist of a new school, its count and the screen of each step.
+    @Test func setupStepsKeepTheirOrderAndOpenTheirScreen() throws {
+        func step(_ id: String, _ done: Bool, _ screen: String?, optional: Bool = false) -> String {
+            let target = screen.map { #"{"screen":"\#($0)","id":null,"query":{},"webPath":"/w"}"# } ?? "null"
+            return #"{"id":"\#(id)","label":"\#(id)","done":\#(done),"optional":\#(optional),"webOnly":\#(id == "fees"),"target":\#(target)}"#
+        }
+        let steps = [
+            step("details", true, "school_settings"), step("year", false, "academic_years"), step("programme", false, "programmes"),
+            step("rooms", false, "rooms", optional: true), step("teacher", false, "new_staff"), step("group", false, "groups"),
+            step("students", false, "enrol_student"), step("timetable", false, "timetables"), step("fees", false, nil, optional: true),
+        ]
+        let summary = try decode(#"{"role":"director","date":"2026-12-12","weekday":6,"now":"13:00","refreshSeconds":300,"quickActions":[],"setup":[\#(steps.joined(separator: ","))]}"#)
+        let setup = try #require(summary.setup)
+        #expect(SetupChecklist.progress(setup) == (1, 7))
+        #expect(setup.compactMap { $0.target.map { HomeAction($0).route } } == [
+            SchoolRoute(.Settings), SchoolRoute(.Calendar, relatedId: "years"), SchoolRoute(.Calendar, relatedId: "programmes"),
+            SchoolRoute(.Calendar, relatedId: "rooms"), SchoolRoute(.Staff, relatedId: "new"), SchoolRoute(.Groups), SchoolRoute(.Enrol),
+            SchoolRoute(.Timetables),
+        ])
+        #expect(try decode(Self.director).setup == nil)
+    }
+
+    /// 021 FR-013: the selection goes as the list holds it, with one change.
+    @Test func aBulkInventoryChangeSendsTheSelection() {
+        var state = MbDataViewState()
+        state.view = "good"
+        state.q = "3"
+        state.filters = ["room": "none"]
+        let all = InventoryChange.move(roomId: nil).body(state.selectAll())
+        #expect(all.change == .move && all.all == true && all.ids == nil && all.roomId == nil && all.view == .good && all.q == "3")
+        #expect(all.filters?.additionalProperties == ["room": "none"])
+        var some = MbDataViewState()
+        some.ids = ["a"]
+        let retire = InventoryChange.retire(reason: "broken").body(some)
+        #expect(retire.change == .retire && retire.ids == ["a"] && retire.reason == "broken" && retire.all != true)
+        #expect(InventoryChange.condition(repair: true).body(some).condition == .repair)
     }
 
     // MARK: Model
@@ -89,7 +146,7 @@ import Testing
             )
         }
         func registers() async throws(APIError) -> RegisterProgress { RegisterProgress(submitted: 1, expected: 2) }
-        func outstanding() async throws(APIError) -> [OutstandingRegister] { [] }
+        func outstanding(until day: String) async throws(APIError) -> [OutstandingRegister] { [] }
         func absentPupils() async throws(APIError) -> [AbsentPupil] {
             ["absent", "late", "excused"].map {
                 AbsentPupil(studentId: $0, studentName: $0, groupLabel: "g", mark: $0, markId: $0, attempts: 0)

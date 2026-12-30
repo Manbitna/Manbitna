@@ -87,8 +87,7 @@ struct TimetableEditorModelTests {
 
         func weekendDays() async throws -> [Int] { [5, 6] }
         func groupChoices() async throws -> [Sched.Ref] { [Sched.Ref(id: "g1", name: "G")] }
-        func teacherChoices() async throws -> [Sched.Ref] { [] }
-        func roomChoices() async throws -> [Sched.Ref] { [] }
+        func slotChoices() async throws -> SlotChoices { SlotChoices() }
     }
 
     private static func slot(_ id: String, _ weekday: Int, _ start: String, _ end: String) -> Sched.Slot {
@@ -130,15 +129,6 @@ struct TimetableEditorModelTests {
     @Test func aPublishedTimetableIsNotEditable() async {
         let model = await opened(Script(detail: Self.draft(status: "published")))
         #expect(!model.isDraft)
-    }
-
-    @Test func fiveMinuteStepsSnapAndStayInTheDay() {
-        #expect(TimetableEditorModel.stepFiveMinutes("08:00", by: 5) == "08:05")
-        #expect(TimetableEditorModel.stepFiveMinutes("08:03", by: 5) == "08:05")
-        #expect(TimetableEditorModel.stepFiveMinutes("09:55", by: 5) == "10:00")
-        #expect(TimetableEditorModel.stepFiveMinutes("06:00", by: -5) == "06:00")
-        #expect(TimetableEditorModel.stepFiveMinutes("22:00", by: 5) == "22:00")
-        #expect(TimetableEditorModel.stepFiveMinutes("nonsense", by: 5) == "08:05")
     }
 
     @Test func aNewSlotGoesToTheSelectedDayAndTheSheetCloses() async {
@@ -213,6 +203,6 @@ struct TimetableEditorModelTests {
         #expect(lessons.map(\.dayIndex) == [0, 2])
         #expect(lessons[1].startMinute == 810)
         #expect(lessons[1].endMinute == 870)
-        #expect(lessons[0].timeLabel == "٠٨:٠٠–٠٩:٠٠")
+        #expect(lessons[0].timeLabel == "\u{2066}٠٨:٠٠\u{200E}–\u{2060}\u{200E}٠٩:٠٠\u{2069}")
     }
 }

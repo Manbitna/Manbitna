@@ -113,26 +113,38 @@ final class PresenceRequestModel {
     private(set) var detail: PresenceWire.PresenceRequestDetail?
     private(set) var failure: APIError?
     private(set) var busy = false
-    /// A short line after a write that worked (answer sent, reminder sent): its Fluent id and number, if any.
+    /// A short line after a write that worked: its Fluent id.
     private(set) var done: String?
-    private(set) var doneCount: Int?
+    /// What the last reminder did.
+    private(set) var reminder: PresenceReminder?
 
     let service: any PresenceService
     let requestId: String
+    /// Opened by the send itself: the page says so even when the request cannot be read back yet.
+    let justSent: Bool
 
-    init(service: any PresenceService, requestId: String) {
+    init(service: any PresenceService, requestId: String, justSent: Bool = false) {
         self.service = service
         self.requestId = requestId
+        self.justSent = justSent
     }
 
     func load() async {
+        await read(keepsQuiet: justSent && detail == nil)
+        // Right after a send, one more try before the page says it could not be read.
+        guard justSent, detail == nil, !Task.isCancelled else { return }
+        try? await Task.sleep(for: .milliseconds(500))
+        await read()
+    }
+
+    private func read(keepsQuiet: Bool = false) async {
         do throws(APIError) {
             let read = try await service.detail(requestId)
             guard !Task.isCancelled else { return }
             detail = read
             failure = nil
         } catch {
-            if !Task.isCancelled { failure = error }
+            if !Task.isCancelled && !keepsQuiet { failure = error }
         }
     }
 
@@ -143,7 +155,7 @@ final class PresenceRequestModel {
         busy = true
         failure = nil
         done = nil
-        doneCount = nil
+        reminder = nil
         defer { busy = false }
         do throws(APIError) {
             if let updated = try await call() { detail = updated } else { await load() }
@@ -162,12 +174,12 @@ final class PresenceRequestModel {
 
     func remind() async -> Bool {
         let (service, id) = (service, requestId)
-        var count = 0
-        let worked = await write(doneKey: "presence-app-reminded") { () async throws(APIError) in
-            count = try await service.remind(id)
+        var told: PresenceReminder?
+        let worked = await write { () async throws(APIError) in
+            told = try await service.remind(id)
             return nil
         }
-        if worked { doneCount = count }
+        if worked { reminder = told }
         return worked
     }
 
@@ -280,7 +292,8 @@ final class PresenceGroupModel {
 enum PresenceCounts {
     static func lines(_ c: PresenceWire.Counts, l10n: L10n) -> [String] {
         [
-            ("presence-app-count-call-me", c.callMe), ("presence-app-count-not-reached", c.notReached),
+            ("presence-app-count-call-me", c.callMe), ("presence-app-count-no-guardian", c.noGuardian ?? 0),
+            ("presence-app-count-not-reached", c.notReached),
             ("presence-app-count-no-answer", c.noAnswer), ("presence-app-count-coming", c.coming),
             ("presence-app-count-someone-else", c.someoneElse), ("presence-app-count-handed-over", c.handedOver),
         ]

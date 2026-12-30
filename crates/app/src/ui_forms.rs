@@ -14,6 +14,8 @@ pub struct Choice {
     /// A second line (radio groups only). Empty means none.
     pub hint: String,
     pub disabled: bool,
+    /// A heading that starts at this option of a select and runs to the end or the next one (003 FR-026).
+    pub group: String,
 }
 
 impl Choice {
@@ -33,6 +35,17 @@ impl Choice {
     pub fn disabled(mut self) -> Self {
         self.disabled = true;
         self
+    }
+}
+
+/// Keeps the current value of a select its options no longer hold, an archived room or a teacher who left, so
+/// that saving an untouched form changes nothing (003 FR-024).
+pub fn keep_current(options: &mut Vec<Choice>, value: Option<uuid::Uuid>, label: impl FnOnce() -> String) {
+    if let Some(value) = value.map(|v| v.to_string())
+        && !options.iter().any(|o| o.value == value)
+    {
+        // After the blank option, before any heading.
+        options.insert(options.len().min(1), Choice::new(value, label()));
     }
 }
 

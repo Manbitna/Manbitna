@@ -332,3 +332,53 @@ async fn only_the_school_office_reaches_it() {
     assert_eq!(retire.status, StatusCode::NOT_FOUND);
     assert_eq!(site.count("inventory_items WHERE retired_at IS NOT NULL").await, 0);
 }
+
+/// 021 FR-013: one change to a selection, all or none, one history entry each.
+#[tokio::test]
+async fn a_selection_is_moved_repaired_or_retired_at_once() {
+    let Some(site) = site().await else { return };
+    let director = site.cookie_for(ids::MEMBERSHIP_SIDR_DIRECTOR).await;
+    let (one, two) = (site.item(1).await.to_string(), site.item(2).await.to_string());
+    let list = site.get(BASE, &director).await.body;
+    for change in ["move", "condition", "retire"] {
+        assert!(list.contains(&format!(r#"formaction="{BASE}/bulk/{change}" formtarget="_self""#)), "{change}");
+    }
+    assert!(!site.get(&format!("{BASE}?view=retired"), &director).await.body.contains("/bulk/"));
+
+    // The selection asks where to; nothing changes until it is answered, and nothing ticked goes back.
+    let room = site.db.owner.query_one("SELECT id::text FROM rooms WHERE school_id = $1 AND archived_at IS NULL ORDER BY name DESC LIMIT 1", &[&ids::SIDR]).await.unwrap().get::<_, String>(0);
+    let ask = site.form(&format!("{BASE}/bulk/move"), &director, &[("id", &one), ("id", &two), ("view", "service")]).await;
+    assert_eq!(ask.status, StatusCode::OK, "{}", ask.body);
+    assert!(ask.body.contains(&room) && ask.body.contains(&format!(r#"name="id" value="{one}""#)));
+    assert_eq!(site.form(&format!("{BASE}/bulk/move"), &director, &[]).await.status, StatusCode::SEE_OTHER);
+    let blank = site.form(&format!("{BASE}/bulk/move"), &director, &[("id", &one), ("apply", "1")]).await;
+    assert_eq!(blank.status, StatusCode::UNPROCESSABLE_ENTITY);
+    assert_eq!(site.count("audit_events WHERE action = 'inventory_item.updated'").await, 0);
+
+    let moved = site.form(&format!("{BASE}/bulk/move"), &director, &[("id", &one), ("id", &two), ("to_room", &room), ("apply", "1")]).await;
+    assert_eq!(moved.status, StatusCode::SEE_OTHER, "{}", moved.body);
+    assert_eq!(site.count(&format!("inventory_items WHERE room_id = '{room}' AND number IN (1, 2) AND school_id = '{}'", ids::SIDR)).await, 2);
+    let entries = site.count("audit_events WHERE action = 'inventory_item.updated' AND changes ? 'room'").await;
+    assert!((1..=2).contains(&entries), "one entry per item that moved: {entries}");
+
+    // Every result of the list, retired items untouched.
+    let retired = site.form(&format!("{BASE}/bulk/retire"), &director, &[("id", &one), ("reason", "انكسرت"), ("apply", "1")]).await;
+    assert_eq!(retired.status, StatusCode::SEE_OTHER, "{}", retired.body);
+    assert_eq!(site.form(&format!("{BASE}/bulk/retire"), &director, &[("id", &two), ("reason", " "), ("apply", "1")]).await.status, StatusCode::UNPROCESSABLE_ENTITY);
+    let all = site.form(&format!("{BASE}/bulk/condition"), &director, &[("all", "1"), ("view", "service"), ("condition", "repair"), ("apply", "1")]).await;
+    assert_eq!(all.status, StatusCode::SEE_OTHER, "{}", all.body);
+    assert_eq!(site.count(&format!("inventory_items WHERE school_id = '{}' AND retired_at IS NULL AND NOT needs_repair", ids::SIDR)).await, 0);
+    assert_eq!(site.count(&format!("audit_events WHERE entity_id = '{one}' AND changes ? 'needs_repair' AND action = 'inventory_item.updated'")).await, 0);
+    let back = all.headers.get("location").unwrap().to_str().unwrap().to_string();
+    assert!(site.get(&back, &director).await.body.contains("عدد العناصر المعدَّلة"));
+
+    // An item of another school in the selection refuses everything; other roles never get here.
+    let nour = site.cookie_for(ids::MEMBERSHIP_NOUR_DIRECTOR).await;
+    let theirs = site.db.owner.query_one("SELECT id::text FROM inventory_items WHERE school_id = $1 LIMIT 1", &[&ids::NOUR]).await.unwrap().get::<_, String>(0);
+    let mixed = [("id", theirs.as_str()), ("id", two.as_str()), ("reason", "سبب كافٍ"), ("apply", "1")];
+    assert_eq!(site.form("/s/nour/director/office/inventory/bulk/retire", &nour, &mixed).await.status, StatusCode::NOT_FOUND);
+    assert_eq!(site.count("inventory_items WHERE retired_at IS NOT NULL").await, 1);
+    let teacher = site.cookie_for(ids::MEMBERSHIP_SIDR_AMINA_TEACHER).await;
+    let refused = site.form(&format!("{}/bulk/retire", BASE.replace("director", "teacher")), &teacher, &mixed).await;
+    assert_eq!(refused.status, StatusCode::FORBIDDEN);
+}

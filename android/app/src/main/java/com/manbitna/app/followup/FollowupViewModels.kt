@@ -74,12 +74,15 @@ class CallSheetViewModel(
         studentId: String,
         guardianId: String,
         attendanceMarkId: String? = null,
+        /** The pickup request the call is about (038 FR-065), instead of an attendance entry. */
+        presenceRequestId: String? = null,
         onOpenDialer: (String) -> Unit = {},
     ): Boolean {
-        val target = Triple(studentId, guardianId, attendanceMarkId)
+        val target = Triple(studentId, guardianId, presenceRequestId ?: attendanceMarkId)
         val clientId = pendingClientIds.getOrPut(target, uuidGen)
         val accepted = runCatchingProblem {
-            val started = api.startContactAttempt(studentId, clientId, guardianId, "absence_follow_up", attendanceMarkId)
+            val purpose = if (presenceRequestId == null) "absence_follow_up" else "presence_request"
+            val started = api.startContactAttempt(studentId, clientId, guardianId, purpose, attendanceMarkId, presenceRequestId = presenceRequestId)
             lastAttempt = started.attempt
             lastDialUri = started.tel
             started.tel?.let(onOpenDialer)
@@ -89,7 +92,9 @@ class CallSheetViewModel(
     }
 
     suspend fun recordOutcome(attemptId: String, outcome: String, note: String? = null): Boolean = runCatchingProblem {
-        lastAttempt = api.recordContactOutcome(attemptId, outcome, note)
+        val saved = api.recordContactOutcome(attemptId, outcome, note)
+        lastAttempt = saved
+        options = options?.let { o -> o.copy(attempts = listOf(saved) + o.attempts.filter { it.id != saved.id }) }
     }
 
     private suspend fun runCatchingProblem(block: suspend () -> Unit): Boolean {

@@ -40,6 +40,7 @@ import com.manbitna.app.ui.components.minutesOf
 import com.manbitna.app.ui.formatShortDate
 import com.manbitna.app.ui.theme.LocalMbColors
 import com.manbitna.app.ui.theme.LocalMbType
+import com.manbitna.app.ui.timeRange
 import com.manbitna.app.ui.uiLanguage
 import com.manbitna.app.ui.weekdayName
 import java.time.LocalDate
@@ -72,6 +73,8 @@ internal fun SessionWeekTable(
     onOpenSession: ((SessionView) -> Unit)? = null,
     /** 044: the day shown first on a phone when it is in [days] (a date typed in Spotlight); otherwise today's. */
     selectedDay: LocalDate? = null,
+    /** The office alone reads that a lesson's teacher has left the school (003 FR-027). */
+    markDeparted: Boolean = false,
 ) {
     val language = uiLanguage()
     val overlap = stringResource(R.string.subject_week_overlap)
@@ -80,6 +83,7 @@ internal fun SessionWeekTable(
     val cancelled = stringResource(R.string.schedule_chip_cancelled)
     val extra = stringResource(R.string.extra_mark)
     val changed = stringResource(R.string.schedule_chip_changed)
+    val teacherLeft = stringResource(R.string.schedule_needs_teacher_ended)
     val tableDays = days.map { day ->
         MbWeekTableDay(
             label = weekdayName(day, language),
@@ -111,12 +115,13 @@ internal fun SessionWeekTable(
             startMinute = start,
             endMinute = end,
             group = s.group.label,
-            timeLabel = digits.format("${s.startTime}–${s.endTime}"),
+            timeLabel = timeRange(s.startTime, s.endTime, digits),
             room = s.room?.name,
             teacher = s.teacher?.name,
             cancelled = isCancelled,
             statusWord = when {
                 isCancelled -> cancelled
+                markDeparted && s.needsTeacher == "teacher_ended" -> teacherLeft
                 s.extra -> extra
                 s.changes.isNotEmpty() || s.status == "changed" -> changed
                 s.cover != null -> coverWord

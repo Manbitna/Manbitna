@@ -46,6 +46,7 @@ import com.manbitna.app.ui.components.MbIconButton
 import com.manbitna.app.ui.components.MbTextField
 import com.manbitna.app.ui.components.MbTopBar
 import com.manbitna.app.ui.components.mbCard
+import com.manbitna.app.ui.schoolDates
 import com.manbitna.app.ui.theme.LocalMbColors
 import com.manbitna.app.ui.theme.LocalMbSpacing
 import com.manbitna.app.ui.theme.LocalMbType
@@ -143,7 +144,7 @@ internal fun NoteRow(note: BehaviourNote, timezone: String?, showAuthor: Boolean
                 note.authorName?.takeIf { showAuthor },
                 behaviourDate(note.sentAt, timezone),
                 stringResource(statusWord(note.status)),
-                note.followUpOn?.let { stringResource(R.string.behaviour_state_follow_up, followUpDay(it)) },
+                note.followUpOn?.let { stringResource(R.string.behaviour_state_follow_up, schoolDates().day(it)) },
             ).joinToString(" · "),
             style = type.small.copy(color = colors.fg2),
         )

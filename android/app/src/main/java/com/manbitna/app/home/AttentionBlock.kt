@@ -56,7 +56,9 @@ internal sealed interface AttentionDestination {
 internal val attentionRoutes: Map<String, AttentionDestination> =
     com.manbitna.app.extrasessions.extraSessionAttentionRoutes + com.manbitna.app.presence.presenceAttentionRoutes +
         // 040 behaviour notes: `id` is the note id (attention cards and 037 staff alerts); the note opens over Home.
-        ("behaviour_note" to AttentionDestination.Page { id -> SchoolRoute(SchoolPage.BehaviourNotes, id) })
+        ("behaviour_note" to AttentionDestination.Page { id -> SchoolRoute(SchoolPage.BehaviourNotes, id) }) +
+        // 059: `id` is the pupil.
+        ("pupil_absence" to AttentionDestination.Page { id -> SchoolRoute(SchoolPage.PupilAbsences, id) })
 
 /** Kind icons by card type code; 038 to 040 add theirs, any other kind draws the generic bell. */
 private val attentionIcons: Map<String, Int> = com.manbitna.app.presence.presenceAttentionIcons + mapOf(
@@ -147,11 +149,11 @@ private fun AttentionCardRow(card: AttentionCard, enabled: Boolean, onClick: () 
                 BasicText(
                     card.word.ifBlank { stringResource(R.string.attention_kind_generic) },
                     style = type.small.copy(color = tone),
-                    maxLines = 1,
+                    maxLines = 2,
                     overflow = TextOverflow.Ellipsis,
                 )
             }
-            BasicText(card.title, style = type.bodyStrong.copy(color = colors.fg), maxLines = 2, overflow = TextOverflow.Ellipsis)
+            BasicText(card.title, style = type.bodyStrong.copy(color = colors.fg), maxLines = 3, overflow = TextOverflow.Ellipsis)
             BasicText(card.status, style = type.small.copy(color = colors.fg2), maxLines = 2, overflow = TextOverflow.Ellipsis)
         }
         BasicText(

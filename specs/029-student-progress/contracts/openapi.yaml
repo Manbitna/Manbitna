@@ -1,12 +1,17 @@
 openapi: 3.0.3
 info:
-  title: Manbitna student progress API (read only, FR-031)
+  title: Manbitna student progress API (FR-031 to FR-036)
   version: "1.0"
   description: >-
     One pupil's progress for the Android and iPhone apps. Every reader the web allows (the pupil, a linked
     guardian, an assigned teacher, the office) reads here; the server checks access on each request and words
     every value in the school's language and digits, so the apps show them as sent. `period` is month, term or
-    year and `on` a date inside it (default: the current month).
+    year and `on` a date inside it (default: the current month). An assigned teacher also records (FR-032 to FR-036):
+    the reads say `canRecord`, and every write is refused (403) to anyone else. A write carries an id made by the app:
+    sending it again with the same content answers as the first time and creates nothing, with other content it is
+    409 `idempotency_key_reused`. A refused field is 422 `validation_failed` with a worded message per field in
+    `errors`: date, kind, passage, mark, errors, prompts, target, count, reason. A pupil recorded absent that day is
+    refused at `date`. A null and a missing property mean the same.
 servers:
 - url: https://manbitna.com/api/v1
 - url: http://localhost:8787/api/v1
@@ -88,12 +93,89 @@ paths:
         "429": { $ref: "#/components/responses/Problem" }
         "403": { $ref: "#/components/responses/Problem" }
         "404": { $ref: "#/components/responses/Problem" }
+  /m/{membershipId}/groups/{groupId}/recitation:
+    parameters: [ { $ref: "#/components/parameters/membershipId" }, { name: groupId, in: path, required: true, schema: { type: string, format: uuid } } ]
+    get:
+      operationId: getRecitationSheet
+      description: >-
+        The class recitation sheet (FR-032): the pupils enrolled today, by name. Assigned teachers of the group only.
+        Each pupil is saved with `recordLesson`. A date that is missing, unreadable or in the future is today.
+      parameters: [ { name: date, in: query, schema: { type: string, format: date } } ]
+      responses:
+        "200": { description: "OK", content: { application/json: { schema: { $ref: "#/components/schemas/RecitationSheet" } } } }
+        "403": { $ref: "#/components/responses/Problem" }
+        "404": { $ref: "#/components/responses/Problem" }
+  /m/{membershipId}/students/{studentId}/progress/passages:
+    parameters: [ { $ref: "#/components/parameters/membershipId" }, { $ref: "#/components/parameters/studentId" } ]
+    get:
+      operationId: getPassageOptions
+      description: >-
+        What a record form offers for one pupil: the kinds, the surahs, and a passage with its neighbours in the pupil's
+        unit. Without `passage`, the one the sheet would propose. Assigned teachers only.
+      parameters: [ { name: passage, in: query, description: "Positions `from-to`. One a teacher could not pick is 422.", schema: { type: string } } ]
+      responses:
+        "200": { description: "OK", content: { application/json: { schema: { $ref: "#/components/schemas/PassageOptions" } } } }
+        "403": { $ref: "#/components/responses/Problem" }
+        "404": { $ref: "#/components/responses/Problem" }
+        "422": { $ref: "#/components/responses/Problem" }
+  /m/{membershipId}/students/{studentId}/progress/lessons/{lessonId}:
+    parameters: [ { $ref: "#/components/parameters/membershipId" }, { $ref: "#/components/parameters/studentId" }, { $ref: "#/components/parameters/lessonId" } ]
+    put:
+      operationId: recordLesson
+      description: Records a recitation or an assignment. `lessonId` is made by the app (FR-035).
+      requestBody: { required: true, content: { application/json: { schema: { $ref: "#/components/schemas/LessonInput" } } } }
+      responses:
+        "201": { description: "Recorded", content: { application/json: { schema: { $ref: "#/components/schemas/Saved" } } } }
+        "200": { description: "Already recorded with the same content", content: { application/json: { schema: { $ref: "#/components/schemas/Saved" } } } }
+        "403": { $ref: "#/components/responses/Problem" }
+        "404": { $ref: "#/components/responses/Problem" }
+        "409": { $ref: "#/components/responses/Problem" }
+        "422": { $ref: "#/components/responses/Problem" }
+  /m/{membershipId}/students/{studentId}/progress/lessons/{lessonId}/corrections:
+    parameters: [ { $ref: "#/components/parameters/membershipId" }, { $ref: "#/components/parameters/studentId" }, { $ref: "#/components/parameters/lessonId" } ]
+    post:
+      operationId: correctLesson
+      description: Replaces what the lesson says, with a reason. The earlier version stays in history (FR-024).
+      requestBody: { required: true, content: { application/json: { schema: { $ref: "#/components/schemas/CorrectionInput" } } } }
+      responses:
+        "200": { description: "Corrected, now or before", content: { application/json: { schema: { $ref: "#/components/schemas/Saved" } } } }
+        "403": { $ref: "#/components/responses/Problem" }
+        "404": { $ref: "#/components/responses/Problem" }
+        "409": { $ref: "#/components/responses/Problem" }
+        "422": { $ref: "#/components/responses/Problem" }
+  /m/{membershipId}/students/{studentId}/progress/lessons/{lessonId}/void:
+    parameters: [ { $ref: "#/components/parameters/membershipId" }, { $ref: "#/components/parameters/studentId" }, { $ref: "#/components/parameters/lessonId" } ]
+    post:
+      operationId: voidLesson
+      description: Takes the lesson out of every result, with a reason.
+      requestBody: { required: true, content: { application/json: { schema: { $ref: "#/components/schemas/VoidInput" } } } }
+      responses:
+        "200": { description: "Voided, now or before", content: { application/json: { schema: { $ref: "#/components/schemas/Saved" } } } }
+        "403": { $ref: "#/components/responses/Problem" }
+        "404": { $ref: "#/components/responses/Problem" }
+        "409": { $ref: "#/components/responses/Problem" }
+        "422": { $ref: "#/components/responses/Problem" }
+  /m/{membershipId}/students/{studentId}/progress/lessons/{lessonId}/practice:
+    parameters: [ { $ref: "#/components/parameters/membershipId" }, { $ref: "#/components/parameters/studentId" }, { $ref: "#/components/parameters/lessonId" } ]
+    post:
+      operationId: addPractice
+      description: >-
+        Credits repetitions to an assignment, never beyond its target (FR-016). A negative count takes some back and
+        needs a reason.
+      requestBody: { required: true, content: { application/json: { schema: { $ref: "#/components/schemas/PracticeInput" } } } }
+      responses:
+        "200": { description: "Credited, now or before", content: { application/json: { schema: { $ref: "#/components/schemas/Saved" } } } }
+        "403": { $ref: "#/components/responses/Problem" }
+        "404": { $ref: "#/components/responses/Problem" }
+        "409": { $ref: "#/components/responses/Problem" }
+        "422": { $ref: "#/components/responses/Problem" }
 components:
   securitySchemes:
     bearer: { type: http, scheme: bearer }
   parameters:
     membershipId: { name: membershipId, in: path, required: true, schema: { type: string, format: uuid } }
     studentId: { name: studentId, in: path, required: true, schema: { type: string, format: uuid } }
+    lessonId: { name: lessonId, in: path, required: true, schema: { type: string, format: uuid } }
     period: { name: period, in: query, schema: { type: string, enum: [month, term, year] } }
     on: { name: on, in: query, schema: { type: string, format: date } }
     hizb: { name: hizb, in: query, description: 1 to 60; default the latest recited or the next to repeat., schema: { type: integer, minimum: 1, maximum: 60 } }
@@ -132,7 +214,9 @@ components:
       properties:
         key: { type: string, enum: [absence, memorization, repetition] }
         label: { type: string }
-        value: { type: string }
+        value: { type: string, description: "The full sentence, for lists and older apps." }
+        short: { type: string, description: "The figure of the header tile (FR-010): the absent days, or the same as `value`." }
+        detail: { type: string, description: "A second line of the tile: the deduction, only when above zero." }
         previous: { type: string, description: The same result in the previous period. }
     Lesson:
       type: object
@@ -145,10 +229,139 @@ components:
         mark: { type: string }
         slips: { type: string }
         repetition: { type: string }
+        lessonId: { type: string, format: uuid, description: Only for a reader who records. }
+        values: { $ref: "#/components/schemas/LessonValues" }
+    LessonValues:
+      type: object
+      description: The raw values of a lesson, for the correction form and for practice. Only for a reader who records.
+      required: [date, kind, passage, errors, prompts, target, done]
+      properties:
+        date: { type: string, format: date }
+        kind: { type: string, description: "new, recent or distant" }
+        passage: { type: string, description: "Positions `from-to`." }
+        mark: { type: integer }
+        errors: { type: integer }
+        prompts: { type: integer }
+        target: { type: integer, description: 0 is unassigned. }
+        done: { type: integer }
+    LessonInput:
+      type: object
+      description: >-
+        The passage is given once: `passage`, or `page`, or `surah` with `from` and `to`. Missing errors, prompts and
+        target are 0; a missing mark is unassessed.
+      required: [date, kind]
+      properties:
+        date: { type: string, format: date }
+        kind: { type: string, description: "new, recent or distant" }
+        passage: { type: string, description: "Positions `from-to`." }
+        page: { type: integer, description: 1 to 604. }
+        surah: { type: integer, description: 1 to 114. }
+        from: { type: integer, description: First verse. }
+        to: { type: integer, description: "Last verse, included." }
+        mark: { type: integer, description: 0 to 20. }
+        errors: { type: integer, description: 0 to 99. }
+        prompts: { type: integer, description: 0 to 99. }
+        target: { type: integer, description: "Repetitions to do, 0 to 999." }
+    CorrectionInput:
+      type: object
+      description: Every field of the lesson as it should read, a changed one or not.
+      required: [id, reason, date, kind]
+      properties:
+        id: { type: string, format: uuid, description: Made by the app for this correction. }
+        reason: { type: string, description: 3 to 200 characters. }
+        date: { type: string, format: date }
+        kind: { type: string, description: "new, recent or distant" }
+        passage: { type: string, description: "Positions `from-to`." }
+        page: { type: integer, description: 1 to 604. }
+        surah: { type: integer, description: 1 to 114. }
+        from: { type: integer, description: First verse. }
+        to: { type: integer, description: "Last verse, included." }
+        mark: { type: integer, description: 0 to 20. }
+        errors: { type: integer, description: 0 to 99. }
+        prompts: { type: integer, description: 0 to 99. }
+        target: { type: integer, description: "Repetitions to do, 0 to 999." }
+    VoidInput:
+      type: object
+      required: [id, reason]
+      properties:
+        id: { type: string, format: uuid, description: Made by the app for this void. }
+        reason: { type: string, description: 3 to 200 characters. }
+    PracticeInput:
+      type: object
+      required: [id, count, date]
+      properties:
+        id: { type: string, format: uuid, description: Made by the app for this addition. }
+        count: { type: integer, description: Not 0. }
+        date: { type: string, format: date }
+        reason: { type: string, description: 3 to 200 characters. Required when the count is negative. }
+    Saved:
+      type: object
+      required: [lessonId]
+      properties: { lessonId: { type: string, format: uuid } }
+    Kind:
+      type: object
+      required: [key, label]
+      properties: { key: { type: string, description: "new, recent or distant" }, label: { type: string } }
+    Surah:
+      type: object
+      required: [number, name, verses]
+      properties: { number: { type: integer }, name: { type: string }, verses: { type: integer } }
+    PassageRef:
+      type: object
+      required: [passage, label]
+      properties: { passage: { type: string, description: "Positions `from-to`." }, label: { type: string } }
+    PassageChoice:
+      type: object
+      required: [passage, label]
+      properties:
+        passage: { type: string, description: "Positions `from-to`." }
+        label: { type: string }
+        previous: { $ref: "#/components/schemas/PassageRef" }
+        next: { $ref: "#/components/schemas/PassageRef" }
+    PassageOptions:
+      type: object
+      required: [today, unitLabel, kinds, surahs]
+      properties:
+        today: { type: string, format: date, description: The school's date; nothing is recorded after it. }
+        unitLabel: { type: string }
+        kinds: { type: array, items: { $ref: "#/components/schemas/Kind" } }
+        surahs: { type: array, items: { $ref: "#/components/schemas/Surah" } }
+        selected: { $ref: "#/components/schemas/PassageChoice" }
+    RecitationSheet:
+      type: object
+      required: [date, today, groupLabel, absentLabel, kinds, surahs, pupils]
+      properties:
+        date: { type: string, format: date }
+        today: { type: string, format: date, description: The school's date; nothing is recorded after it. }
+        groupLabel: { type: string }
+        absentLabel: { type: string, description: The school's word for an absent pupil (004 FR-013). }
+        kinds: { type: array, items: { $ref: "#/components/schemas/Kind" } }
+        surahs: { type: array, items: { $ref: "#/components/schemas/Surah" } }
+        pupils: { type: array, items: { $ref: "#/components/schemas/RecitationPupil" } }
+    RecitationPupil:
+      type: object
+      required: [studentId, name, unitLabel, absent, recorded]
+      properties:
+        studentId: { type: string, format: uuid }
+        name: { type: string }
+        unitLabel: { type: string }
+        absent: { type: boolean, description: Recorded absent on the date; the server refuses a lesson then. }
+        suggested: { $ref: "#/components/schemas/PassageChoice" }
+        recorded: { type: array, description: "What the date already holds, newest first.", items: { $ref: "#/components/schemas/RecordedLesson" } }
+    RecordedLesson:
+      type: object
+      required: [lessonId, label]
+      properties:
+        lessonId: { type: string, format: uuid }
+        label: { type: string }
+        mark: { type: string, description: "«17 من 20»; missing when unassessed." }
     Goal:
       type: object
       required: [label, done, target]
-      properties: { label: { type: string }, done: { type: integer }, target: { type: integer } }
+      properties:
+        label: { type: string, description: The whole line; it says when the goal is reached (FR-029). }
+        done: { type: integer, description: Can be above the target; the bar is full then. }
+        target: { type: integer }
     Note:
       type: object
       required: [feedback, homeActivity]
@@ -157,6 +370,7 @@ components:
       type: object
       required: [student, attendance, unit, period, results, goals, awards, subjects, outstanding, lessons]
       properties:
+        canRecord: { type: boolean, description: "The reader is an assigned teacher: may record, correct, void and practise." }
         student: { $ref: "#/components/schemas/Student" }
         attendance: { type: boolean, description: False for a guardian whose link receives no attendance; no absence tab then. }
         unit: { type: string, description: "«وحدة التعلّم: صفحة»" }
@@ -205,7 +419,12 @@ components:
     Passage:
       type: object
       required: [title, label, hizb, at]
-      properties: { title: { type: string }, label: { type: string }, hizb: { type: integer }, at: { type: integer } }
+      properties:
+        title: { type: string }
+        label: { type: string }
+        hizb: { type: integer }
+        at: { type: integer }
+        passage: { type: string, description: "Positions `from-to`, to record it." }
     Meter:
       type: object
       required: [done, target]
@@ -222,6 +441,17 @@ components:
         detail: { type: string }
         mark: { $ref: "#/components/schemas/Mark" }
         meter: { $ref: "#/components/schemas/Meter" }
+        passage: { type: string, description: "Positions `from-to`, to record it." }
+        assignments: { type: array, description: "The assignments that begin in the unit; empty on the memorization map.", items: { $ref: "#/components/schemas/Assignment" } }
+    Assignment:
+      type: object
+      required: [lessonId, line, label, done, target]
+      properties:
+        lessonId: { type: string, format: uuid }
+        line: { type: string, description: "Date, kind and passage." }
+        label: { type: string, description: "«5 من 10»" }
+        done: { type: integer }
+        target: { type: integer }
     Half:
       type: object
       required: [hizb, label, selected]
@@ -244,6 +474,7 @@ components:
       properties:
         student: { $ref: "#/components/schemas/Student" }
         attendance: { type: boolean }
+        canRecord: { type: boolean, description: As on the report. }
         map: { type: string, enum: [memorization, repetition] }
         period: { $ref: "#/components/schemas/Period" }
         unit: { type: string }

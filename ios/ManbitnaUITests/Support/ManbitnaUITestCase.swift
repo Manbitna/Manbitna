@@ -89,8 +89,12 @@ class ManbitnaUITestCase: XCTestCase {
     /// Starts the app with `launch` and waits until it runs. The previous instance is terminated first.
     @discardableResult
     func launch(_ launch: AppLaunch = AppLaunch()) throws -> XCUIApplication {
+        try self.launch(launch.makeApp())
+    }
+
+    @discardableResult
+    func launch(_ next: XCUIApplication) throws -> XCUIApplication {
         app?.terminate()
-        let next = try launch.makeApp()
         next.launch()
         XCTAssertTrue(next.wait(for: .runningForeground, timeout: 15), "the app did not start")
         app = next

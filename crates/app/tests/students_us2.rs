@@ -613,7 +613,7 @@ async fn a_teachers_contact_data_needs_the_grant_and_the_reach_and_the_record_is
     assert!(page.body.contains("tel:+213555112233") && page.body.contains("فاطمة بن علي"));
     assert!(!page.body.contains("يستلم إشعارات الحضور") && !page.body.contains("الدافع"), "no link flags for a teacher");
     let overview = site.get(&record, &teacher).await;
-    assert!(!overview.body.contains("2015-03-02") && !overview.body.contains("تاريخ الميلاد"), "no date of birth for a teacher");
+    assert!(!overview.body.contains("2015-03-02") && !overview.body.contains("2 مارس 2015") && !overview.body.contains("تاريخ الميلاد"), "no date of birth for a teacher");
 
     // Without the grant (revoked), in reach: names and relationships, nothing to call.
     site.db.owner.execute("UPDATE permission_grants SET revoked_at = now(), revoked_by = $2, revoked_reason = 'test' WHERE membership_id = $1", &[&teacher_id, &ids::MEMBERSHIP_SIDR_DIRECTOR]).await.unwrap();
@@ -829,7 +829,7 @@ async fn the_api_child_profile_is_the_family_view_and_the_student_sees_only_thei
     let cookie = site.cookie_for(omar_membership).await;
     let page = site.get("/s/sidr/student/profile", &cookie).await;
     assert_eq!(page.status, StatusCode::OK);
-    assert!(page.body.contains("عمر الشريف") && page.body.contains("1998-04-10"));
+    assert!(page.body.contains("عمر الشريف") && page.body.contains("10 أفريل 1998"), "009 FR-036");
     assert!(!page.body.contains("عمر الشريف") || !page.body.contains("tel:"));
     // Another role on that path: 403.
     let director_cookie = site.cookie_for(ids::MEMBERSHIP_SIDR_DIRECTOR).await;
@@ -842,12 +842,13 @@ async fn a_withdrawn_child_is_shown_with_the_not_enrolled_chip_and_history_only(
     let fatima = site.cookie_for(sids::MEMBERSHIP_SIDR_FATIMA).await;
     let child = format!("{SIDR_GUARDIAN}/child/{}", sids::STUDENT_LEILA);
     let before = site.get(&child, &fatima).await;
-    assert!(before.body.contains("الإشعارات") && before.body.contains("كشف الحساب"));
+    assert!(before.body.contains("data-section=\"child-notices\"") && before.body.contains("كشف الحساب"));
     site.db.owner.execute("UPDATE students SET status = 'withdrawn' WHERE id = $1", &[&sids::STUDENT_LEILA]).await.unwrap();
     let after = site.get(&child, &fatima).await;
     assert_eq!(after.status, StatusCode::OK, "she still reaches the child's history");
     assert!(after.body.contains("غير مسجّل") && after.body.contains("يظهر سجلّه التاريخي فقط") || after.body.contains("سجلّه التاريخي"));
-    assert!(!after.body.contains("الإشعارات"), "nothing current for a child no longer enrolled");
+    // The section, not its word: the account menu names notifications too.
+    assert!(!after.body.contains("data-section=\"child-notices\"") && !after.body.contains("data-section=\"child-attendance\""), "nothing current for a child no longer enrolled");
     let chooser = site.get(&format!("{SIDR_GUARDIAN}/"), &fatima).await;
     assert!(chooser.body.contains("غير مسجّل"), "the chooser says so");
     let token = site.token_for(sids::MEMBERSHIP_SIDR_FATIMA).await;
@@ -976,9 +977,10 @@ async fn staff_save_refusal_and_commit_failure_do_not_leave_partial_records() {
     let page = site.get(&format!("{route}/new"), &director).await;
     let submission = page.body.split(r#"name="submission_id" value=""#).nth(1).unwrap().split('"').next().unwrap();
     let starts = |date| [("submission_id", submission), ("name_ar", name), ("kind", "regular"), ("starts_on", date)];
-    let refused = site.form(route, &director, &starts("2000-01-01")).await;
+    // A past start is accepted since 003 FR-008d; a day that does not exist is still refused at its field.
+    let refused = site.form(route, &director, &starts("2026-02-31")).await;
     assert_eq!(refused.status, StatusCode::UNPROCESSABLE_ENTITY);
-    assert!(refused.body.contains("يجب أن يكون تاريخ السريان اليوم أو بعده."));
+    assert!(refused.body.contains(r#"id="starts_on-error""#), "{}", refused.body);
     assert!(refused.body.contains(name));
 
     let dead = site.db.app().await;

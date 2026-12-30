@@ -19,6 +19,7 @@ import Presence038
 import Directories018
 import Workspace001
 import Behaviour040 // 040 behaviour notes
+import PupilAbsences059
 import Notifications037
 import NotificationCenter041
 import Spotlight044
@@ -70,6 +71,8 @@ struct APIProblem: Error, Sendable, Equatable, Decodable {
     var canOverride: Bool?
     /// 039 `CheckProblem`: the availability check a refused add or edit carries.
     var check: Extra.Check?
+    /// 059: the report a 409 names, to change instead or as it is now.
+    var absence: AbsenceNotice?
 
     /// Worth sending again unchanged (004 R3).
     var isRetryable: Bool { status == 408 || status == 429 || status >= 500 }
@@ -85,6 +88,7 @@ extension APIProblem {
         case needs, matches, clashes
         case canOverride = "can_override"
         case check
+        case absence = "notice"
     }
 
     /// The RFC 9457 fields are required as before; an extra that does not decode is left out
@@ -108,6 +112,7 @@ extension APIProblem {
         clashes = try? c.decodeIfPresent([ProblemClash].self, forKey: .clashes)
         canOverride = try? c.decodeIfPresent(Bool.self, forKey: .canOverride)
         check = try? c.decodeIfPresent(Extra.Check.self, forKey: .check)
+        absence = try? c.decodeIfPresent(AbsenceNotice.self, forKey: .absence)
     }
 }
 
@@ -290,6 +295,7 @@ struct API: Sendable {
     let extraSessions: ExtraSessions039.Client
     let presence: Presence038.Client
     let behaviour: Behaviour040.Client // 040 behaviour notes
+    let absences: PupilAbsences059.Client
     private let baseURL: URL
     private let transport: URLSessionTransport
     private let middleware: ManbitnaMiddleware
@@ -332,6 +338,7 @@ struct API: Sendable {
         extraSessions = .init(serverURL: baseURL, configuration: configuration, transport: transport, middlewares: middlewares)
         presence = .init(serverURL: baseURL, configuration: configuration, transport: transport, middlewares: middlewares)
         behaviour = .init(serverURL: baseURL, configuration: configuration, transport: transport, middlewares: middlewares) // 040 behaviour notes
+        absences = .init(serverURL: baseURL, configuration: configuration, transport: transport, middlewares: middlewares)
     }
 
     enum PortraitSubject: String, Sendable {

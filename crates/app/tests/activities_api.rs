@@ -336,6 +336,9 @@ async fn a_family_is_invited_and_answers_on_the_web_and_in_the_app() {
     let cookie = site.cookie_for(mother).await;
     let home = site.get(&format!("/s/{slug}/guardian/"), &cookie).await;
     assert!(home.body.contains("activity-cards") && home.body.contains("زيارة الحديقة"), "{}", home.body);
+    // 005 FR-033, 012 FR-023: what waits for an answer comes under the child's day.
+    let at = ["data-block=\"today\"", "class=\"fam-acts\"", "data-block=\"activities\"", "data-block=\"next-day\""].map(|b| home.body.find(b).unwrap_or_else(|| panic!("{b}")));
+    assert!(at.is_sorted(), "{at:?}");
     let child = site.get(&format!("/s/{slug}/guardian/child/{salma}"), &cookie).await;
     assert!(child.body.contains("child-activities"), "{}", child.body);
     let inbox = site.get(&format!("/s/{slug}/guardian/inbox"), &cookie).await;
@@ -355,11 +358,16 @@ async fn a_family_is_invited_and_answers_on_the_web_and_in_the_app() {
     let page = format!("/s/{slug}/guardian/activities/{notice}");
     let shown = site.get(&page, &cookie).await;
     assert!(shown.body.contains("سآتي لأخذها"), "{}", shown.body);
+    // FR-032: the answer and one action to change it; the question is folded in it.
+    let folded = shown.body.find("<details class=\"stack\" data-testid=\"activity-change\">").expect("closed until asked");
+    assert!(shown.body.contains("تغيير الردّ") && shown.body.find("هل توافق على مشاركة").expect("the question") > folded, "{}", shown.body);
     // A card's button carries no note: the written one stays.
     let posted = site.form(&format!("{page}/answer"), &cookie, &[("client_id", &new_id().to_string()), ("answer", "decline")]).await;
     assert_eq!(posted.status, StatusCode::SEE_OTHER, "{}", posted.body);
     let kept: String = site.db.owner.query_one("SELECT note FROM activity_answers ORDER BY at DESC, id DESC LIMIT 1", &[]).await.unwrap().get(0);
     assert_eq!(kept, "سآتي لأخذها");
+    let home = site.get(&format!("/s/{slug}/guardian/"), &cookie).await;
+    assert!(home.body.contains("activity-answered") && !home.body.contains("activity-cards"), "an answered invitation is one line: {}", home.body);
 
     // The direction has no family page, and a guardian none of the direction's operations.
     assert_eq!(site.get(&format!("/s/{slug}/director/activities/{notice}"), &site.cookie_for(director).await).await.status, StatusCode::NOT_FOUND);
@@ -425,4 +433,68 @@ async fn the_next_steps_are_proposed_and_run_once() {
     assert_eq!(site.count("inbox_child_items").await, 1);
     let groups = site.get(&format!("{web}?tab=conversation"), &cookie).await;
     assert!(groups.body.contains("activity-groups") && groups.body.contains("/conversations/"), "{}", groups.body);
+}
+
+/// FR-033 on the web: an answer in one post from the list, back to the same view and search; the sheet has the
+/// numbers with the contact permission only; a pupil whose guardians are unverified says so and leads to them.
+#[tokio::test]
+async fn the_direction_records_an_answer_from_the_list() {
+    let Some(site) = site().await else { return };
+    let director = ids::MEMBERSHIP_SIDR_DIRECTOR;
+    let t = site.token_for(director).await;
+    let salma = access_tests::seed::students::ids::STUDENT_SALMA;
+    let amine = access_tests::seed::students::ids::STUDENT_AMINE;
+    // Amine's guardians are verified, Salma's are not.
+    site.db
+        .owner
+        .execute(
+            "UPDATE guardian_links SET verified_at = now(), verified_by = $1, verification_document = 'id_card' \
+              WHERE school_id = $2 AND student_id = $3 AND verified_at IS NULL AND ends_on IS NULL",
+            &[&director, &ids::SIDR, &amine],
+        )
+        .await
+        .unwrap();
+    let day: String = site.db.owner.query_one("SELECT (current_date + 7)::text", &[]).await.unwrap().get(0);
+    let input = json!({
+        "client_id": new_id(), "name": "زيارة المتحف", "place": "الحامة", "day": day, "starts": "09:00", "ends": "11:00",
+        "consent_required": true, "reply_by": day, "group_ids": [], "student_ids": [salma, amine], "supervisors": [],
+    });
+    let id = site.call(M::POST, &format!("{director}/activities"), &t, Some(input)).await.json()["id"].as_str().unwrap().to_string();
+    assert_eq!(site.call(M::POST, &format!("{director}/activities/{id}/publish"), &t, None).await.status, StatusCode::OK);
+    let slug: String = site.db.owner.query_one("SELECT slug::text FROM schools WHERE id = $1", &[&ids::SIDR]).await.unwrap().get(0);
+    let cookie = site.cookie_for(director).await;
+    let page = format!("/s/{slug}/director/office/activities/{id}");
+    let list = format!("{page}?view=unanswered");
+
+    let shown = site.get(&list, &cookie).await;
+    let action = format!("{page}/students/{amine}/answer?view=unanswered");
+    let body = shown.body.replace("&#38;", "&");
+    let forms: Vec<&str> = body.split("<form method=\"post\" action=\"").skip(1).filter(|f| f.starts_with(&action)).collect();
+    assert_eq!(forms.len(), 2, "approval and refusal: {body}");
+    assert!(body.contains("سجّل موافقة") && body.contains("سجّل رفضًا"));
+    assert!(body.contains("لا وليّ أمر موثّق") && body.contains(&format!("/students/{salma}?tab=guardians")));
+    let field = |form: &str, name: &str| -> String {
+        let from = form.find(&format!("name=\"{name}\" value=\"")).unwrap() + name.len() + 15;
+        form[from..][..form[from..].find('"').unwrap()].to_string()
+    };
+    let agree = forms.iter().find(|f| field(f, "answer") == "agree").expect("approval");
+    let fields = ["client_id", "answer", "guardian", "channel"].map(|name| (name, field(agree, name)));
+    let sent: Vec<(&str, &str)> = fields.iter().map(|(k, v)| (*k, v.as_str())).collect();
+    for _ in 0..2 {
+        // A double tap is one answer.
+        let saved = site.form(&action, &cookie, &sent).await;
+        assert_eq!((saved.status, saved.header("location")), (StatusCode::SEE_OTHER, format!("{list}&notice=answered")), "{}", saved.body);
+    }
+    let rows = site.db.owner.query("SELECT answer, channel FROM activity_answers WHERE student_id = $1 AND activity_id = $2", &[&amine, &id.parse::<Uuid>().unwrap()]).await.unwrap();
+    let saved: Vec<(String, String)> = rows.iter().map(|r| (r.get(0), r.get(1))).collect();
+    assert_eq!(saved, vec![("agree".to_string(), "phone".to_string())]);
+    let after = site.get(&list, &cookie).await.body;
+    assert!(!after.contains(&format!("/students/{amine}/answer")), "answered: no longer in the view");
+
+    // The sheet shows the numbers to those who may read them, and goes back to the view.
+    let sheet = site.get(&action, &cookie).await.body;
+    assert!(sheet.contains("activity-calls") && sheet.contains("href=\"tel:+") && sheet.contains(&format!("href=\"{list}\"")), "{sheet}");
+    let yusuf = site.get(&action.replace("/director/", "/administrator/"), &site.cookie_for(ids::MEMBERSHIP_SIDR_YUSUF).await).await;
+    assert_eq!(yusuf.status, StatusCode::OK);
+    assert!(!yusuf.body.contains("tel:") && !yusuf.body.contains("activity-calls"));
 }

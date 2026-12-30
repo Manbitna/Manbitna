@@ -26,8 +26,8 @@ use crate::render::SchoolFormat;
 use crate::services::Services;
 use crate::ui::{Cell, HeaderAction};
 use crate::web::attendance_ui::{
-    absence_status_chip, allow_action, date_time_input, format_datetime_local, format_school_datetime, now_utc,
-    parse_school_datetime, private_no_store, school_today,
+    AbsenceDays, absence_status_chip, allow_action, date_time_input, day_asked, format_datetime_local, now_utc,
+    parse_school_datetime, private_no_store, school_today, whole_day,
 };
 use crate::web::office::attendance::absences::{AffectedRow, affected_rows};
 use crate::web::students::common::{chrome, date_cfg, home_path};
@@ -56,7 +56,6 @@ struct MyAbsencesPage {
 #[template(path = "attendance/teacher/absence_new.html")]
 struct NewTeacherAbsencePage {
     date_cfg: crate::ui_forms::DateCfg,
-    timezone: String,
     layout: Layout,
     tr: Translator,
     shell: Shell,
@@ -68,13 +67,13 @@ struct NewTeacherAbsencePage {
     starts_at: String,
     ends_at: String,
     reason: String,
+    days: AbsenceDays,
 }
 
 #[derive(Template)]
 #[template(path = "attendance/teacher/absence_detail.html")]
 struct TeacherDetailPage {
     date_cfg: crate::ui_forms::DateCfg,
-    timezone: String,
     layout: Layout,
     tr: Translator,
     shell: Shell,
@@ -83,8 +82,7 @@ struct TeacherDetailPage {
     back_href: String,
     notice: Option<String>,
     problem: Option<String>,
-    starts_label: String,
-    ends_label: String,
+    period: String,
     starts_input: String,
     ends_input: String,
     status_label: String,
@@ -111,7 +109,6 @@ const LIST: ListDef<'static> = ListDef { views: &["upcoming", "past"], filters: 
 /// The caller's own absences: what is still to come or running, soonest first, and what is over.
 async fn absence_list(req: &db::context::Request<'_>, tr: Translator, state: &ListState, now: chrono::DateTime<chrono::Utc>) -> db::Result<DataView> {
     let base = school_path(&req.actor.school.slug, "/teacher/absences");
-    let tz = &req.actor.school.timezone;
     let fmt = SchoolFormat::new(&req.actor.school, tr);
     let mut items = match absences::staff_id_for_person(&req.tx, req.actor.person_id, school_today(&req.actor, now)).await? {
         Some(sid) => absences::list(&req.tx, &ListFilter { staff_id: Some(sid), limit: crate::web::directory_print::MAX_ROWS as i64 + 1, ..Default::default() }).await?.0,
@@ -123,15 +120,14 @@ async fn absence_list(req: &db::context::Request<'_>, tr: Translator, state: &Li
     let mut list = listing::empty_list(tr, "my-absences", tr.t("absence-my-title"), base.clone(), state, tr.t("absence-empty"));
     list.views = listing::views(state, &base, &fmt, &[("upcoming", tr.t("absence-view-upcoming"), upcoming.len()), ("past", tr.t("absence-view-past"), past.len())]);
     list.columns = vec![
-        listing::column(tr, "starts", "absence-field-starts", 20),
-        listing::column(tr, "ends", "absence-field-ends", 20),
+        listing::column(tr, "starts", "absence-field-period", 40),
         listing::column(tr, "status", "ui-col-status", 16),
         listing::column(tr, "reason", "absence-field-reason", 0),
     ];
     list.rows = if state.view == "past" { past } else { upcoming }
         .iter()
         .map(|a| {
-            let (starts, ends) = (format_school_datetime(a.starts_at, tz), format_school_datetime(a.ends_at, tz));
+            let period = fmt.absence_range(a.starts_at, a.ends_at);
             let status = tr.t(&format!("absence-status-{}", a.status.as_str()));
             let kind = match a.status {
                 AbsenceStatus::Confirmed => "present",
@@ -140,10 +136,10 @@ async fn absence_list(req: &db::context::Request<'_>, tr: Translator, state: &Li
             };
             Row {
                 id: a.id.to_string(),
-                name: starts.clone(),
+                name: period.clone(),
                 href: format!("{base}/{}", a.id),
-                second: format!("{status} · {ends}"),
-                cells: vec![Cell::plain(starts), Cell::plain(ends), Cell { chip_kind: kind.into(), chip_label: status, ..Cell::default() }, Cell::plain(listing::dash(a.reason.clone().unwrap_or_default()))],
+                second: status.clone(),
+                cells: vec![Cell::plain(period), Cell { chip_kind: kind.into(), chip_label: status, ..Cell::default() }, Cell::plain(listing::dash(a.reason.clone().unwrap_or_default()))],
                 testid: "my-absence-row".into(),
                 ..Row::default()
             }
@@ -209,9 +205,9 @@ pub(crate) async fn new_form(
     let title = tr.t("absence-new-title");
     let (tr, layout, shell) = chrome(&req, &auth, &title).await?;
     let base = school_path(&req.actor.school.slug, "/teacher/absences");
+    let (starts_at, ends_at) = whole_day(today);
     let page = NewTeacherAbsencePage {
         date_cfg: date_cfg(&req.actor, tr),
-        timezone: req.actor.school.timezone.clone(),
         layout,
         tr,
         shell,
@@ -220,9 +216,10 @@ pub(crate) async fn new_form(
         back_href: base.clone(),
         problem: None,
         action: format!("{base}/new"),
-        starts_at: String::new(),
-        ends_at: String::new(),
+        starts_at,
+        ends_at,
         reason: String::new(),
+        days: AbsenceDays::new(today),
     };
     Ok(private_no_store(render(StatusCode::OK, &page, &headers)?))
 }
@@ -244,8 +241,8 @@ pub(crate) async fn create(
     let form = Form::parse(&body);
     let tr = crate::page::translator_for_actor(&req.actor);
     let tz = req.actor.school.timezone.clone();
-    let starts_s = date_time_input(&form, "starts_at");
-    let ends_s = date_time_input(&form, "ends_at");
+    let day = day_asked(&form);
+    let (starts_s, ends_s) = day.map_or_else(|| (date_time_input(&form, "starts_at"), date_time_input(&form, "ends_at")), whole_day);
     let reason_s = form.get("reason").unwrap_or("").to_string();
     let base = school_path(&req.actor.school.slug, "/teacher/absences");
 
@@ -253,6 +250,8 @@ pub(crate) async fn create(
         .await
         .map_err(|e| auth.internal(e))?;
     let res = match (own_staff, parse_school_datetime(&starts_s, &tz), parse_school_datetime(&ends_s, &tz)) {
+        // A shortcut set the dates: the form again, nothing written.
+        _ if day.is_some() => Err(String::new()),
         (Some(staff_id), Some(starts_at), Some(ends_at)) => absences::report(
             &req,
             &NewAbsence {
@@ -265,6 +264,7 @@ pub(crate) async fn create(
                 on_behalf: false,
                 late_reason: None,
                 reported_at: now,
+                confirm: None,
             },
         )
         .await
@@ -282,20 +282,20 @@ pub(crate) async fn create(
             let (tr, layout, shell) = chrome(&req, &auth, &title).await?;
             let page = NewTeacherAbsencePage {
                 date_cfg: date_cfg(&req.actor, tr),
-                timezone: tz,
                 layout,
                 tr,
                 shell,
                 title,
                 no_actions: Vec::new(),
                 back_href: base.clone(),
-                problem: Some(msg),
+                problem: (!msg.is_empty()).then_some(msg),
                 action: format!("{base}/new"),
                 starts_at: starts_s,
                 ends_at: ends_s,
                 reason: reason_s,
+                days: AbsenceDays::new(today),
             };
-            Ok(private_no_store(render(StatusCode::UNPROCESSABLE_ENTITY, &page, &headers)?))
+            Ok(private_no_store(render(if day.is_some() { StatusCode::OK } else { StatusCode::UNPROCESSABLE_ENTITY }, &page, &headers)?))
         }
     }
 }
@@ -313,10 +313,10 @@ async fn render_teacher_detail(
     let title = tr.t("absence-detail-title");
     let (tr, layout, shell) = chrome(req, auth, &title).await?;
     let base = school_path(&req.actor.school.slug, "/teacher/absences");
+    let fmt = SchoolFormat::new(&req.actor.school, tr);
     let tz = &req.actor.school.timezone;
     let page = TeacherDetailPage {
         date_cfg: date_cfg(&req.actor, tr),
-        timezone: tz.clone(),
         layout,
         tr,
         shell,
@@ -325,8 +325,7 @@ async fn render_teacher_detail(
         back_href: base.clone(),
         notice,
         problem,
-        starts_label: format_school_datetime(row.starts_at, tz),
-        ends_label: format_school_datetime(row.ends_at, tz),
+        period: fmt.absence_range(row.starts_at, row.ends_at),
         starts_input: format_datetime_local(row.starts_at, tz),
         ends_input: format_datetime_local(row.ends_at, tz),
         status_label: tr.t(&format!("absence-status-{}", row.status.as_str())),

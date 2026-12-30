@@ -17,10 +17,12 @@ struct StudentPageContext {
         self.membershipId = membershipId
     }
 
+    /// The groups a pupil can be put in (FR-024).
+    var groups: any GroupsService { LiveSchedulingService(api: page.app.api, membershipId: membershipId) }
     var app: AppModel { page.app }
     var route: SchoolRoute { page.route }
 
-    func open(_ target: SchoolPage, id: String? = nil) { page.open(SchoolRoute(target, id: id)) }
+    func open(_ target: SchoolPage, id: String? = nil, prefill: [String: String] = [:]) { page.open(SchoolRoute(target, id: id, prefill: prefill)) }
     func back() { page.back() }
 
     /// A failed request reaches the app as well, so a `401` ends the session and a `403` re-checks the role.
@@ -35,7 +37,7 @@ struct StudentPageContext {
 enum StudentPages: PageArea {
     static func view(_ context: PageContext) -> AnyView? {
         switch context.route.page {
-        case .Students, .StudentRecord, .StudentProgress, .Enrol, .EditStudent, .Duplicates, .Guardians, .GuardianRecord, .Import, .ImportHistory:
+        case .Students, .StudentRecord, .StudentProgress, .Recitation, .Enrol, .EditStudent, .Duplicates, .Guardians, .GuardianRecord, .Import, .ImportHistory:
             guard let page = StudentPageContext(context) else { return nil }
             return build(page)
         default:
@@ -46,8 +48,9 @@ enum StudentPages: PageArea {
     private static func build(_ page: StudentPageContext) -> AnyView? {
         switch page.route.page {
         case .Students: AnyView(StudentDirectoryPage(page: page))
-        case .StudentRecord: page.route.id.map { AnyView(StudentRecordPage(page: page, studentId: $0)) }
+        case .StudentRecord: page.route.id.map { AnyView(StudentRecordPage(page: page, studentId: $0, initialTab: page.route.relatedId ?? "overview")) }
         case .StudentProgress: page.route.id.map { AnyView(StudentProgressPage(page: page, studentId: $0)) }
+        case .Recitation: page.route.id.map { AnyView(RecitationPage(page: page, groupId: $0)) }
         case .Enrol: AnyView(EnrolStudentPage(page: page))
         case .EditStudent: page.route.id.map { AnyView(EditStudentPage(page: page, studentId: $0)) }
         case .Duplicates: AnyView(DuplicatesPage(page: page))

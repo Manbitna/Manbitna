@@ -252,7 +252,7 @@ final class AccessibilityTests: ManbitnaUITestCase {
         try reveal(row, "today's register")
         row.tap()
         // A register already sent shows no progress bar: any of the register's own controls tells it opened.
-        let registerOpened = ["register-progress", "register-submit", "register-sync", "register-correct"]
+        let registerOpened = ["register-progress", "register-submit", "register-sync", "register-pupil"]
             .map { app.descendants(matching: .any).matching(identifier: $0).firstMatch }
         try steps.wait("the register opens", timeout: 40) { registerOpened.contains { $0.exists } }
         check("register (\(l))")

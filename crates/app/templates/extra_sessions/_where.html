@@ -9,13 +9,15 @@
 <div id="extra-where" class="stack xs-where" data-testid="extra-where">
   {% if w.office %}
   <div class="field" data-kind="select"{% if !w.teacher_error.is_empty() %} data-invalid="true"{% endif %}>
-    <label class="field-label" for="teacher_id">{{ tr.t("extra-field-teacher") }}</label>
+    <label class="field-label" for="teacher_id">{{ tr.t("extra-field-teacher") }}<span class="req" aria-hidden="true"></span></label>
     <span class="field-wrap select-wrap">
-      <select class="field-input" id="teacher_id" name="teacher_id" data-testid="extra-teacher-picker"{% if !w.teacher_error.is_empty() %} aria-invalid="true" aria-describedby="teacher_id-error"{% endif %}>
+      <input type="hidden" name="teacher_auto" value="{{ w.teacher_auto }}">
+      <select class="field-input" id="teacher_id" name="teacher_id" data-testid="extra-teacher-picker" required{% if !w.teacher_error.is_empty() %} aria-invalid="true" aria-describedby="teacher_id-error"{% endif %}>
         <option value=""{% if w.teacher_value.is_empty() %} selected{% endif %}>{{ w.no_teacher }}</option>
         {%- if w.grouped %}<optgroup label="{{ tr.t("extra-teachers-free") }}">{% endif %}
         {%- for o in w.teachers_free %}<option value="{{ o.value }}"{% if o.value == w.teacher_value %} selected{% endif %}>{{ o.label }}</option>{% endfor %}
         {%- if w.grouped %}</optgroup>{% if !w.teachers_busy.is_empty() %}<optgroup label="{{ tr.t("extra-teachers-busy") }}">{% for o in w.teachers_busy %}<option value="{{ o.value }}"{% if o.value == w.teacher_value %} selected{% endif %}>{{ o.label }}</option>{% endfor %}</optgroup>{% endif %}{% endif %}
+        {%- if !w.others.is_empty() %}<optgroup label="{{ tr.t("staff-other-employees") }}">{% for o in w.others %}<option value="{{ o.value }}"{% if o.value == w.teacher_value %} selected{% endif %}>{{ o.label }}</option>{% endfor %}</optgroup>{% endif %}
       </select>
       <span class="select-chevron" aria-hidden="true">{% call actions::sym("chevron-down", "md") %}{% endcall %}</span>
     </span>

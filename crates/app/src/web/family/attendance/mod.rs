@@ -55,6 +55,30 @@ struct FamilyAttendancePage {
     list: DataView,
 }
 
+/// The marks a child's page lists before «عرض الكل».
+const LATEST: usize = 5;
+
+/// The latest released marks of the past year, for the child's page.
+pub(super) async fn latest(req: &db::context::Request<'_>, student_id: Uuid, today: NaiveDate) -> db::Result<Vec<crate::web::home::RegisterLink>> {
+    let Some(view) = registers::family_attendance(&req.tx, student_id, today - Duration::days(365), today + Duration::days(1)).await? else {
+        return Ok(Vec::new());
+    };
+    let tr = crate::page::translator_for_actor(&req.actor);
+    let fmt = SchoolFormat::new(&req.actor.school, tr);
+    Ok(view
+        .entries
+        .iter()
+        .take(LATEST)
+        .map(|e| crate::web::home::RegisterLink {
+            href: String::new(),
+            primary: e.group_label.clone(),
+            secondary: [Some(fmt.session_day(e.register_date)), e.start_time.zip(e.end_time).map(|(s, en)| fmt.time_range(s, en))].into_iter().flatten().collect::<Vec<_>>().join(" · "),
+            chip_kind: e.mark.as_str(),
+            chip_label: mark_label(&tr, &view.labels, e.mark),
+        })
+        .collect())
+}
+
 const LIST: ListDef<'static> = ListDef { views: &["all", "absent", "late"], filters: &["child", "date"], aliases: &[] };
 
 /// The released marks of a pupil over the last month, or on the day of the state, and the pupil's name.
@@ -79,6 +103,7 @@ async fn attendance_list(req: &db::context::Request<'_>, auth: &Auth, student_id
         list.filters.push(Filter { name: "child".into(), label: tr.t("inbox-filter-child"), any: view.student_name.clone(), choices, ..Filter::default() });
     }
     list.filters.push(Filter { name: "date".into(), label: tr.t("ui-col-date"), date: true, value: day.map(|d| d.to_string()).unwrap_or_default(), remove_href: state.without(&base, "date"), ..Filter::default() });
+    list.filters.iter_mut().for_each(|f| f.write_day(&fmt));
     let shown = |mark: Mark, key: &str| match key {
         "absent" => matches!(mark, Mark::Absent | Mark::Excused),
         "late" => mark == Mark::Late,
@@ -94,9 +119,9 @@ async fn attendance_list(req: &db::context::Request<'_>, auth: &Auth, student_id
         .filter(|(_, e)| shown(e.mark, &state.view))
         .map(|(i, e)| {
             let nth = view.entries[..i].iter().filter(|o| (o.register_date, o.start_time) == (e.register_date, e.start_time)).count();
-            let date = fmt.date(e.register_date);
+            let date = fmt.session_day(e.register_date);
             let time = match (e.start_time, e.end_time) {
-                (Some(s), Some(en)) => fmt.digits(&format!("{}-{}", s.format("%H:%M"), en.format("%H:%M"))),
+                (Some(s), Some(en)) => fmt.time_range(s, en),
                 _ => String::new(),
             };
             let mark = mark_label(&tr, &view.labels, e.mark);
@@ -125,8 +150,15 @@ async fn respond(req: &db::context::Request<'_>, auth: &Auth, student_id: Uuid, 
         return listing::fragment(list, headers);
     }
     let title = list.label.clone();
+    // 059: the family announces an absence from here too.
+    let mut no_actions = Vec::new();
+    if req.actor.role == Role::Guardian && crate::pupil_absences::offered(req, student_id).await {
+        let label = crate::page::translator_for_actor(&req.actor).t("absence-notice-action");
+        let href = crate::page::with_return(&format!("{}?new=1", crate::web::pupil_absences::path(&req.actor, student_id)), &auth.path);
+        no_actions.push(HeaderAction { icon: "calendar".into(), label, href });
+    }
     let (tr, layout, shell) = chrome(req, auth, &title).await?;
-    let page = FamilyAttendancePage { layout, tr, shell, title, student_name, no_actions: Vec::new(), back_href, list };
+    let page = FamilyAttendancePage { layout, tr, shell, title, student_name, no_actions, back_href, list };
     Ok(private_no_store(render(StatusCode::OK, &page, headers)?))
 }
 
@@ -174,7 +206,8 @@ pub(crate) async fn child_attendance(
         return Ok(crate::web::see_other(&to));
     }
     let back = school_path(&req.actor.school.slug, format_args!("/guardian/child/{student_id}"));
-    respond(&req, &auth, student_id, &state, today, back, &headers).await
+    let response = respond(&req, &auth, student_id, &state, today, back, &headers).await?;
+    Ok(super::home::remember_child(response, &req.actor, student_id))
 }
 
 pub(crate) async fn my_attendance(
@@ -187,13 +220,13 @@ pub(crate) async fn my_attendance(
     let mut conn = db.lease().await.map_err(|e| auth.internal(e))?;
     let req = auth.begin(&mut conn).await?;
     let today = school_today(&req.actor, now_utc(&config));
-    // 033 FR-021: the phone bar's «الحضور» has no child in its address; a guardian starts at the first.
+    // 033 FR-021: the phone bar's «الحضور» has no child in its address: the last child opened, else the first.
     if req.actor.role == Role::Guardian {
         let children = crate::family::children(&req, today).await.map_err(|e| auth.internal(e))?;
-        let Some(child) = children.first() else {
+        let Some(child) = super::home::selected(&children, None, super::home::last_child(&headers, &req.actor)) else {
             return Err(auth.problem(ProblemCode::Forbidden));
         };
-        return Ok(crate::web::see_other(&child_path(&req, child.student_id)));
+        return Ok(crate::web::see_other(&child_path(&req, child)));
     }
     let student_id = own_record(&req, &auth).await?;
     let mut state = ListState::parse(LIST, query.iter().map(|(k, v)| (k.as_str(), v.as_str())));

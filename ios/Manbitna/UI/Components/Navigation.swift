@@ -418,10 +418,11 @@ private struct MbBottomBarContent: View {
                     } else {
                         // The selected destination: a tinted pill behind its icon.
                         Capsule().fill(selected ? colors.mainTint : .clear)
-                            .frame(width: indicatorWidth, height: indicatorHeight)
+                            // At most this wide: five items at the largest bar text leave less (017 FR-041).
+                            .frame(maxWidth: indicatorWidth).frame(height: indicatorHeight)
                         MbIconImage(name: item.icon, size: Tokens.Size.iconLg, color: ink)
                             .overlay(alignment: .topTrailing) {
-                                if let count = item.badgeCount, count > 0 { MbBadge(count: count).offset(x: 10, y: -6) }
+                                if let count = item.badgeCount, count > 0 { MbBadge(count: count).fixedSize().offset(x: 10, y: -6) }
                             }
                     }
                 }
@@ -604,6 +605,8 @@ private struct MbNavigationDrawerModifier<Drawer: View>: ViewModifier {
 struct MbTopBar<Actions: View>: View {
     let title: String
     var subtitle: String?
+    /// Set when the subtitle is a choice: the title and subtitle then open its menu, with a chevron saying so.
+    var onSubtitle: (() -> Void)?
     var home = false
     var onBack: (() -> Void)?
     /// The back button's name; "back" when nil.
@@ -616,11 +619,12 @@ struct MbTopBar<Actions: View>: View {
     @ScaledMetric(relativeTo: .body) private var minHeight: CGFloat = 56
 
     init(
-        title: String, subtitle: String? = nil, home: Bool = false, onBack: (() -> Void)? = nil,
+        title: String, subtitle: String? = nil, onSubtitle: (() -> Void)? = nil, home: Bool = false, onBack: (() -> Void)? = nil,
         backLabel: String? = nil, scrolled: Bool = false, @ViewBuilder actions: () -> Actions
     ) {
         self.title = title
         self.subtitle = subtitle
+        self.onSubtitle = onSubtitle
         self.home = home
         self.onBack = onBack
         self.backLabel = backLabel
@@ -637,12 +641,11 @@ struct MbTopBar<Actions: View>: View {
                 } else {
                     Spacer().frame(width: Tokens.Space.s2)
                 }
-                VStack(alignment: .leading, spacing: 0) {
-                    Text(verbatim: title)
-                        .mbText(home ? theme.type.display : theme.type.title).foregroundStyle(colors.fg)
-                        .accessibilityAddTraits(.isHeader)
-                    if let subtitle, !subtitle.isEmpty {
-                        Text(verbatim: subtitle).mbText(theme.type.small).foregroundStyle(colors.fg2)
+                Group {
+                    if let onSubtitle {
+                        Button(action: onSubtitle) { titles }.buttonStyle(.plain)
+                    } else {
+                        titles
                     }
                 }
                 // The title is never cut with "…": the page below gives way to the lines it needs.
@@ -657,6 +660,22 @@ struct MbTopBar<Actions: View>: View {
         }
         .frame(maxWidth: .infinity)
         .background(colors.bg)
+    }
+
+    private var titles: some View {
+        VStack(alignment: .leading, spacing: 0) {
+            Text(verbatim: title)
+                .mbText(home ? theme.type.display : theme.type.title).foregroundStyle(theme.colors.fg)
+                .accessibilityAddTraits(.isHeader)
+            if let subtitle, !subtitle.isEmpty {
+                HStack(spacing: Tokens.Space.s1) {
+                    Text(verbatim: subtitle).mbText(theme.type.small)
+                    if onSubtitle != nil { MbIconImage(name: "chevron-down", size: 14, color: theme.colors.mainText) }
+                }
+                .foregroundStyle(onSubtitle != nil ? theme.colors.mainText : theme.colors.fg2)
+            }
+        }
+        .contentShape(Rectangle())
     }
 }
 

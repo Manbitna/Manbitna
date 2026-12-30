@@ -1,5 +1,9 @@
 package com.manbitna.app.students
 
+import androidx.compose.ui.res.pluralStringResource
+import com.manbitna.app.ui.LocalMbDigits
+import com.manbitna.app.groups.AddToGroupSheet
+import com.manbitna.api.students.StudentDetail
 import android.widget.Toast
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Column
@@ -47,6 +51,7 @@ private const val CARD_BATCH = 30
 fun StudentDirectoryScreen(
     list: StudentDirectoryList,
     api: StudentsApi,
+    groups: com.manbitna.app.api.SchedulingApi,
     membershipId: String,
     isOffice: Boolean,
     hasContactVisibility: Boolean,
@@ -83,6 +88,32 @@ fun StudentDirectoryScreen(
     val callLabel = stringResource(R.string.students_action_call)
     val presenceLabel = stringResource(R.string.students_action_presence)
     val editLabel = stringResource(R.string.action_edit)
+    // 002 FR-029: an applicant is answered from the list, in one sheet.
+    val statusVm = remember(api, membershipId) { StatusSheetViewModel(api, membershipId) }
+    var answering by remember { mutableStateOf<Pair<StudentDetail, StudentStatus>?>(null) }
+    val acceptLabel = stringResource(R.string.students_accept)
+    val declineLabel = stringResource(R.string.students_decline)
+    fun answer(item: StudentSummary, to: StudentStatus) {
+        scope.launch {
+            when (val r = studentRequest { api.getStudent(membershipId, item.studentId) }) {
+                is ApiResult.Ok -> { statusVm.open(); answering = r.value to to }
+                is ApiResult.Err -> Toast.makeText(context, r.problem.title, Toast.LENGTH_LONG).show()
+            }
+        }
+    }
+    // 057 FR-023: the row says where the pupil's guardians stand and invites whoever is missing.
+    val inviter = com.manbitna.app.ui.LocalInviter.current
+    androidx.compose.runtime.LaunchedEffect(inviter?.revision) { if ((inviter?.revision ?: 0) > 0) data.load() }
+    val inviteGuardians = stringResource(R.string.invite_guardians_action)
+    val accountStates = mapOf(
+        "none" to stringResource(R.string.invite_state_none), "no_email" to stringResource(R.string.invite_state_no_email),
+        "sent" to stringResource(R.string.invite_state_sent), "account" to stringResource(R.string.invite_state_account),
+    )
+    val mayInvite = inviter != null && data.page.items.any { it.guardiansAccount != null }
+    fun invite(item: StudentSummary) = inviter?.inviteGuardians(
+        item.displayName,
+        item.guardiansAccount?.toInvite.orEmpty().map { com.manbitna.app.ui.InviteTarget(it.personId, it.name, com.manbitna.api.InviteAccount(it.state, null, null), "guardian") },
+    )
     val rows = data.page.items.map { item ->
         val via = item.viaGuardian?.takeIf { item.matchedVia == "guardian_name" || item.matchedVia == "guardian_phone" }
         val guardian = (via ?: item.primaryGuardian)?.let { g ->
@@ -102,13 +133,20 @@ fun StudentDirectoryScreen(
                 "group" to item.groups.joinToString("، "),
                 "guardian" to guardian.orEmpty(),
                 "number" to mbLtr(item.schoolNumber),
+                "account" to item.guardiansAccount?.let { accountStates[it.state] }.orEmpty(),
                 "insurance" to item.insured?.let { if (it) insuredLabel else uninsuredLabel }.orEmpty(),
             ),
-            chip = if (data.state.view == "attention") null else MbDataChip(
+            // The view of the applicants says it for every row.
+            chip = if (data.state.view == "attention" || data.state.view == "applicant") null else MbDataChip(
                 if (item.status == StudentStatus.Enrolled) MbStatusKind.Present else MbStatusKind.Neutral,
                 stringResource(StudentLabels.status(item.status)),
             ),
+            answers = if (isOffice && data.state.view == "applicant") listOf(
+                MbDataAction(acceptLabel, R.drawable.ic_check) { answer(item, StudentStatus.Enrolled) },
+                MbDataAction(declineLabel, R.drawable.ic_x) { answer(item, StudentStatus.Withdrawn) },
+            ) else emptyList(),
             menu = listOfNotNull(
+                item.guardiansAccount?.takeIf { it.toInvite.isNotEmpty() }?.let { MbDataAction(inviteGuardians, R.drawable.ic_mail) { invite(item) } },
                 if (hasContactVisibility) MbDataAction(callLabel, R.drawable.ic_phone) { call(item) } else null,
                 onRequestPresence?.let { ask -> MbDataAction(presenceLabel, R.drawable.ic_bell) { ask(item.studentId) } },
                 onEditStudent?.let { edit -> MbDataAction(editLabel, R.drawable.ic_pencil) { edit(item.studentId) } },
@@ -126,6 +164,7 @@ fun StudentDirectoryScreen(
         MbColumn("group", stringResource(R.string.students_col_group)),
         MbColumn("guardian", stringResource(R.string.students_col_guardian)),
         MbColumn("number", stringResource(R.string.ui_col_id), MbColumnKind.Additional),
+        if (mayInvite) MbColumn("account", stringResource(R.string.invite_account_column), MbColumnKind.Additional) else null,
         if (isOffice) MbColumn("insurance", stringResource(R.string.insurance_col), MbColumnKind.Additional) else null,
         MbColumn("status", stringResource(R.string.ui_col_status), MbColumnKind.Fixed),
     )
@@ -139,8 +178,13 @@ fun StudentDirectoryScreen(
         MbViewTab(key, stringResource(label), count)
     }
     val filters = buildList {
-        if (list.groups.isNotEmpty()) {
-            add(MbDataFilter("group", stringResource(R.string.students_col_group), list.groups.map { MbOption(it.first, it.second) }))
+        val none = if (isOffice) listOf(MbOption("none", stringResource(R.string.students_filter_no_group))) else emptyList()
+        if (list.groups.isNotEmpty() || isOffice) {
+            add(MbDataFilter("group", stringResource(R.string.students_col_group), none + list.groups.map { MbOption(it.first, it.second) }))
+        }
+        // Offered only while it is on: a page of an import opened the list with it (FR-031).
+        data.state.filters["import"]?.let { id ->
+            add(MbDataFilter("import", stringResource(R.string.students_filter_import), listOf(MbOption(id, stringResource(R.string.import_view_created)))))
         }
         if (isOffice) {
             add(com.manbitna.app.home.insuranceFilter())
@@ -172,10 +216,18 @@ fun StudentDirectoryScreen(
         }
     }
     val selected = data.state.selectedCount(data.page.total)
+    var grouping by remember { mutableStateOf(false) }
     // Always in the bar: a button that came with the first tick would push the rows down under the next tap.
     val bulk = if (isOffice) {
         val body = data.state.printBody()
-        com.manbitna.app.home.insuranceBulk(mark) { data.state.printBody() } + listOf(
+        listOf(
+            MbDataAction(stringResource(R.string.students_add_to_group), R.drawable.ic_users) { grouping = true },
+        ) + listOfNotNull(
+            MbDataAction(inviteGuardians, R.drawable.ic_mail) {
+                val ids = data.state.copy()
+                inviter?.inviteMany { com.manbitna.api.InviteMany(studentIds = if (ids.all) list.selectedIds() else ids.ids.toList()) }
+            }.takeIf { mayInvite },
+        ) + com.manbitna.app.home.insuranceBulk(mark) { data.state.printBody() } + listOf(
             MbDataAction(cards, R.drawable.ic_id_card, enabled = selected <= CARD_BATCH) {
                 scope.launch {
                     try {
@@ -230,6 +282,35 @@ fun StudentDirectoryScreen(
             filters = filters,
             onOpen = { onOpenStudent(it.id) },
             bulk = bulk,
+        )
+    }
+    answering?.let { (student, to) ->
+        StatusSheet(
+            viewModel = statusVm,
+            groups = groups,
+            student = student,
+            targetStatus = to,
+            onUpdated = {
+                answering = null
+                scope.launch { data.load() }
+            },
+            onDismiss = { answering = null },
+        )
+    }
+    if (grouping) {
+        val placedText = com.manbitna.app.groups.rememberPlacedText()
+        AddToGroupSheet(
+            api = groups,
+            who = LocalMbDigits.current.format(pluralStringResource(R.plurals.students_selected_count, selected, selected)),
+            count = selected,
+            studentIds = list::selectedIds,
+            onAdded = { placed, label ->
+                grouping = false
+                inviter?.say(placedText(placed, label))
+                data.state = data.state.leaveSelection()
+                scope.launch { data.load() }
+            },
+            onDismiss = { grouping = false },
         )
     }
     calling?.let { (item, guardian) ->

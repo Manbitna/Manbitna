@@ -166,11 +166,21 @@ async fn attendance_absence_report_confirm_edit_amend_and_overlap() {
 async fn attendance_absence_on_behalf_late_reason_and_report_audience() {
     let Some(db) = start().await else { return };
     let mut app = db.app().await;
-    let now = Utc::now();
+    // FR-011 (2026-12-29): late means that a lesson the absence affects has started, not that its range has.
+    let day = Utc::now().date_naive() + Duration::days(3);
+    let now = day.and_hms_opt(7, 30, 0).unwrap().and_utc();
     let started_ago = now - Duration::hours(1);
     let ends_later = now + Duration::hours(2);
+    db.owner
+        .execute(
+            "INSERT INTO sessions (id, school_id, group_id, session_date, start_time, end_time, teacher_id, status, source) \
+             VALUES ($1, $2, $3, $4, TIME '08:00', TIME '09:00', $5, 'scheduled', 'one_off')",
+            &[&new_id(), &ids::SIDR, &seed::scheduling::groups::ids::SIDR_FIRST_A, &day, &staff::STAFF_SIDR_AMINA],
+        )
+        .await
+        .unwrap();
 
-    // V2: On behalf after start without late_reason is refused.
+    // V2: On behalf after a lesson has started (08:00 in Algiers is 07:00 UTC) without late_reason is refused.
     {
         let req = act_as(&db, &mut app, Who::DeskAdmin).await;
         let err = absences::report(
@@ -185,6 +195,7 @@ async fn attendance_absence_on_behalf_late_reason_and_report_audience() {
                 on_behalf: true,
                 late_reason: None,
                 reported_at: now,
+                confirm: None,
             },
         )
         .await
@@ -208,6 +219,7 @@ async fn attendance_absence_on_behalf_late_reason_and_report_audience() {
             on_behalf: true,
             late_reason: Some("اتصلت بعد بداية الحصة"),
             reported_at: now,
+            confirm: None,
         },
     )
     .await

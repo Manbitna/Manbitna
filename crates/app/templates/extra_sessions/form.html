@@ -20,6 +20,7 @@
 {% if let Some(text) = problem %}<div data-testid="extra-problem">{{ fb::banner("error", text) }}</div>{% endif %}
 <section class="of-panel of-pad stack" aria-labelledby="xs-form-h" data-testid="extra-form">
   <h2 class="t-heading" id="xs-form-h">{{ tr.t("extra-form-details") }}</h2>
+  {% if let Some(m) = missing %}{{ fb::empty(m.text, "", m.action, m.href) }}{% else %}
   <form method="post" action="{{ action }}" class="stack form-body xs-form" novalidate hx-post="{{ w.action }}" hx-trigger="change delay:300ms" hx-target="#extra-where" hx-swap="outerHTML" hx-sync="this:replace">
     {% if !session_id.is_empty() %}<input type="hidden" name="session_id" value="{{ session_id }}">{% endif %}
     {% if group_locked %}
@@ -50,6 +51,7 @@
       <a class="btn" data-variant="quiet" href="{{ back_href }}">{{ tr.t("extra-form-cancel") }}</a>
     </div>
   </form>
+  {% endif %}
 </section>
 {% if !history.is_empty() %}<section class="of-panel of-pad">{% call xb::history(history) %}{% endcall %}</section>{% endif %}
 {% if !cancel_href.is_empty() %}<p><a class="btn" data-variant="danger" href="{{ cancel_href }}" data-testid="extra-cancel">{{ tr.t("session-cancel-action") }}</a></p>{% endif %}

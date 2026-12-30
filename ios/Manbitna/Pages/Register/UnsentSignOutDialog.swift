@@ -27,11 +27,14 @@ struct UnsentSignOutDialog: View {
     @Environment(\.mbTheme) private var theme
     @Environment(\.l10n) private var l10n
     @Environment(\.schoolDigits) private var digits
+    @WrittenDates private var dates
 
     var body: some View {
         let colors = theme.colors
         let shape = RoundedRectangle(cornerRadius: theme.radius.panel)
-        let marks = prompt.work.reduce(0) { $0 + $1.marks }
+        let differing = prompt.work.reduce(0) { $0 + $1.differing }
+        // What can still be sent; a mark that differs from a register already sent cannot (004 FR-030).
+        let marks = prompt.work.reduce(0) { $0 + $1.marks } - differing
         ZStack {
             colors.scrim.ignoresSafeArea().onTapGesture(perform: onCancel).accessibilityHidden(true)
             ScrollView {
@@ -39,8 +42,13 @@ struct UnsentSignOutDialog: View {
                     Text(verbatim: l10n.t("offline-signout-title"))
                         .mbText(theme.type.title).foregroundStyle(colors.fg)
                         .accessibilityAddTraits(.isHeader)
-                    Text(verbatim: l10n.t("offline-signout-body", marks, isolate(digits.format(marks))))
-                        .mbText(theme.type.body).foregroundStyle(colors.fg)
+                    if marks > 0 {
+                        Text(verbatim: l10n.t("offline-signout-body", marks, isolate(digits.format(marks))))
+                            .mbText(theme.type.body).foregroundStyle(colors.fg)
+                    }
+                    if differing > 0 {
+                        Text(verbatim: l10n.t("offline-signout-differ")).mbText(theme.type.body).foregroundStyle(colors.fg)
+                    }
                     VStack(alignment: .leading, spacing: Tokens.Space.s1) {
                         ForEach(Array(prompt.work.enumerated()), id: \.offset) { _, item in
                             Text(verbatim: "• \(label(of: item))")
@@ -48,11 +56,13 @@ struct UnsentSignOutDialog: View {
                         }
                     }
                     .accessibilityElement(children: .combine)
-                    if prompt.stillUnsent {
+                    if prompt.stillUnsent && marks > 0 {
                         MbBanner(kind: .warning, text: l10n.t("sync-failed"))
                     }
                     VStack(spacing: Tokens.Space.s2) {
-                        MbButton(l10n.t("action-send"), icon: "send", size: .wide, loading: prompt.sending, action: onSend)
+                        if marks > 0 {
+                            MbButton(l10n.t("action-send"), icon: "send", size: .wide, loading: prompt.sending, action: onSend)
+                        }
                         MbButton(l10n.t("offline-signout-confirm"), variant: .dangerFill, size: .wide, enabled: !prompt.sending, action: onDiscard)
                         MbButton(l10n.t("action-cancel"), variant: .secondary, size: .wide, enabled: !prompt.sending, action: onCancel)
                     }
@@ -72,9 +82,7 @@ struct UnsentSignOutDialog: View {
 
     /// "الصف 3 أ · الخميس 3 ديسمبر": the register by its group and day; no pupil is named.
     private func label(of item: UnsentWork) -> String {
-        let language = l10n.language.rawValue
-        let day = LocalDate(iso: item.sessionDate).map { formatDayDate($0, language: language, monthNames: nil, digits: digits) }
         let name = item.groupLabel.isEmpty ? l10n.t("register-scope-session") : item.groupLabel
-        return day.map { "\(name) · \($0)" } ?? name
+        return "\(name) · \(dates.day(item.sessionDate))"
     }
 }

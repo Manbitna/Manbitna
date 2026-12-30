@@ -5,14 +5,14 @@
             <button class="conv-entry" type="submit" data-testid="conv-recipient">
               <span class="conv-tile conv-c0"><svg aria-hidden="true"><use href="#i-user"/></svg></span>
               <span class="conv-entry-body"><span class="conv-entry-name" dir="auto">{{ r.name }}</span>
-                <span class="conv-entry-excerpt">{{ r.detail }}</span></span>
+                <span class="conv-entry-excerpt" dir="auto">{{ r.detail }}</span></span>
             </button>
           </form>
           {% else %}
           <div class="conv-entry" data-testid="conv-recipient-not-joined">
             <span class="conv-tile conv-c0"><svg aria-hidden="true"><use href="#i-user"/></svg></span>
               <span class="conv-entry-body"><span class="conv-entry-name" dir="auto">{{ r.name }}</span>
-              <span class="conv-entry-excerpt">{{ tr.t("conversations-direct-not-joined") }}</span></span>
+              <span class="conv-entry-excerpt" dir="auto">{{ tr.t("conversations-direct-not-joined") }}{% if !r.detail.is_empty() %} · {{ r.detail }}{% endif %}</span></span>
             {% if let Some(phone) = r.phone %}<a class="btn" data-variant="secondary" href="tel:{{ phone }}">{{ tr.t("conversations-direct-call") }}</a>{% endif %}
           </div>
           {% endif %}

@@ -154,3 +154,29 @@ fun MbRecordAction(@DrawableRes icon: Int, label: String, onClick: () -> Unit, m
         BasicText(label, style = LocalMbType.current.caption.copy(color = colors.onMain, textAlign = TextAlign.Center), maxLines = 2)
     }
 }
+
+/** The facts of a record in one card: the short ones two by two, a long one on its own line (DESIGN.md "Phone screens"). */
+@Composable
+fun MbFacts(facts: List<Pair<String, String>>, long: List<Pair<String, String>> = emptyList(), modifier: Modifier = Modifier) {
+    if (facts.isEmpty() && long.isEmpty()) return
+    val space = LocalMbSpacing.current
+    Column(modifier.fillMaxWidth().mbCard().padding(space.s4), verticalArrangement = Arrangement.spacedBy(space.s3)) {
+        facts.chunked(2).forEach { pair ->
+            Row(horizontalArrangement = Arrangement.spacedBy(space.s3)) {
+                pair.forEach { Fact(it, Modifier.weight(1f)) }
+                if (pair.size == 1) Spacer(Modifier.weight(1f))
+            }
+        }
+        long.forEach { Fact(it, Modifier.fillMaxWidth()) }
+    }
+}
+
+@Composable
+private fun Fact(fact: Pair<String, String>, modifier: Modifier) {
+    val type = LocalMbType.current
+    val colors = LocalMbColors.current
+    Column(modifier) {
+        BasicText(fact.first, style = type.small.copy(color = colors.fg2))
+        BasicText(fact.second, style = type.bodyStrong.copy(color = colors.fg))
+    }
+}

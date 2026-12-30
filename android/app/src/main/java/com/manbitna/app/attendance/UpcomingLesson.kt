@@ -1,5 +1,6 @@
 package com.manbitna.app.attendance
 
+import com.manbitna.app.ui.timeRange
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.layout.WindowInsets
@@ -78,7 +79,7 @@ internal fun UpcomingLessonContent(
                 val date = runCatching { LocalDate.parse(s.sessionDate) }.getOrNull()
                     ?.let { formatDayDate(it, language, monthNames, digits) } ?: s.sessionDate
                 BasicText(
-                    listOfNotNull(date, isolate(digits.format("${s.startTime.take(5)} – ${s.endTime.take(5)}")), s.room?.name).joinToString(" · "),
+                    listOfNotNull(date, timeRange(s.startTime, s.endTime, digits), s.room?.name).joinToString(" · "),
                     style = type.small.copy(color = colors.fg2),
                 )
                 (s.cover ?: s.teacher)?.name?.let { BasicText(it, style = type.small.copy(color = colors.fg2)) }

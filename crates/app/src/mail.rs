@@ -656,9 +656,14 @@ impl Default for Quota {
 }
 
 impl Quota {
+    /// How many invitations may still go out today, given how many emails the day has used.
+    pub fn room(&self, used_today: u32) -> usize {
+        self.daily_limit.saturating_sub(self.reserved_for_codes).saturating_sub(used_today) as usize
+    }
+
     /// Whether another invitation may go out today, given how many the queue consumer sent.
     pub fn admits_invitation(&self, sent_today: u32) -> bool {
-        sent_today < self.daily_limit.saturating_sub(self.reserved_for_codes)
+        self.room(sent_today) > 0
     }
 }
 
@@ -704,6 +709,21 @@ pub trait EmailQueue: Send + Sync {
         message: &'a QueuedInvitation,
         delay_secs: u32,
     ) -> BoxFuture<'a, Result<(), QueueError>>;
+
+    /// Enqueues many messages with one delay (057 FR-010). A queue that costs a request per message sends
+    /// them as one batch instead.
+    fn enqueue_many<'a>(
+        &'a self,
+        messages: &'a [QueuedInvitation],
+        delay_secs: u32,
+    ) -> BoxFuture<'a, Result<(), QueueError>> {
+        Box::pin(async move {
+            for message in messages {
+                self.enqueue(message, delay_secs).await?;
+            }
+            Ok(())
+        })
+    }
 
     /// Whether this is the demo mailbox, which delivers nothing (feature 010 R6).
     #[cfg(feature = "demo")]
@@ -763,6 +783,29 @@ impl InvitationSender {
             .enqueue(&invitation, delay.min(MAX_QUEUE_DELAY_SECS))
             .await?;
         Ok(Submitted::Held { until_ms })
+    }
+
+    /// How many invitations may still go out today (the summary of a bulk invitation).
+    pub fn room(&self, used_today: u32) -> usize {
+        self.quota.room(used_today)
+    }
+
+    /// Queues many invitations: today's while there is room, the rest held until the next quota day.
+    /// Returns the held ones and when they go.
+    pub async fn submit_many(&self, mut invitations: Vec<QueuedInvitation>, used_today: u32, now_ms: u64) -> Result<(Vec<Uuid>, u64), QueueError> {
+        let mut held = invitations.split_off(self.room(used_today).min(invitations.len()));
+        let until_ms = next_quota_day_ms(now_ms);
+        if !invitations.is_empty() {
+            self.queue.enqueue_many(&invitations, 0).await?;
+        }
+        if !held.is_empty() {
+            for invitation in &mut held {
+                invitation.not_before_ms = until_ms;
+            }
+            let delay = u32::try_from((until_ms - now_ms) / 1000).unwrap_or(u32::MAX);
+            self.queue.enqueue_many(&held, delay.min(MAX_QUEUE_DELAY_SECS)).await?;
+        }
+        Ok((held.iter().map(|i| i.invitation_id).collect(), until_ms))
     }
 }
 

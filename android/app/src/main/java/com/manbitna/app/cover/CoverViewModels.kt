@@ -32,6 +32,12 @@ class CoverOptionsViewModel(private val api: AttendanceApi) {
         options = api.getCoverOptions(sessionId)
     }
 
+    /** Confirms the absence, then reads the choices it opens (FR-042). */
+    suspend fun confirmAbsence(absenceId: String, sessionId: String): Boolean = runCatchingProblem {
+        api.confirmAbsence(absenceId)
+        options = api.getCoverOptions(sessionId)
+    }
+
     suspend fun decide(sessionId: String, request: CoverDecisionRequestDto, selectedCandidate: CandidateDto? = null): Boolean {
         Obs.telemetry.action("decide")
         conflictDetected = false
@@ -49,7 +55,7 @@ class CoverOptionsViewModel(private val api: AttendanceApi) {
             problem = ApiProblem(422, "reason_required", "")
             return false
         }
-        if (request.expectedDecisionId != null && (request.changeReason?.trim()?.length ?: 0) < 3) {
+        if ((request.expectedDecisionId != null || options?.changeReasonRequired == true) && (request.changeReason?.trim()?.length ?: 0) < 3) {
             problem = ApiProblem(422, "reason_required", "")
             return false
         }

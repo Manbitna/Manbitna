@@ -174,3 +174,8 @@ MVP is S0 plus US1: the office finds any dated lesson and submits its register o
 - [x] T075 [P] iPhone: standing names in the bar, record names through `mbPageTitle`, body headings removed (FR-038)
 - [ ] T076 Check both apps on emulator and simulator: group, guardian, pupil, teacher, absence and import pages
 - [x] T077 [P] Both apps: scan and notifications as icon buttons in the office home band (FR-025)
+
+## Phase: refused camera and failed loads (FR-010, FR-039, issue 165)
+
+- [X] T078 [P] Android: settings button and manual way after a refusal, no ready text (FR-010); no counts before an answer and retry on every failed load (FR-039), with tests
+- [x] T079 [P] iPhone: the same

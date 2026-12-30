@@ -129,8 +129,9 @@ remains.
 - The stamp lives where each fact lives, because the facts change independently:
   - the **guardian's identity**: `guardians.identity_verified_*`, never reset;
   - the **phone number**: `contact_numbers.verified_*`, a new number starts unverified;
-  - the **relationship and payer role**: `guardian_links.verified_*`; a change of relationship or
-    payer flag starts a new period that is unverified (R2).
+  - the **relationship and payer role**: `guardian_links.verified_*`; a change of relationship starts a
+    new period that is unverified (R2). A change of the payer or charges flag keeps the stamp (amended
+    2026-12-29, FR-028), otherwise the remaining parent would lose access when the payer changes.
 - One action, `POST …/guardians/{id}/verify`, stamps identity, the current number and the chosen
   links with the same actor, time and document, and writes one audit event.
 - An unverified number can still be called (the office needs the family reachable); the screen
@@ -226,7 +227,10 @@ numbers out of every payload that does not need them.
 
 **Decision**:
 - A student is a **possible duplicate** when another student of the same school has the same
-  `date_of_birth` and either the same normalised name key or `similarity(name_search, key) >= 0.6`.
+  `date_of_birth` and an equal or similar (`similarity >= 0.6`) Arabic name, Latin spelling or whole
+  key. The two spellings are compared apart (FR-027, amended 2026-12-29): a missing one lowers nothing
+  and an empty one matches nothing. The basis is `name_dob` when either spelling is equal. The Arabic
+  part is cut from `persons.name_search`, so there is no new column.
   The date of birth narrows the set to a handful, so no trigram index is needed.
 - Manual enrolment checks before writing. A hit answers `409 possible_duplicate` with the matches.
   The client resubmits with `confirmations.distinct_from = [ids]`, which inserts a

@@ -33,6 +33,7 @@
     <h2 class="t-heading" id="preview-h">{{ tr.t("import-preview-title") }}</h2>
     <p class="t-small">{{ tr.t("import-preview-hint") }}</p>
     {% if let Some(summary) = summary %}{% let oob = false %}{% include "students/_import_summary.html" %}{% endif %}
+    {% if !left_out_href.is_empty() %}<p class="cluster"><a class="btn" data-variant="secondary" href="{{ left_out_href }}" download data-testid="left-out"><span class="btn-label">{{ tr.t("import-left-out-download") }}</span></a><span class="t-small">{{ tr.t("import-left-out-note") }}</span></p>{% endif %}
     {% if let Some(rows) = rows %}{% include "students/_import_rows.html" %}{% endif %}
   </section>
   {% else if status == "applying" %}
@@ -47,6 +48,8 @@
     <dl class="details" aria-label="{{ tr.t("import-done-title") }}">
       {% for c in counts %}<div class="details-row"><dt class="details-label t-small">{{ c.0 }}</dt><dd class="details-value">{{ c.1 }}</dd></div>{% endfor %}
     </dl>
+    {% if !created_href.is_empty() %}<p><a class="btn" data-variant="primary" href="{{ created_href }}" data-testid="import-created"><span class="btn-label">{{ tr.t("import-view-created") }}</span></a></p>{% endif %}
+    {% if !guardians_href.is_empty() %}{{ fb::banner("info", tr.t("import-guardians-note"), tr.t("import-guardians-verify"), guardians_href) }}{% endif %}
     {% if purged %}<p class="t-small">{{ tr.t("import-purged-note") }}</p>{% endif %}
     {% if let Some(rows) = rows %}{% include "students/_import_rows.html" %}{% endif %}
   </section>

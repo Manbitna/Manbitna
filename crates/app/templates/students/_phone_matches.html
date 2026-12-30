@@ -1,0 +1,8 @@
+{# The guardians who hold the typed number (002 FR-025), named with their children, never a number. The
+   button links that guardian and drops what was typed about a new person. Variables: `c` (ConflictView). #}
+<ul class="rows phone-matches">
+  {% for m in c.phones %}
+  <li class="row"><span class="row-main"><span class="row-text"><span class="row-primary"><bdi>{{ m.primary }}</bdi></span><span class="row-secondary">{{ m.secondary }}</span></span></span>
+    <button type="submit" class="btn" data-variant="secondary" name="link_guardian" value="{{ m.link }}">{{ m.link_label }}</button></li>
+  {% endfor %}
+</ul>

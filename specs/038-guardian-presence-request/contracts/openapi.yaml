@@ -233,7 +233,7 @@ paths:
       summary: Remind the recipients who have not answered (005 FR-019, FR-032)
       parameters: [{$ref: '#/components/parameters/membershipId'}, {$ref: '#/components/parameters/requestId'}]
       responses:
-        '202': {description: Queued, content: {application/json: {schema: {type: object, required: [reminded], properties: {reminded: {type: integer}}}}}}
+        '202': {description: Queued, content: {application/json: {schema: {type: object, required: [reminded], properties: {reminded: {type: integer, description: 'FR-065: guardians a reminder can reach; 0 means nothing was recorded'}, unreachable: {type: integer, description: 'FR-065: waiting guardians no alert can reach, to be called'}}}}}}
         '403': {$ref: '#/components/responses/Problem'}
         '409': {$ref: '#/components/responses/Problem'}
   /m/{membershipId}/presence-requests/{requestId}/handover:
@@ -360,6 +360,7 @@ components:
       properties:
         studentName: {type: string}
         guardians: {type: array, items: {$ref: '#/components/schemas/RecipientPreview'}}
+        unverifiedGuardians: {type: array, description: 'Linked, but the relationship is not verified: never a recipient; named so the office can verify or call (002 FR-030)', items: {type: object, required: [guardianId, name], properties: {guardianId: {type: string, format: uuid}, name: {type: string}}}}
         escalationMinutes: {type: integer, description: The school's delay (FR-027), shown on the compose line}
         openUrgentRequestId: {type: [string, 'null'], format: uuid, description: FR-008, shown instead of a second request}
         pushPreview: {type: string, description: Lock-screen text (037 FR-017/FR-018)}
@@ -370,6 +371,7 @@ components:
         pupilCount: {type: integer}
         recipientCount: {type: integer}
         withoutAppCount: {type: integer}
+        withoutRecipient: {type: integer, description: 'FR-065: included pupils with no verified recipient guardian; the office contacts these families'}
         excluded:
           type: array
           items: {type: object, required: [studentId, name, cause, causeLabel], properties: {studentId: {type: string, format: uuid}, name: {type: string}, cause: {type: string, enum: [otherSession, adultLearner, age18]}, causeLabel: {type: string}}}
@@ -456,7 +458,10 @@ components:
         at: {type: string, format: date-time}
     RowState:
       type: string
-      description: What needs action first, in this order (FR-021)
+      description: >-
+        What needs action first, in this order (FR-021). A pupil with no verified recipient guardian also reads
+        `notReached`, because installed iPhone apps refuse an unknown enum value (research R18); `noGuardian: true`
+        beside it tells the two apart (FR-065).
       enum: [callMe, notReached, noAnswer, coming, someoneElse, answered, handedOver, cancelled, closed]
     HandoverInput:
       type: object
@@ -478,6 +483,7 @@ components:
         urgent: {type: boolean}
         firstGuardian: {type: [string, 'null'], description: name and relationship}
         state: {$ref: '#/components/schemas/RowState'}
+        noGuardian: {type: boolean, description: "FR-065: no verified guardian received the request. Show `stateLabel` («بلا وليّ أمر موثّق») in the danger tint with a link to the pupil's family tab; no reminder."}
         stateLabel: {type: string}
         answerLabel: {type: [string, 'null']}
         minutesSince: {type: integer}
@@ -498,7 +504,7 @@ components:
     Counts:
       type: object
       required: [coming, someoneElse, callMe, noAnswer, notReached, handedOver, answered, total]
-      properties: {coming: {type: integer}, someoneElse: {type: integer}, callMe: {type: integer}, noAnswer: {type: integer}, notReached: {type: integer}, handedOver: {type: integer}, answered: {type: integer}, total: {type: integer}}
+      properties: {coming: {type: integer}, someoneElse: {type: integer}, callMe: {type: integer}, noAnswer: {type: integer}, notReached: {type: integer}, noGuardian: {type: integer, description: 'FR-065; not counted in notReached'}, handedOver: {type: integer}, answered: {type: integer}, total: {type: integer}}
     GroupTracking:
       type: object
       required: [groupId, sessionLabel, waitingPlace, counts, rows, repliesLabel]
@@ -509,6 +515,7 @@ components:
         counts: {$ref: '#/components/schemas/Counts'}
         repliesLabel: {type: string, description: «ردود الأولياء 13/18» (FR-022)}
         escalatedTo: {type: [string, 'null'], description: name of the person alerted}
+        canCall: {type: boolean, description: "FR-065: the rows offer the call (contact permission); numbers stay on the call sheet"}
         rows: {type: array, items: {$ref: '#/components/schemas/TrackingRow'}}
     GuardianRow:
       type: object
@@ -580,6 +587,7 @@ components:
         recipients: {type: array, items: {$ref: '#/components/schemas/GuardianRow'}, description: Office projection}
         counts: {$ref: '#/components/schemas/Counts', description: Office projection}
         canCall: {type: boolean, description: Office projection, the viewer holds contact_visibility (FR-024)}
+        noGuardian: {type: boolean, description: 'Office projection, FR-065: no verified guardian received the request; `recipients` is empty'}
         handover: {type: [object, 'null'], properties: {collector: {type: string}, at: {type: string, format: date-time}, recordedBy: {type: string}}}
         cancelReason: {type: [string, 'null']}
         history: {type: array, items: {$ref: '#/components/schemas/HistoryEvent'}, description: Office projection (FR-032)}

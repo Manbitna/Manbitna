@@ -177,7 +177,7 @@ async fn a_staff_number_is_written_through_002s_number_change_and_the_old_one_st
 // Stints (FR-004, FR-006, research R6)
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
-async fn occasional_and_external_stints_need_an_end_date_and_no_stint_starts_in_the_past() {
+async fn occasional_and_external_stints_need_an_end_date_and_a_new_stint_may_start_in_the_past() {
     let Some(db) = TestDb::start().await else { return };
     let person = new_person(&db, "معلّم مؤقت").await;
     let mut app = db.app().await;
@@ -185,15 +185,23 @@ async fn occasional_and_external_stints_need_an_end_date_and_no_stint_starts_in_
     let today = staff::today(&request).await.unwrap();
 
     for kind in [StaffKind::Occasional, StaffKind::External] {
-        let err = staff::stints::create(&request, today, &stint(person, kind, today, None)).await.unwrap_err();
+        let err = staff::stints::create(&request, &stint(person, kind, today, None)).await.unwrap_err();
         assert!(matches!(err, Refusal::Stint(StintError::EndRequired)), "{kind:?}: {err:?}");
-        let err = staff::stints::create(&request, today, &stint(person, kind, today, Some(today))).await.unwrap_err();
+        let err = staff::stints::create(&request, &stint(person, kind, today, Some(today))).await.unwrap_err();
         assert!(matches!(err, Refusal::Stint(StintError::EndNotAfterStart)), "{kind:?}: {err:?}");
     }
-    let err = staff::stints::create(&request, today, &stint(person, StaffKind::Regular, today - DAY, None)).await.unwrap_err();
+    // 003 FR-008d: someone who already works here. Changing or ending it keeps the rule of today or later.
+    let hired = new_person(&db, "معلّم منذ سنوات").await;
+    let row = staff::stints::create(&request, &stint(hired, StaffKind::Regular, today - DAY * 900, None)).await.unwrap();
+    assert_eq!((row.starts_on, row.ends_on), (today - DAY * 900, None));
+    assert!(row.active_on(today));
+    let err = staff::stints::end(&request, row.id, today, today - DAY, "ماضٍ").await.unwrap_err();
     assert!(matches!(err, Refusal::EffectiveDateInPast), "{err:?}");
+    let earlier = Change { starts_on: Some(today - DAY * 30), ..Change::default() };
+    let err = staff::stints::update(&request, row.id, today, &earlier, "").await.unwrap_err();
+    assert!(matches!(err, Refusal::EffectiveDateInPast | Refusal::StartLocked), "{err:?}");
 
-    let row = staff::stints::create(&request, today, &stint(person, StaffKind::External, today, Some(today + DAY * 14))).await.unwrap();
+    let row = staff::stints::create(&request, &stint(person, StaffKind::External, today, Some(today + DAY * 14))).await.unwrap();
     assert_eq!(row.kind, "external");
     assert_eq!(row.ends_on, Some(today + DAY * 14));
     assert!(!row.has_account && row.roles.is_empty(), "no account, no system role");
@@ -208,12 +216,12 @@ async fn two_stints_of_one_person_never_overlap_and_a_returning_person_gets_a_ne
     let request = db.act_as(&mut app, ids::MEMBERSHIP_SIDR_DIRECTOR).await;
     let today = staff::today(&request).await.unwrap();
 
-    let first = staff::stints::create(&request, today, &stint(person, StaffKind::Regular, today, None)).await.unwrap();
+    let first = staff::stints::create(&request, &stint(person, StaffKind::Regular, today, None)).await.unwrap();
     // A second stint while the first is open is refused (a fresh request: the refusal aborts a transaction).
     let mut app2 = db.app().await;
     let second_request = db.act_as(&mut app2, ids::MEMBERSHIP_SIDR_DIRECTOR).await;
     request.commit().await.unwrap();
-    let err = staff::stints::create(&second_request, today, &stint(person, StaffKind::Regular, today + DAY * 3, None)).await.unwrap_err();
+    let err = staff::stints::create(&second_request, &stint(person, StaffKind::Regular, today + DAY * 3, None)).await.unwrap_err();
     assert!(matches!(err, Refusal::StintOverlap), "{err:?}");
     drop(second_request);
 
@@ -221,7 +229,7 @@ async fn two_stints_of_one_person_never_overlap_and_a_returning_person_gets_a_ne
     let mut app3 = db.app().await;
     let request = db.act_as(&mut app3, ids::MEMBERSHIP_SIDR_DIRECTOR).await;
     staff::stints::end(&request, first.id, today, today + DAY * 10, "استقالة").await.unwrap();
-    let again = staff::stints::create(&request, today, &stint(person, StaffKind::Regular, today + DAY * 10, None)).await.unwrap();
+    let again = staff::stints::create(&request, &stint(person, StaffKind::Regular, today + DAY * 10, None)).await.unwrap();
     assert_ne!(again.id, first.id, "a new stint is a new row");
     assert_eq!(directory::of_person(&request.tx, person, today).await.unwrap().unwrap().id, first.id, "today she is on her first stint");
     assert_eq!(directory::of_person(&request.tx, person, today + DAY * 11).await.unwrap().unwrap().id, again.id);
@@ -295,7 +303,7 @@ async fn end_staff_rejects_the_past_an_end_before_the_start_and_a_later_end() {
     assert!(matches!(err, Refusal::EndLaterThanCurrent), "{err:?}");
     // A stint that starts in the future cannot be ended before it starts.
     let person = new_person(&db, "تبدأ لاحقًا").await;
-    let future = staff::stints::create(&request, today, &stint(person, StaffKind::Regular, today + DAY * 20, None)).await.unwrap();
+    let future = staff::stints::create(&request, &stint(person, StaffKind::Regular, today + DAY * 20, None)).await.unwrap();
     let err = staff::stints::end(&request, future.id, today, today + DAY * 5, "قبل البداية").await.unwrap_err();
     assert!(matches!(err, Refusal::EndBeforeStart), "{err:?}");
     let err = staff::stints::end(&request, new_id(), today, today + DAY, "غير موجود").await.unwrap_err();
@@ -312,7 +320,7 @@ async fn a_start_in_the_future_may_be_corrected_until_it_takes_effect() {
     let mut app = db.app().await;
     let request = db.act_as(&mut app, ids::MEMBERSHIP_SIDR_DIRECTOR).await;
     let today = staff::today(&request).await.unwrap();
-    let row = staff::stints::create(&request, today, &stint(person, StaffKind::Regular, today + DAY * 9, None)).await.unwrap();
+    let row = staff::stints::create(&request, &stint(person, StaffKind::Regular, today + DAY * 9, None)).await.unwrap();
 
     let moved = staff::stints::update(&request, row.id, today, &Change { starts_on: Some(today + DAY * 12), ..Change::default() }, "x").await.unwrap();
     assert_eq!(moved.starts_on, today + DAY * 12);
@@ -337,7 +345,7 @@ async fn changing_the_kind_keeps_the_end_date_rule_and_a_shorter_end_is_an_end()
     let mut app = db.app().await;
     let request = db.act_as(&mut app, ids::MEMBERSHIP_SIDR_DIRECTOR).await;
     let today = staff::today(&request).await.unwrap();
-    let row = staff::stints::create(&request, today, &stint(person, StaffKind::Regular, today, None)).await.unwrap();
+    let row = staff::stints::create(&request, &stint(person, StaffKind::Regular, today, None)).await.unwrap();
 
     // Occasional without an end date is refused; with one it is accepted and the title changes.
     let err = staff::stints::update(&request, row.id, today, &Change { kind: Some(StaffKind::Occasional), ..Change::default() }, "r").await.unwrap_err();
@@ -476,7 +484,7 @@ async fn create_change_end_availability_and_contact_changes_each_write_one_audit
     let request = db.act_as(&mut app, ids::MEMBERSHIP_SIDR_DIRECTOR).await;
     let today = staff::today(&request).await.unwrap();
 
-    let row = staff::stints::create(&request, today, &stint(person, StaffKind::Regular, today, None)).await.unwrap();
+    let row = staff::stints::create(&request, &stint(person, StaffKind::Regular, today, None)).await.unwrap();
     staff::stints::update(&request, row.id, today, &Change { title: Some(Some("عنوان جديد".into())), ..Change::default() }, "x").await.unwrap();
     availability::replace(&request, row.id, &[window(7, (8, 0), (12, 0))]).await.unwrap();
     contact::set(&request, new_id(), person, "+213555090077", None, today).await.unwrap();
@@ -520,7 +528,7 @@ async fn teacher_and_employee_directories_filter_before_pagination_within_the_sc
     let today = req.actor.school.today;
     let mut teacher = stint(person, StaffKind::Regular, today, None);
     teacher.teaching = true;
-    staff::stints::create(&req, today, &teacher).await.unwrap();
+    staff::stints::create(&req, &teacher).await.unwrap();
 
     let teachers = directory::list(&req.tx, &Query { directory: Some(Directory::Teachers), limit: 100, ..Query::default() }, today).await.unwrap();
     let employees = directory::list(&req.tx, &Query { directory: Some(Directory::Employees), limit: 1, ..Query::default() }, today).await.unwrap();

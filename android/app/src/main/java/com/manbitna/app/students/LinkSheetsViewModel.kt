@@ -15,11 +15,28 @@ import com.manbitna.api.students.StudentsApi
 data class LinkSheetsUiState(
     val busy: Boolean = false,
     val needsLastGuardianConfirmation: Boolean = false,
+    /** 409 `no_payer_left` (FR-028): the sheet asks who pays, though it did not expect to. */
+    val needsPayer: Boolean = false,
     val errorCode: String? = null,
     val errorMessage: String? = null,
     val fieldErrors: Map<String, String> = emptyMap(),
     val updatedStudent: StudentDetail? = null,
 )
+
+/** Who pays once the only payer stops (FR-028): another guardian, nobody on purpose, or not said yet. */
+data class PayerChoice(val guardianId: String? = null, val nobody: Boolean = false) {
+    val said: Boolean get() = guardianId != null || nobody
+
+    companion object {
+        val Ask = PayerChoice()
+    }
+}
+
+/** The guardians who could pay instead when [link] is the only payer; null when somebody else pays already. */
+fun payersAfter(link: GuardianLinkView, all: List<GuardianLinkView>): List<GuardianLinkView>? {
+    val others = all.filter { it.guardianId != link.guardianId }
+    return others.takeIf { link.flags?.isPayer == true && others.none { it.flags?.isPayer == true } }
+}
 
 /**
  * State holder for guardian link operations (002 T093, T103; FR-007, US4):
@@ -32,6 +49,11 @@ class LinkSheetsViewModel(
     var uiState by mutableStateOf(LinkSheetsUiState())
         private set
 
+    /** A sheet opens clean: what an earlier one said or did is not about this link. */
+    fun open() {
+        uiState = LinkSheetsUiState()
+    }
+
     fun changeLink(
         studentId: String,
         guardianId: String,
@@ -42,6 +64,7 @@ class LinkSheetsViewModel(
         receivesAttendance: Boolean? = null,
         canSeeCharges: Boolean? = null,
         isPayer: Boolean? = null,
+        payer: PayerChoice = PayerChoice.Ask,
     ) {
         if (reason.trim().length < 3) {
             uiState = uiState.copy(fieldErrors = mapOf("reason" to "validation_reason_required"))
@@ -61,12 +84,15 @@ class LinkSheetsViewModel(
                     receivesAttendance = receivesAttendance,
                     canSeeCharges = canSeeCharges,
                     isPayer = isPayer,
+                    newPayerId = payer.guardianId,
+                    confirmations = if (payer.nobody) Confirmations(leaveWithoutPayer = true) else null,
                 ),
             )
         ) {
             is ApiResult.Ok -> uiState = uiState.copy(busy = false, updatedStudent = r.value)
             is ApiResult.Err -> uiState = uiState.copy(
                 busy = false,
+                needsPayer = uiState.needsPayer || r.problem.code == "no_payer_left",
                 errorCode = r.problem.code,
                 errorMessage = r.problem.title,
                 fieldErrors = r.problem.errors,
@@ -80,19 +106,23 @@ class LinkSheetsViewModel(
         endsOn: String,
         reason: String,
         confirmLeaveWithoutGuardian: Boolean = false,
+        payer: PayerChoice = PayerChoice.Ask,
     ) {
         if (reason.trim().length < 3) {
             uiState = uiState.copy(fieldErrors = mapOf("reason" to "validation_reason_required"))
             return
         }
         uiState = uiState.copy(busy = true, errorCode = null, errorMessage = null, fieldErrors = emptyMap())
-        val confirmations = if (confirmLeaveWithoutGuardian) Confirmations(leaveWithoutGuardian = true) else null
+        val confirmations = Confirmations(
+            leaveWithoutGuardian = true.takeIf { confirmLeaveWithoutGuardian },
+            leaveWithoutPayer = true.takeIf { payer.nobody },
+        )
         when (
             val r = api.endGuardianLink(
                 membershipId,
                 studentId,
                 guardianId,
-                LinkEnd(endsOn = endsOn.trim(), reason = reason.trim(), confirmations = confirmations),
+                LinkEnd(endsOn = endsOn.trim(), reason = reason.trim(), confirmations = confirmations, newPayerId = payer.guardianId),
             )
         ) {
             is ApiResult.Ok -> uiState = uiState.copy(
@@ -105,6 +135,7 @@ class LinkSheetsViewModel(
                 uiState = uiState.copy(
                     busy = false,
                     needsLastGuardianConfirmation = needsConfirm,
+                    needsPayer = uiState.needsPayer || r.problem.code == "no_payer_left",
                     errorCode = r.problem.code,
                     errorMessage = r.problem.title,
                     fieldErrors = r.problem.errors,

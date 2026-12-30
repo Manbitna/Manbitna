@@ -534,7 +534,7 @@ async fn resend_first(
 }
 
 pub(crate) fn utc(at: chrono::DateTime<chrono::Utc>, tr: Translator) -> String {
-    localise_digits(&at.format("%Y-%m-%d %H:%M UTC").to_string(), tr.digits)
+    crate::render::SchoolFormat::console(tr).datetime(at)
 }
 
 fn school_name(s: &OperatorSchool) -> String {
@@ -728,7 +728,7 @@ async fn render_school(
         details: vec![
             detail("ops-school-detail-slug", school.slug.clone(), true),
             detail("ops-school-detail-status", status_text(tr, &school.status), false),
-            detail("ops-school-detail-created", localise_digits(&school.created_at.format("%Y-%m-%d").to_string(), tr.digits), true),
+            detail("ops-school-detail-created", SchoolFormat::console(tr).date(school.created_at.date_naive()), false),
         ],
         access: access,
         school_id: id,
@@ -794,7 +794,7 @@ async fn usage_list(
         .map(|(i, g)| {
             let (day, value, percent, status) = match g.latest {
                 Some((day, value)) => (
-                    localise_digits(&day.to_string(), tr.digits),
+                    SchoolFormat::console(tr).date(day),
                     num(value),
                     tr.t_args("ops-usage-percent", &Args::new().str("percent", num(g.percent))),
                     tr.t(if g.alert { "ops-usage-alert" } else { "ops-usage-ok" }),
@@ -806,7 +806,7 @@ async fn usage_list(
                 id: Uuid::from_u128(i as u128 + 1).to_string(),
                 name: metric.clone(),
                 second: [day.clone(), percent.clone(), status.clone()].into_iter().filter(|v| !v.is_empty()).collect::<Vec<_>>().join(" · "),
-                cells: vec![Cell::plain(metric), Cell::ltr_text(day), Cell::ltr_text(value), Cell::ltr_text(num(g.limit)), Cell::plain(percent), Cell::plain(status)],
+                cells: vec![Cell::plain(metric), Cell::plain(day), Cell::ltr_text(value), Cell::ltr_text(num(g.limit)), Cell::plain(percent), Cell::plain(status)],
                 testid: "usage-row".into(),
                 ..Row::default()
             }
@@ -867,7 +867,7 @@ fn demo_usage(tr: Translator, counts: &[db::demo::DailyCount]) -> DemoUsage {
         .rev()
         .map(|c| TableRow {
             cells: vec![
-                Cell::ltr_text(localise_digits(&c.day.to_string(), tr.digits)),
+                Cell::plain(SchoolFormat::console(tr).date(c.day)),
                 cell(c.created),
                 cell(c.erased),
                 cell(c.busy),

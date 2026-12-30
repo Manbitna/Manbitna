@@ -15,7 +15,6 @@
 
 use std::collections::HashMap;
 
-use arabic::digits::localise_digits;
 use askama::Template;
 use axum::body::Bytes;
 use axum::extract::{Path, Query, State};
@@ -135,10 +134,6 @@ struct Shown {
     appearance: Option<String>,
 }
 
-fn utc(at: &DateTime<Utc>, tr: Translator) -> String {
-    localise_digits(&at.format("%Y-%m-%d %H:%M UTC").to_string(), tr.digits)
-}
-
 fn client_label(tr: Translator, s: &SessionInfo) -> String {
     let label = if s.client == "android" {
         tr.t("account-session-client-android")
@@ -159,7 +154,7 @@ fn client_label(tr: Translator, s: &SessionInfo) -> String {
 
 /// The sessions and, for who holds or may make one, the access tokens. A token's value and hash are
 /// not read at all, so neither the page nor its document can show them.
-fn account_list(tr: Translator, sessions: &[SessionInfo], tokens: &[McpTokenInfo], with_tokens: bool, ids: Option<&[Uuid]>) -> DataView {
+fn account_list(tr: Translator, fmt: &SchoolFormat, sessions: &[SessionInfo], tokens: &[McpTokenInfo], with_tokens: bool, ids: Option<&[Uuid]>) -> DataView {
     let state = ListState::parse(DEF, std::iter::empty());
     let mut list = listing::empty_list(tr, "account", tr.t("account-sessions-title"), "/account".into(), &state, tr.t("ui-empty-cell"));
     list.heading = tr.t("account-sessions-title");
@@ -169,7 +164,7 @@ fn account_list(tr: Translator, sessions: &[SessionInfo], tokens: &[McpTokenInfo
         DvColumn { trail: true, ..listing::column(tr, "status", "ui-col-status", 16) },
     ];
     for s in sessions.iter().filter(|s| listing::chosen(ids, s.session_id)) {
-        let (label, seen) = (client_label(tr, s), utc(&s.last_seen_at, tr));
+        let (label, seen) = (client_label(tr, s), fmt.datetime(s.last_seen_at));
         list.rows.push(Row {
             id: s.session_id.to_string(),
             name: label.clone(),
@@ -185,12 +180,12 @@ fn account_list(tr: Translator, sessions: &[SessionInfo], tokens: &[McpTokenInfo
             .iter()
             .filter(|t| listing::chosen(ids, t.id))
             .map(|t| {
-                let expires = localise_digits(&t.expires_at.format("%Y-%m-%d").to_string(), tr.digits);
+                let expires = fmt.date(fmt.local_date(t.expires_at));
                 Row {
                     id: t.id.to_string(),
                     name: t.label.clone(),
                     second: format!("{expires} · {}", t.school_name_ar),
-                    cells: vec![Cell::plain(t.label.clone()), Cell::plain(t.school_name_ar.clone()), Cell::plain(expires), Cell::plain(utc(&t.last_seen_at, tr))],
+                    cells: vec![Cell::plain(t.label.clone()), Cell::plain(t.school_name_ar.clone()), Cell::plain(expires), Cell::plain(fmt.datetime(t.last_seen_at))],
                     actions: RowActions {
                         button: None,
                         items: vec![RowAction { post: format!("/account/mcp-tokens/{}/revoke", t.id), danger: true, ..RowAction::link("circle-minus", tr.t("account-mcp-revoke"), String::new()) }],
@@ -212,25 +207,28 @@ fn account_list(tr: Translator, sessions: &[SessionInfo], tokens: &[McpTokenInfo
             empty: tr.t("account-mcp-empty"),
         }];
     }
-    listing::paged(list, &state, &SchoolFormat::console(tr))
+    listing::paged(list, &state, fmt)
 }
 
 /// The account belongs to no school: its document wears the product's mark and, with no school to
 /// hold it, writes no audit entry.
 async fn print(session: Session, Extension(db): Extension<Db>, Extension(services): Extension<Services>, body: Bytes) -> Result<Response, Problem> {
-    let conn = db.lease().await.map_err(|e| session.internal(e))?;
+    let mut conn = db.lease().await.map_err(|e| session.internal(e))?;
     let hash = session.token.hash();
     let Some(account) = db::account::my_account(&*conn, &hash).await.map_err(|e| session.internal(e))? else {
         return Err(session.problem(ProblemCode::Unauthenticated));
     };
     let sessions = db::account::my_sessions(&*conn, &hash).await.map_err(|e| session.internal(e))?;
     let tokens = db::mcp::list_tokens(&*conn, &hash).await.map_err(|e| session.internal(e))?;
+    let mut memberships = db::context::my_memberships(&*conn, &hash).await.map_err(|e| session.internal(e))?;
+    if let Some(host) = &session.school_host { memberships.retain(|m| host.includes(m)); }
+    let actor = first_actor(&mut conn, &session, &memberships).await?;
     drop(conn);
     let tr = translator_for_account(account.preferred_language.as_deref(), session.translator);
     let form = Form::parse(&body);
     let ids = listing::selection(&form);
-    let list = account_list(tr, &sessions, &tokens, !tokens.is_empty(), ids.as_deref());
-    let fmt = SchoolFormat::console(tr);
+    let fmt = actor.map_or_else(|| SchoolFormat::console(tr), |actor| SchoolFormat::new(&actor.school, tr));
+    let list = account_list(tr, &fmt, &sessions, &tokens, !tokens.is_empty(), ids.as_deref());
     let mut table = listing::printed(&list, &ListState::parse(DEF, std::iter::empty()), &fmt, "account_sessions", "account-title", Vec::new(), ids.is_some());
     table.title = directory_print::typed_title(&form);
     let html = directory_print::product_document(tr, &fmt, table).map_err(|e| session.internal(e))?;
@@ -264,6 +262,20 @@ fn appearance_choices(tr: Translator) -> Vec<Choice> {
     ]
 }
 
+/// The person in the first role they hold here: times on the page follow that school's clock and
+/// digits (015 FR-043). Only an account with no school reads them as the console does.
+async fn first_actor(conn: &mut db::tokio_postgres::Client, session: &Session, memberships: &[db::context::MembershipChoice]) -> Result<Option<db::context::Actor>, Problem> {
+    let Some(id) = memberships.iter().find_map(|m| m.membership_id) else { return Ok(None) };
+    match db::context::begin_request_diagnosed(conn, &session.token.hash(), id, session.request_id, None).await.map_err(|e| session.internal(e))? {
+        db::context::Entry::Ready(request) => {
+            let actor = request.actor.clone();
+            request.commit().await.map_err(|e| session.internal(e))?;
+            Ok(Some(actor))
+        }
+        _ => Ok(None),
+    }
+}
+
 async fn build(
     session: &Session,
     db: &Db,
@@ -279,21 +291,14 @@ async fn build(
     let all_memberships = memberships.clone();
     if let Some(host) = &session.school_host { memberships.retain(|m| host.includes(m)); }
     let mcp_tokens = db::mcp::list_tokens(&*conn, &hash).await.map_err(|e| session.internal(e))?;
-    // On a school's address the page wears that school's shell, as the first role held there.
-    let actor = match (&session.school_host, memberships.iter().find_map(|m| m.membership_id)) {
-        (Some(_), Some(id)) => match db::context::begin_request_diagnosed(&mut conn, &hash, id, session.request_id, None).await.map_err(|e| session.internal(e))? {
-            db::context::Entry::Ready(request) => {
-                let actor = request.actor.clone();
-                request.commit().await.map_err(|e| session.internal(e))?;
-                Some(actor)
-            }
-            _ => None,
-        },
-        _ => None,
-    };
+    let actor = first_actor(&mut conn, session, &memberships).await?;
     drop(conn);
+    let fmt_school = actor.as_ref().map(|actor| actor.school.clone());
+    // Only a school's own address gives the page that school's shell.
+    let actor = actor.filter(|_| session.school_host.is_some());
 
     let tr = actor.as_ref().map_or_else(|| translator_for_account(account.preferred_language.as_deref(), session.translator), translator_for_actor);
+    let fmt = fmt_school.as_ref().map_or_else(|| SchoolFormat::console(tr), |school| SchoolFormat::new(school, tr));
     let school = actor.as_ref().map(|actor| {
         let shell = Shell::new(actor, tr, &all_memberships, session.school_host.as_ref()).at("/account");
         (layout_for_actor(actor, tr, tr.t("account-title")), shell)
@@ -355,7 +360,7 @@ async fn build(
         save_label: tr.t("action-save"),
         sessions_title: tr.t("account-sessions-title"),
         sessions_count: tr.t_args("account-sessions-count", &Args::new().num("count", count)),
-        list: account_list(tr, &sessions, &mcp_tokens, has_mcp, None),
+        list: account_list(tr, &fmt, &sessions, &mcp_tokens, has_mcp, None),
         sign_out_all_label: tr.t("action-sign-out-all"),
         sign_out_all_title: tr.t("action-sign-out-all"),
         sign_out_all_body: tr.t("account-sign-out-all-confirm"),

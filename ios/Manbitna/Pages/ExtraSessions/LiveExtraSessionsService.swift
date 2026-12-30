@@ -118,7 +118,7 @@ struct LiveExtraSessionsService: ExtraSessionsService {
             },
             freeRooms: result.freeRooms.compactMap { room in room.id.map { Sched.Ref(id: $0, name: room.name ?? "") } },
             freeTeachers: result.freeTeachers?.compactMap { t in
-                t.id.map { Extra.TeacherChoice(id: $0, name: t.name ?? "", free: t.free ?? false, whyNot: t.whyNot) }
+                t.id.map { Extra.TeacherChoice(id: $0, name: t.name ?? "", free: t.free ?? false, whyNot: t.whyNot, teaching: t.teaching ?? true, groupTeacher: t.groupTeacher ?? false) }
             }
         )
     }

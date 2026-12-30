@@ -46,10 +46,12 @@
    words: ui::AttendanceWords. 040: `note_href` (default off) adds the «ملاحظة» link beside the name,
    `note_label` its words with the lesson's count, `note_sent` its tint once a note was written. #}
 {# `suggest`: the mark Spotlight suggests for this pupil (044 FR-014). It marks the row and the segment and takes the
-   focus there, which scrolls it into view without script; nothing is saved until a tap. #}
-{% macro register_row(student_id, name, mark, words, meta="", note_href="", note_label="", note_sent=false, suggest="") %}
+   focus there, which scrolls it into view without script; nothing is saved until a tap.
+   `announced`: the family announced the absence (059): "mark the rest" skips the row (static/js/register.js). #}
+{% macro register_row(student_id, name, mark, words, meta="", note_href="", note_label="", note_sent=false, suggest="", announced=false) %}
 <div class="att-reg-row" data-student-row data-student-id="{{ student_id }}"{% if !suggest.is_empty() %} data-suggested="{{ suggest }}"{% endif %}>
-  <span class="att-reg-name"><strong>{{ name }}</strong>{% if !meta.is_empty() %}<small>{{ meta }}</small>{% endif %}{% if !note_href.is_empty() %}<a class="bn-note-btn" id="bn-note-{{ student_id }}" href="{{ note_href }}" data-bn-note="{{ student_id }}"{% if note_sent %} data-sent{% endif %} data-testid="bn-note-button"><svg class="icon icon-sm" aria-hidden="true"><use href="#i-message-circle"/></svg><span>{{ note_label }}</span></a>{% endif %}</span>
+  <span class="att-reg-name"{% if announced %} data-away{% endif %}><strong>{{ name }}</strong>{% if !meta.is_empty() %}<small>{{ meta }}</small>{% endif %}{% if !note_href.is_empty() %}<a class="bn-note-btn" id="bn-note-{{ student_id }}" href="{{ note_href }}" data-bn-note="{{ student_id }}"{% if note_sent %} data-sent{% endif %} data-testid="bn-note-button"><svg class="icon icon-sm" aria-hidden="true"><use href="#i-message-circle"/></svg><span>{{ note_label }}</span></a>{% endif %}</span>
+  <input type="hidden" name="was_{{ student_id }}" value="{% if mark != "unmarked" %}{{ mark }}{% endif %}">
   <div class="att-reg-controls" role="radiogroup" aria-label="{{ name }}">
     <label class="att-reg-radio" data-status="present"><input type="radio" name="mark_{{ student_id }}" value="present"{% if mark == "present" %} checked{% endif %}><svg class="icon icon-sm" aria-hidden="true"><use href="#i-check"/></svg><span>{{ words.present }}</span></label>
     <label class="att-reg-radio" data-status="absent"{% if suggest == "absent" %} data-suggested{% endif %}><input type="radio" name="mark_{{ student_id }}" value="absent"{% if mark == "absent" %} checked{% endif %}{% if suggest == "absent" %} autofocus{% endif %}><svg class="icon icon-sm" aria-hidden="true"><use href="#i-x"/></svg><span>{{ words.absent }}</span></label>

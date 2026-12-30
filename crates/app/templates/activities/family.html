@@ -11,16 +11,24 @@
 <section class="card home-card" data-testid="activity-answer">
   <p><span class="chip" data-kind="{{ chip_kind }}"><span>{{ chip_label }}</span></span></p>
   {% if can_answer %}
+  {# FR-032: an answer given is shown with one action to change it; the question comes back only then. #}
+  {% if has_answer %}
+  {% if !note.is_empty() %}<p><bdi>{{ note }}</bdi></p>{% endif %}
+  <p class="home-muted">{{ until }}</p>
+  <details class="stack" data-testid="activity-change"{% if !error.is_empty() %} open{% endif %}>
+  <summary class="btn" data-variant="secondary">{{ tr.t("activities-family-change") }}</summary>
+  {% endif %}
   <form method="post" action="{{ action }}/answer" class="stack">
     <input type="hidden" name="client_id" value="{{ client_id }}">
     <h2 class="home-card-title">{{ question }}</h2>
-    <p class="home-muted">{{ until }}</p>
+    {% if !has_answer %}<p class="home-muted">{{ until }}</p>{% endif %}
     {% call inputs::textarea("note", tr.t("activities-family-note"), 280, note.clone(), "", error.clone()) %}{% endcall %}
     <div class="cluster">
       <button class="btn" data-variant="primary" type="submit" name="answer" value="agree">{{ tr.t("activities-family-agree") }}</button>
       <button class="btn" data-variant="secondary" type="submit" name="answer" value="decline">{{ tr.t("activities-family-decline") }}</button>
     </div>
   </form>
+  {% if has_answer %}</details>{% endif %}
   {% else %}
   <p class="home-muted">{{ until }}</p>
   {% if !note.is_empty() %}<p><bdi>{{ note }}</bdi></p>{% endif %}

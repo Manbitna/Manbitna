@@ -13,6 +13,7 @@ struct OfficeTodayView: View {
     @State private var chosen: LocalDate?
     /// nil until read, so nothing is claimed late or done.
     @State private var outstanding: [OutstandingRegister]?
+    @State private var toast = MbToastState()
 
     @Environment(\.l10n) private var l10n
     @Environment(\.schoolDigits) private var digits
@@ -31,7 +32,7 @@ struct OfficeTodayView: View {
 
     var body: some View {
         ScrollView {
-            LazyVStack(alignment: .leading, spacing: Tokens.Space.s3) {
+            VStack(alignment: .leading, spacing: Tokens.Space.s3) {
                 if let problem = model.problem {
                     AbsenceProblemBanner(error: problem) { Task { await load() } }
                 }
@@ -48,12 +49,32 @@ struct OfficeTodayView: View {
             .padding(Tokens.Space.s4)
         }
         .background(theme.colors.bg)
+        .overlay(alignment: .bottom) { MbToastHost(state: toast) }
         .mbLoad(owner: model) { await load(); return model.problem == nil }
     }
 
     private func load() async {
         await model.load(date: chosen.map(FamilyWeekLogic.iso) ?? date)
         outstanding = try? await registers.outstanding()
+    }
+
+    /// 027 FR-008: a late register whose teacher can be reminded.
+    private func reminder(_ lesson: DatedLesson) -> (() -> Void)? {
+        guard outstanding?.contains(where: { $0.sessionId == lesson.id && $0.overdue && $0.hasTeacher }) == true else { return nil }
+        return {
+            Task {
+                do throws(APIError) {
+                    try await registers.remind(sessionId: lesson.id)
+                    toast.show(l10n.t("outstanding-reminded-toast"))
+                } catch {
+                    if case .problem(let problem) = error, problem.status == 429 {
+                        toast.show(l10n.t("outstanding-reminded"))
+                    } else {
+                        toast.show(error.userMessage(l10n))
+                    }
+                }
+            }
+        }
     }
 
     @ViewBuilder private func content(_ today: OfficeToday) -> some View {
@@ -93,11 +114,11 @@ struct OfficeTodayView: View {
         let tag = { (l: DatedLesson) in lessonTag(l, today: now.date, time: now.time, outstanding: outstanding) }
         let rest = lessons.filter { !ended($0) }
         let earlier = lessons.filter(ended)
-        LessonBlocks(lessons: rest, tag: tag) { open($0.route) }
+        LessonBlocks(lessons: rest, tag: tag, remind: reminder) { open($0.route) }
         if !rest.isEmpty, !earlier.isEmpty {
             MbSectionHeader(text: l10n.t("today-earlier")).padding(.horizontal, -Tokens.Space.s4)
         }
-        LessonBlocks(lessons: earlier, tag: tag) { open($0.route) }
+        LessonBlocks(lessons: earlier, tag: tag, remind: reminder) { open($0.route) }
     }
 
     private func lesson(_ session: OfficeSession, date: String) -> DatedLesson {

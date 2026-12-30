@@ -205,7 +205,7 @@ pub(crate) const NOTE_ROWS: &str = "
                        WHERE rd.school_id = n.school_id AND rd.note_id = n.id) AS read_by_direction,
                coalesce(ev.withdrawn, false) AS withdrawn,
                (SELECT fu.follow_up_on FROM behaviour_note_events fu
-                 WHERE fu.school_id = n.school_id AND fu.note_id = n.id AND fu.kind IN ('follow_up_set', 'follow_up_cleared')
+                 WHERE fu.school_id = n.school_id AND fu.note_id = n.id AND fu.kind IN ('follow_up_set', 'follow_up_done', 'follow_up_cleared')
                  ORDER BY fu.at DESC, fu.id DESC LIMIT 1) AS follow_up_on,
                ci.notice_id,
                coalesce(fam.recipients, 0) AS family_recipients, coalesce(fam.opened, 0) AS family_opened,

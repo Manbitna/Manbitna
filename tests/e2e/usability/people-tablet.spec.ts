@@ -23,6 +23,8 @@ for (const width of [390, 600, 768, 1024, 1280]) {
     test.skip(info.project.name !== 'desktop', 'this spec sets its own viewport sizes');
     await open(browser, baseURL!, page, width);
     expect(await page.evaluate(sideways), 'no page scroll').toBeLessThanOrEqual(1);
+    // The list is paged and the other suites add people: she is found by search, not on the first page.
+    await page.goto(`${PEOPLE}&q=amina@example.test`);
     const row = page.getByTestId('row').filter({ hasText: 'amina@example.test' }).first();
     expect((await row.boundingBox())!.height, 'one row height').toBeLessThan(120);
     await row.locator('a.dv-id').click();

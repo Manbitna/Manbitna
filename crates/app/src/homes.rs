@@ -57,7 +57,7 @@ pub fn sections(role: Role, permissions: &[Permission]) -> Vec<SectionDef> {
             list
         }
         Role::Administrator => vec![ENROLMENT, TIMETABLE, COVER_DESK, REGISTERS_DUE, OFFICE_INBOX],
-        Role::Teacher => vec![NEXT_SESSION, REGISTERS_DUE, NOTICES],
+        Role::Teacher => vec![REGISTERS_DUE, NEXT_SESSION, NOTICES],
         Role::Student => vec![TODAYS_CLASSES, NOTICES, MY_ATTENDANCE],
         Role::Guardian => vec![CHILDREN],
         Role::FinanceOfficer => {
@@ -134,7 +134,7 @@ mod tests {
         );
         assert_eq!(
             ids(Role::Teacher, &[Permission::CoverAnnouncements]),
-            ["next_session", "registers_due", "notices"]
+            ["registers_due", "next_session", "notices"]
         );
         assert_eq!(ids(Role::Student, &[]), ["todays_classes", "notices", "my_attendance"]);
         assert_eq!(ids(Role::Guardian, &[]), ["children"]);
@@ -278,24 +278,16 @@ pub struct QuickTask {
     pub href: String,
 }
 
-/// The amber strip under the band (027 view 1): the late registers and where to review them, or the
-/// short line saying none is left.
-#[derive(Clone, Debug, Default)]
-pub struct HomeAlert {
-    pub clear: bool,
-    pub title: String,
-    pub text: String,
-    pub action_label: String,
-    pub action_href: String,
-}
-
-/// One session of today in the home's table: time, the group (a link to its session page), the teacher.
+/// One session of today in the home's table: time, the group (a link to its session page), the teacher and
+/// where its register stands (012 FR-021).
 #[derive(Clone, Debug, Default)]
 pub struct DayRow {
     pub time: String,
     pub group: String,
     pub href: String,
     pub teacher: String,
+    pub status_kind: &'static str,
+    pub status: String,
 }
 
 /// The "today's sessions" panel of the office home (027 view 1).
@@ -404,7 +396,7 @@ fn running_block(home: &OfficeHome, root: &str, clock: &str, fmt: &SchoolFormat,
         let next = home.upcoming.iter().map(|s| &s.start).filter(|start| start.as_str() > clock).min();
         rows = home.upcoming.iter().filter(|s| Some(&s.start) == next).collect();
     }
-    let interval = |s: &db::homes::DaySession| format!("\u{2066}{}\u{2069}", fmt.digits(&format!("{} – {}", s.start, s.end)));
+    let interval = |s: &db::homes::DaySession| fmt.range_of(&s.start, &s.end);
     let shared = rows.first().filter(|f| rows.iter().all(|s| (&s.start, &s.end) == (&f.start, &f.end))).map(|f| interval(f));
     let heading = tr.t(if running { "home-running-tag" } else if rows.is_empty() { "today-sessions-title" } else { "section-next-session" });
     RunningBlock {
@@ -454,7 +446,6 @@ pub struct OfficeHomeView {
     /// viewer may open its page.
     pub quick_title: String,
     pub quick: Vec<QuickTask>,
-    pub alert: Option<HomeAlert>,
     /// The «يحتاج انتباهك» block, first on the page; `None` hides it (027 FR-028).
     pub attention: Option<AttentionBlock>,
     pub day_title: String,
@@ -504,7 +495,7 @@ impl OfficeAccess {
 /// share, so both list the same rows in the same order (012 FR-044, FR-045, FR-052).
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct DecisionRow {
-    /// `uncovered`, `registers` or `enrolment`.
+    /// `uncovered`, `registers`, `absent` or `enrolment`.
     pub id: &'static str,
     pub count: i64,
     /// Overdue (`late`) rows come first; the others wait for a decision.
@@ -514,7 +505,7 @@ pub struct DecisionRow {
 }
 
 /// The rows that need the director's action: an uncovered session today first, then overdue
-/// registers, then what waits (FR-045). A row with a zero count is not built.
+/// registers, then what waits: pupils to contact, enrolment requests (FR-045). A row with a zero count is not built.
 pub fn decision_rows(home: &OfficeHome, access: OfficeAccess) -> Vec<DecisionRow> {
     let mut rows = Vec::new();
     let mut push = |id, count, late| rows.push(DecisionRow { id, count, late, primary: false });
@@ -523,6 +514,9 @@ pub fn decision_rows(home: &OfficeHome, access: OfficeAccess) -> Vec<DecisionRow
     }
     if access.registers && home.outstanding > 0 {
         push("registers", home.outstanding, true);
+    }
+    if access.registers && home.absent_to_contact > 0 {
+        push("absent", home.absent_to_contact, false);
     }
     if access.enrolment && home.applicants > 0 {
         push("enrolment", home.applicants, false);
@@ -707,14 +701,6 @@ pub fn mark_word(tr: Translator, kind: &str) -> String {
     if kind == "excused" { tr.t("mark-excused-short") } else { tr.t(&format!("mark-{kind}")) }
 }
 
-fn hhmm(fmt: &SchoolFormat, t: &str) -> String {
-    fmt.digits(t)
-}
-
-/// The office home's late-registers strip is hidden until the pilot school is onboarded (the user's
-/// decision, 027 FR-004). `true` brings it back; the late registers stay under "المزيد" meanwhile.
-const SHOW_OVERDUE_STRIP: bool = false;
-
 /// `names` joined, then how many of `total` are not shown (FR-049).
 fn names_and_more(names: &[String], total: i64, sep: &str, key: &str, tr: Translator) -> String {
     let mut line = names.join(sep);
@@ -742,10 +728,18 @@ pub fn quote(body: &str) -> String {
     q
 }
 
-/// Builds the office home from its one-statement read. `root` is `/s/{slug}/{role}`.
+/// The hour «صباح الخير» becomes «مساء الخير» on every home (012 FR-021), and the key of the greeting at `now`.
+const EVENING_FROM: u32 = 12;
+
+pub fn greeting_key(fmt: &SchoolFormat, now: DateTime<Utc>) -> &'static str {
+    if fmt.local(now).hour() < EVENING_FROM { "home-greeting-morning" } else { "home-greeting-evening" }
+}
+
+/// Builds the office home from its one-statement read and the state of today's `registers`. `root` is `/s/{slug}/{role}`.
 #[allow(clippy::too_many_arguments)]
 pub fn office_view(
     home: &OfficeHome,
+    registers: &crate::schedule::RegisterIndex,
     access: OfficeAccess,
     person: &str,
     root: &str,
@@ -755,13 +749,11 @@ pub fn office_view(
     tr: Translator,
 ) -> OfficeHomeView {
     let n = |v: i64| fmt.digits(&v.to_string());
-    let local = fmt.local(now);
-    // "Good morning" holds through the school's midday (012 T080).
-    let greeting_key = if local.hour() < 14 { "home-greeting-morning" } else { "home-greeting-evening" };
+    let clock = fmt.local(now).format("%H:%M").to_string();
     let weekday = tr.t(&format!("weekday-{}", today.weekday().number_from_monday()));
     let mut actions = Vec::new();
     if access.inbox {
-        actions.push(BandAction { label: tr.t("home-action-new-notice"), icon: "pencil", href: format!("{root}/inbox/drafts"), variant: "secondary" });
+        actions.push(BandAction { label: tr.t("home-action-new-notice"), icon: "pencil", href: format!("{root}/inbox/compose"), variant: "secondary" });
     }
 
     // Only rows with something to do (FR-045), in `decision_rows` order. Notice reach and contracts
@@ -776,7 +768,7 @@ pub fn office_view(
                 detail: home.first_uncovered.as_ref().map_or_else(
                     || tr.t("home-decision-uncovered-some"),
                     |s| {
-                        let time = format!("\u{2066}{}–{}\u{2069}", hhmm(fmt, &s.start), hhmm(fmt, &s.end));
+                        let time = fmt.range_of(&s.start, &s.end);
                         tr.t_args("home-decision-uncovered-first", &Args::new().str("group", s.group.clone()).str("time", time))
                     },
                 ),
@@ -788,7 +780,7 @@ pub fn office_view(
                 let detail = home.oldest_outstanding.as_ref().map(|o| {
                     tr.t_args(
                         "home-decision-registers-oldest",
-                        &Args::new().str("group", o.group.clone()).str("date", fmt.date(o.date)).str("time", format!("\u{2066}{}\u{2069}", fmt.digits(&format!("{}–{}", o.start, o.end)))),
+                        &Args::new().str("group", o.group.clone()).str("date", fmt.session_day(o.date)).str("time", fmt.range_of(&o.start, &o.end)),
                     )
                 });
                 let remind = home.oldest_outstanding.as_ref().map(|o| format!("{root}/sessions/{}/register/remind", o.session_id));
@@ -807,6 +799,14 @@ pub fn office_view(
                     ..Decision::default()
                 }
             }
+            "absent" => Decision {
+                id: "absent",
+                tone: "school",
+                title: tr.t("home-decision-absent"),
+                action_label: tr.t("home-decision-absent-action"),
+                action_href: format!("{root}/attendance/absent"),
+                ..Decision::default()
+            },
             _ => Decision {
                 id: "enrolment",
                 tone: "school",
@@ -818,7 +818,7 @@ pub fn office_view(
                     String::new()
                 },
                 action_label: tr.t("home-decision-enrolment-action"),
-                action_href: format!("{root}/students"),
+                action_href: format!("{root}/students?view=applicant"),
                 ..Decision::default()
             },
         };
@@ -888,7 +888,7 @@ pub fn office_view(
             .upcoming
             .iter()
             .map(|s| TimelineRow {
-                time: format!("{}–{}", hhmm(fmt, &s.start), hhmm(fmt, &s.end)),
+                time: fmt.range_of(&s.start, &s.end),
                 href: crate::page::with_return(&format!("{root}/sessions/{}/register", s.id), &format!("{root}/")),
                 title: s.group.clone(),
                 detail: [s.room.clone(), s.teacher.clone()].into_iter().flatten().collect::<Vec<_>>().join(" · "),
@@ -944,36 +944,24 @@ pub fn office_view(
         })
     });
 
-    let alert = (SHOW_OVERDUE_STRIP && access.registers).then(|| {
-        if home.outstanding == 0 {
-            return HomeAlert { clear: true, text: tr.t("home-alert-clear"), ..HomeAlert::default() };
-        }
-        let (from, to) = crate::schedule::overdue_window(today);
-        HomeAlert {
-            clear: false,
-            title: tr.t_args("home-alert-registers", &Args::new().str("count", n(home.outstanding))),
-            text: home.oldest_outstanding.as_ref().map_or_else(
-                || tr.t("home-alert-registers-text"),
-                |o| {
-                    tr.t_args(
-                        "home-decision-registers-oldest",
-                        &Args::new().str("group", o.group.clone()).str("date", fmt.date(o.date)).str("time", format!("\u{2066}{}\u{2069}", fmt.digits(&format!("{}–{}", o.start, o.end)))),
-                    )
-                },
-            ),
-            action_label: tr.t("home-decision-registers-action"),
-            action_href: format!("{root}/registers/outstanding?from={from}&to={to}"),
-        }
-    });
     let day = access.groups.then(|| DayPanel {
         rows: home
             .day
             .iter()
-            .map(|s| DayRow {
-                time: format!("{}–{}", hhmm(fmt, &s.start), hhmm(fmt, &s.end)),
-                group: s.group.clone(),
-                href: crate::page::with_return(&format!("{root}/sessions/{}/register", s.id), &format!("{root}/")),
-                teacher: s.teacher.clone().unwrap_or_default(),
+            .map(|s| {
+                let (status_kind, status) = if s.cancelled {
+                    ("neutral", tr.t("schedule-chip-cancelled"))
+                } else {
+                    crate::schedule::register_cell(registers.find(s.id, s.group_id, today), s.start <= clock, tr)
+                };
+                DayRow {
+                    time: fmt.range_of(&s.start, &s.end),
+                    group: s.group.clone(),
+                    href: crate::page::with_return(&format!("{root}/sessions/{}/register", s.id), &format!("{root}/")),
+                    teacher: s.teacher.clone().unwrap_or_default(),
+                    status_kind,
+                    status,
+                }
             })
             .collect(),
         more_label: tr.t("home-open-details"),
@@ -982,7 +970,7 @@ pub fn office_view(
         empty: if home.day.is_empty() { tr.t("home-timeline-empty") } else { String::new() },
     });
 
-    let running = access.groups.then(|| running_block(home, root, &local.format("%H:%M").to_string(), fmt, tr));
+    let running = access.groups.then(|| running_block(home, root, &clock, fmt, tr));
     let link = |allowed: bool, path: &str| if allowed { format!("{root}/{path}") } else { String::new() };
     let summary = (access.registers || access.groups).then(|| SummaryBlock {
         absent_href: link(access.registers, "attendance/absent"),
@@ -997,7 +985,7 @@ pub fn office_view(
         summary,
         refresh_href: format!("{root}/"),
         date: format!("{weekday} {}", fmt.date(today)),
-        greeting: tr.t_args(greeting_key, &Args::new().str("name", person.to_string())),
+        greeting: tr.t_args(greeting_key(fmt, now), &Args::new().str("name", person.to_string())),
         sub: format!("{weekday} {}\u{3000}\u{2022}\u{3000}{}", fmt.date(today), fmt.time(now)),
         now: tr.t_args("home-now", &Args::new().str("time", fmt.time(now))),
         actions,
@@ -1014,7 +1002,6 @@ pub fn office_view(
         groups,
         notice_title: tr.t("home-notice-title"),
         notice,
-        alert,
         attention: None,
         day_title: tr.t("home-timeline-title"),
         day,
@@ -1051,9 +1038,8 @@ mod office_tests {
         assert_eq!(names_and_more(&[], 4, " · ", "home-and-more-people", tr), "", "no names, no tail");
     }
 
-    fn view(home: &OfficeHome) -> OfficeHomeView {
-        let tr = Translator::new(Lang::Ar, DigitSystem::Latn);
-        let school = db::context::SchoolContext {
+    fn school() -> db::context::SchoolContext {
+        db::context::SchoolContext {
             slug: "x".into(),
             status: "active".into(),
             name_ar: "مدرسة".into(),
@@ -1076,11 +1062,73 @@ mod office_tests {
             contact_phone: None,
             contact_email: None,
             contact_address: None,
-        };
+        }
+    }
+
+    /// Group 1 has one late register for its whole day (daily mode); nobody else has a register.
+    fn index(home: &OfficeHome) -> crate::schedule::RegisterIndex {
+        let states: Vec<_> = home
+            .day
+            .first()
+            .map(|s| db::registers::DayRegisterState {
+                session_id: s.id,
+                group_id: s.group_id,
+                date: NaiveDate::from_ymd_opt(2026, 12, 10).unwrap(),
+                scope: domain::attendance::Scope::Day,
+                state: domain::attendance::RegisterState::Untouched,
+                overdue: true,
+            })
+            .into_iter()
+            .collect();
+        crate::schedule::RegisterIndex::new(&states)
+    }
+
+    fn session(n: u128, group: u128, start: &str, end: &str, label: &str) -> db::homes::DaySession {
+        db::homes::DaySession {
+            id: uuid::Uuid::from_u128(n),
+            group_id: uuid::Uuid::from_u128(group),
+            cancelled: false,
+            start: start.into(),
+            end: end.into(),
+            group: label.into(),
+            room: None,
+            teacher: Some("أمينة".into()),
+        }
+    }
+
+    #[test]
+    fn todays_table_says_where_each_register_stands() {
+        // 012 FR-021: a daily register covers every lesson of the group; a cancelled lesson says so.
+        let day = vec![
+            session(1, 1, "08:00", "09:00", "أ"),
+            session(2, 1, "11:00", "12:00", "أ"),
+            db::homes::DaySession { cancelled: true, ..session(3, 2, "16:00", "17:00", "ب") },
+            session(4, 3, "17:00", "18:00", "ج"),
+        ];
+        let v = view(&OfficeHome { day, ..OfficeHome::default() });
+        let status: Vec<_> = v.day.unwrap().rows.into_iter().map(|r| (r.status_kind, r.status)).collect();
+        let tr = Translator::new(Lang::Ar, DigitSystem::Latn);
+        let late = ("absent", tr.t("outstanding-overdue"));
+        assert_eq!(status, [late.clone(), late, ("neutral", tr.t("schedule-chip-cancelled")), ("", String::new())]);
+    }
+
+    #[test]
+    fn the_greeting_turns_at_noon_in_the_schools_time() {
+        // 012 FR-021. The fictional school is one hour ahead of UTC.
+        let tr = Translator::new(Lang::Ar, DigitSystem::Latn);
+        let fmt = crate::render::SchoolFormat::new(&school(), tr);
+        let at = |h, m| NaiveDate::from_ymd_opt(2026, 12, 10).unwrap().and_hms_opt(h, m, 0).unwrap().and_utc();
+        assert_eq!(greeting_key(&fmt, at(10, 59)), "home-greeting-morning");
+        assert_eq!(greeting_key(&fmt, at(11, 0)), "home-greeting-evening");
+    }
+
+    fn view(home: &OfficeHome) -> OfficeHomeView {
+        let tr = Translator::new(Lang::Ar, DigitSystem::Latn);
+        let school = school();
         let access = OfficeAccess { registers: true, enrolment: true, cover: true, groups: true, staff: true, inbox: true, timetable: true };
         let today = school.today;
         let now = today.and_hms_opt(9, 0, 0).unwrap().and_utc();
-        office_view(home, access, "نبيلة", "/s/x/director", today, now, &crate::render::SchoolFormat::new(&school, tr), tr)
+        office_view(home, &index(home), access, "نبيلة", "/s/x/director", today, now, &crate::render::SchoolFormat::new(&school, tr), tr)
     }
 
     #[test]
@@ -1089,29 +1137,22 @@ mod office_tests {
         let calm = view(&OfficeHome::default());
         assert!(calm.decisions_shown && calm.decisions.is_empty() && !calm.calm.is_empty());
         // Overdue first; the filled action only on the overdue row.
-        let busy = view(&OfficeHome { outstanding: 2, applicants: 3, ..OfficeHome::default() });
+        let busy = view(&OfficeHome { outstanding: 2, applicants: 3, absent_to_contact: 4, ..OfficeHome::default() });
         let ids: Vec<_> = busy.decisions.iter().map(|d| (d.id, d.primary)).collect();
-        assert_eq!(ids, [("registers", true), ("enrolment", false)]);
+        assert_eq!(ids, [("registers", true), ("absent", false), ("enrolment", false)]);
         assert!(busy.calm.is_empty());
         // Only applicants waiting: no row is overdue, so no action is filled.
         let waiting = view(&OfficeHome { applicants: 1, ..OfficeHome::default() });
         assert!(waiting.decisions.iter().all(|d| !d.primary));
+        // The card names applicants, so it opens their view (002 FR-029).
+        assert!(waiting.decisions[0].action_href.ends_with("/students?view=applicant"));
     }
 
     #[test]
-    fn the_phone_home_follows_the_apps_order_and_keeps_the_late_strip_hidden() {
+    fn the_phone_home_follows_the_apps_order() {
         // FR-026. `view` reads at 10:00 school time.
-        let session = |start: &str, end: &str, group: &str| db::homes::DaySession {
-            id: Default::default(),
-            start: start.into(),
-            end: end.into(),
-            group: group.into(),
-            room: None,
-            teacher: Some("أمينة".into()),
-        };
-        let later = session("11:00", "12:00", "ب");
-        let v = view(&OfficeHome { outstanding: 2, upcoming: vec![session("09:30", "10:30", "أ"), later.clone()], ..OfficeHome::default() });
-        assert!(v.alert.is_none(), "the late strip stays hidden (027 FR-004)");
+        let later = session(2, 2, "11:00", "12:00", "ب");
+        let v = view(&OfficeHome { outstanding: 2, upcoming: vec![session(1, 1, "09:30", "10:30", "أ"), later.clone()], ..OfficeHome::default() });
         let titles = |v: &OfficeHomeView| v.running.as_ref().unwrap().rows.iter().map(|r| r.title.clone()).collect::<Vec<_>>();
         assert_eq!(titles(&v), ["أ"], "the running class, not the later one");
         let next = view(&OfficeHome { upcoming: vec![later], ..OfficeHome::default() });
@@ -1119,7 +1160,7 @@ mod office_tests {
         assert!(v.summary.is_some());
 
         let page = include_str!("../templates/homes/director.html");
-        let at = ["home::attention(", "home::alert(", "home::classes_now(", "home::day_summary(", "home::quick_tasks("]
+        let at = ["home::attention(", "home::decisions(", "home::classes_now(", "home::day_summary(", "home::quick_tasks("]
             .map(|m| page.find(m).unwrap_or_else(|| panic!("{m} is missing")));
         assert!(at.is_sorted(), "{at:?}");
         // What differs from desktop is CSS only, under 600px.

@@ -361,7 +361,35 @@ mode, and a mode change never rewrites past days (FR-019, FR-021).
 - [x] T157 Run quickstart V1–V34 and record each result in `specs/004-attendance-and-cover/checklists/validation.md`, re-confirm the Constitution Check items of plan.md, and confirm the access-matrix, isolation and immutability suites and the budget checks are green in CI
 - [x] T158 Update the status of feature 004 in `specs/README.md` and the local run notes (the `--with-attendance` seed flag and the offline Playwright projects) in `README.md`
 
+## Phase 11: No mark lost or overwritten (issue 164, 2026-12-29)
+
+- [x] T159 [US3] `from_mark` per op: domain rule, canonical bytes, `sync_batch` without submission on a conflict, API, MCP text (FR-026)
+- [x] T160 [US3] Web island and no-JS forms send `from_mark`; the pupils of a refused change are named (FR-026)
+- [x] T161 [US3] Web register reopened offline shows the acknowledged marks (FR-027)
+- [x] T162 [P] [US3] Android and iPhone `from_mark`, names on conflict, submitted only when the school says so (FR-026)
+- [x] T163 [P] [US3] Android and iPhone: a register submitted elsewhere keeps only the marks that differ (FR-030)
+- [x] T164 [US3] One range and one `view` for the teacher's registers: list, Home, badge, apps (FR-028)
+- [x] T165 [US4] `can.excuse` in the register, choice filtered on the three platforms, its own refusal text (FR-029)
+- [x] T166 [US3] Register layout: counters, footer, cancel in the header's menu, compact note button (012 FR-028, 038 FR-052, 040 FR-002)
+- [x] T167 [US4] Late rows of Today remind the teacher; the home names an end time only when every session has ended (027 FR-003, FR-008)
+
+## Phase 12: A teacher is absent, one short flow (issue 169, 2026-12-29)
+
+- [x] T168 [US2] Late reason shown when required, on the options page and in `cover-options`; a refused form keeps its values (FR-011)
+- [x] T169 [US1] Record from the desk, the list and the teacher's page, whole of today, confirmed on saving, back after a decision (FR-041)
+- [x] T170 [US1] Late reason of an absence only when an affected session has started, migration of the check (FR-011)
+- [x] T171 [US2] Unconfirmed absence: confirm before any decision form (FR-042)
+- [x] T172 [US2] Cancelling from the desk is the direction's, through 038's confirmation (FR-005, 038 FR-048)
+- [x] T173 [US1] One absence range formatter; the notice opens the cover desk (FR-043, 005 FR-028)
+- [x] T174 [US2] Teachers first, other employees apart (FR-006)
+- [x] T175 [P] Android and iPhone: the same flow (FR-011, FR-041 to FR-043)
+
 ---
+
+## Amendment 2026-12-29: an unanswered call keeps the family on the list (FR-031)
+
+- [x] T172-1 [US6] `to_call_sql` in `crates/db/src/contact.rs`, used by `absent_pupils` and `crates/db/src/menu.rs`; `concluded` in the JSON and openapi; the entry in the web call sheet and `static/js/contact.js`; tests `attendance_absent_list.rs`
+- [x] T172-2 [P] [US6] Android and iPhone call sheet: the saved outcome is confirmed and listed, one block per guardian
 
 ## Dependencies & Execution Order
 

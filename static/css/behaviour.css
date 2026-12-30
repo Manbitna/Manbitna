@@ -33,6 +33,12 @@
 .bn-line { display: flex; flex-wrap: wrap; align-items: center; gap: var(--mb-space-2); }
 .bn-quiet-box { background: var(--mb-sunken); border-radius: var(--mb-radius-control); padding: var(--mb-space-2) var(--mb-space-3); color: var(--mb-fg2); font-size: var(--mb-small-size); }
 
+/* Two actions of equal width, then ⋯ (FR-047). */
+.bn-acts { display: flex; align-items: center; gap: var(--mb-space-2); max-inline-size: 480px; }
+.bn-acts > :is(.btn, form) { flex: 1 1 0; min-inline-size: 0; }
+.bn-acts .btn { padding-inline: var(--mb-space-2); white-space: nowrap; }
+.bn-acts > form > .btn { inline-size: 100%; }
+
 /* The family's copy, as the author previews it and as the family reads it. */
 .bn-preview { border: 1.5px dashed var(--mb-line-strong); border-radius: var(--mb-radius-card); padding: var(--mb-space-3) var(--mb-space-4); background: var(--mb-bg); display: grid; gap: var(--mb-space-2); }
 .bn-preview summary { font-weight: 600; cursor: pointer; }

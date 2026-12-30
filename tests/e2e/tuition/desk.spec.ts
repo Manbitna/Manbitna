@@ -43,13 +43,17 @@ test('a charge, the follow-up, a desk payment and the new balance', async ({ bro
   await page.locator('main a[href*="/payers/"]').first().click();
   await expect(page).toHaveURL(/\/payers\/[0-9a-f-]{36}/);
   const account = new URL(page.url()).pathname;
-  await page.goto(`${account}/payments/new`);
+  await page.goto(`${account}/payments/new?charge=${charge}`);
   await page.fill('input[name="received_on"]', '2026-10-03');
   await page.fill('input[name="amount"]', '4000');
-  await page.fill(`input[name="alloc_${charge}"]`, '4000');
+  await expect(page.locator(`input[name="alloc_${charge}"]`)).toHaveValue('4000.00');
+  // The form is used once: Back leads to the account, not to a second payment (FR-018).
+  const form = page.url();
   await page.locator('main form button[type="submit"]').last().click();
   await expect(page).toHaveURL(new RegExp(`${account}(\\?|$)`));
   await expect(page.locator('main')).toContainText('8 000.00');
+  await page.goto(form);
+  await expect(page).toHaveURL(/notice=repeated/);
   expect(Date.now() - started).toBeLessThan(120_000);
 
   // Nothing scrolls sideways.

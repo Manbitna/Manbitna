@@ -138,6 +138,7 @@ internal fun <T> DataListView(
     bulk: List<MbDataAction> = emptyList(),
     fields: List<com.manbitna.app.ui.components.MbColumn> = emptyList(),
     choiceList: String = name,
+    emptyAction: MbDataAction? = null,
 ) {
     val scope = rememberCoroutineScope()
     val context = LocalContext.current
@@ -188,6 +189,7 @@ internal fun <T> DataListView(
         bulk = bulk,
         fields = fields,
         choiceList = choiceList,
+        emptyAction = emptyAction,
         draftCount = draftCount,
         onDraftChange = { draft = it },
     )

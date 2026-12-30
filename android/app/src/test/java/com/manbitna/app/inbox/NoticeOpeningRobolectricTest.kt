@@ -145,6 +145,37 @@ class NoticeOpeningRobolectricTest {
         awaitText(acknowledge)
     }
 
+    /** Issue 172 item 13: one child is not a choice, and a note carries its own date. */
+    @Test
+    fun oneChildIsNotAChoiceAndANoteShowsOneDate() {
+        val ways = androidx.compose.runtime.mutableStateOf(0)
+        val one = membership(school(CopyOnWriteArrayList(), "acknowledged", children = """{"id":"c1","label":"إلياس عمراني"}"""))
+        val two = membership(school(CopyOnWriteArrayList(), "acknowledged", children = """{"id":"c1","label":"إلياس عمراني"},{"id":"c2","label":"سلمى عمراني"}"""))
+        rule.setContent {
+            androidx.compose.runtime.key(ways.value) {
+                MbTheme(layoutDirection = LayoutDirection.Rtl) {
+                    when (ways.value) {
+                        0 -> NoticeScreen(one, "one", "Africa/Algiers", Modifier, {}, {}, {}, {})
+                        1 -> NoticeScreen(two, "two", "Africa/Algiers", Modifier, {}, {}, {}, {})
+                        else -> NoticeScreen(one, "note", "Africa/Algiers", Modifier, {}, {}, {}, {}, body = { androidx.compose.material3.Text("نص الملاحظة") })
+                    }
+                }
+            }
+        }
+        fun shown(text: String) = rule.onAllNodesWithText(text, substring = true).fetchSemanticsNodes().size
+        awaitText(EXAMPLE_BODY)
+        assertEquals(0, shown("إلياس عمراني"))
+        assertEquals("a notice keeps its date", 1, shown("09:30"))
+        ways.value = 1
+        awaitText(context.getString(R.string.inbox_private_reply))
+        rule.onNodeWithText(context.getString(R.string.inbox_private_reply)).performClick()
+        awaitText("سلمى عمراني")
+        assertEquals(1, shown("إلياس عمراني"))
+        ways.value = 2
+        awaitText("نص الملاحظة")
+        assertEquals("the note's own date only", 0, shown("09:30"))
+    }
+
     @androidx.compose.runtime.Composable
     private fun notice(membership: InboxApi.Membership) {
         MbTheme(layoutDirection = LayoutDirection.Rtl) {
@@ -173,6 +204,7 @@ class NoticeOpeningRobolectricTest {
         reads: AtomicInteger = AtomicInteger(),
         openingRequests: AtomicInteger = AtomicInteger(),
         dropsFirstOpening: Boolean = false,
+        children: String = "",
     ): MockEngine {
         val state = AtomicReference(initial)
         val recordedOpening = AtomicBoolean(initial != "not_opened")
@@ -193,13 +225,13 @@ class NoticeOpeningRobolectricTest {
                 }
                 else -> {
                     reads.incrementAndGet()
-                    respond(noticeJson(state.get(), asksAcknowledgement), HttpStatusCode.OK, json)
+                    respond(noticeJson(state.get(), asksAcknowledgement, children), HttpStatusCode.OK, json)
                 }
             }
         }
     }
 
-    private fun noticeJson(state: String, asksAcknowledgement: Boolean) = """
+    private fun noticeJson(state: String, asksAcknowledgement: Boolean, children: String) = """
         {
           "item":{"id":"$NOTICE_ID","sequence":1,"publishedAt":"2026-12-01T08:30:00Z",
             "summary":"$EXAMPLE_BODY","attribution":{"kind":"teacher","label":"أمينة بوزيد"},
@@ -208,7 +240,7 @@ class NoticeOpeningRobolectricTest {
             "correctedAt":null,"lastRemindedAt":null},
           "body":"$EXAMPLE_BODY","canOpen":${state == "not_opened"},
           "canAcknowledge":${asksAcknowledgement && state != "acknowledged"},
-          "replyChildren":[],"canReplyToOfficeWithoutChild":false
+          "replyChildren":[$children],"canReplyToOfficeWithoutChild":false
         }
     """.trimIndent()
 

@@ -101,7 +101,7 @@ A guardian opens attendance or the statement, and a teacher opens registers or a
 - **FR-002**: Parts MUST appear in this order: views, bar, active filter chips (narrow only), rows, footer with the loaded and total counts. The first row MUST be visible without scrolling at 1280 x 900 and 390 x 844.
 - **FR-003**: Views MUST be named filters with their count, five at most, and replace figure cards above lists. The selected view uses the school tint. Money lists keep one line of totals. Amends 012 FR-031.
 - **FR-004**: When views do not fit, they MUST fade out under a chevron on each side that has more. The chevron and a swipe both scroll them.
-- **FR-005**: Web rows MUST be one line, 56 px high, with no second line. Phone rows MUST be two lines, 72 px high, and grow only for the reader's larger text size. Long text is cut with «…».
+- **FR-005**: Web rows MUST be 56 px high, with no second record line; a long name, date or term wraps to two lines inside that height and is then cut with «…». Phone rows MUST be a name and details, 72 px high; the details may take two lines, and a row with both a status and a labelled button puts them under the text (009 FR-040). They also grow for the reader's larger text size.
 - **FR-006**: Day lists MUST group rows under day headings. Numbers and amounts MUST line up on the right with digits of equal width.
 - **FR-007**: Section tabs above a list MUST stay on one line with the rest under «المزيد». Amends 015 FR-007.
 - **FR-008**: Late registers MUST be a view of their list, and undelivered messages MUST show on Home and in الإشعارات. Today's sessions MUST lose its two amber notices.
@@ -152,7 +152,7 @@ A guardian opens attendance or the statement, and a teacher opens registers or a
 ### Measurable Outcomes
 
 - **SC-001**: All 64 lists use the shared data view, and no list-specific table or row layout remains.
-- **SC-002**: Every row is 56 px high on the web and 72 px on phones at the default text size.
+- **SC-002**: Every row is 56 px high on the web, and at least 72 px on phones, at the default text size.
 - **SC-003**: On every list with data, the first row is on screen without scrolling at 1280 x 900 and 390 x 844. Today 12 lists show no full row on a phone.
 - **SC-004**: A person can filter, sort, select and print any list with the controls learned on one list, in the same places.
 - **SC-005**: The rows of a printed document match the selection or results on screen in 100% of tested cases.

@@ -120,7 +120,11 @@ async fn read_and_render(auth: Auth, db: Db, mut query: HashMap<String, String>,
         notice: String::new(),
         banner: String::new(),
     };
-    Ok(no_store(render(StatusCode::OK, &page, &HeaderMap::new())?))
+    let response = no_store(render(StatusCode::OK, &page, &HeaderMap::new())?);
+    Ok(match student {
+        Some(id) => super::home::remember_child(response, actor, id),
+        None => response,
+    })
 }
 
 /// A holiday as the day builder expects it: a cancelled session with the reason and the label, which
@@ -161,9 +165,9 @@ pub async fn student_week(auth: Auth, db: Db, query: HashMap<String, String>, co
     read_and_render(auth, db, query, Role::Student, None, config).await
 }
 
-/// `GET /s/{slug}/guardian/schedule` (019 US4, contracts "Web routes"): the first child linked today, on the
+/// `GET /s/{slug}/guardian/schedule` (019 US4, contracts "Web routes"): the last child opened, else the first linked today, on the
 /// week and day asked for (303); with no child linked today, the week page's empty state.
-pub async fn guardian_first(auth: Auth, db: Db, query: HashMap<String, String>) -> Result<Response, Problem> {
+pub async fn guardian_first(auth: Auth, db: Db, headers: &HeaderMap, query: HashMap<String, String>) -> Result<Response, Problem> {
     let mut conn = db.lease().await.map_err(|e| auth.internal(e))?;
     let req = auth.begin(&mut conn).await?;
     let actor = &req.actor;
@@ -172,8 +176,8 @@ pub async fn guardian_first(auth: Auth, db: Db, query: HashMap<String, String>) 
     }
     let today = db::timetable::today(&req).await.map_err(|e| auth.internal(e))?;
     let children = crate::family::children(&req, today).await.map_err(|e| auth.internal(e))?;
-    if let Some(first) = children.first() {
-        let mut to = school_path(&actor.school.slug, format_args!("/guardian/child/{}/schedule", first.student_id));
+    if let Some(child) = super::home::selected(&children, None, super::home::last_child(headers, actor)) {
+        let mut to = school_path(&actor.school.slug, format_args!("/guardian/child/{child}/schedule"));
         // Only well-formed values travel on: the Location header never carries what the client typed.
         let week = query.get("week").and_then(|v| v.parse::<chrono::NaiveDate>().ok()).map(|d| format!("week={d}"));
         let day = query.get("day").and_then(|v| v.parse::<u8>().ok()).map(|d| format!("day={d}"));

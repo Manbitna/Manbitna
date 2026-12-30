@@ -26,4 +26,6 @@ test('adding a student with fields missing sends nothing and says which', async 
   await dob.fill('12052015');
   await dob.blur();
   await expect(page.locator('input[type="hidden"][name="date_of_birth"]')).toHaveValue('2015-05-12');
+  // 009 FR-038: the field shows day, month, year.
+  await expect(dob).toHaveValue('12/05/2015');
 });

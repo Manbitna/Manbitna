@@ -78,7 +78,7 @@ private struct EditStudentForm: View {
                 options: StudentSchemas.Sex.allCases.map { MbOption(id: $0.rawValue, label: StudentLabels.sex($0, l10n)) },
                 selectedId: sex.rawValue
             ) { if let value = StudentSchemas.Sex(rawValue: $0) { sex = value } }
-            MbTextField(label: l10n.t("students-field-dob"), text: $dob, kind: .ltr, error: fieldErrors["date_of_birth"])
+            MbDateField(label: l10n.t("students-field-dob"), iso: $dob, error: fieldErrors["date_of_birth"], optional: true)
             MbTextField(
                 label: l10n.t("students-field-school-number"), text: $schoolNumber, kind: .ltr, error: fieldErrors["school_number"]
             )
@@ -150,7 +150,7 @@ struct DuplicatesPage: View {
 
     var body: some View {
         ScrollView {
-            LazyVStack(alignment: .leading, spacing: 0) {
+            VStack(alignment: .leading, spacing: 0) {
                 Text(verbatim: l10n.t("duplicates-intro"))
                     .mbText(theme.type.small).foregroundStyle(theme.colors.fg2)
                     .padding(.horizontal, Tokens.Space.s4).padding(.vertical, Tokens.Space.s2)

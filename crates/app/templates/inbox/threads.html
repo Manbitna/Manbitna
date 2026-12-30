@@ -7,7 +7,7 @@
 <div class="of-page">
 {{ nav::page_header(title, no_actions, back, tr.t("action-back")) }}
 {% include "layouts/_place_tabs.html" %}
-{{ nav::views_row(tr.t("inbox-title"), tabs) }}
+{% if tabs.len() > 1 %}{{ nav::views_row(tr.t("inbox-title"), tabs) }}{% endif %}
 {% if teacher %}
 <a class="btn" data-variant="secondary" href="{{ action }}?contact=1">{{ tr.t("inbox-contact-guardian") }}</a>
 {% endif %}
@@ -36,7 +36,7 @@
   <h2 class="t-heading">{{ tr.t("inbox-office-enquiry") }}</h2>
   <input type="hidden" name="command" value="{{ command }}">
   <div class="field">
-  <label class="field-label" for="enquiry-child">{{ tr.t("inbox-filter-child") }}</label>
+  <label class="field-label" for="enquiry-child">{{ tr.t("inbox-col-pupil") }}</label>
   <div class="field-wrap select-wrap">
   <select class="field-input" name="child" id="enquiry-child" required>
     {% for child in children %}<option value="{{ child.value }}"{% if child.checked %} selected{% endif %}>{{ child.label }}</option>{% endfor %}

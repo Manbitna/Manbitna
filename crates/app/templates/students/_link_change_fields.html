@@ -12,9 +12,13 @@
   {% call choices::checkbox("attendance", tr.t("guardians-flag-attendance"), f.attendance) %}{% endcall %}
   {% call choices::checkbox("charges", tr.t("guardians-flag-charges"), f.charges) %}{% endcall %}
   {% call choices::checkbox("payer", tr.t("guardians-flag-payer"), f.payer) %}{% endcall %}
+  {% if !f.payers.is_empty() %}
+  {# Shown by the stylesheet once «الدافع» is unticked. #}
+  <div class="next-payer">{% call inputs::select("new_payer", tr.t("links-field-new-payer"), &f.payers, f.new_payer, tr.t("links-new-payer-help"), f.errors.get("new_payer_id"), false, false, f.uid) %}{% endcall %}</div>
+  {% endif %}
   {% call dates::date("effective_on", tr.t("links-field-effective-on"), f.date_cfg, f.effective_on, false, "", tr.t("links-effective-help"), f.errors.get("effective_on"), true, false, f.uid) %}{% endcall %}
   <div class="field" data-kind="textarea"{% if !f.errors.get("reason").is_empty() %} data-invalid="true"{% endif %}>
-    <label class="field-label" for="{{ f.uid }}reason">{{ tr.t("field-reason") }}</label>
+    <label class="field-label" for="{{ f.uid }}reason">{{ tr.t("field-reason") }}<span class="req" aria-hidden="true"></span></label>
     <textarea class="field-input dialog-reason-input" id="{{ f.uid }}reason" name="reason" rows="3" required minlength="3" dir="auto" data-reason>{{ f.reason }}</textarea>
     {% if !f.errors.get("reason").is_empty() %}{% call inputs::field_message(f.uid ~ "reason-error", "error", f.errors.get("reason")) %}{% endcall %}{% endif %}
   </div>

@@ -2,9 +2,12 @@ package com.manbitna.app.timetable
 
 import com.manbitna.app.followup.LocalRows
 import com.manbitna.app.followup.QueueSource
+import com.manbitna.app.ui.LocalMbDateSettings
+import com.manbitna.app.ui.LocalMbDigits
 import com.manbitna.app.ui.components.MbDataViewState
 import com.manbitna.app.ui.components.MbDataRow
 import com.manbitna.app.ui.components.MbDataChip
+import com.manbitna.app.ui.components.MbDateField
 import com.manbitna.app.ui.components.MbIconButton
 import com.manbitna.app.home.LoadEffect
 import androidx.compose.foundation.background
@@ -39,8 +42,8 @@ import com.manbitna.app.ui.components.MbButton
 import com.manbitna.app.ui.components.MbButtonVariant
 import com.manbitna.app.ui.components.MbCheckbox
 import com.manbitna.app.ui.components.MbEmptyState
-import com.manbitna.app.ui.components.MbFieldKind
 import com.manbitna.app.ui.components.MbListRow
+import com.manbitna.app.ui.components.MbMissing
 import com.manbitna.app.ui.components.MbOption
 import com.manbitna.app.ui.components.MbSectionHeader
 import com.manbitna.app.ui.components.MbSegmented
@@ -49,14 +52,19 @@ import com.manbitna.app.ui.components.MbStatusKind
 import com.manbitna.app.ui.components.MbTabItem
 import com.manbitna.app.ui.components.MbTabs
 import com.manbitna.app.ui.components.MbTextField
+import com.manbitna.app.ui.components.MbTimePicker
 import com.manbitna.app.ui.components.MbTopBar
+import com.manbitna.app.ui.components.Needs
 import com.manbitna.app.ui.components.MbWeekGrid
 import com.manbitna.app.ui.components.MbWeekGridBlock
 import com.manbitna.app.ui.components.MbWeekGridDay
 import com.manbitna.app.ui.components.weekdayStringRes
+import com.manbitna.app.ui.schoolDates
 import com.manbitna.app.ui.theme.LocalMbColors
 import com.manbitna.app.ui.theme.LocalMbSpacing
+import com.manbitna.app.ui.timeRange
 import kotlinx.coroutines.launch
+import java.time.LocalDate
 
 /** US4 Timetable versions list with create / clone-as-special form. */
 @Composable
@@ -66,14 +74,17 @@ internal fun TimetableVersionsScreen(
     onOpenVersion: (String) -> Unit,
     onBack: (() -> Unit)? = null,
     modifier: Modifier = Modifier,
+    /** Opens on the form of a new draft. */
+    creating: Boolean = false,
 ) {
     val colors = LocalMbColors.current
     val space = LocalMbSpacing.current
     val scope = rememberCoroutineScope()
-    var showCreate by rememberSaveable { mutableStateOf(false) }
+    var showCreate by rememberSaveable { mutableStateOf(creating) }
     var kind by rememberSaveable { mutableStateOf("regular") }
     var label by rememberScreenDraft("timetable-label") { mutableStateOf("") }
-    var effectiveFrom by rememberSaveable { mutableStateOf("") }
+    val schoolToday = LocalDate.now(LocalMbDateSettings.current.zoneId).toString()
+    var effectiveFrom by rememberSaveable { mutableStateOf(schoolToday) }
     var effectiveTo by rememberSaveable { mutableStateOf("") }
     var cloneFromId by rememberSaveable { mutableStateOf("") }
     var state by rememberSaveable { mutableStateOf(MbDataViewState()) }
@@ -98,13 +109,14 @@ internal fun TimetableVersionsScreen(
                 modifier = Modifier.padding(horizontal = space.s4, vertical = space.s2),
             )
         }
+        val dates = schoolDates()
         LocalRows(
             source, "/timetables/print", stringResource(R.string.timetable_title), stringResource(R.string.timetable_no_draft),
             rows = vm.versions.map { v ->
                 MbDataRow(
                     v.id, v.label,
-                    if (v.effectiveTo == null) stringResource(R.string.timetable_dates_open, v.effectiveFrom)
-                    else stringResource(R.string.timetable_dates_range, v.effectiveFrom, v.effectiveTo),
+                    if (v.effectiveTo == null) stringResource(R.string.timetable_dates_open, dates.date(v.effectiveFrom))
+                    else stringResource(R.string.timetable_dates_range, dates.date(v.effectiveFrom), dates.date(v.effectiveTo)),
                     chip = when (v.status) {
                         "published" -> MbDataChip(MbStatusKind.Present, stringResource(R.string.timetable_status_published))
                         "draft" -> MbDataChip(MbStatusKind.Late, stringResource(R.string.timetable_status_draft))
@@ -132,9 +144,9 @@ internal fun TimetableVersionsScreen(
                         onSelect = { kind = it },
                     )
                     MbTextField(label, { label = it }, label = stringResource(R.string.timetable_field_label))
-                    MbTextField(effectiveFrom, { effectiveFrom = it }, label = stringResource(R.string.timetable_field_from), kind = MbFieldKind.Ltr)
+                    MbDateField(effectiveFrom, { effectiveFrom = it }, label = stringResource(R.string.timetable_field_from))
                     if (kind == "special") {
-                        MbTextField(effectiveTo, { effectiveTo = it }, label = stringResource(R.string.timetable_field_to), kind = MbFieldKind.Ltr)
+                        MbDateField(effectiveTo, { effectiveTo = it }, label = stringResource(R.string.timetable_field_to))
                     }
                     val cloneChoices = listOf(MbOption("", stringResource(R.string.timetable_source_blank))) +
                         vm.versions.map { MbOption(it.id, it.label) }
@@ -182,18 +194,20 @@ fun TimetableEditorScreen(
     vm: TimetableEditorViewModel,
     timetableId: String,
     groups: List<GroupRef> = emptyList(),
-    teachers: List<NamedRef> = emptyList(),
-    rooms: List<NamedRef> = emptyList(),
+    staff: SlotChoices = SlotChoices(),
     arabicIndic: Boolean = false,
     onBack: (() -> Unit)? = null,
     modifier: Modifier = Modifier,
+    /** Opens on a new lesson of this group (from its empty week). */
+    newForGroup: String? = null,
+    onAddGroup: (() -> Unit)? = null,
 ) {
     val colors = LocalMbColors.current
     val space = LocalMbSpacing.current
     val scope = rememberCoroutineScope()
     var confirmOrphans by remember { mutableStateOf(false) }
     var selectedDay by rememberSaveable(timetableId) { mutableStateOf<Int?>(null) }
-    var editorTarget by rememberSaveable(timetableId) { mutableStateOf<String?>(null) }
+    var editorTarget by rememberSaveable(timetableId) { mutableStateOf(newForGroup?.let { "" }) }
     var editorRevision by rememberSaveable(timetableId) { mutableStateOf<Int?>(null) }
     var staleSlot by remember(timetableId) { mutableStateOf(false) }
 
@@ -245,7 +259,7 @@ fun TimetableEditorScreen(
                 val bannerText = if (pub.done) {
                     stringResource(R.string.timetable_notice_published)
                 } else {
-                    pub.materialisedUntil ?: pub.affectedFrom
+                    schoolDates().date(pub.materialisedUntil ?: pub.affectedFrom)
                 }
                 MbBanner(
                     kind = if (pub.done) MbBannerKind.Success else MbBannerKind.Info,
@@ -307,7 +321,7 @@ fun TimetableEditorScreen(
                                     id = s.id,
                                     title = s.groupLabel,
                                     subtitle = listOfNotNull(s.teacherName, s.roomName).joinToString(" · "),
-                                    timeRange = "${s.startTime}–${s.endTime}",
+                                    timeRange = timeRange(s.startTime, s.endTime),
                                 )
                             },
                         )
@@ -322,20 +336,20 @@ fun TimetableEditorScreen(
                 // Time-ordered day list with explicit gaps (no drag/resize on phones).
                 val daySlots = vm.slotsForSelectedDay
                 if (daySlots.isEmpty()) {
-                    MbEmptyState(text = stringResource(R.string.timetable_none))
+                    MbEmptyState(text = stringResource(R.string.wg_day_empty))
                 } else {
                     daySlots.forEachIndexed { index, slot ->
                         if (index > 0 && daySlots[index - 1].endTime < slot.startTime) {
                             MbListRow(
-                                primary = "${daySlots[index - 1].endTime}–${slot.startTime}",
-                                secondary = stringResource(R.string.timetable_none),
+                                primary = timeRange(daySlots[index - 1].endTime, slot.startTime, LocalMbDigits.current),
+                                secondary = stringResource(R.string.wg_day_empty),
                                 enabled = false,
                             )
                         }
                         MbListRow(
                             primary = slot.groupLabel,
                             secondary = listOfNotNull(slot.teacherName, slot.roomName).joinToString(" · "),
-                            trailing = { BidiTimeText("${slot.startTime}–${slot.endTime}", arabicIndic = arabicIndic) },
+                            trailing = { BidiTimeText(timeRange(slot.startTime, slot.endTime), arabicIndic = arabicIndic) },
                             onClick = if (isDraft) {
                                 {
                                     editorTarget = slot.id
@@ -354,7 +368,7 @@ fun TimetableEditorScreen(
                         chk.blocking.forEach { b ->
                             MbBanner(
                                 kind = MbBannerKind.Error,
-                                text = listOfNotNull(b.resourceName, b.groupLabel, "${b.startTime}–${b.endTime}").filter { it.isNotEmpty() }.joinToString(" · "),
+                                text = listOfNotNull(b.resourceName, b.groupLabel, timeRange(b.startTime, b.endTime, LocalMbDigits.current)).filter { it.isNotEmpty() }.joinToString(" · "),
                                 modifier = Modifier.padding(horizontal = space.s4),
                             )
                         }
@@ -367,6 +381,24 @@ fun TimetableEditorScreen(
                                 text = w.message,
                                 modifier = Modifier.padding(horizontal = space.s4),
                             )
+                            // The lessons it is about (003 FR-028).
+                            detail?.slots.orEmpty().filter { it.id in w.slotIds }.forEach { slot ->
+                                MbListRow(
+                                    primary = slot.groupLabel,
+                                    secondary = listOfNotNull(
+                                        stringResource(weekdayStringRes(slot.weekday)), timeRange(slot.startTime, slot.endTime, LocalMbDigits.current), slot.teacherName,
+                                    ).joinToString(" · "),
+                                    onClick = if (!isDraft) null else {
+                                        {
+                                            selectedDay = slot.weekday
+                                            vm.selectWeekday(slot.weekday)
+                                            editorTarget = slot.id
+                                            editorRevision = slot.revision
+                                            vm.openEditSlotSheet(slot)
+                                        }
+                                    },
+                                )
+                            }
                         }
                     }
                 }
@@ -423,8 +455,9 @@ fun TimetableEditorScreen(
         SlotEditorSheet(
             vm = vm,
             groups = groups,
-            teachers = teachers,
-            rooms = rooms,
+            staff = staff,
+            presetGroup = newForGroup,
+            onAddGroup = onAddGroup,
             onClose = {
                 editorTarget = null
                 editorRevision = null
@@ -438,14 +471,15 @@ fun TimetableEditorScreen(
 private fun SlotEditorSheet(
     vm: TimetableEditorViewModel,
     groups: List<GroupRef>,
-    teachers: List<NamedRef>,
-    rooms: List<NamedRef>,
+    staff: SlotChoices,
+    presetGroup: String?,
+    onAddGroup: (() -> Unit)?,
     onClose: () -> Unit,
 ) {
     val space = LocalMbSpacing.current
     val scope = rememberCoroutineScope()
     val editing = vm.editingSlot
-    var groupId by rememberSaveable(editing?.id) { mutableStateOf(editing?.groupId ?: groups.firstOrNull()?.id.orEmpty()) }
+    var groupId by rememberSaveable(editing?.id) { mutableStateOf(editing?.groupId ?: presetGroup ?: groups.firstOrNull()?.id.orEmpty()) }
     var teacherId by rememberSaveable(editing?.id) { mutableStateOf(editing?.teacherId.orEmpty()) }
     var roomId by rememberSaveable(editing?.id) { mutableStateOf(editing?.roomId.orEmpty()) }
     var startTime by rememberSaveable(editing?.id) { mutableStateOf(editing?.startTime ?: "08:00") }
@@ -456,6 +490,10 @@ private fun SlotEditorSheet(
         onDismiss = onClose,
         title = stringResource(if (editing == null) R.string.timetable_slot_add else R.string.timetable_slot_change),
     ) {
+        if (groups.isEmpty()) {
+            MbMissing(Needs.Group, onAddGroup)
+            return@MbBottomSheet
+        }
         Column(
             modifier = Modifier.padding(horizontal = space.s4, vertical = space.s2),
             verticalArrangement = Arrangement.spacedBy(space.s3),
@@ -466,7 +504,7 @@ private fun SlotEditorSheet(
                 p.clashes.forEach { c ->
                     MbBanner(
                         kind = MbBannerKind.Error,
-                        text = listOfNotNull(c.resourceName, c.groupLabel, "${c.startTime}–${c.endTime}").filter { it.isNotEmpty() }.joinToString(" · "),
+                        text = listOfNotNull(c.resourceName, c.groupLabel, timeRange(c.startTime, c.endTime, LocalMbDigits.current)).filter { it.isNotEmpty() }.joinToString(" · "),
                     )
                 }
             }
@@ -481,56 +519,23 @@ private fun SlotEditorSheet(
                 )
             }
 
-            // 5-minute step time pickers (no drag/resize on phones).
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(space.s2),
-            ) {
-                MbTextField(
-                    value = startTime,
-                    onValueChange = { startTime = it },
-                    label = stringResource(R.string.timetable_field_start),
-                    kind = MbFieldKind.Time,
-                    error = errors["start_time"],
-                    modifier = Modifier.weight(1f),
-                )
-                MbButton(
-                    text = "+5",
-                    onClick = { startTime = TimetableEditorViewModel.stepFiveMinutes(startTime, 5) },
-                    variant = MbButtonVariant.Secondary,
-                )
-            }
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(space.s2),
-            ) {
-                MbTextField(
-                    value = endTime,
-                    onValueChange = { endTime = it },
-                    label = stringResource(R.string.timetable_field_end),
-                    kind = MbFieldKind.Time,
-                    error = errors["end_time"],
-                    modifier = Modifier.weight(1f),
-                )
-                MbButton(
-                    text = "+5",
-                    onClick = { endTime = TimetableEditorViewModel.stepFiveMinutes(endTime, 5) },
-                    variant = MbButtonVariant.Secondary,
-                )
-            }
+            MbTimePicker(stringResource(R.string.timetable_field_start), startTime, { startTime = it }, error = errors["start_time"])
+            MbTimePicker(stringResource(R.string.timetable_field_end), endTime, { endTime = it }, error = errors["end_time"])
 
+            val teachers = staff.teachers(editing?.teacherId?.let { NamedRef(it, editing.teacherName.orEmpty()) })
             if (teachers.isNotEmpty()) {
                 MbSelect(
-                    options = listOf(MbOption("", stringResource(R.string.timetable_none))) + teachers.map { MbOption(it.id, it.name) },
+                    options = listOf(MbOption("", stringResource(R.string.timetable_none))) + teachers,
                     selectedId = teacherId,
                     onSelect = { teacherId = it },
                     label = stringResource(R.string.timetable_field_teacher),
                     error = errors["teacher_id"],
                 )
             }
+            val rooms = staff.rooms(editing?.roomId?.let { NamedRef(it, editing.roomName.orEmpty()) })
             if (rooms.isNotEmpty()) {
                 MbSelect(
-                    options = listOf(MbOption("", stringResource(R.string.timetable_none))) + rooms.map { MbOption(it.id, it.name) },
+                    options = listOf(MbOption("", stringResource(R.string.timetable_none))) + rooms,
                     selectedId = roomId,
                     onSelect = { roomId = it },
                     label = stringResource(R.string.timetable_field_room),

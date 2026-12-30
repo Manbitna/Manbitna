@@ -1,5 +1,6 @@
 package com.manbitna.app.students
 
+import com.manbitna.app.groups.GroupPick
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
@@ -35,10 +36,20 @@ class StatusSheetViewModel(
         StudentStatus.Withdrawn, StudentStatus.Graduated -> listOf(StudentStatus.Enrolled)
     }
 
-    fun submit(studentId: String, to: StudentStatus, effectiveOn: String, reason: String) {
+    /** A sheet opens clean: what an earlier one said or did is not about this pupil. */
+    fun open() {
+        uiState = StatusSheetUiState()
+    }
+
+    /** Every move needs a reason but the approval of an applicant (FR-029). */
+    fun reasonAccepted(from: StudentStatus, to: StudentStatus, reason: String): Boolean = reason.trim().length >= 3 ||
+        (from == StudentStatus.Applicant && to == StudentStatus.Enrolled && reason.isBlank())
+
+    fun submit(student: StudentDetail, to: StudentStatus, effectiveOn: String, reason: String, group: GroupPick = GroupPick()) {
+        if (uiState.busy) return
         val errors = linkedMapOf<String, String>()
         if (effectiveOn.trim().isEmpty()) errors["effective_on"] = "validation_required"
-        if (reason.trim().length < 3) errors["reason"] = "validation_reason_required"
+        if (!reasonAccepted(student.status, to, reason)) errors["reason"] = "validation_reason_required"
         if (errors.isNotEmpty()) {
             uiState = uiState.copy(fieldErrors = errors)
             return
@@ -47,8 +58,11 @@ class StatusSheetViewModel(
         when (
             val r = api.changeStudentStatus(
                 membershipId,
-                studentId,
-                StatusChange(to = to, effectiveOn = effectiveOn.trim(), reason = reason.trim()),
+                student.studentId,
+                StatusChange(
+                    to = to, effectiveOn = effectiveOn.trim(), reason = reason.trim(),
+                    groupId = group.groupId.ifEmpty { null }, capacityOverrideReason = group.reason.trim().ifEmpty { null },
+                ),
             )
         ) {
             is ApiResult.Ok -> uiState = uiState.copy(busy = false, updatedStudent = r.value)
@@ -56,7 +70,7 @@ class StatusSheetViewModel(
                 busy = false,
                 errorCode = r.problem.code,
                 errorMessage = r.problem.title,
-                fieldErrors = r.problem.errors,
+                fieldErrors = if (r.problem.canOverride) mapOf("capacity_override_reason" to r.problem.title) else r.problem.errors,
             )
         }
     }

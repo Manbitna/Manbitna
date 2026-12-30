@@ -35,6 +35,35 @@ import Testing
         #expect(spotlightRoute(SpotlightTarget(screen: "student_attendance", id: "s1"), role: "director") == SchoolRoute(.PupilAttendance, id: "s1"))
         #expect(spotlightRoute(SpotlightTarget(screen: "page", query: ["page": "my-week"]), role: "teacher") == SchoolRoute(.Week))
         #expect(spotlightRoute(SpotlightTarget(screen: "register"), role: "teacher") == nil)
+        // 044 FR-005: a guardian's statement and writing to the school about a child.
+        #expect(spotlightRoute(SpotlightTarget(screen: "statement"), role: "guardian") == SchoolRoute(.Statement))
+        #expect(spotlightRoute(SpotlightTarget(screen: "enquiry", id: "c1"), role: "guardian") == SchoolRoute(.Enquiry, id: "c1"))
+    }
+
+    /// 044 FR-053: every tab the school may name (`places.rs`) opens a page here, or its row is not shown.
+    @Test func aPageRowOpensAPageOrIsNotShown() async throws {
+        let source = try String(contentsOf: Self.fixtures
+            .deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent()
+            .appendingPathComponent("crates/app/src/places.rs"), encoding: .utf8)
+        let ids = Set(source.matches(of: /tab\("([a-z-]+)"/).map { String($0.1) })
+        #expect(ids.contains("attendance") && ids.contains("inbox-settings"))
+        func row(_ id: String) -> SpotlightRow {
+            SpotlightRow(id: id, title: id, target: SpotlightTarget(screen: "page", query: ["page": id]))
+        }
+        let rows = ids.sorted().map(row)
+        let model = SpotlightModel(service: Fake(answer: SpotlightAnswer(rows: rows, total: rows.count))) {
+            spotlightOpens($0, role: "director", allows: { _ in true }, writesNotes: true)
+        }
+        await model.run { _ in "" }
+        let shown = Set(model.answer?.rows.map(\.id) ?? [])
+        #expect(ids.subtracting(shown) == ["presence", "tuition-reconciliation", "tuition-schedules", "progress-settings", "tuition-settings"])
+        #expect(model.answer?.total == shown.count)
+        #expect(spotlightRoute(SpotlightTarget(screen: "page", query: ["page": "inbox-settings"]), role: "director") == SchoolRoute(.Inbox, relatedId: "settings"))
+        #expect(spotlightRoute(SpotlightTarget(screen: "page", query: ["page": "attendance"]), role: "guardian") == SchoolRoute(.FamilyAttendance))
+
+        let finance = SchoolAccess(role: "finance_officer", permissions: ["tuition"])
+        #expect(!spotlightOpens(row("people"), role: "finance_officer", allows: finance.allows, writesNotes: false))
+        #expect(spotlightOpens(row("tuition"), role: "finance_officer", allows: finance.allows, writesNotes: false))
     }
 
     // MARK: Stage 2 (typed dates, amounts and audiences), against the contract fixtures

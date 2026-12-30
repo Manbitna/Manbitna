@@ -29,7 +29,7 @@
 {% call fb::sheet("new-grant", form_title, close_label, "action", !form.errors.membership_id.is_empty() || !form.errors.permission.is_empty() || !form.errors.reason.is_empty() || !form.errors.ends_on.is_empty(), form_action) %}
   <form method="post" action="{{ form_action }}" class="stack form-body" novalidate>
     {% call inputs::select("membership_id", holder_label, form.holders, form.membership_id, "", form.errors.membership_id, true) %}{% endcall %}
-    <div id="grant-permission" hx-get="{{ form_action }}" hx-trigger="change from:#membership_id" hx-include="#membership_id" hx-select="#grant-permission" hx-swap="outerHTML">
+    <div id="grant-permission" hx-get="{{ form_action }}" hx-trigger="change from:#membership_id" hx-include="#membership_id, #permission" hx-select="#grant-permission" hx-swap="outerHTML">
     {% call inputs::select("permission", permission_label, form.permissions, form.permission, "", form.errors.permission, true) %}{% endcall %}
     </div>
     {% call inputs::field("reason", reason_label, "text", form.reason, "", form.errors.reason, true) %}{% endcall %}

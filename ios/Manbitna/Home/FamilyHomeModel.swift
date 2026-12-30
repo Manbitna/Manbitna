@@ -9,6 +9,7 @@ import Observation
 /// The latest notice on a family home (005), reduced to what the card shows.
 struct FamilyHomeNotice: Equatable, Sendable {
     var id: String
+    var title: String?
     var summary: String
     var published: Date?
     var unread: Bool
@@ -17,6 +18,8 @@ struct FamilyHomeNotice: Equatable, Sendable {
 /// The latest received notice for the selected child, or for the student themself.
 protocol FamilyNoticeReading: Sendable {
     func latestNotice(childId: String?) async throws(APIError) -> FamilyHomeNotice?
+    /// The children, or the learner's own record, the school takes a private question about.
+    func askable() async throws(APIError) -> Set<String>
 }
 
 struct LiveFamilyNoticeReader: FamilyNoticeReading {
@@ -24,14 +27,30 @@ struct LiveFamilyNoticeReader: FamilyNoticeReading {
     let membershipId: String
 
     func latestNotice(childId: String?) async throws(APIError) -> FamilyHomeNotice? {
+        try await list(childId: childId, view: "received").first
+    }
+
+    /// The newest announcements the person has not opened.
+    func unread(limit: Int) async throws(APIError) -> [FamilyHomeNotice] {
+        Array(try await list(childId: nil, view: "unread").prefix(limit))
+    }
+
+    func askable() async throws(APIError) -> Set<String> {
+        let page = try await API.run {
+            try await api.inbox.listInboxThreads(path: .init(membershipId: membershipId), query: .init(view: .mine)).ok.body.json
+        }
+        return Set((page.questionChildren ?? []).map(\.id))
+    }
+
+    private func list(childId: String?, view: String) async throws(APIError) -> [FamilyHomeNotice] {
         let page = try await API.run {
             try await api.inbox.listInboxNotices(
                 path: .init(membershipId: membershipId),
-                query: .init(cursor: nil, childId: childId, view: .init(rawValue: "received"))
+                query: .init(cursor: nil, childId: childId, view: .init(rawValue: view))
             ).ok.body.json
         }
-        return page.items.first.map {
-            FamilyHomeNotice(id: $0.id, summary: $0.summary, published: $0.publishedAt, unread: $0.state.rawValue == "not_opened")
+        return page.items.map {
+            FamilyHomeNotice(id: $0.id, title: $0.title, summary: $0.summary, published: $0.publishedAt, unread: $0.state.rawValue == "not_opened")
         }
     }
 }
@@ -81,6 +100,8 @@ final class FamilyHomeModel {
     private(set) var attendance: FamilyAttendance?
     private(set) var sessions: [FamilySession]?
     private(set) var notice: FamilyHomeNotice?
+    /// nil until the school answers: then writing stays offered, and its page says when it is not possible.
+    private var askable: Set<String>?
     private(set) var attendanceFailed = false
     private(set) var sessionsFailed = false
     private(set) var failure: APIError?
@@ -118,6 +139,16 @@ final class FamilyHomeModel {
     static let ownRecord = "me"
 
     // MARK: Derived
+
+    /// The pupil whose progress the home opens (029 FR-031). A learner's own id comes with their attendance: without
+    /// it there is no tile, and the profile leads there.
+    var progressId: String? { isGuardian ? subject?.id : attendance?.studentId }
+
+    /// Whether the school takes a question about this child, or from this learner.
+    var mayAsk: Bool {
+        guard let askable else { return true }
+        return isGuardian ? subject.map { askable.contains($0.id) } ?? false : !askable.isEmpty
+    }
 
     var week: [LocalDate] { SchoolWeek.days(anchor: today, weekendDays: weekendDays) }
 
@@ -163,6 +194,7 @@ final class FamilyHomeModel {
     /// The school's rest days when the verified copy lacks them, and the guardian's children.
     func load() async {
         failure = nil
+        if case .success(let known) = await capture({ () async throws(APIError) in try await notices.askable() }) { askable = known }
         if !weekendKnown, case .success(let days) = await capture({ () async throws(APIError) in try await reader.weekendDays() }) {
             weekendDays = days
             weekendKnown = true
@@ -185,6 +217,13 @@ final class FamilyHomeModel {
             onFailure(error)
         }
         settled = !Task.isCancelled
+    }
+
+    /// Follows a child chosen on «الحضور» or «الأسبوع» since this page loaded (012 FR-023: one selected child).
+    func followChoice() async {
+        guard let chosen = memory.chosen(in: membershipId), chosen != subject?.id, children.contains(where: { $0.id == chosen }) else { return }
+        select(chosen)
+        await loadSubject()
     }
 
     /// The guardian picks another listed child; only a listed child can be picked.

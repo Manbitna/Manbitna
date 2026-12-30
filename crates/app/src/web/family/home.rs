@@ -7,7 +7,10 @@
 //! only, the week through `family_week`'s folded reach. `?child=` only chooses among the children
 //! the guardian is linked to today; any other id falls back to the first linked child.
 
+use axum::http::{HeaderMap, HeaderValue, header};
+use axum::response::Response;
 use chrono::{Datelike, Duration, NaiveDate};
+use db::context::Actor;
 use domain::attendance::Mark;
 use i18n::{Args, Translator};
 use uuid::Uuid;
@@ -173,7 +176,7 @@ pub fn view(
                 .iter()
                 .filter(|s| s.date == d && s.status != "cancelled")
                 .map(|s| NextSession {
-                    time: fmt.digits(&format!("{}–{}", s.start.format("%H:%M"), s.end.format("%H:%M"))),
+                    time: fmt.time_range(s.start, s.end),
                     group: s.group_label.clone(),
                     detail: [s.room_name.clone(), s.teacher_name.clone()].into_iter().flatten().collect::<Vec<_>>().join(" · "),
                 })
@@ -194,16 +197,42 @@ pub fn view(
         week_title: tr.t("family-week-title"),
         week_summary,
         week,
-        next_title: next_day.map(|d| format!("{} {}", weekday(d), fmt.date(d))).unwrap_or_else(|| tr.t("family-next-title")),
+        next_title: next_day.map(|d| fmt.session_day(d)).unwrap_or_else(|| tr.t("family-next-title")),
         next,
         next_empty: tr.t("family-next-none"),
     }
 }
 
-/// The child chosen by `?child=`: only one of the linked children, else the first (T061).
-pub fn selected(linked: &[db::relationships::LinkedChild], asked: Option<&str>) -> Option<Uuid> {
+/// The child of a family page: the one asked for, else the last one opened, else the first. Only a child linked
+/// today is ever chosen (T061), so an old or forged value changes nothing.
+pub fn selected(linked: &[db::relationships::LinkedChild], asked: Option<&str>, last: Option<Uuid>) -> Option<Uuid> {
     let asked = asked.and_then(|a| Uuid::parse_str(a).ok());
-    linked.iter().find(|c| Some(c.student_id) == asked).or_else(|| linked.first()).map(|c| c.student_id)
+    [asked, last]
+        .into_iter()
+        .flatten()
+        .find(|id| linked.iter().any(|c| c.student_id == *id))
+        .or_else(|| linked.first().map(|c| c.student_id))
+}
+
+/// The one selected child of Home, «الحضور» and «الأسبوع» (012 FR-023), per membership of this device.
+fn child_cookie(actor: &Actor) -> String {
+    format!("mb_child_{}", actor.membership_id.simple())
+}
+
+/// The last child opened on this device; the caller checks it against the linked children.
+pub fn last_child(headers: &HeaderMap, actor: &Actor) -> Option<Uuid> {
+    let name = child_cookie(actor);
+    let value = headers.get_all(header::COOKIE).iter().filter_map(|v| v.to_str().ok()).find_map(|v| crate::auth::cookie_value(v, &name))?;
+    Uuid::parse_str(value).ok()
+}
+
+/// Remembers `child`, which the page has just checked.
+pub fn remember_child(mut response: Response, actor: &Actor, child: Uuid) -> Response {
+    let cookie = format!("{}={child}; HttpOnly; Secure; SameSite=Lax; Path=/; Max-Age=31536000", child_cookie(actor));
+    if let Ok(value) = HeaderValue::from_str(&cookie) {
+        response.headers_mut().append(header::SET_COOKIE, value);
+    }
+    response
 }
 
 /// Quick actions (FR-023): call the school when it has a phone, message it (a new private enquiry).
@@ -251,9 +280,11 @@ mod tests {
             is_payer: true,
         };
         let linked = [child(1), child(2)];
-        assert_eq!(selected(&linked, Some(&Uuid::from_u128(2).to_string())), Some(Uuid::from_u128(2)));
-        assert_eq!(selected(&linked, Some(&Uuid::from_u128(9).to_string())), Some(Uuid::from_u128(1)), "not linked: the first");
-        assert_eq!(selected(&linked, Some("x")), Some(Uuid::from_u128(1)));
-        assert_eq!(selected(&[], Some(&Uuid::from_u128(2).to_string())), None);
+        assert_eq!(selected(&linked, Some(&Uuid::from_u128(2).to_string()), None), Some(Uuid::from_u128(2)));
+        assert_eq!(selected(&linked, Some(&Uuid::from_u128(9).to_string()), None), Some(Uuid::from_u128(1)), "not linked: the first");
+        assert_eq!(selected(&linked, None, Some(Uuid::from_u128(2))), Some(Uuid::from_u128(2)), "012 FR-023: the last one opened");
+        assert_eq!(selected(&linked, Some(&Uuid::from_u128(9).to_string()), Some(Uuid::from_u128(8))), Some(Uuid::from_u128(1)), "neither is linked");
+        assert_eq!(selected(&linked, Some("x"), None), Some(Uuid::from_u128(1)));
+        assert_eq!(selected(&[], Some(&Uuid::from_u128(2).to_string()), None), None);
     }
 }

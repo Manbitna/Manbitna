@@ -131,3 +131,12 @@ then the three clients (parallel, different folders). No migration.
 
 ### Close
 - [ ] T055 `cargo run -p tokens -- parity`, quickstart 2026-12-23 walk (SC-008), Arabic copy review
+
+### Rows without a screen (FR-053, issue 165)
+- [X] T062 [P] Android: drop page rows, tiles and actions with no allowed route; `inbox-settings` and the family `attendance` open their pages, with tests in `SpotlightRolesTest.kt`
+- [x] T063 [P] iPhone: the same, with tests in `GlobalSearchTests.swift`
+
+### Family tasks (FR-005, FR-011, issue 168)
+- [x] T064 «كشف الحساب» for payers and «مراسلة المدرسة» for guardians, child names instead of «ابني», no page row beside a task of the same destination
+- [ ] T065 [P] Android and iPhone: open the `statement` and `enquiry` targets
+- [x] T065 [P] Android and iPhone: open the `statement` and `enquiry` targets

@@ -28,27 +28,42 @@ internal fun PresenceDestination(
 ) {
     when (route.page) {
         SchoolPage.PresenceRequest -> if (office) {
-            val vm = rememberScreenDraft("presence-tracking") { OfficeTrackingViewModel(api, route.requiredId) }
-            OfficeTrackingScreen(vm, zone, { open(SchoolRoute(SchoolPage.PresenceGroup, it)) }, modifier)
+            val vm = rememberScreenDraft("presence-tracking") { OfficeTrackingViewModel(api, route.requiredId, justSent = SENT in route.prefill) }
+            OfficeTrackingScreen(
+                vm, zone, { open(SchoolRoute(SchoolPage.PresenceGroup, it)) }, modifier,
+                onManageGuardians = { open(familyTab(it)) }, onCallPupil = { open(pupilCall(it, route.requiredId)) },
+            )
         } else {
             GuardianRequest(api, route.requiredId, zone, open, modifier)
         }
         SchoolPage.PresenceGroup -> {
             val vm = rememberScreenDraft("presence-group") { GroupTrackingViewModel(api, route.requiredId) }
-            GroupTrackingScreen(vm, api, queue, { open(SchoolRoute(SchoolPage.PresenceRequest, it)) }, modifier)
+            GroupTrackingScreen(
+                vm, api, queue, { open(SchoolRoute(SchoolPage.PresenceRequest, it)) }, modifier,
+                onManageGuardians = { open(familyTab(it)) }, onCallPupil = { student, request -> open(pupilCall(student, request)) },
+            )
         }
         SchoolPage.PresenceCompose -> {
             val vm = rememberScreenDraft("presence-compose") { OfficeComposeViewModel(api, route.requiredId, guardianId = route.relatedId) }
             OfficeComposeScreen(
                 vm, zone,
-                onSent = { replace(SchoolRoute(SchoolPage.PresenceRequest, it)) },
+                onSent = { replace(SchoolRoute(SchoolPage.PresenceRequest, it, prefill = mapOf(SENT to "1"))) },
                 onOpenRequest = { replace(SchoolRoute(SchoolPage.PresenceRequest, it)) },
+                onOpenGuardian = { open(SchoolRoute(SchoolPage.GuardianRecord, it)) },
                 modifier = modifier,
             )
         }
         else -> error("Not a presence destination: ${route.page}")
     }
 }
+
+/** Tells the tracking page that the request was sent just now; never saved with the stack. */
+private const val SENT = "sent"
+
+private fun familyTab(studentId: String) = SchoolRoute(SchoolPage.StudentRecord, studentId, "guardians")
+
+private fun pupilCall(studentId: String, requestId: String) =
+    SchoolRoute(SchoolPage.CallGuardian, studentId, com.manbitna.app.followup.presenceCallTopic(requestId))
 
 /** The guardian's detail, with the private reply on the item's own notice page (005 FR-013). */
 @Composable

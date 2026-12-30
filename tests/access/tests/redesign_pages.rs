@@ -54,7 +54,7 @@ async fn group_roster_calendar_and_messages_are_scoped_to_the_office_of_the_scho
     for (tail, body) in [
         ("office/calendar/years", "label=x&starts_on=2040-09-01&ends_on=2041-06-30"),
         ("office/enrolments/transfer", "student_id=x&from_group_id=x&to_group_id=x&effective_on=2040-01-01&reason=abc"),
-        ("inbox/drafts", "command=00000000-0000-7000-8000-000000000001"),
+        ("inbox/compose", "command=00000000-0000-7000-8000-000000000001&mode="),
     ] {
         for (who, role) in [(Who::Amina, "teacher"), (Who::AminaGuardian, "guardian")] {
             if tail.starts_with("inbox") && role == "teacher" {

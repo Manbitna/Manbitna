@@ -12,22 +12,16 @@ import com.manbitna.app.ui.components.MbButton
 import com.manbitna.app.ui.components.MbButtonVariant
 import com.manbitna.app.ui.components.MbBanner
 import com.manbitna.app.ui.components.MbBannerKind
+import com.manbitna.app.ui.components.MbBottomSheet
+import com.manbitna.app.ui.components.MbOption
+import com.manbitna.app.ui.components.MbSelect
+import com.manbitna.app.ui.components.MbTextArea
 import com.manbitna.app.home.LoadEffect
 import com.manbitna.app.home.rememberKept
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.ExperimentalLayoutApi
-import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.lazy.items
-import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.Button
-import androidx.compose.material3.FilterChip
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -47,15 +41,8 @@ import com.manbitna.app.admin.people.permissionLabel
 import com.manbitna.app.context.roleLabel
 import com.manbitna.app.ui.failureText
 import com.manbitna.app.ui.theme.MbTokens
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
-
-private val SENSITIVE_PERMISSIONS = listOf(
-    "tuition",
-    "salary_visibility",
-    "contact_visibility",
-    "cover_announcements",
-    "manage_roles",
-)
 
 /** Sensitive permission grants administration screen (feature 001 T078; US6, FR-017, FR-020, FR-025). */
 @Composable
@@ -81,7 +68,15 @@ internal fun GrantsScreen(
             failure = null
             runCatching {
                 val g = api.grants(membershipId)
-                val p = api.people(membershipId).items
+                // Grants go to staff; every page, or a holder further down would read as unknown.
+                val p = buildList {
+                    var cursor: String? = null
+                    do {
+                        val page = api.peopleList(membershipId, buildMap { put("show", "staff"); cursor?.let { put("cursor", it) } })
+                        addAll(page.items)
+                        cursor = page.nextCursor
+                    } while (cursor != null && size < 2000)
+                }
                 g to p
             }
                 .onSuccess { (g, p) -> grants = g; people = p }
@@ -132,25 +127,14 @@ internal fun GrantsScreen(
     )
 
     if (showCreate) {
-        CreateGrantDialog(
-            people = people,
+        CreateGrantSheet(
+            holders = remember(people) { grantHolders(people) },
             onDismiss = { showCreate = false },
-            onSubmit = { targetMembershipId, permission, reason ->
+            create = { target, permission, reason ->
+                api.createGrant(membershipId, GrantCreate(target, permission, reason.trim()))
                 showCreate = false
-                scope.launch {
-                    loading = true
-                    failure = null
-                    notice = null
-                    runCatching { api.createGrant(membershipId, GrantCreate(targetMembershipId, permission, reason.trim())) }
-                        .onSuccess {
-                            notice = R.string.grant_created
-                            load()
-                        }
-                        .onFailure { err ->
-                            failure = err
-                            loading = false
-                        }
-                }
+                notice = R.string.grant_created
+                load()
             },
         )
     }
@@ -180,65 +164,65 @@ internal fun GrantsScreen(
     }
 }
 
-@OptIn(ExperimentalLayoutApi::class)
+/** Someone a permission can be given to, and the permissions that mean something for their role. */
+internal data class GrantHolder(val membershipId: String, val name: String, val role: String, val permissions: List<String>)
+
+/** 057 FR-016: only the roles in force that at least one permission applies to, by name. */
+internal fun grantHolders(people: List<Person>): List<GrantHolder> = people
+    .flatMap { p ->
+        p.memberships.filter { it.status == "active" && it.applicablePermissions.isNotEmpty() }
+            .map { GrantHolder(it.membershipId, p.displayName, it.role, it.applicablePermissions) }
+    }
+    .sortedWith(compareBy(java.text.Collator.getInstance(java.util.Locale.forLanguageTag("ar"))) { it.name })
+
+/** Who, which permission and why. A refusal is shown above the button and nothing typed is lost. */
 @Composable
-private fun CreateGrantDialog(
-    people: List<Person>,
+internal fun CreateGrantSheet(
+    holders: List<GrantHolder>,
     onDismiss: () -> Unit,
-    onSubmit: (membershipId: String, permission: String, reason: String) -> Unit,
+    create: suspend (membershipId: String, permission: String, reason: String) -> Unit,
 ) {
-    val activeMemberships = remember(people) {
-        people.flatMap { p ->
-            p.memberships.filter { it.status == "active" }.map { m -> Triple(m.membershipId, p.displayName, m.role) }
+    val scope = rememberCoroutineScope()
+    var holderId by rememberSaveable { mutableStateOf<String?>(null) }
+    var chosen by rememberSaveable { mutableStateOf<String?>(null) }
+    var reason by rememberSaveable { mutableStateOf("") }
+    var saving by remember { mutableStateOf(false) }
+    var failure by remember { mutableStateOf<Throwable?>(null) }
+    val holder = holders.firstOrNull { it.membershipId == holderId }
+    // Changing the person keeps the permission while it still applies.
+    val permission = chosen?.takeIf { it in holder?.permissions.orEmpty() }
+
+    MbBottomSheet(onDismiss = onDismiss, title = stringResource(R.string.grant_add)) {
+        Column(Modifier.padding(MbTokens.Space.s4), verticalArrangement = Arrangement.spacedBy(MbTokens.Space.s3)) {
+            MbSelect(
+                options = holders.map { MbOption(it.membershipId, "${it.name} · ${roleLabel(it.role)}") },
+                selectedId = holderId, onSelect = { holderId = it }, label = stringResource(R.string.grant_holder_label),
+            )
+            if (holder != null) MbSelect(
+                options = holder.permissions.map { MbOption(it, permissionLabel(it)) },
+                selectedId = permission, onSelect = { chosen = it }, label = stringResource(R.string.grant_permission_label),
+            )
+            MbTextArea(reason, { reason = it }, stringResource(R.string.grant_reason_label))
+            failure?.let { MbBanner(MbBannerKind.Error, failureText(it)) }
+            MbButton(
+                stringResource(R.string.grant_submit),
+                {
+                    if (holderId != null && permission != null) scope.launch {
+                        saving = true
+                        failure = null
+                        try {
+                            create(holderId!!, permission, reason)
+                        } catch (cancelled: CancellationException) {
+                            throw cancelled
+                        } catch (error: Exception) {
+                            failure = error
+                        } finally {
+                            saving = false
+                        }
+                    }
+                },
+                Modifier.fillMaxWidth(), loading = saving, enabled = !saving && permission != null && reason.trim().length >= 3,
+            )
         }
     }
-    var selectedMembership by remember(activeMemberships) { mutableStateOf(activeMemberships.firstOrNull()?.first.orEmpty()) }
-    var permission by remember { mutableStateOf("tuition") }
-    var reason by remember { mutableStateOf("") }
-
-    AlertDialog(
-        onDismissRequest = onDismiss,
-        title = { Text(stringResource(R.string.grant_add)) },
-        text = {
-            Column(verticalArrangement = Arrangement.spacedBy(MbTokens.Space.s2)) {
-                Text(stringResource(R.string.grant_holder_label), style = MaterialTheme.typography.labelLarge)
-                FlowRow(horizontalArrangement = Arrangement.spacedBy(MbTokens.Space.s1)) {
-                    activeMemberships.forEach { (id, name, role) ->
-                        FilterChip(
-                            selected = selectedMembership == id,
-                            onClick = { selectedMembership = id },
-                            label = { Text("$name · ${roleLabel(role)}") },
-                        )
-                    }
-                }
-                Text(stringResource(R.string.grant_permission_label), style = MaterialTheme.typography.labelLarge)
-                FlowRow(horizontalArrangement = Arrangement.spacedBy(MbTokens.Space.s1)) {
-                    SENSITIVE_PERMISSIONS.forEach { perm ->
-                        FilterChip(
-                            selected = permission == perm,
-                            onClick = { permission = perm },
-                            label = { Text(permissionLabel(perm)) },
-                        )
-                    }
-                }
-                OutlinedTextField(
-                    value = reason,
-                    onValueChange = { reason = it },
-                    label = { Text(stringResource(R.string.grant_reason_label)) },
-                    modifier = Modifier.fillMaxWidth(),
-                )
-            }
-        },
-        confirmButton = {
-            Button(
-                onClick = { onSubmit(selectedMembership, permission, reason) },
-                enabled = selectedMembership.isNotBlank() && reason.trim().length >= 3,
-            ) {
-                Text(stringResource(R.string.grant_submit))
-            }
-        },
-        dismissButton = {
-            TextButton(onClick = onDismiss) { Text(stringResource(R.string.action_cancel)) }
-        },
-    )
 }

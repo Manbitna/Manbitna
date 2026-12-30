@@ -1,0 +1,20 @@
+{# The group select shared by the enrolment form, the approval dialog, the bulk add and the transfer
+   (002 FR-024, 003 FR-010a). Each choice shows its places; choosing a full group shows the reason it
+   needs at once (static/css/components/students.css), and the server asks for it anyway. Variables:
+   `tr`, `gf` (web::students::common::GroupField). #}
+{% import "components/inputs.html" as inputs %}
+<div class="stack group-pick" data-testid="group-field">
+  <div class="field" data-kind="select"{% if !gf.error.is_empty() %} data-invalid="true"{% endif %}>
+    <label class="field-label" for="{{ gf.uid }}{{ gf.name }}">{{ gf.label }}{% if gf.required %}<span class="req" aria-hidden="true"></span>{% endif %}</label>
+    <span class="field-wrap select-wrap">
+      <select class="field-input" id="{{ gf.uid }}{{ gf.name }}" name="{{ gf.name }}"{% if gf.required %} required{% endif %}{% if !gf.error.is_empty() %} aria-invalid="true" aria-describedby="{{ gf.uid }}{{ gf.name }}-error"{% else if !gf.help.is_empty() %} aria-describedby="{{ gf.uid }}{{ gf.name }}-help"{% endif %}>
+        <option value="">{{ gf.none }}</option>
+        {% for o in gf.options %}<option value="{{ o.value }}"{% if o.full %} data-full{% endif %}{% if o.value == gf.value %} selected{% endif %}>{{ o.label }}</option>{% endfor %}
+      </select>
+      <span class="select-chevron" aria-hidden="true"><svg class="icon icon-md" aria-hidden="true"><use href="#i-chevron-down"/></svg></span>
+    </span>
+    {% if !gf.help.is_empty() %}{% call inputs::field_message(gf.uid ~ gf.name ~ "-help", "help", gf.help) %}{% endcall %}{% endif %}
+    {% if !gf.error.is_empty() %}{% call inputs::field_message(gf.uid ~ gf.name ~ "-error", "error", gf.error) %}{% endcall %}{% endif %}
+  </div>
+  <div class="group-full">{% call inputs::field("capacity_override_reason", tr.t("groups-override-reason"), "text", gf.reason, tr.t("groups-override-help"), gf.reason_error, false, false, false, "", "", "off", false, gf.uid) %}{% endcall %}</div>
+</div>

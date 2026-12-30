@@ -244,10 +244,14 @@ pub struct FamilyNote {
     pub author_name: String,
     /// `f` or `m` when set (worded «المعلّمة» / «المعلّم»).
     pub author_form: Option<String>,
+    /// The role the author had when writing it (FR-046).
+    pub author_role: String,
     pub sent_at: DateTime<Utc>,
     /// Oldest first; the last is current.
     pub versions: Vec<FamilyVersion>,
     pub withdrawn_reason: Option<String>,
+    /// The role and the form of address of the person who withdrew it (FR-046).
+    pub withdrawn_by: Option<(String, Option<String>)>,
     /// The director's signed word when the direction forwarded the note (FR-021).
     pub direction_word: Option<String>,
 }
@@ -319,9 +323,11 @@ fn parse_family(value: &serde_json::Value) -> Result<FamilyNote, Refusal> {
         sex: text(&value["sex"]).ok_or_else(bad)?,
         author_name: text(&value["author_name"]).unwrap_or_default(),
         author_form: text(&value["author_sex"]),
+        author_role: text(&value["author_role"]).ok_or_else(bad)?,
         sent_at: time(&value["sent_at"]).ok_or_else(bad)?,
         versions,
         withdrawn_reason: value["withdrawn"].get("reason").and_then(text),
+        withdrawn_by: value["withdrawn"].get("by_role").and_then(text).map(|role| (role, value["withdrawn"].get("by_sex").and_then(text))),
         direction_word: text(&value["direction_word"]),
     })
 }

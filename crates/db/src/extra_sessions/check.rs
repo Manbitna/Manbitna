@@ -12,6 +12,7 @@ use tokio_postgres::types::Type;
 use uuid::Uuid;
 
 use crate::Result;
+use crate::staff::directory::TEACHING;
 use crate::timetable::name_of;
 
 /// What is checked.
@@ -94,27 +95,34 @@ pub struct TeacherChoice {
     pub free: bool,
     /// `busy` (another session) or `availability` (outside declared hours); `None` when free.
     pub why_not: Option<&'static str>,
+    /// A teacher (018 FR-002), before the school's other employees (003 FR-026).
+    pub teaching: bool,
+    /// Assigned to the group on the date: the picker's preselection.
+    pub group_teacher: bool,
 }
 
-/// Every staff member active on the date: free first, then the others, each by name.
-pub async fn teacher_choices(tx: &impl GenericClient, on: NaiveDate, start: NaiveTime, end: NaiveTime, ignore: Option<Uuid>) -> Result<Vec<TeacherChoice>> {
+/// Every staff member active on the date: teachers first, free ones before the others, each by name.
+pub async fn teacher_choices(tx: &impl GenericClient, group: Option<Uuid>, on: NaiveDate, start: NaiveTime, end: NaiveTime, ignore: Option<Uuid>) -> Result<Vec<TeacherChoice>> {
     let weekday = on.weekday().number_from_monday() as i16;
     let rows = tx
         .query_typed(
-            "SELECT st.id, pn.name_ar, pn.name_latin, \
+            &format!("SELECT s.id, pn.name_ar, pn.name_latin, \
                     EXISTS (SELECT 1 FROM sessions se \
                               LEFT JOIN app.session_teacher_of_record tor ON tor.school_id = se.school_id AND tor.session_id = se.id \
-                             WHERE (se.teacher_id = st.id OR tor.staff_id = st.id) AND se.session_date = $1 \
+                             WHERE (se.teacher_id = s.id OR tor.staff_id = s.id) AND se.session_date = $1 \
                                AND se.status IN ('scheduled', 'changed', 'taught') AND se.id IS DISTINCT FROM $5 \
                                AND se.start_time < $3 AND $2 < se.end_time) AS busy, \
-                    (EXISTS (SELECT 1 FROM staff_availability av WHERE av.staff_id = st.id AND av.removed_at IS NULL) \
-                     AND NOT EXISTS (SELECT 1 FROM staff_availability av WHERE av.staff_id = st.id AND av.removed_at IS NULL \
-                                       AND av.weekday = $4 AND av.start_time <= $2 AND $3 <= av.end_time)) AS outside \
-               FROM staff st \
-               JOIN persons pn ON pn.school_id = st.school_id AND pn.id = st.person_id \
-              WHERE st.starts_on <= $1 AND (st.ends_on IS NULL OR $1 < st.ends_on) \
-              ORDER BY pn.name_search, st.id",
-            &[(&on, Type::DATE), (&start, Type::TIME), (&end, Type::TIME), (&weekday, Type::INT2), (&ignore, Type::UUID)],
+                    (EXISTS (SELECT 1 FROM staff_availability av WHERE av.staff_id = s.id AND av.removed_at IS NULL) \
+                     AND NOT EXISTS (SELECT 1 FROM staff_availability av WHERE av.staff_id = s.id AND av.removed_at IS NULL \
+                                       AND av.weekday = $4 AND av.start_time <= $2 AND $3 <= av.end_time)) AS outside, \
+                    ({TEACHING}), \
+                    EXISTS (SELECT 1 FROM teaching_assignments a WHERE a.school_id = s.school_id AND a.staff_id = s.id AND a.group_id = $6 \
+                               AND a.starts_on <= $1 AND (a.ends_on IS NULL OR $1 < a.ends_on)) \
+               FROM staff s \
+               JOIN persons pn ON pn.school_id = s.school_id AND pn.id = s.person_id \
+              WHERE s.starts_on <= $1 AND (s.ends_on IS NULL OR $1 < s.ends_on) \
+              ORDER BY pn.name_search, s.id"),
+            &[(&on, Type::DATE), (&start, Type::TIME), (&end, Type::TIME), (&weekday, Type::INT2), (&ignore, Type::UUID), (&group, Type::UUID)],
         )
         .await?;
     let mut out: Vec<TeacherChoice> = rows
@@ -123,9 +131,9 @@ pub async fn teacher_choices(tx: &impl GenericClient, on: NaiveDate, start: Naiv
             let busy: bool = r.try_get(3)?;
             let outside: bool = r.try_get(4)?;
             let why_not = if busy { Some("busy") } else if outside { Some("availability") } else { None };
-            Ok(TeacherChoice { staff_id: r.try_get(0)?, name: name_of(r.try_get(1)?, r.try_get(2)?), free: why_not.is_none(), why_not })
+            Ok(TeacherChoice { staff_id: r.try_get(0)?, name: name_of(r.try_get(1)?, r.try_get(2)?), free: why_not.is_none(), why_not, teaching: r.try_get(5)?, group_teacher: r.try_get(6)? })
         })
         .collect::<Result<_>>()?;
-    out.sort_by_key(|t| !t.free);
+    out.sort_by_key(|t| (!t.teaching, !t.free));
     Ok(out)
 }

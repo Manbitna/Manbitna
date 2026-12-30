@@ -39,6 +39,7 @@ class ScanScreensTest {
     @Composable
     private fun Screen(entrance: Boolean, state: CheckInState, context: ScanContext? = null, problem: CameraProblem? = null) = ScanContent(
         entrance, context, state, recent, 12, problem, twoCameras = true, onBack = {}, onSwitchCamera = {}, onRetryCamera = {},
+        onOpenSettings = {}, onManual = {},
         onChoose = {}, onDismiss = {}, onReconcile = {}, camera = {},
     )
 
@@ -51,6 +52,10 @@ class ScanScreensTest {
             false, CheckInState.Answered("not_on_roster", null),
             ScanContext("الفجر", "الثلاثاء 15 ديسمبر · 14:00–16:00", "قاعة 1", "انتهت الحصة عند 16:00. المسح ما زال يسجّل الحضور، لكن لن يُرسل تنبيه الوصول."),
         )
+    }
+
+    @Test fun cameraDeniedInAClass() = snap("scan_class_denied_390_ar_light") {
+        Screen(false, CheckInState.Ready, ScanContext("الفجر", "الثلاثاء 15 ديسمبر · 14:00–16:00", "قاعة 1", null), problem = CameraProblem.Denied)
     }
 
     @Test fun cameraDenied() = snap("scan_denied_390_ar_light") { Screen(true, CheckInState.Ready, problem = CameraProblem.Denied) }

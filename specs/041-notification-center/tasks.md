@@ -127,3 +127,8 @@ description: "Implementation tasks for Feature 041, Notification Center and Web 
 1. Ship the shared foundation with fictional data and validate US1 as the first demonstrable slice.
 2. Add US2 as the second P1 slice, including T030–T031 in the rollout unit. Validate the first eligible session and resumed session with Web Push independent of the center.
 3. Complete US3's shared settings paths and source-preserving consent behavior. Native parity and actual mobile-browser delivery are release gates for the full feature.
+
+## Subjects (FR-006, issue 168)
+
+- [x] T044 Subject of each entry in the one visibility statement, one `subject()` for the page and the API, absence date in the cover target, with access tests per kind
+- [x] T045 Android and iPhone: show the subject and open the cover desk on the date of the target

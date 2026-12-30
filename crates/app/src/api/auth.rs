@@ -49,7 +49,7 @@ pub fn routes() -> Router<Config> {
 /// with no membership.
 pub fn membership_summary(m: &MembershipChoice) -> Option<Value> {
     let role = m.role.as_deref().and_then(Role::parse)?;
-    Some(json!({
+    let mut out = json!({
         "membership_id": m.membership_id?,
         "role": role.as_str(),
         "person_name": display_name(m.person_name_ar.as_deref(), m.person_name_latin.as_deref()),
@@ -62,7 +62,11 @@ pub fn membership_summary(m: &MembershipChoice) -> Option<Value> {
             "palette": palette_json(m.palette_id.as_deref().unwrap_or_default()),
             "typeface": m.typeface,
         },
-    }))
+    });
+    if let Some(form) = &m.person_form_of_address {
+        out["form_of_address"] = json!(form);
+    }
+    Some(out)
 }
 
 fn session_response(token: &Token, now_ms: u64, rows: &[MembershipChoice], invited: Option<uuid::Uuid>) -> Response {

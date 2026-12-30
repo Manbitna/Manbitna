@@ -14,9 +14,7 @@
   <div class="card stack">
     <div class="stack">
       <div class="record-facts">
-        <span dir="ltr"><bdi>{{ starts_label }}</bdi></span>
-        <span aria-hidden="true">·</span>
-        <span dir="ltr"><bdi>{{ ends_label }}</bdi></span>
+        <span data-testid="absence-period">{{ period }}</span>
         <span data-testid="absence-status-chip">{% if chip_class == "att-chip--ok" %}{{ content::status("present", status_label) }}{% else if chip_class == "att-chip--warn" %}{{ content::status("late", status_label) }}{% else %}{{ content::status("neutral", status_label, "x") }}{% endif %}</span>
       </div>
       {% if !reason.is_empty() %}<p class="t-body">{{ reason }}</p>{% endif %}
@@ -32,8 +30,8 @@
   <h2 class="t-heading" id="edit-h">{{ tr.t("absence-action-save") }}</h2>
   <form method="post" action="{{ edit_action }}" class="stack form-body" novalidate>
     <div class="att-form-grid">
-      {{ dates::date_time("starts_at", tr.t("absence-field-starts"), date_cfg, starts_input, tr, timezone) }}
-      {{ dates::date_time("ends_at", tr.t("absence-field-ends"), date_cfg, ends_input, tr, timezone) }}
+      {{ dates::date_time("starts_at", tr.t("absence-field-starts"), date_cfg, starts_input, tr) }}
+      {{ dates::date_time("ends_at", tr.t("absence-field-ends"), date_cfg, ends_input, tr) }}
     </div>
     <div class="field">
       <label class="field-label" for="reason">{{ tr.t("absence-field-reason") }}</label>

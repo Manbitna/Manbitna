@@ -133,6 +133,8 @@ pub mod actions {
     pub const GUARDIAN_CREATED: &str = "guardian.created";
     pub const GUARDIAN_UPDATED: &str = "guardian.updated";
     pub const GUARDIAN_VERIFIED: &str = "guardian.verified";
+    /// A duplicate merged into another guardian (002 FR-026). Needs a reason.
+    pub const GUARDIAN_MERGED: &str = "guardian.merged";
     pub const GUARDIAN_LINK_CREATED: &str = "guardian_link.created";
     pub const GUARDIAN_LINK_CHANGED: &str = "guardian_link.changed";
     pub const GUARDIAN_LINK_ENDED: &str = "guardian_link.ended";
@@ -144,6 +146,8 @@ pub mod actions {
     pub const IMPORT_CONFIRMED: &str = "import.confirmed";
     pub const IMPORT_COMPLETED: &str = "import.completed";
     pub const IMPORT_CANCELLED: &str = "import.cancelled";
+    /// The rows an import will not create, downloaded with their names before confirming (FR-031).
+    pub const IMPORT_LEFT_OUT_EXPORTED: &str = "import.left_out_exported";
 
     /// Every 002 action, for the suites that assert one event per action.
     pub const ALL_002: [&str; 17] = [
@@ -176,7 +180,8 @@ pub mod actions {
 ///
 /// Feature 004 adds `absence.withdrawn`, `cover.changed` and `register.submitted_late`; its
 /// `cover_coordinator.ended` and `attendance.corrected` are covered by the suffix rule.
-const REASON_REQUIRED: [&str; 25] = [
+const REASON_REQUIRED: [&str; 26] = [
+    actions::GUARDIAN_MERGED,
     crate::suggestions::PARTICIPATION_CHANGED,
     crate::conversations::actions::SETTINGS_UPDATED,
     crate::conversations::actions::MODERATED,

@@ -2,8 +2,12 @@ package com.manbitna.app.inbox
 
 import com.manbitna.app.ui.theme.LocalMbSpacing
 import com.manbitna.app.ui.theme.LocalMbColors
-import com.manbitna.app.home.MessagesFilter
-import com.manbitna.app.home.MessagesFilterRow
+import com.manbitna.app.ui.components.MbDataAction
+import com.manbitna.app.ui.components.MbDataRow
+import com.manbitna.app.ui.components.MbIconButton
+import com.manbitna.app.ui.components.MbRowMenu
+import com.manbitna.app.ui.components.MbSkeleton
+import com.manbitna.app.ui.components.MbTopBar
 import com.manbitna.app.ui.components.MbBottomSheet
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.fillMaxSize
@@ -12,6 +16,7 @@ import androidx.compose.foundation.background
 import com.manbitna.app.ui.components.LocalMbShell
 import androidx.activity.compose.BackHandler
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
@@ -30,6 +35,8 @@ import com.manbitna.api.inbox.generated.models.Selection
 import com.manbitna.app.R
 import com.manbitna.app.followup.QueueSource
 import com.manbitna.app.followup.RowsScreen
+import com.manbitna.app.home.SchoolPage
+import com.manbitna.app.home.SchoolRoute
 
 private sealed interface InboxRoute {
     data object List : InboxRoute
@@ -76,14 +83,17 @@ private fun decodeInboxRoute(saved: String): InboxRoute {
 private val InboxRouteSaver = Saver<InboxRoute, String>(save = { it.encode() }, restore = ::decodeInboxRoute)
 
 /** The folders; what was archived is a view of the received ones (046). */
-enum class NoticeView(val label: Int) {
-    Received(R.string.inbox_received),
-    Sent(R.string.inbox_sent),
-    Drafts(R.string.inbox_drafts),
+enum class NoticeView(val label: Int, val icon: Int) {
+    Received(R.string.inbox_received, R.drawable.ic_inbox),
+    Sent(R.string.inbox_sent, R.drawable.ic_send),
+    Drafts(R.string.inbox_drafts, R.drawable.ic_pencil),
 }
 
 /** Marks a route id as "open this notice's read status" rather than the notice itself. */
 const val STATUS_PREFIX = "status:"
+
+/** A route's `relatedId`: the inbox settings page itself, from search. */
+const val INBOX_SETTINGS = "settings"
 
 /** Marks a route id as "open the composer" (Home's announcement action). */
 const val COMPOSE_ID = "compose"
@@ -95,6 +105,13 @@ const val COMPOSE_ID = "compose"
 /** 054 FR-025: the composer opened as an official discussion. A route's `relatedId`, which is saved with the stack. */
 const val COMPOSE_DISCUSSION = "discussion"
 
+/** 054 FR-014: from a group's page, a notice to the guardians of that class. */
+internal fun classNotice(group: String) =
+    SchoolRoute(SchoolPage.Inbox, COMPOSE_ID, prefill = mapOf("groups" to group, "recipients" to "guardians"))
+
+/** FR-037: the pupils with a guardian nobody verified, for the office. */
+internal fun unverifiedGuardians() = SchoolRoute(SchoolPage.Students, prefill = mapOf("attention" to "unverified_link"))
+
 fun composeSelection(query: Map<String, String>): Selection? {
     val groups = query["groups"]?.split(',')?.map(String::trim)?.filter(String::isNotEmpty).orEmpty()
     val recipients = Selection.GroupRecipients.entries.firstOrNull { it.value == query["recipients"] }
@@ -105,9 +122,6 @@ fun composeSelection(query: Map<String, String>): Selection? {
         else -> null
     }
 }
-
-/** The private threads chip of the announcements row: it opens the threads, it is not a folder. */
-private const val THREADS_FILTER = "threads"
 
 @Composable
 fun InboxScreen(
@@ -124,6 +138,12 @@ fun InboxScreen(
     initialDestination: String? = null,
     /** 044: the audience Spotlight read, for the composer opened by [COMPOSE_ID]; nothing is saved until the person saves. */
     initialSelection: Selection? = null,
+    /** FR-037: the pupils whose guardians are not verified; null for those who may not open them. */
+    onVerifyGuardians: (() -> Unit)? = null,
+    /** 054: the Messages segments, under the list's title. */
+    segments: @Composable () -> Unit = {},
+    /** The action of a reported absence's notice (005 FR-028). */
+    onOpenCoverDesk: (date: String) -> Unit = {},
 ) {
     val membership = remember(api, context.membershipId, token) {
         api.inbox.withSession(token).forMembership(context.membershipId)
@@ -132,9 +152,12 @@ fun InboxScreen(
     val recovery = remember(token, context.membershipId) {
         DraftRecovery(androidContext, token, context.membershipId).also { it.keeps = context.support == null }
     }
+    val office = context.role == "director" || context.role == "administrator"
+    val mayEditSettings = office && (context.role == "director" || "manage_roles" in context.permissions)
     var route by rememberSaveable(initialNotice, initialDestination, stateSaver = InboxRouteSaver) {
         mutableStateOf<InboxRoute>(
             when {
+                initialDestination == INBOX_SETTINGS && mayEditSettings -> InboxRoute.Settings
                 initialDestination == "handover" -> InboxRoute.Threads
                 initialDestination == "thread" && initialNotice != null -> InboxRoute.Thread(initialNotice, false)
                 initialNotice == null -> InboxRoute.List
@@ -145,11 +168,19 @@ fun InboxScreen(
             },
         )
     }
-    var view by rememberSaveable { mutableStateOf(NoticeView.Received) }
+    // Moves when a closed composer's text reached the drafts, so their list is asked again.
+    var kept by remember { mutableStateOf(0) }
+    // FR-041: the office mostly writes; its announcements open on what was sent when nothing was received.
+    var view by rememberSaveable { mutableStateOf(NoticeView.Received.takeUnless { office }) }
+    LaunchedEffect(membership) {
+        if (view == null) {
+            val received = runCatching { membership.notices("received", null).items }.getOrNull()
+            if (view == null) view = if (received?.isEmpty() == true) NoticeView.Sent else NoticeView.Received
+        }
+    }
     var threadView by rememberSaveable(initialDestination) {
         mutableStateOf(HANDOVER.takeIf { initialDestination == HANDOVER })
     }
-    val office = context.role == "director" || context.role == "administrator"
     val canCompose = office || context.role == "teacher"
     val back: () -> Unit = {
         route = when (val current = route) {
@@ -161,6 +192,7 @@ fun InboxScreen(
             is InboxRoute.Status -> if (initialNotice == STATUS_PREFIX + current.id) { onExit(); current } else InboxRoute.Notice(current.id)
             is InboxRoute.Thread -> if (initialDestination == "thread") { onExit(); current } else InboxRoute.Threads
             InboxRoute.Threads -> if (initialDestination == "handover") { onExit(); current } else InboxRoute.List
+            InboxRoute.Settings -> if (initialDestination == INBOX_SETTINGS) { onExit(); current } else InboxRoute.List
             InboxRoute.List -> { onExit(); InboxRoute.List }
             else -> InboxRoute.List
         }
@@ -176,15 +208,17 @@ fun InboxScreen(
                     onCompose = { route = InboxRoute.Compose(null) },
                     onOpen = { route = InboxRoute.Notice(it) },
                     onOpenDraft = { route = InboxRoute.Compose(it) },
-                    onThreads = { route = InboxRoute.Threads },
+                    // 054 FR-016: private threads are in the conversation list; a student has none, so keeps them here.
+                    onThreads = { route = InboxRoute.Threads }.takeIf { context.role == "student" },
                     onPreferences = { route = InboxRoute.Preferences },
-                    onSettings = { route = InboxRoute.Settings }.takeIf { office && (context.role == "director" || "manage_roles" in context.permissions) },
+                    onSettings = { route = InboxRoute.Settings }.takeIf { mayEditSettings },
                     // As a bottom-bar root the list hands the header the navigator's own back, which it hides (028 M01).
                     back = if (onExit === LocalMbShell.current.rootBack) onExit else back,
                     modifier = modifier,
                     queue = queue,
                     open = (route as? InboxRoute.Notice)?.id,
-                    composing = route is InboxRoute.Compose,
+                    changes = (route is InboxRoute.Compose) to kept,
+                    segments = segments,
                 )
                 key(route) {
                     when (val sheet = route) {
@@ -192,7 +226,13 @@ fun InboxScreen(
                             membership, recovery, sheet.id, office, back,
                             initialDiscussion = initialDestination == COMPOSE_DISCUSSION && sheet.id == null,
                             initialSelection = initialSelection.takeIf { sheet.id == null && initialNotice == COMPOSE_ID },
-                        ) { route = InboxRoute.Notice(it) }
+                            onVerify = onVerifyGuardians.takeIf { office },
+                            onKept = { kept++ },
+                        ) {
+                            // The list shows it, and the message that says to how many is not hidden by another sheet (FR-040).
+                            view = NoticeView.Sent
+                            route = InboxRoute.List
+                        }
                         is InboxRoute.Notice -> MbBottomSheet(onDismiss = back, title = stringResource(R.string.inbox_notice)) {
                             Column(Modifier.padding(LocalMbSpacing.current.s4)) {
                                 NoticeScreen(
@@ -201,6 +241,7 @@ fun InboxScreen(
                                     onStatus = { route = InboxRoute.Status(sheet.id) },
                                     onThread = openThread,
                                     sheet = true,
+                                    onOpenCoverDesk = onOpenCoverDesk,
                                 )
                             }
                         }
@@ -215,7 +256,7 @@ fun InboxScreen(
             ) { id, review, canAssign -> route = InboxRoute.Thread(id, review, canAssign) }
             is InboxRoute.Thread -> ThreadScreen(
                 membership, current.id, current.review, current.canAssign,
-                office, context.settings.timezone, modifier, back,
+                office, context.settings.timezone, modifier, onNotice = { route = InboxRoute.Notice(it) }, back = back,
             )
             InboxRoute.Preferences -> NotificationPreferencesScreen(membership, context.membershipId, token, modifier, back)
             InboxRoute.Settings -> InboxSettingsScreen(membership, modifier, back)
@@ -226,13 +267,14 @@ fun InboxScreen(
 @Composable
 private fun InboxList(
     membership: InboxApi.Membership,
-    view: NoticeView,
+    /** Null until it is known which folder to open on. */
+    view: NoticeView?,
     onView: (NoticeView) -> Unit,
     canCompose: Boolean,
     onCompose: () -> Unit,
     onOpen: (String) -> Unit,
     onOpenDraft: (String) -> Unit,
-    onThreads: () -> Unit,
+    onThreads: (() -> Unit)?,
     onPreferences: () -> Unit,
     onSettings: (() -> Unit)?,
     back: () -> Unit,
@@ -240,33 +282,42 @@ private fun InboxList(
     queue: QueueSource,
     /** The notice in the sheet: closing it asks the list again, for what is still unread. */
     open: String?,
-    composing: Boolean,
+    /** Moves when the composer opens or closes and when it left a draft. */
+    changes: Any,
+    segments: @Composable () -> Unit,
 ) {
     val colors = LocalMbColors.current
-    val space = LocalMbSpacing.current
+    var choosing by remember { mutableStateOf(false) }
+    // One row of tabs (DESIGN.md): the folders are a menu on the title they change.
+    val folders = NoticeView.entries.filter { canCompose || it == NoticeView.Received }.map { folder ->
+        MbDataAction(stringResource(folder.label), folder.icon) { onView(folder) }
+    } + listOfNotNull(onThreads?.let { MbDataAction(stringResource(R.string.inbox_threads), R.drawable.ic_mail, onClick = it) })
+    val title = stringResource(R.string.nav_messages)
     Column(modifier.fillMaxSize().background(colors.bg)) {
-        // 028 FR-033: the Messages segments are the header; the folders, settings and compose share one row, as in التواصل.
-        val folders = NoticeView.entries.filter { canCompose || it == NoticeView.Received }
-        MessagesFilterRow(
-            filters = folders.map { MessagesFilter(it.name, stringResource(it.label)) } +
-                MessagesFilter(THREADS_FILTER, stringResource(R.string.inbox_threads)),
-            selected = view.name,
-            onSelect = { id -> if (id == THREADS_FILTER) onThreads() else onView(NoticeView.valueOf(id)) },
-            modifier = Modifier.padding(horizontal = space.s4, vertical = space.s3),
-            // Alert preferences live in حسابي; the button opens the school's inbox settings, for those who may edit them.
-            settingsLabel = stringResource(R.string.inbox_settings),
-            onSettings = onSettings,
-            createLabel = stringResource(R.string.inbox_new_notice),
-            onCreate = onCompose.takeIf { canCompose },
+        MbTopBar(
+            title = title,
+            subtitle = view?.let { stringResource(it.label) }.takeIf { folders.size > 1 },
+            onSubtitle = { choosing = true }.takeIf { folders.size > 1 },
+            onBack = back,
+            actions = if (onSettings == null && !canCompose) null else ({
+                // Alert preferences live in حسابي; the button opens the school's inbox settings, for those who may edit them.
+                onSettings?.let { MbIconButton(R.drawable.ic_settings, stringResource(R.string.inbox_settings), it) }
+                if (canCompose) MbIconButton(R.drawable.ic_plus, stringResource(R.string.inbox_new_notice), onCompose)
+            }),
         )
+        segments()
+        if (choosing) MbBottomSheet(onDismiss = { choosing = false }, title = title) {
+            MbRowMenu(MbDataRow(id = "", title = "", menu = folders)) { choosing = false }
+        }
         // The drafts' data view scrolls by itself.
-        if (view == NoticeView.Drafts) DraftsList(membership, queue, onOpenDraft, Modifier.weight(1f), refreshKey = composing)
+        if (view == null) MbSkeleton(rows = 4, modifier = Modifier.padding(LocalMbSpacing.current.s4))
+        else if (view == NoticeView.Drafts) DraftsList(membership, queue, onOpenDraft, Modifier.weight(1f), refreshKey = changes)
         else key(view) {
             RowsScreen(
                 queue, "notices", "/inbox/notices/print", stringResource(R.string.inbox_title), stringResource(R.string.inbox_no_notices),
                 Modifier.weight(1f),
                 initialView = "sent".takeIf { view == NoticeView.Sent },
-                refreshKey = open to composing,
+                refreshKey = open to changes,
                 onOpen = onOpen,
             )
         }

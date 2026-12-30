@@ -143,7 +143,7 @@
     <caption class="visually-hidden">{{ label }}</caption>
     <colgroup>
       {% if !v.print.is_empty() %}<col class="dv-cck">{% endif %}
-      {% for c in columns.iter() %}<col class="{% if c.optional %}c-opt {% endif %}{{ c.only }}"{% if c.width > 0 %} data-w="{{ c.width }}"{% endif %}>{% endfor %}
+      {% for c in v.fitted(columns, rows) %}<col class="{% if c.optional %}c-opt {% endif %}{{ c.only }}"{% if c.width > 0 %} data-w="{{ c.width }}"{% endif %}>{% endfor %}
       {% if v.has_actions(rows) %}<col class="dv-cact">{% endif %}
     </colgroup>
     <thead role="rowgroup">
@@ -168,15 +168,16 @@
         {% else %}
         <td role="cell" class="{% if col.column.numeric %}is-num {% endif %}{% if col.optional %}c-opt {% endif %}{% if col.trail %}dv-trail {{ col.only }}{% endif %}" title="{{ cell.text }}">
           {%- if !cell.chip_kind.is_empty() %}{{ content::status(cell.chip_kind, cell.chip_label) }}
-          {%- else if !cell.href.is_empty() %}<a class="dv-cell" href="{{ cell.href }}">{{ cell.text }}</a>
+          {%- else if !cell.href.is_empty() %}<a class="dv-cell dv-t" href="{{ cell.href }}">{{ cell.text }}</a>
           {%- else if cell.ltr %}<bdi class="ltr">{{ cell.text }}</bdi>
-          {%- else %}{{ cell.text }}{% endif -%}
+          {%- else %}<span class="dv-t">{{ cell.text }}</span>{% endif -%}
         </td>
         {% endif %}
         {% endfor %}
         {% if v.has_actions(rows) %}
         <td role="cell" class="dv-end"><div class="dv-acts">
           {% if let Some(a) = r.actions.button %}{{ action(a, "dv-act", "") }}{% endif %}
+          {% if let Some(a) = r.other %}{{ action(a, "dv-act is-other", "") }}{% endif %}
           {% if !r.actions.items.is_empty() %}
           <button type="button" class="dv-more" popovertarget="dv-m-{{ v.id }}-{{ r.id }}" aria-label="{{ v.tr.t("dv-more-actions") }} · {{ r.name }}" title="{{ v.tr.t("dv-more-actions") }}"><svg class="icon icon-md" aria-hidden="true"><use href="#i-ellipsis"/></svg></button>
           <div class="dv-menu" id="dv-m-{{ v.id }}-{{ r.id }}" popover>

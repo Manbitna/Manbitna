@@ -228,6 +228,14 @@ async fn attendance_events_become_inbox_notices_for_the_audience_at_delivery() {
         .unwrap()
         .get(0);
     assert_eq!(recipients(&site, reminder).await, vec![(amina_person, "teacher".to_string())]);
+
+    // 005 FR-041: none of these automated notices is in the office's sent list; a written one is.
+    let mut conn = site.db.app().await;
+    let req = site.db.act_as(&mut conn, ids::MEMBERSHIP_SIDR_DIRECTOR).await;
+    let sent = async || db::inbox::list_notices(&req, db::inbox::NoticeView::Sent, None, None, 25).await.unwrap();
+    assert_eq!(sent().await.total, 0);
+    let written = access_tests::inbox::publish(&req, domain::inbox::Selection::AllStaff, Default::default()).await.id;
+    assert_eq!(sent().await.items.iter().map(|n| n.reference.id).collect::<Vec<_>>(), [written]);
 }
 
 /// 050: what the push of this event's notice would say, read as the sender reads it. The dispatch is

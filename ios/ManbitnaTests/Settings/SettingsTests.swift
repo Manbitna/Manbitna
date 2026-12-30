@@ -122,6 +122,23 @@ struct SettingsTests {
         #expect(update.phoneRegion == "DZ")
     }
 
+    /// 015 FR-042: the page starts its draft afresh when this value changes, so a logo or a refusal must not change it.
+    @Test func aLogoChangeOrARefusedSaveKeepsTheDraft() async {
+        let service = Script()
+        let model = SettingsModel(service: service)
+        await model.load()
+        let before = model.settings.map { SettingsDraft($0) }
+        await model.uploadLogo(Data(), type: .png)
+        #expect(model.settings?.logoUrl == "https://logo/1.png")
+        #expect(model.settings.map { SettingsDraft($0) } == before)
+        await model.removeLogo()
+        #expect(model.settings?.logoUrl == nil)
+        #expect(model.settings.map { SettingsDraft($0) } == before)
+        service.fail(with: .transport(.offline))
+        await model.save(SettingsDraft(testSchool).update)
+        #expect(model.failure != nil && model.settings.map { SettingsDraft($0) } == before)
+    }
+
     // MARK: Model
 
     @Test func savingKeepsTheSchoolAndAsksTheAppToLookAgain() async {

@@ -1,7 +1,7 @@
 import Foundation
 
 /// The school's own office number as the family home dials it (port of Android `home/family/SchoolContact.kt`,
-/// 015 FR-040). A person's own number is never passed here: the home only ever has the school's.
+/// 015 FR-040). The family home only ever passes the school's own number.
 enum SchoolContact {
     /// The number as the school entered it, trimmed; nil when there is none.
     static func cleaned(_ phone: String?) -> String? {

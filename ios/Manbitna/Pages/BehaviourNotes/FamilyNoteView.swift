@@ -33,7 +33,7 @@ struct FamilyCopyCard: View {
                 }
             }
             if let reason = copy.withdrawnReason {
-                MbBanner(kind: .info, text: [BehaviourWords.gendered("behaviour-family-withdrawn", copy.authorName, gender: copy.authorGender?.rawValue, l10n), reason]
+                MbBanner(kind: .info, text: [BehaviourWords.withdrawn(role: copy.withdrawnByRole, gender: copy.withdrawnByGender?.rawValue, l10n), reason]
                     .joined(separator: ": "))
                     .accessibilityIdentifier("behaviour.family.withdrawn")
             } else {
@@ -48,7 +48,7 @@ struct FamilyCopyCard: View {
                     motivesAndText(first.motiveLabels, first.text).opacity(0.75)
                 }
             }
-            Text(verbatim: [BehaviourWords.gendered("behaviour-family-from", copy.authorName, gender: copy.authorGender?.rawValue, l10n), date]
+            Text(verbatim: [BehaviourWords.signedBy(copy.authorName, role: copy.authorRole, gender: copy.authorGender?.rawValue, l10n), date]
                 .compactMap { $0 }.joined(separator: " · "))
                 .mbText(theme.type.small).foregroundStyle(colors.fg2)
         }
@@ -148,6 +148,11 @@ struct FamilyNoteView: View {
         if !detail.replyChildren.isEmpty || detail.canReplyToOfficeWithoutChild {
             // The item is about one child: the reply is about that child.
             let child = detail.replyChildren.first?.id
+            // FR-042: the conversation goes on where it is, instead of an empty form.
+            if let thread = detail.thread(about: child) {
+                MbButton(l10n.t("inbox-open-thread"), variant: .secondary, size: .wide) { onThread(thread) }
+                    .accessibilityIdentifier("behaviour.family.thread")
+            } else {
             InboxHeading(text: l10n.t("behaviour-family-reply"))
             MbTextArea(label: l10n.t("inbox-post"), text: $replyBody, maxChars: 4000, enabled: !notice.actions.busy)
             MbButton(
@@ -155,11 +160,14 @@ struct FamilyNoteView: View {
                 enabled: !notice.actions.busy && !replyBody.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
             ) {
                 let input = InboxSchemas.ThreadInput(kind: .noticeReply, noticeId: noticeId, childId: child, body: replyBody)
-                notice.actions.write { [env, onThread] key in
-                    onThread(try await env.service.startThread(input, key: key).id)
+                Task {
+                    guard let thread = await notice.reply(input) else { return }
+                    replyBody = ""
+                    onThread(thread)
                 }
             }
             .accessibilityIdentifier("behaviour.family.reply")
+            }
         }
     }
 }

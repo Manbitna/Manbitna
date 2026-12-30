@@ -191,6 +191,8 @@ The direction corrects details, adds or removes students and supervisors, or can
 - **FR-029**: The director's assistant tools MUST offer what the web offers on activities, within FR-014.
 - **FR-030**: The demo school MUST include an upcoming activity with mixed answers and a past one, and every message it sends goes to the demo mailbox.
 - **FR-031**: An invitation MUST stop offering an answer when the activity is cancelled, its date or time changes (a new invitation replaces it), the student is removed, or the activity day has passed.
+- **FR-032**: Once a student has an answer, the invitation MUST show the answer and one action to change it («تغيير الردّ»), not the question and the two answer buttons.
+- **FR-033**: On the web the direction MUST be able to record an answer for one student from the list in one action, as a phone answer of the first recipient guardian, and return to the same view and search. A student whose guardians are all unverified MUST read «لا وليّ أمر موثّق» with a link to the family tab.
 
 ### Notifications and recipients
 

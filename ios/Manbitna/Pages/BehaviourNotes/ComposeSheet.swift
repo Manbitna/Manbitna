@@ -202,6 +202,7 @@ struct ComposeSheet: View {
     @Environment(\.mbTheme) private var theme
     @Environment(\.l10n) private var l10n
     @Environment(\.schoolDigits) private var digits
+    @Environment(\.schoolName) private var schoolName
 
     var body: some View {
         VStack(alignment: .leading, spacing: Tokens.Space.s3) {
@@ -239,6 +240,7 @@ struct ComposeSheet: View {
                     .accessibilityIdentifier("behaviour.compose.kind.\(choice.kind.rawValue)")
             }
         }
+        if model.triedNext && model.kind == nil { MbFieldMessage(text: l10n.t("behaviour-error-kind"), isError: true) }
         if model.kind != nil {
             legend(model.motives.isEmpty
                 ? l10n.t("behaviour-compose-motives") : digits.format(l10n.t("behaviour-compose-motives-count", model.motives.count)))
@@ -305,7 +307,7 @@ struct ComposeSheet: View {
                 FamilyCopyCard(copy: model.previews[min(model.previewIndex, model.previews.count - 1)])
                     .accessibilityIdentifier("behaviour.compose.preview")
             }
-            Text(verbatim: l10n.t("behaviour-compose-push-line")).mbText(theme.type.small).foregroundStyle(theme.colors.fg2)
+            Text(verbatim: l10n.t("behaviour-compose-push-line", schoolName)).mbText(theme.type.small).foregroundStyle(theme.colors.fg2)
         }
         if let failure = model.failure {
             MbBanner(kind: .error, text: l10n.t("behaviour-compose-refused", BehaviourWords.failure(failure, l10n)))

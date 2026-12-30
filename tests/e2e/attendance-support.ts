@@ -42,13 +42,25 @@ export async function registerSessionCookies(browser: Browser, baseURL: string, 
 
 const fixtureSessions = new Map<string, Cookie[]>();
 
+/** Clears a mark a test left, naming it (004 FR-026): the page's undo clears only what a fill marked. */
+export async function clearMark(page: Page, baseURL: string, href: string, student: string, from: string): Promise<void> {
+  const html = await (await page.request.get(href)).text();
+  const reply = await page.request.post(`${href}/sync`, {
+    headers: { origin: new URL(baseURL).origin, 'x-mb-register-scope': /data-queue-scope="([^"]+)"/.exec(html)![1] },
+    data: { batch_id: crypto.randomUUID(), ops: [{ op_id: crypto.randomUUID(), student_id: student, mark: null, from_mark: from, marked_at: new Date().toISOString() }] },
+  });
+  expect(reply.status(), await reply.text()).toBe(200);
+  expect((await reply.json()).conflicts).toEqual([]);
+}
+
 // Submitting is permanent. Give each final-submit scenario its own one-off session in the
-// per-session school, so it cannot consume the only ordinary fixture on a weekend.
+// per-session school, so it cannot consume the only ordinary fixture on a weekend. Every scenario and
+// project keeps a start of its own: they share one group, and a taken start answers slot_clash.
 export async function withOneOffRegister(
   browser: Browser,
   page: Page,
   baseURL: string,
-  start: '00:05' | '00:20' | '00:35' | '00:50' | '01:05' | '01:20' | '01:35',
+  start: '00:05' | '00:20' | '00:35' | '00:50' | '01:05' | '01:20' | '01:35' | '01:50' | '02:05' | '02:20' | '02:35' | '02:50' | '03:05',
   run: (fixture: OneOffRegister) => Promise<void>,
 ): Promise<void> {
   await withLock(portOf(baseURL), 'nour-settings', async () => {
@@ -70,7 +82,7 @@ export async function withOneOffRegister(
         group_id: '01930000-0000-7000-8000-0000000c0031',
         teacher_id: '01930000-0000-7000-8000-0000000b0031',
         session_date: day, start_time: start,
-        end_time: { '00:05': '00:15', '00:20': '00:30', '00:35': '00:45', '00:50': '01:00', '01:05': '01:15', '01:20': '01:30', '01:35': '01:45' }[start],
+        end_time: { '00:05': '00:15', '00:20': '00:30', '00:35': '00:45', '00:50': '01:00', '01:05': '01:15', '01:20': '01:30', '01:35': '01:45', '01:50': '02:00', '02:05': '02:15', '02:20': '02:30', '02:35': '02:45', '02:50': '03:00', '03:05': '03:15' }[start],
       },
     });
     expect(draft.status(), await draft.text()).toBe(201);

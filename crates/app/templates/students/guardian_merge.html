@@ -1,0 +1,43 @@
+{% extends "layouts/app.html" %}
+{# Merge a duplicate guardian into another (002 FR-026): find the record to keep, review what moves and
+   what stays, then a reason. Nothing is deleted: the page says so before anything is asked. Names and
+   children only, never a number. Variables: `review` (guardians::MergeView). #}
+{% import "components/actions.html" as actions %}
+{% import "components/choices.html" as choice %}
+{% import "components/content.html" as content %}
+{% import "components/feedback.html" as fb %}
+{% import "components/inputs.html" as inputs %}
+{% import "components/navigation.html" as nav %}
+{% block page %}
+{{ nav::page_header(title, no_actions, back_href, tr.t("action-back")) }}
+{% if let Some(text) = problem %}{{ fb::banner("error", text) }}{% endif %}
+<p class="t-body">{{ tr.t("guardians-merge-intro") }}</p>
+{% if let Some(r) = review %}
+<form method="post" action="{{ action }}" class="stack student-form form-body" novalidate data-testid="merge-review">
+  <input type="hidden" name="into_guardian_id" value="{{ r.keep_id }}">
+  <p class="t-body"><strong>{{ tr.t("guardians-merge-keep") }}: <bdi>{{ r.keep_name }}</bdi></strong> <a class="link" href="{{ action }}">{{ tr.t("guardians-merge-other") }}</a></p>
+  <section class="stack" aria-labelledby="merge-children-h">
+    <h2 class="t-heading" id="merge-children-h">{{ tr.t("guardians-merge-children") }}</h2>
+    {% if r.children.is_empty() %}<p class="t-body">{{ tr.t("guardians-merge-no-children") }}</p>{% endif %}
+    <ul class="rows" data-testid="merge-children">{% for c in r.children %}<li class="row"><span class="row-main"><span class="row-text"><span class="row-primary"><bdi>{{ c.name }}</bdi> · {{ c.relationship }}</span><span class="row-secondary">{{ c.note }}</span></span></span></li>{% endfor %}</ul>
+  </section>
+  {% for w in r.warnings %}{{ fb::banner("warning", w) }}{% endfor %}
+  {% if r.ask_unite %}{% call choice::radio_group("unite_flags", tr.t("guardians-merge-unite"), &r.unite, unite_flags, "", false, true) %}{% endcall %}{% endif %}
+  {% if !r.children.is_empty() %}
+  {% call choice::checkbox("verified", tr.t("guardians-merge-verify"), verified, false, false, "", "1", tr.t("guardians-merge-verify-help")) %}{% endcall %}
+  {% call choice::radio_group("document", tr.t("guardians-verify-document"), documents, document, errors.get("verification_document")) %}{% endcall %}
+  {% endif %}
+  {% call inputs::textarea("reason", tr.t("field-reason"), 500, reason, "", errors.get("reason"), true) %}{% endcall %}
+  <p class="t-body">{{ tr.t("guardians-merge-final") }}</p>
+  <div class="cluster">{% call actions::button(tr.t("guardians-merge-confirm"), "primary", "submit") %}{% endcall %}<a class="btn" data-variant="secondary" href="{{ back_href }}">{{ tr.t("action-cancel") }}</a></div>
+</form>
+{% else %}
+<form method="get" action="{{ action }}" class="stack" role="search">
+  {{ inputs::search("q", tr.t("guardians-merge-search"), "", "", q, "") }}
+  {% call actions::button(tr.t("action-search"), "secondary", "submit") %}{% endcall %}
+</form>
+{% if !errors.get("into_guardian_id").is_empty() %}{{ fb::banner("error", errors.get("into_guardian_id")) }}{% endif %}
+{% if searched && choices.is_empty() %}{{ fb::empty(tr.t("guardians-directory-empty")) }}{% endif %}
+<ul class="rows" data-testid="merge-choices">{% for c in choices %}{{ content::row(c.name, c.children, c.href, "", c.name, "", "", "", true) }}{% endfor %}</ul>
+{% endif %}
+{% endblock %}

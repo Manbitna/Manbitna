@@ -39,6 +39,7 @@ fn payment(payer: Uuid, amount: i64, allocations: Vec<Allocation>) -> NewPayment
         amount,
         allocations,
         replaces_id: None,
+        request_id: None,
     }
 }
 

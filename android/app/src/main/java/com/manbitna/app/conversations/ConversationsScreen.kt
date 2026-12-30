@@ -1,8 +1,6 @@
 package com.manbitna.app.conversations
 
 import com.manbitna.app.home.rememberKept
-import com.manbitna.app.home.MessagesFilterRow
-import com.manbitna.app.home.MessagesFilter
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.background
@@ -56,6 +54,7 @@ import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -96,6 +95,11 @@ import com.manbitna.app.ui.components.MbListRow
 import com.manbitna.app.ui.components.MbEmptyState
 import com.manbitna.app.ui.components.MbSectionHeader
 import com.manbitna.app.ui.components.MbTextField
+import com.manbitna.app.ui.components.MbIconButton
+import com.manbitna.app.ui.components.MbTopBar
+import com.manbitna.app.ui.components.MbViewTab
+import com.manbitna.app.ui.components.MbViewTabs
+import com.manbitna.app.ui.schoolDates
 import com.manbitna.app.ui.theme.LocalMbColors
 import com.manbitna.app.ui.theme.LocalMbSpacing
 import com.manbitna.app.ui.theme.LocalMbType
@@ -164,6 +168,11 @@ internal fun ConversationsListScreen(
     onNewNotice: ((discussion: Boolean) -> Unit)? = null,
     /** 054: an older private thread of the list; [handover] for one waiting to be taken over. */
     onOpenThread: (id: String, handover: Boolean) -> Unit = { _, _ -> },
+    /** 054 FR-023: a guardian's «+», an enquiry to the office about a child. */
+    onEnquiry: (() -> Unit)? = null,
+    onBack: (() -> Unit)? = null,
+    /** 054: the Messages segments, under the title. */
+    segments: @Composable () -> Unit = {},
 ) {
     var showFilters by remember { mutableStateOf(false) }
     val vm = rememberKept("conversations", api, schoolId, role) { ConversationsViewModel(api, schoolId, role) }
@@ -212,13 +221,44 @@ internal fun ConversationsListScreen(
             .fillMaxSize()
             .background(colors.bg),
     ) {
-        // Search + Filter + Create/Settings header
+        // 031 FR-012: a group needs the right to create rooms and group chat switched on (FR-011).
+        val canCreateGroup = vm.options?.canCreateRoom == true && vm.settings?.groupChatEnabled != false
+        MbTopBar(
+            title = stringResource(R.string.nav_messages),
+            onBack = onBack,
+            actions = {
+                if (vm.settings?.canManage == true) {
+                    MbIconButton(R.drawable.ic_settings, stringResource(R.string.conversations_settings_title), { showSettings = true })
+                }
+                if (canWrite || canCreateGroup || onNewNotice != null || onEnquiry != null) MbIconButton(
+                    R.drawable.ic_plus,
+                    stringResource(
+                        when {
+                            canWrite && (canCreateGroup || onNewNotice != null) -> R.string.conversations_new_title
+                            canWrite -> R.string.conversations_direct_new
+                            canCreateGroup -> R.string.conversations_new_group
+                            onNewNotice != null -> R.string.conversations_new_notice
+                            else -> R.string.inbox_office_enquiry
+                        },
+                    ),
+                    {
+                        when {
+                            canWrite -> showRecipients = true
+                            canCreateGroup -> showCreateRoom = true
+                            onNewNotice != null -> onNewNotice(false)
+                            else -> onEnquiry?.invoke()
+                        }
+                    },
+                )
+            },
+        )
+        segments()
+        // Search and filters.
         Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .background(colors.bg)
-                .padding(horizontal = sp.s4, vertical = sp.s3),
-            verticalArrangement = Arrangement.spacedBy(sp.s3),
+                .background(colors.raised)
+                .padding(start = sp.s4, end = sp.s4, top = sp.s3),
         ) {
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(sp.s2)) {
             Row(
@@ -297,36 +337,17 @@ internal fun ConversationsListScreen(
                 )
             }
             }
-
-            // 031 FR-012: a group needs the right to create rooms and group chat switched on (FR-011).
-            val canCreateGroup = vm.options?.canCreateRoom == true && vm.settings?.groupChatEnabled != false
-            MessagesFilterRow(
-                filters = listOf(
-                    MessagesFilter("all", stringResource(R.string.conversations_filter_all)),
-                    MessagesFilter("private", stringResource(R.string.conversations_filter_private)),
-                    MessagesFilter("groups", stringResource(R.string.conversations_filter_groups)),
-                    MessagesFilter("discussions", stringResource(R.string.conversations_filter_notices)),
+        }
+        Box(Modifier.background(colors.raised)) {
+            MbViewTabs(
+                listOf(
+                    MbViewTab("all", stringResource(R.string.conversations_filter_all), null),
+                    MbViewTab("private", stringResource(R.string.conversations_filter_private), null),
+                    MbViewTab("groups", stringResource(R.string.conversations_filter_groups), null),
+                    MbViewTab("discussions", stringResource(R.string.conversations_filter_notices), null),
                 ),
-                selected = vm.filterKind,
-                onSelect = { kind -> scope.launch { vm.loadList(kind); tick++ } },
-                settingsLabel = stringResource(R.string.conversations_settings_title),
-                onSettings = { showSettings = true }.takeIf { vm.settings?.canManage == true },
-                createLabel = stringResource(
-                    when {
-                        canWrite && (canCreateGroup || onNewNotice != null) -> R.string.conversations_new_title
-                        canWrite -> R.string.conversations_direct_new
-                        canCreateGroup -> R.string.conversations_new_group
-                        else -> R.string.conversations_new_notice
-                    },
-                ),
-                onCreate = fun() {
-                    when {
-                        canWrite -> showRecipients = true
-                        canCreateGroup -> showCreateRoom = true
-                        else -> onNewNotice?.invoke(false)
-                    }
-                }.takeIf { canWrite || canCreateGroup || onNewNotice != null },
-            )
+                vm.filterKind,
+            ) { kind -> scope.launch { vm.loadList(kind); tick++ } }
         }
 
         Hairline()
@@ -662,6 +683,10 @@ private fun ConversationRowItem(
                     )
                 }
 
+                // A private thread says its kind, subject and child on a line of their own.
+                if (item.kind == "thread" && item.detail != null && item.latestExcerpt != null) {
+                    BasicText(item.detail, style = type.small.copy(color = colors.fg2), maxLines = 1, overflow = TextOverflow.Ellipsis)
+                }
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     verticalAlignment = Alignment.CenterVertically,
@@ -669,13 +694,13 @@ private fun ConversationRowItem(
                 ) {
                     // FR-017: the role or kind, then the last message.
                     val label = when {
-                        item.kind == "thread" -> stringResource(R.string.conversations_kind_thread)
-                        item.isDirect -> roleLabel(item.peerRole.orEmpty())
+                        item.kind == "thread" -> item.detail ?: stringResource(R.string.conversations_kind_thread)
+                        item.isDirect -> roleLabel(item.peerRole.orEmpty(), item.peerForm)
                         isNotice -> stringResource(R.string.conversations_kind_discussion)
                         else -> stringResource(R.string.conversations_kind_room)
                     }
                     val excerpt = item.latestExcerpt?.takeIf { it.isNotBlank() } ?: item.purpose.takeIf { it.isNotBlank() }
-                    val preview = if (excerpt == null) label else "$label · $excerpt"
+                    val preview = if (item.kind == "thread") excerpt ?: label else if (excerpt == null) label else "$label · $excerpt"
                     BasicText(
                         text = preview,
                         style = type.small.copy(
@@ -731,12 +756,19 @@ internal fun ConversationDetailScreen(
     modifier: Modifier = Modifier,
     /** 054 FR-014: «الملف» opens the other person's page. */
     onProfile: (kind: String, id: String) -> Unit = { _, _ -> },
+    /** What the page that opened this conversation proposes to write; used once, and only sent by the person (166). */
+    initialDraft: String? = null,
 ) {
     val vm = rememberKept("conversation", api, schoolId, role) { ConversationsViewModel(api, schoolId, role) }
     val scope = rememberCoroutineScope()
     val listState = rememberLazyListState()
     var tick by remember { mutableIntStateOf(0) }
-    var draft by remember(conversationId) { mutableStateOf(vm.draftFor(conversationId, "public")) }
+    var proposed by rememberSaveable(conversationId) { mutableStateOf(false) }
+    var draft by remember(conversationId) {
+        if (!proposed && initialDraft != null && vm.draftFor(conversationId, "public").isEmpty()) vm.setDraft(conversationId, "public", initialDraft)
+        mutableStateOf(vm.draftFor(conversationId, "public"))
+    }
+    LaunchedEffect(conversationId) { proposed = true }
     var replyTarget by remember(conversationId) { mutableStateOf<ConversationPostItem?>(null) }
     var highlightedPostId by remember(conversationId) { mutableStateOf<String?>(null) }
     var showCreatePoll by remember { mutableStateOf(false) }
@@ -813,8 +845,7 @@ internal fun ConversationDetailScreen(
         modifier = modifier
             .fillMaxSize()
             .background(colors.bg)
-            .navigationBarsPadding()
-            .imePadding(),
+            .navigationBarsPadding(),
     ) {
         // Single unified room toolbar (back + room name/status + mute + menu)
         Row(
@@ -869,7 +900,7 @@ internal fun ConversationDetailScreen(
                         )
                         BasicText(
                             text = if (summary.isDirect) {
-                                summary.peerRole?.let { roleLabel(it) }.orEmpty()
+                                summary.peerRole?.let { roleLabel(it, summary.peerForm) }.orEmpty()
                             } else {
                                 "${summary.memberCount} ${stringResource(R.string.conversations_members_count)}"
                             },
@@ -1101,7 +1132,7 @@ internal fun ConversationDetailScreen(
                     summary.reviews.forEach { r ->
                         BasicText(
                             text = stringResource(
-                                R.string.conversations_review_notice, r.actor, dateTimeLabel(r.at), r.reason,
+                                R.string.conversations_review_notice, r.actor, schoolDates().moment(r.at), r.reason,
                             ),
                             style = type.caption.copy(color = colors.fg),
                         )

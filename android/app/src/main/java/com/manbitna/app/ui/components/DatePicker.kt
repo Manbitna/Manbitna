@@ -11,8 +11,13 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.lazy.grid.GridCells
+import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
+import androidx.compose.foundation.lazy.grid.items
+import androidx.compose.foundation.lazy.grid.rememberLazyGridState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicText
 import androidx.compose.material3.Icon
@@ -24,19 +29,23 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.error
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import com.manbitna.app.R
+import com.manbitna.app.ui.LocalMbDateSettings
 import com.manbitna.app.ui.LocalMbDigits
 import com.manbitna.app.ui.formatFullDate
 import com.manbitna.app.ui.formatMonthYear
+import com.manbitna.app.ui.monthName
 import com.manbitna.app.ui.uiLanguage
 import com.manbitna.app.ui.theme.LocalMbColors
 import com.manbitna.app.ui.theme.LocalMbSpacing
@@ -49,6 +58,8 @@ import java.time.ZoneOffset
 import java.time.format.TextStyle
 import java.util.Date
 import java.util.Locale
+import androidx.annotation.DrawableRes
+import java.time.LocalTime
 
 enum class MbMonthStyle {
     Maghreb,
@@ -125,27 +136,31 @@ fun MbDatePicker(
     range: Boolean = false,
     rangeEnd: LocalDate? = null,
     onRangeChange: ((LocalDate, LocalDate?) -> Unit)? = null,
-    today: LocalDate = LocalDate.now(),
+    today: LocalDate = LocalDate.now(LocalMbDateSettings.current.zoneId),
     firstDayOfWeek: DayOfWeek = DayOfWeek.SUNDAY,
     weekendDays: Set<DayOfWeek> = setOf(DayOfWeek.FRIDAY, DayOfWeek.SATURDAY),
-    monthStyle: MbMonthStyle = MbMonthStyle.Maghreb,
+    monthStyle: MbMonthStyle = monthStyleOf(LocalMbDateSettings.current.monthNames),
     showHijri: Boolean = true,
     expandedInitially: Boolean = false,
     error: String? = null,
+    required: Boolean = false,
+    enabled: Boolean = true,
+    help: String? = null,
+    /** Set when the date may stay empty: a quiet button under the field empties it. */
+    onClear: (() -> Unit)? = null,
+    /** Days before it cannot be picked (039 FR-008). */
+    minDate: LocalDate? = null,
 ) {
-    val colors = LocalMbColors.current
-    val type = LocalMbType.current
     val space = LocalMbSpacing.current
     var expanded by remember { mutableStateOf(expandedInitially) }
     var visibleMonth by remember(value) { mutableStateOf(YearMonth.from(value ?: today)) }
-    val shape = RoundedCornerShape(LocalMbSpacing.current.radiusControl)
     val language = uiLanguage()
     val digits = LocalMbDigits.current
     val setting = monthStyle.setting()
 
     // A picked date is shown as a date in the school's language and digits, never as ISO syntax.
     val formatted = when {
-        value == null -> stringResource(R.string.android_date_choose)
+        value == null -> stringResource(R.string.date_choose)
         range && rangeEnd != null ->
             "${formatFullDate(value, language, setting, digits)} — ${formatFullDate(rangeEnd, language, setting, digits)}"
         else -> formatFullDate(value, language, setting, digits)
@@ -155,40 +170,14 @@ fun MbDatePicker(
         modifier = modifier.fillMaxWidth(),
         verticalArrangement = Arrangement.spacedBy(space.s2),
     ) {
-        BasicText(text = label, style = type.caption.copy(color = colors.fg))
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .defaultMinSize(minHeight = space.control)
-                .clip(shape)
-                .background(colors.bg)
-                .border(if (!error.isNullOrEmpty()) 2.dp else space.hair, if (!error.isNullOrEmpty()) colors.absent else colors.stone, shape)
-                .clickable(role = Role.Button) { expanded = !expanded }
-                .semantics { contentDescription = "$label: $formatted" }
-                .padding(horizontal = space.s3, vertical = space.s2),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.SpaceBetween,
-        ) {
-            BasicText(
-                text = formatted,
-                style = type.body.copy(
-                    color = if (value == null) colors.fg2 else colors.fg,
-                    fontFeatureSettings = "tnum",
-                ),
-            )
-            Icon(
-                painter = painterResource(R.drawable.ic_calendar),
-                contentDescription = null,
-                tint = colors.fg2,
-                modifier = Modifier.size(MbTokens.Size.iconMd),
-            )
+        PickerField(label, formatted, value == null, R.drawable.ic_calendar, error, required, enabled) { expanded = !expanded }
+        if (error.isNullOrEmpty() && !help.isNullOrEmpty()) MbFieldMessage(text = help)
+        if (enabled && value != null && onClear != null) {
+            MbButton(stringResource(R.string.date_clear), onClear, variant = MbButtonVariant.Quiet)
         }
-        if (!error.isNullOrEmpty()) {
-            MbFieldMessage(text = error, isError = true)
-        }
-
-        if (expanded) {
+        if (expanded && enabled) {
             MbCalendarPanel(
+                modifier = Modifier.showWhenOpened(),
                 month = visibleMonth,
                 onMonthChange = { visibleMonth = it },
                 selected = value,
@@ -198,6 +187,7 @@ fun MbDatePicker(
                 weekendDays = weekendDays,
                 monthStyle = monthStyle,
                 showHijri = showHijri,
+                minDate = minDate,
                 onPickDay = { picked ->
                     if (range && onRangeChange != null) {
                         if (value == null || rangeEnd != null || picked.isBefore(value)) {
@@ -207,11 +197,188 @@ fun MbDatePicker(
                         }
                     } else {
                         onChange(picked)
+                        expanded = false
                     }
                 },
             )
         }
     }
+}
+
+/** The date picker for a form that keeps its day as the API's ISO text; blank is no day, which [optional] allows. */
+@Composable
+fun MbDateField(
+    value: String,
+    onValueChange: (String) -> Unit,
+    label: String,
+    modifier: Modifier = Modifier,
+    help: String? = null,
+    error: String? = null,
+    required: Boolean = false,
+    optional: Boolean = false,
+    enabled: Boolean = true,
+) = MbDatePicker(
+    label, runCatching { LocalDate.parse(value) }.getOrNull(), { onValueChange(it.toString()) }, modifier,
+    error = error, required = required, enabled = enabled, help = help, onClear = if (optional) ({ onValueChange("") }) else null,
+)
+
+/** The closed control of both pickers: the label, then the chosen value or what to choose. */
+@Composable
+private fun PickerField(
+    label: String,
+    text: String,
+    empty: Boolean,
+    @DrawableRes icon: Int,
+    error: String?,
+    required: Boolean,
+    enabled: Boolean = true,
+    onClick: () -> Unit,
+) {
+    val colors = LocalMbColors.current
+    val type = LocalMbType.current
+    val space = LocalMbSpacing.current
+    val shape = RoundedCornerShape(space.radiusControl)
+    val hasError = !error.isNullOrEmpty()
+    BasicText(text = if (required) "$label *" else label, style = type.caption.copy(color = colors.fg))
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .defaultMinSize(minHeight = space.control)
+            .clip(shape)
+            .background(if (enabled) colors.bg else colors.surface)
+            .border(if (hasError) 2.dp else space.hair, if (hasError) colors.absent else colors.stone, shape)
+            .clickable(enabled = enabled, role = Role.Button, onClick = onClick)
+            .semantics {
+                contentDescription = "$label: $text"
+                if (hasError) this.error(error!!)
+            }
+            .padding(horizontal = space.s3, vertical = space.s2),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.SpaceBetween,
+    ) {
+        BasicText(
+            text = text,
+            style = type.body.copy(
+                color = if (!enabled) colors.stone else if (empty) colors.fg2 else colors.fg,
+                fontFeatureSettings = "tnum",
+            ),
+        )
+        Icon(painterResource(icon), contentDescription = null, tint = colors.fg2, modifier = Modifier.size(MbTokens.Size.iconMd))
+    }
+    if (hasError) MbFieldMessage(text = error!!, isError = true)
+}
+
+/** The minutes offered: every five, plus the stored one when it is off that grid (009 FR-038). */
+internal fun minuteChoices(current: Int?): List<Int> = ((0..55 step 5) + listOfNotNull(current)).distinct().sorted()
+
+/** Time picker · منتقي الوقت (009 FR-038): the hour, then the minute, never typed. [value] is `HH:mm`, or empty. */
+@Composable
+fun MbTimePicker(
+    label: String,
+    value: String,
+    onChange: (String) -> Unit,
+    modifier: Modifier = Modifier,
+    error: String? = null,
+    required: Boolean = false,
+    enabled: Boolean = true,
+    expandedInitially: Boolean = false,
+) {
+    val colors = LocalMbColors.current
+    val type = LocalMbType.current
+    val space = LocalMbSpacing.current
+    val digits = LocalMbDigits.current
+    var expanded by remember { mutableStateOf(expandedInitially) }
+    val time = runCatching { LocalTime.parse(value) }.getOrNull()
+    val pick = { hour: Int, minute: Int -> onChange(LocalTime.of(hour, minute).toString()) }
+    val two = { number: Int -> digits.format(number.toString().padStart(2, '0')) }
+
+    Column(modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(space.s2)) {
+        PickerField(
+            label, time?.let { digits.format(it.toString()) } ?: stringResource(R.string.time_choose),
+            time == null, R.drawable.ic_clock, error, required, enabled,
+        ) { expanded = !expanded }
+        if (expanded && enabled) {
+            val shape = RoundedCornerShape(space.radiusPanel)
+            Column(
+                Modifier.showWhenOpened().fillMaxWidth().clip(shape).background(colors.raised).border(space.hair, colors.line, shape).padding(space.s3),
+                verticalArrangement = Arrangement.spacedBy(space.s2),
+            ) {
+                BasicText(stringResource(R.string.time_hour), style = type.caption.copy(color = colors.fg2))
+                ChoiceCells((0..23).toList(), 6, time?.hour, two) { pick(it, time?.minute ?: 0) }
+                BasicText(stringResource(R.string.time_minute), style = type.caption.copy(color = colors.fg2))
+                // A minute alone is no time: the hour comes first.
+                ChoiceCells(minuteChoices(time?.minute), 6, time?.minute, two, enabled = time != null) {
+                    pick(time!!.hour, it)
+                    expanded = false
+                }
+            }
+        }
+    }
+}
+
+/** A few numbers or names side by side, one of them chosen. */
+@Composable
+private fun ChoiceCells(
+    choices: List<Int>,
+    columns: Int,
+    chosen: Int?,
+    text: (Int) -> String,
+    enabled: Boolean = true,
+    onPick: (Int) -> Unit,
+) {
+    Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+        choices.chunked(columns).forEach { line ->
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(2.dp)) {
+                line.forEach { ChoiceCell(text(it), it == chosen, Modifier.weight(1f), enabled) { onPick(it) } }
+                repeat(columns - line.size) { Box(Modifier.weight(1f)) }
+            }
+        }
+    }
+}
+
+@Composable
+private fun ChoiceCell(text: String, chosen: Boolean, modifier: Modifier = Modifier, enabled: Boolean = true, onPick: () -> Unit) {
+    val colors = LocalMbColors.current
+    Box(
+        modifier
+            .defaultMinSize(minHeight = 48.dp)
+            .clip(RoundedCornerShape(LocalMbSpacing.current.radiusControl))
+            .background(if (chosen) colors.main else Color.Transparent)
+            .clickable(enabled = enabled, role = Role.Button, onClick = onPick)
+            .semantics { selected = chosen },
+        contentAlignment = Alignment.Center,
+    ) {
+        BasicText(
+            text,
+            style = LocalMbType.current.small.copy(
+                color = if (!enabled) colors.stone else if (chosen) colors.onMain else colors.fg,
+                fontFeatureSettings = "tnum", textAlign = TextAlign.Center,
+            ),
+        )
+    }
+}
+
+private const val YEAR_COLUMNS = 4
+
+/** A century back, for a birth date, and ten years on; a date outside that keeps its own year. */
+internal fun yearChoices(today: Int, shown: Int): List<Int> = (minOf(today - 100, shown)..maxOf(today + 10, shown)).toList()
+
+/** Any year in a scroll and a tap, then the month (009 FR-038). */
+@Composable
+private fun YearAndMonth(month: YearMonth, today: LocalDate, setting: String, onYear: (Int) -> Unit, onMonth: (Int) -> Unit) {
+    val label = LocalMbType.current.caption.copy(color = LocalMbColors.current.fg2)
+    val language = uiLanguage()
+    val digits = LocalMbDigits.current
+    val years = remember(today.year) { yearChoices(today.year, month.year) }
+    // The chosen year sits two rows down, so the years before it show too.
+    val grid = rememberLazyGridState((years.indexOf(month.year) - 2 * YEAR_COLUMNS).coerceAtLeast(0))
+    BasicText(stringResource(R.string.date_year), style = label)
+    // Cut mid-row, so that it shows there is more.
+    LazyVerticalGrid(GridCells.Fixed(YEAR_COLUMNS), Modifier.fillMaxWidth().height(216.dp), state = grid) {
+        items(years) { year -> ChoiceCell(digits.format(year), year == month.year, Modifier.fillMaxWidth()) { onYear(year) } }
+    }
+    BasicText(stringResource(R.string.date_month), style = label)
+    ChoiceCells((1..12).toList(), 3, month.monthValue, { monthName(it, language, setting) }, onPick = onMonth)
 }
 
 @Composable
@@ -227,6 +394,7 @@ internal fun MbCalendarPanel(
     showHijri: Boolean,
     onPickDay: (LocalDate) -> Unit,
     modifier: Modifier = Modifier,
+    minDate: LocalDate? = null,
 ) {
     val colors = LocalMbColors.current
     val type = LocalMbType.current
@@ -248,6 +416,7 @@ internal fun MbCalendarPanel(
     val firstOfMonth = month.atDay(1)
     val leadingBlanks = (firstOfMonth.dayOfWeek.value - firstDayOfWeek.value + 7) % 7
     val totalDays = month.lengthOfMonth()
+    var choosing by remember { mutableStateOf(false) }
     val cells: List<LocalDate?> = List(leadingBlanks) { null } + (1..totalDays).map { month.atDay(it) }
 
     Column(
@@ -269,15 +438,36 @@ internal fun MbCalendarPanel(
                 contentDescription = stringResource(R.string.date_prev_month),
                 onClick = { onMonthChange(month.minusMonths(1)) },
             )
-            BasicText(
-                text = formatMonthYear(month, language, setting, digits),
-                style = type.bodyStrong.copy(color = colors.fg),
-            )
+            val shown = formatMonthYear(month, language, setting, digits)
+            val choose = stringResource(R.string.date_choose_month)
+            Row(
+                Modifier
+                    .weight(1f)
+                    .defaultMinSize(minHeight = 48.dp)
+                    .clip(RoundedCornerShape(space.radiusControl))
+                    .clickable(role = Role.Button) { choosing = !choosing }
+                    .semantics { contentDescription = "$choose: $shown" },
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(space.s1, Alignment.CenterHorizontally),
+            ) {
+                BasicText(shown, style = type.bodyStrong.copy(color = colors.fg))
+                Icon(
+                    painterResource(R.drawable.ic_chevron_down), contentDescription = null, tint = colors.fg2,
+                    modifier = Modifier.size(MbTokens.Size.iconMd).rotate(if (choosing) 180f else 0f),
+                )
+            }
             MbIconButton(
                 icon = R.drawable.ic_chevron_right,
                 contentDescription = stringResource(R.string.date_next_month),
                 onClick = { onMonthChange(month.plusMonths(1)) },
             )
+        }
+        if (choosing) {
+            YearAndMonth(month, today, setting, { onMonthChange(month.withYear(it)) }) {
+                onMonthChange(month.withMonth(it))
+                choosing = false
+            }
+            return@Column
         }
         Row(modifier = Modifier.fillMaxWidth()) {
             orderedDays.forEach { dow ->
@@ -311,7 +501,9 @@ internal fun MbCalendarPanel(
                             isWeekend -> colors.surface
                             else -> Color.Transparent
                         }
+                        val open = minDate == null || !day.isBefore(minDate)
                         val dayFg = when {
+                            !open -> colors.stone
                             isSelected -> colors.onMain
                             isWeekend -> colors.fg2
                             else -> colors.fg
@@ -331,7 +523,7 @@ internal fun MbCalendarPanel(
                                         Modifier
                                     },
                                 )
-                                .clickable(role = Role.Button) { onPickDay(day) }
+                                .clickable(enabled = open, role = Role.Button) { onPickDay(day) }
                                 .semantics {
                                     this.selected = isSelected
                                     contentDescription = formatFullDate(day, language, setting, digits)

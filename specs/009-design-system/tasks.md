@@ -339,3 +339,13 @@ US2 (component inventory, needed by 001 screens) → US3 (accessibility gates) �
 
 - [X] Stop invalid sends in `static/js/form-check.js` (added by `forms.js`), keep unreadable dates and accept eight digits in
   `static/js/date-picker.js`, mark the required fields; page tests in `tests/e2e/forms.spec.ts`.
+
+### Dates, ranges, pickers and rows (FR-036 to FR-041)
+
+- [X] Web formatter: `session_day`, `datetime`, `time_range`; every page, card, notice and email uses them.
+- [ ] Android and iPhone: the same forms in `SchoolDates`, and every caller.
+- [ ] Phone date picker with a month and year choice, time picker, no typed dates or times (FR-038).
+- [ ] The focused field and search results stay above the Android keyboard (FR-039).
+- [X] Phone rows with a status and a button stack; web column widths and two-line cells (FR-040).
+- [ ] One button row on the phones; no stacked buttons (`DESIGN.md`, "Phone screens").
+- [X] «مجموعة» in every visible label (FR-041).

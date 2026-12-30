@@ -45,6 +45,8 @@ pub struct StudentIn {
     pub school_number: Option<String>,
     pub enrolled_on: Option<String>,
     pub adult_learner: Option<String>,
+    /// The label of the pupil's group (FR-024).
+    pub group: Option<String>,
 }
 
 #[derive(Debug, Default, Deserialize)]
@@ -234,6 +236,13 @@ pub async fn stage(req: &Request<'_>, batch_id: Uuid, chunk_index: i64, chunk: &
         phone_region: req.actor.school.phone_region.as_str(),
         with_phone: may(&req.actor, Action::ChangeContactNumber),
     };
+    // Only a file with the column costs the read of the groups.
+    let label = |row: &RowIn| row.student.as_ref().map(|s| text(&s.group)).unwrap_or_default();
+    let groups: Vec<(Uuid, String)> = if rows.iter().any(|r| !label(r).trim().is_empty()) {
+        crate::groups::open_groups(req).await?.into_iter().map(|g| (g.id, g.label)).collect()
+    } else {
+        Vec::new()
+    };
     let mut seen = BTreeSet::new();
     let mut staged = Vec::with_capacity(rows.len());
     for (i, row) in rows.iter().enumerate() {
@@ -244,7 +253,12 @@ pub async fn stage(req: &Request<'_>, batch_id: Uuid, chunk_index: i64, chunk: &
         if row.guardians.as_ref().is_some_and(|g| g.len() > MAX_GUARDIANS) {
             return Err(invalid(&format!("rows.{i}.guardians"), "validation-choice-invalid"));
         }
-        staged.push(db::imports::stage_row(&import::check_row(&raw_row(no as i32, row), &ctx)));
+        let mut checked = import::check_row(&raw_row(no as i32, row), &ctx);
+        let group = import::match_group(&label(row), &groups);
+        if let Err(code) = group {
+            checked.issues.push(import::Issue { code, field: Some("group".into()) });
+        }
+        staged.push(db::imports::StagedRow { group_id: group.unwrap_or(None), ..db::imports::stage_row(&checked) });
     }
     Ok(db::imports::put_chunk(&req.tx, &chunk_ctx, chunk_index as i32, &staged).await?)
 }
@@ -288,10 +302,71 @@ pub async fn confirm(req: &Request<'_>, batch_id: Uuid, skip_errors: bool) -> Re
     Ok(db::imports::confirm(&req.tx, &req.actor, req.request_id, batch_id, skip_errors).await?)
 }
 
-/// `POST …/apply`: the next chunk. Resumable from any session of an administrator.
-pub async fn apply(req: &Request<'_>, batch_id: Uuid) -> Result<Batch, Failure> {
+/// `POST …/apply`: the next chunk. Resumable from any session of an administrator. The pupils it
+/// creates join the group their row names, in the same transaction; a group that is full or archived
+/// by now leaves the pupil without one and says so on the row, so a batch never stops on a group.
+pub async fn apply(req: &Request<'_>, batch_id: Uuid, now_ms: u64) -> Result<Batch, Failure> {
     guard(req)?;
-    Ok(db::imports::apply(&req.tx, batch_id).await?)
+    let batch = db::imports::apply(&req.tx, batch_id).await?;
+    let wanted = db::imports::just_created_with_group(&req.tx, batch_id).await?;
+    if !wanted.is_empty() {
+        let rows: Vec<(Uuid, Uuid, Uuid)> = wanted.iter().map(|(student, group)| (crate::http::uuid_v7(now_ms), *group, *student)).collect();
+        let placed = db::groups::place(req, &rows, req.actor.school.today).await.map_err(|r| match r {
+            db::groups::Refusal::Db(e) => Failure::Db(e),
+            other => Failure::Db(db::Error::Data(format!("the group of an imported pupil: {other:?}"))),
+        })?;
+        db::imports::note_group(&req.tx, batch_id, &placed.full, IssueCode::GroupFull).await?;
+        db::imports::note_group(&req.tx, batch_id, &placed.archived, IssueCode::GroupArchived).await?;
+    }
+    Ok(batch)
+}
+
+/// The rows of an analysed batch that confirming would not create, as a CSV with their reasons
+/// (FR-031): the names are erased when the batch ends. `None` once it is no longer in preview.
+pub async fn left_out_csv(req: &Request<'_>, tr: Translator, batch_id: Uuid) -> Result<Option<String>, Failure> {
+    guard(req)?;
+    let batch = db::imports::get(&req.tx, batch_id).await?.ok_or(Failure::NotFound)?;
+    if batch.status != "analysed" {
+        return Ok(None);
+    }
+    let (rows, _) = db::imports::rows(&req.tx, batch_id, RowFilter::All, 0, import::MAX_ROWS as i64).await?;
+    let out: Vec<RowView> = rows
+        .into_iter()
+        .filter(|r| match r.status.as_str() {
+            "ready" => r.decision.as_deref() == Some("skip"),
+            "needs_review" => r.decision.as_deref() != Some("create"),
+            _ => true,
+        })
+        .collect();
+    let count = out.len();
+    let mut csv = format!("\u{feff}{},{},{}\r\n", cell(&tr.t("import-col-row")), cell(&tr.t("import-col-student")), cell(&tr.t("import-left-out-why")));
+    for r in items(req, tr, out).await? {
+        let mut why: Vec<String> = r.issues.iter().map(|i| i.message.clone()).collect();
+        if r.can_create {
+            why.push(tr.t(if r.decision.is_some() { "import-left-out-skipped" } else { "import-left-out-undecided" }));
+        }
+        csv.push_str(&format!("{},{},{}\r\n", r.row_no, cell(&r.student_name.unwrap_or_default()), cell(&why.join(" "))));
+    }
+    let event = db::audit::AuditEvent::new(db::audit::actions::IMPORT_LEFT_OUT_EXPORTED, "import_batch", batch_id).change("rows", Value::Null, json!(count));
+    db::audit::audit(&req.tx, req, req.request_id, &event).await?;
+    Ok(Some(csv))
+}
+
+/// A quoted CSV cell; a value a spreadsheet would run as a formula is kept as text.
+fn cell(text: &str) -> String {
+    let guard = if text.starts_with(['=', '+', '-', '@', '\t', '\r']) { "'" } else { "" };
+    format!("\"{guard}{}\"", text.replace('"', "\"\""))
+}
+
+/// The CSV as a download.
+pub fn csv_response(csv: String) -> axum::response::Response {
+    use axum::http::{HeaderValue, header};
+    let mut response = axum::response::Response::new(axum::body::Body::from(csv));
+    let h = response.headers_mut();
+    h.insert(header::CONTENT_TYPE, HeaderValue::from_static("text/csv; charset=utf-8"));
+    h.insert(header::CONTENT_DISPOSITION, HeaderValue::from_static("attachment; filename=\"import-left-out.csv\""));
+    h.insert(header::CACHE_CONTROL, HeaderValue::from_static("no-store"));
+    response
 }
 
 /// The `ev=job` entry of one import chunk (feature 032 FR-005): the school, how long, how it ended.
@@ -314,7 +389,7 @@ pub async fn apply_logged(
     log: &crate::obs::Logger,
 ) -> Result<Batch, Failure> {
     let started = log.now_ms();
-    let result = apply(req, batch_id).await;
+    let result = apply(req, batch_id, started).await;
     let ms = log.now_ms().saturating_sub(started);
     log.emit(&chunk_entry(req.actor.school_id, ms, result.as_ref().err()));
     result

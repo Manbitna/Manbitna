@@ -204,8 +204,11 @@ class SyncEngineTest {
         engine().recordMark("s-4", "p-1", "excused")
         engine().sealCurrentBatch("s-4", submitRosterIds = listOf("p-1"))
         api.nextProblem = ApiProblem(409, "register_submitted", "")
+        api.registers["s-4"] = registerView("s-4", listOf(RosterEntryDto("p-1", "تلميذ p-1", "absent")), status = "submitted", revision = 2, canWrite = false)
         val outcome = engine().flush("s-4")
-        assertEquals(SyncIndicatorState.FAILED, outcome.indicator)
+        // FR-030: nothing failed that trying again could fix.
+        assertEquals(SyncIndicatorState.SENT, outcome.indicator)
+        assertFalse(outcome.retryable)
         assertEquals("p-1", outcome.proposedCorrections.single().studentId)
 
         // A new engine over the same store (an app restart) still knows the proposals.

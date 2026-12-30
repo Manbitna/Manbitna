@@ -10,9 +10,11 @@ import com.manbitna.app.api.RegisterViewDto
 import com.manbitna.app.api.RoomRef
 import com.manbitna.app.api.RosterEntryDto
 import com.manbitna.app.api.SubmitIntentDto
+import com.manbitna.app.api.SyncConflictDto
 import com.manbitna.app.api.SyncRequestDto
 import com.manbitna.app.api.TeacherOfRecordDto
 import kotlinx.serialization.Serializable
+import kotlinx.serialization.builtins.ListSerializer
 import kotlinx.serialization.json.Json
 
 /**
@@ -48,6 +50,7 @@ private data class RosterJ(
     val markedAt: String? = null,
     val source: String? = null,
     val activity: Boolean = false,
+    val announced: Boolean = false,
 )
 
 @Serializable
@@ -79,16 +82,20 @@ private data class ItemJ(
     val cover: Boolean,
     val rosterSize: Int,
     val canWrite: Boolean,
+    val view: String? = null,
 )
 
 @Serializable
-private data class OpJ(val opId: String, val studentId: String, val mark: String? = null, val markedAt: String)
+private data class OpJ(val opId: String, val studentId: String, val mark: String? = null, val markedAt: String, val fromMark: String? = null)
 
 @Serializable
 private data class SubmitJ(val submittedAt: String, val studentIds: List<String>, val lateReason: String? = null)
 
 @Serializable
 private data class BatchJ(val batchId: String, val baseRevision: Int? = null, val ops: List<OpJ>, val submit: SubmitJ? = null)
+
+@Serializable
+private data class ConflictJ(val studentId: String, val serverMark: String? = null, val setByName: String? = null, val setAt: String)
 
 private fun AttendanceSessionRef.j() = SessionJ(id, group.id, group.label, sessionDate, startTime, endTime, room?.id, room?.name, status)
 
@@ -115,11 +122,11 @@ fun encodeRegisterView(v: RegisterViewDto): String = storeJson.encodeToString(
         teacherName = v.teacherOfRecord.name,
         teacherSource = v.teacherOfRecord.source,
         labels = listOf(v.labels.present, v.labels.absent, v.labels.late, v.labels.excused),
-        roster = v.roster.map { RosterJ(it.studentId, it.name, it.mark, it.submittedMark, it.corrected, it.markedAt, it.source, it.activity) },
+        roster = v.roster.map { RosterJ(it.studentId, it.name, it.mark, it.submittedMark, it.corrected, it.markedAt, it.source, it.activity, it.announced) },
         submittedAt = v.submittedAt,
         releasedAt = v.releasedAt,
         correctionWindowEndsAt = v.correctionWindowEndsAt,
-        can = listOf(v.can.write, v.can.submit, v.can.correct, v.can.release, v.can.submitLate),
+        can = listOf(v.can.write, v.can.submit, v.can.correct, v.can.release, v.can.submitLate, v.can.excuse),
         serverTime = v.serverTime,
     ),
 )
@@ -136,11 +143,11 @@ fun decodeRegisterView(json: String?): RegisterViewDto? = json?.let {
             overdue = j.overdue,
             teacherOfRecord = TeacherOfRecordDto(j.teacherStaffId, j.teacherName, j.teacherSource),
             labels = MarkLabelsDto(j.labels[0], j.labels[1], j.labels[2], j.labels[3]),
-            roster = j.roster.map { r -> RosterEntryDto(r.studentId, r.name, r.mark, r.submittedMark, r.corrected, r.markedAt, source = r.source, activity = r.activity) },
+            roster = j.roster.map { r -> RosterEntryDto(r.studentId, r.name, r.mark, r.submittedMark, r.corrected, r.markedAt, source = r.source, activity = r.activity, announced = r.announced) },
             submittedAt = j.submittedAt,
             releasedAt = j.releasedAt,
             correctionWindowEndsAt = j.correctionWindowEndsAt,
-            can = RegisterCanDto(j.can[0], j.can[1], j.can[2], j.can[3], j.can[4]),
+            can = RegisterCanDto(j.can[0], j.can[1], j.can[2], j.can[3], j.can[4], j.can.getOrElse(5) { false }),
             serverTime = j.serverTime,
         )
     }.getOrNull()
@@ -148,15 +155,26 @@ fun decodeRegisterView(json: String?): RegisterViewDto? = json?.let {
 
 fun encodeRegisterItem(item: MyRegisterItemDto): String = storeJson.encodeToString(
     ItemJ.serializer(),
-    ItemJ(item.session.j(), item.scope, item.status, item.dueAt, item.cover, item.rosterSize, item.canWrite),
+    ItemJ(item.session.j(), item.scope, item.status, item.dueAt, item.cover, item.rosterSize, item.canWrite, item.view),
 )
 
 fun decodeRegisterItem(json: String?): MyRegisterItemDto? = json?.let {
     runCatching {
         val j = storeJson.decodeFromString(ItemJ.serializer(), it)
-        MyRegisterItemDto(j.session.dto(), j.scope, j.status, j.dueAt, j.cover, j.rosterSize, j.canWrite)
+        MyRegisterItemDto(j.session.dto(), j.scope, j.status, j.dueAt, j.cover, j.rosterSize, j.canWrite, j.view)
     }.getOrNull()
 }
+
+/** Refused changes the person has not dealt with yet (004 FR-026); null when there are none. */
+fun encodeConflicts(conflicts: List<SyncConflictDto>): String? = conflicts.takeIf { it.isNotEmpty() }?.let { all ->
+    storeJson.encodeToString(ListSerializer(ConflictJ.serializer()), all.map { ConflictJ(it.studentId, it.serverMark, it.setByName, it.setAt) })
+}
+
+fun decodeConflicts(json: String?): List<SyncConflictDto> = json?.let {
+    runCatching {
+        storeJson.decodeFromString(ListSerializer(ConflictJ.serializer()), it).map { c -> SyncConflictDto(c.studentId, c.serverMark, c.setByName, c.setAt) }
+    }.getOrNull()
+}.orEmpty()
 
 /** A sealed batch body; [decodeSyncRequest] returns exactly what was sealed (004 R3). */
 fun encodeSyncRequest(req: SyncRequestDto): String = storeJson.encodeToString(
@@ -164,7 +182,7 @@ fun encodeSyncRequest(req: SyncRequestDto): String = storeJson.encodeToString(
     BatchJ(
         batchId = req.batchId,
         baseRevision = req.baseRevision,
-        ops = req.ops.map { OpJ(it.opId, it.studentId, it.mark, it.markedAt) },
+        ops = req.ops.map { OpJ(it.opId, it.studentId, it.mark, it.markedAt, it.fromMark) },
         submit = req.submit?.let { SubmitJ(it.submittedAt, it.studentIds, it.lateReason) },
     ),
 )
@@ -174,7 +192,7 @@ fun decodeSyncRequest(json: String): SyncRequestDto? = runCatching {
     SyncRequestDto(
         batchId = j.batchId,
         baseRevision = j.baseRevision,
-        ops = j.ops.map { MarkOpDto(it.opId, it.studentId, it.mark, it.markedAt) },
+        ops = j.ops.map { MarkOpDto(it.opId, it.studentId, it.mark, it.markedAt, it.fromMark) },
         submit = j.submit?.let { SubmitIntentDto(it.submittedAt, it.studentIds, it.lateReason) },
     )
 }.getOrNull()

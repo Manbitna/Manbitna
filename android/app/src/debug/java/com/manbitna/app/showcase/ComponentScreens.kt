@@ -80,6 +80,7 @@ import com.manbitna.app.ui.components.MbTextArea
 import com.manbitna.app.ui.components.MbTextField
 import com.manbitna.app.ui.components.MbThread
 import com.manbitna.app.ui.components.MbThreadMessage
+import com.manbitna.app.ui.components.MbTimePicker
 import com.manbitna.app.ui.components.MbToastBar
 import com.manbitna.app.ui.components.MbTopBar
 import com.manbitna.app.ui.theme.LocalMbColors
@@ -250,7 +251,7 @@ fun InputsShowcase() {
             kind = MbFieldKind.Amount,
             currencySuffix = "دج",
         )
-        MbTextField(value = time, onValueChange = { time = it }, label = "بداية الحصة", kind = MbFieldKind.Time)
+        MbTimePicker(label = "بداية الحصة", value = time, onChange = { time = it })
         MbTextArea(value = reply, onValueChange = { reply = it }, label = "ملاحظة", maxChars = 180)
         MbCodeInput(value = code, onValueChange = { code = it }, resendLabel = "إعادة إرسال الرمز", onResend = {})
         MbSearchField(query = query, onQueryChange = { query = it }, label = "بحث عن طالب")

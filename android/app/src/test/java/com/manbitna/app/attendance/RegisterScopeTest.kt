@@ -12,6 +12,7 @@ import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import java.time.LocalDateTime
 
 /** Feature 004 US7 T146: daily vs per-session scope labels and list rows. */
 class RegisterScopeTest {
@@ -26,11 +27,11 @@ class RegisterScopeTest {
         api.registers["s-sess"] = RegisterViewDto(sSess, "session", "untouched", 0, "2026-11-02T09:15:00Z", false, TeacherOfRecordDto("st-2", "يوسف", "regular"), MarkLabelsDto("حاضر", "غائب", "متأخر", "بعذر"), emptyList(), correctionWindowEndsAt = "2026-11-02T23:00:00Z", can = RegisterCanDto(true, true, false, false, false), serverTime = "2026-11-02T09:00:00Z")
 
         val vm = RegisterViewModel(api)
-        assertTrue(vm.loadMine("2026-11-01", "2026-11-04"))
+        assertTrue(vm.loadMine(LocalDateTime.parse("2026-11-01T10:00")))
         assertEquals(listOf("day", "session"), vm.myRegisters.map { it.scope })
 
         assertTrue(vm.open("s-day"))
-        assertEquals("register_scope_day", vm.scopeHeaderKey())
+        assertEquals("register_scope_daily", vm.scopeHeaderKey())
         assertTrue(vm.open("s-sess"))
         assertEquals("register_scope_session", vm.scopeHeaderKey())
     }

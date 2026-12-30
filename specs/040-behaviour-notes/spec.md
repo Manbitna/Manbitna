@@ -231,7 +231,7 @@ show the right states and counts, and nothing else.
   assignment for that pupil's group. A director MAY also write notes. Access is re-checked when the note
   is sent and again when it syncs from an offline queue.
 - **FR-002**: Every register row (web, Android, iPhone) MUST show a visible «ملاحظة» button beside the
-  pupil's name. One tap opens the compose sheet with that pupil chosen; closing it returns to the same
+  pupil's name. The button may be an icon with the accessible name «ملاحظة» *(amended 2026-12-29)*. One tap opens the compose sheet with that pupil chosen; closing it returns to the same
   place in the register. There is no row menu. After a note is sent the button shows the number of notes
   written for that pupil in this lesson.
 - **FR-003**: Writing a note from the register MUST never lose unsent register marks. While offline, a note
@@ -274,7 +274,8 @@ show the right states and counts, and nothing else.
 **Guardian side**
 
 - **FR-014**: The Home action card (005 FR-033) reads «قراءة الملاحظة» («قراءة الإشادة» for praise, calmer
-  tint, secondary button). A note closes, and leaves Home, when the guardian acknowledges it.
+  tint, secondary button). It shows the kind word, the child and the sent date, so that two notes are told
+  apart, and never the text or a motive (FR-031). A note closes, and leaves Home, when the guardian acknowledges it.
 - **FR-015**: On the child's page (005 FR-033) the list is titled «ملاحظات المعلّمين» and sits right under
   038's «طلبات المدرسة».
 - **FR-016**: The note detail opens from the push (037 FR-021), the Home card or the child's list. It shows the
@@ -427,9 +428,17 @@ show the right states and counts, and nothing else.
   | Card | Appears when | Title · status line | Action | Leaves when |
   |---|---|---|---|---|
   | Incident to the direction | An incident addressed to the direction that no director has acknowledged | Pupil · author and time | Opens the note | A director acknowledges it, or it is withdrawn |
-  | Follow-up due | A follow-up date she set has come (FR-020) | Pupil · follow-up date | Opens the note | She clears or moves the date, or the note is withdrawn |
+  | Follow-up due | A follow-up date she set has come (FR-020) | Pupil · follow-up date | Opens the note | She marks the follow-up done, clears it or moves the date, or the note is withdrawn |
 
   The card never shows the note's text or motives. This replaces the decision row on the director's home.
+- **FR-045**: The direction MUST be able to close a follow-up as done («تمّت المتابعة»). Done and cancelled are
+  different events in the history, and both end the follow-up. Cancelling asks for confirmation.
+- **FR-046**: The family's copy, its preview and the in-app cards MUST sign the note with the author's role at
+  the time of writing (director or teacher), worded for their sex. A withdrawn note names the role of the
+  person who withdrew it. The preview's lock-screen line names the school.
+- **FR-047**: A note's page MUST show at most two actions in one row, with the others behind «⋮», withdraw last
+  and marked as destructive; the row keeps its places after an action. The direction sees «اطّلعت» (then
+  «إرسال إلى الأسرة») and the call; the author sees «تصحيح». Each action confirms with its own words.
 
 ### Key Entities *(include if feature involves data)*
 

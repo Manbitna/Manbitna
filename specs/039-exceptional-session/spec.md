@@ -299,7 +299,9 @@ and no reason, apply it, and check the warning, the teacher's week and the famil
   holding it, together with the free rooms; a pupil warning names only pupils of her own group and does
   not name their other session. The office sees all names.
 - **FR-014**: The office's teacher picker MUST list free teachers first, then the others with the reason
-  they are not free.
+  they are not free. *(Amended 2026-12-29.)* It preselects the group's teacher on the chosen date, and an extra
+  session is saved only with a teacher. Time is chosen with a time control on every channel. A notice about a
+  session that has lost its teacher leaves the teacher out of the sentence.
 
 **Live session and registers**
 

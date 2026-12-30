@@ -91,6 +91,8 @@ final class ComposeModel {
 
     private(set) var edit: Edit?
     private(set) var saved = false
+    /// The person wrote or chose something here.
+    @ObservationIgnored private var touched = false
     /// The pupils' names of a selected-pupils draft, from the preview (`pupils[].label`); nil until read.
     private(set) var pupilNames: [String]?
     /// The id of the notice, once published.
@@ -116,7 +118,11 @@ final class ComposeModel {
         return LocalDate(iso: pin) != nil
     }
 
-    var canEdit: Bool { !actions.busy && edit?.publishKey == nil }
+    var canEdit: Bool { (quiet || !actions.busy) && edit?.publishKey == nil }
+    /// A save on its own is under way: it never takes the field from someone still typing.
+    private(set) var quiet = false
+    /// FR-037: a notice is never sent to nobody; selected pupils have a refusal of their own (FR-030).
+    var reachesNobody: Bool { edit?.preview?.recipientCount == 0 && edit?.content.selection.mode != .pupils }
     var pinIsValid: Bool { Self.isValidPin(edit?.content.flags.pinUntil) }
 
     /// What is on this phone for the slot, else a blank (or Spotlight-prefilled) notice, else the school's draft. Unsent
@@ -156,6 +162,7 @@ final class ComposeModel {
         // re-save the draft after every save.
         guard var current = edit, content != current.content else { return }
         saved = false
+        touched = true
         current.content = content
         current.dirty = true
         current.preview = nil
@@ -165,6 +172,7 @@ final class ComposeModel {
     /// Saves everything not yet at the school, then optionally asks for the audience preview.
     func persist(preview wantsPreview: Bool) async {
         await actions.perform { [self] in
+            quiet = !wantsPreview
             guard var value = edit else { return }
             while value.id == nil || value.dirty || value.pendingSave != nil {
                 let pending = value.pendingSave ?? PendingSave(content: value.content, key: InboxActions.commandKey())
@@ -183,7 +191,7 @@ final class ComposeModel {
                 } catch {
                     // A refusal is final for this command: the next save starts a new one.
                     if case .problem(let problem) = APIError.from(error), (400...499).contains(problem.status) {
-                        var cleared = value
+                        var cleared = edit ?? value
                         cleared.pendingSave = nil
                         update(cleared)
                     }
@@ -211,7 +219,8 @@ final class ComposeModel {
 
     /// Saves the pending edits 850 ms after the last change, as Android does.
     func autosaveWhenQuiet(delay: Duration = .milliseconds(850)) async {
-        guard let current = edit, current.dirty, pinIsValid, current.pendingSave == nil, !actions.busy else { return }
+        // FR-038: an empty new composer saves nothing by itself.
+        guard let current = edit, current.id != nil || current.content.isWritten, current.dirty, pinIsValid, current.pendingSave == nil, !actions.busy else { return }
         try? await Task.sleep(for: delay)
         guard !Task.isCancelled else { return }
         await persist(preview: false)
@@ -219,12 +228,13 @@ final class ComposeModel {
 
     /// Publishes the previewed audience. The command key is kept, so a lost answer is retried safely.
     func publish() async {
-        guard let value = edit, let preview = value.preview, let id = value.id else { return }
+        guard let value = edit, let preview = value.preview, let id = value.id, !reachesNobody else { return }
         TelemetryHub.current.action("send")
         var pending = value
         let key = value.publishKey ?? InboxActions.commandKey()
         pending.publishKey = key
         await actions.perform { [self] in
+            quiet = false
             update(pending)
             do {
                 let ref = try await service.publish(
@@ -264,10 +274,24 @@ final class ComposeModel {
 
     /// Leaving the screen. A new notice that already has a draft at the school is listed with the drafts, so
     /// its copy on this phone goes unless it holds edits the school has not seen.
-    func close() {
-        if routeId == nil, let current = edit, current.id != nil, !current.dirty, current.pendingSave == nil {
+    ///
+    /// Text the school has not seen is saved after the screen is gone; until it answers, the text stays on this phone.
+    /// True when what was written is in the drafts (005 FR-003, the message of FR-038).
+    func close() async -> Bool {
+        guard publishedId == nil, let current = edit, current.publishKey == nil else { return false }
+        if current.id == nil, !current.content.isWritten {
+            // An audience alone is not a notice: the next composer starts without one.
             recovery.clear(routeId: nil)
+            return false
         }
+        if current.dirty || current.pendingSave != nil {
+            // The save the screen had under way ends with it.
+            while actions.busy { try? await Task.sleep(for: .milliseconds(20)) }
+            await persist(preview: false)
+            return actions.error == nil && edit?.dirty == false
+        }
+        if routeId == nil { recovery.clear(routeId: nil) }
+        return touched && current.content.isWritten
     }
 
     private var hasConflict: Bool {
@@ -293,7 +317,19 @@ final class ComposeModel {
     }
 }
 
+extension NoticeDraftContent {
+    var isWritten: Bool { !(body + (title ?? "")).trimmingCharacters(in: .whitespacesAndNewlines).isEmpty }
+}
+
 extension NoticeDraftSelection {
+    /// Groups are written to their guardians unless the person says otherwise (FR-038).
+    var withRecipients: NoticeDraftSelection {
+        guard mode == .groups, groupRecipients == nil else { return self }
+        var next = self
+        next.groupRecipients = .guardians
+        return next
+    }
+
     /// Whether an audience is picked: a new notice starts with none, and a restricted choice needs its targets (FR-015).
     var isChosen: Bool {
         switch mode {
@@ -356,20 +392,29 @@ struct InboxOptionsView<Content: View>: View {
 struct ComposeNoticeView: View {
     let env: InboxEnv
     let onBack: () -> Void
+    /// FR-037: where the office verifies the guardians a notice leaves out.
+    let onVerify: () -> Void
+    /// The text left behind reached the drafts.
+    let onKept: () -> Void
     let onPublished: (String) -> Void
 
     @State private var model: ComposeModel
     @State private var picking = false
+    /// The names of the groups and staff, for the audience in words.
+    @State private var names: [String: String] = [:]
+    @Environment(\.inviter) private var inviter
     @Environment(\.l10n) private var l10n
     @Environment(\.mbTheme) private var theme
     @Environment(\.schoolDigits) private var digits
 
     init(
         env: InboxEnv, routeId: String?, initial: NoticeDraftContent? = nil, onBack: @escaping () -> Void,
-        onPublished: @escaping (String) -> Void
+        onVerify: @escaping () -> Void = {}, onKept: @escaping () -> Void = {}, onPublished: @escaping (String) -> Void
     ) {
         self.env = env
         self.onBack = onBack
+        self.onVerify = onVerify
+        self.onKept = onKept
         self.onPublished = onPublished
         _model = State(initialValue: ComposeModel(
             service: env.service, recovery: env.recovery, routeId: routeId, actions: InboxActions(onFailure: env.onFailure),
@@ -386,8 +431,10 @@ struct ComposeNoticeView: View {
     }
 
     var body: some View {
-        InboxPage(title: l10n.t("inbox-compose"), onBack: close, pull: false) {
-            InboxFeedback(actions: model.actions, fallback: model.edit == nil ? { Task { await model.loadExisting() } } : nil)
+        InboxPage(title: l10n.t("inbox-compose"), onBack: onBack, pull: false) {
+            if !model.quiet || model.actions.error != nil {
+                InboxFeedback(actions: model.actions, fallback: model.edit == nil ? { Task { await model.loadExisting() } } : nil)
+            }
             if let edit = model.edit { form(edit) }
         }
         .sheet(isPresented: $picking) {
@@ -412,14 +459,32 @@ struct ComposeNoticeView: View {
         .task(id: AutosaveKey(content: model.edit?.content, dirty: model.edit?.dirty ?? false)) {
             await model.autosaveWhenQuiet()
         }
+        .task(id: "\(model.edit?.content.selection.mode.rawValue ?? "")") { await loadNames() }
         .onChange(of: model.publishedId) { _, id in
-            if let id { onPublished(id) }
+            guard let id else { return }
+            let count = model.edit?.preview?.recipientCount ?? 0
+            inviter?.toast.show(digits.format(l10n.t("inbox-sent-to", count)))
+            onPublished(id)
+        }
+        // Closed, swiped away or left by the back button alike.
+        .onDisappear {
+            Task { [model, inviter, onKept, l10n] in
+                guard await model.close() else { return }
+                inviter?.toast.show(l10n.t("inbox-draft-kept"))
+                onKept()
+            }
         }
     }
 
-    private func close() {
-        model.close()
-        onBack()
+    private func loadNames() async {
+        guard let mode = model.edit?.content.selection.mode, mode == .groups || mode == .selectedStaff else { return }
+        var cursor: String?
+        repeat {
+            guard let page = try? await env.service.options(mode == .groups ? .groups : .staff, cursor: cursor) else { return }
+            for group in page.groups { names[group.id] = group.label }
+            for member in page.staff { names[member.membershipId] = member.label }
+            cursor = page.nextCursor
+        } while cursor != nil
     }
 
     @ViewBuilder private func form(_ edit: ComposeModel.Edit) -> some View {
@@ -479,31 +544,28 @@ struct ComposeNoticeView: View {
             ),
             enabled: canEdit
         )
-        MbTextField(
+        MbDateField(
             label: l10n.t("inbox-pin-until"),
-            text: Binding(
+            iso: Binding(
                 get: { content.flags.pinUntil ?? "" },
-                set: {
-                    var next = content
-                    let digits = inboxNormaliseDigits($0)
-                    next.flags.pinUntil = digits.isEmpty ? nil : digits
-                    model.change(next)
-                }
+                set: { var next = content; next.flags.pinUntil = $0.isEmpty ? nil : $0; model.change(next) }
             ),
-            kind: .ltr, help: l10n.t("inbox-pin-format"),
-            error: model.pinIsValid ? nil : l10n.t("problem-validation-failed"), enabled: canEdit
+            error: model.pinIsValid ? nil : l10n.t("problem-validation-failed"), optional: true
         )
+        .disabled(!canEdit)
         if model.saved && !edit.dirty {
             InboxText(text: l10n.t("inbox-saved"))
         } else if edit.dirty {
             InboxText(text: l10n.t("inbox-pending"))
         }
-        InboxButton(l10n.t("inbox-save"), enabled: canEdit && model.pinIsValid) { Task { await model.persist(preview: false) } }
-        InboxButton(
-            l10n.t("inbox-preview"),
-            enabled: canEdit && model.pinIsValid && content.selection.isChosen
-                && !content.body.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
-        ) { Task { await model.persist(preview: true) } }
+        MbButtonRow {
+            InboxButton(l10n.t("inbox-save"), enabled: canEdit && !model.actions.busy && model.pinIsValid) { Task { await model.persist(preview: false) } }
+            MbButton(
+                l10n.t("inbox-preview"), size: .wide,
+                enabled: canEdit && !model.actions.busy && model.pinIsValid && content.selection.isChosen
+                    && !content.body.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+            ) { Task { await model.persist(preview: true) } }
+        }
         if model.offersReload {
             InboxButton(l10n.t("inbox-reload-draft"), enabled: !model.actions.busy) { Task { await model.reloadLatestKeepingEdits() } }
         }
@@ -515,13 +577,20 @@ struct ComposeNoticeView: View {
             MbListCard {
                 VStack(alignment: .leading, spacing: Tokens.Space.s2) {
                     Text(verbatim: preview.schoolName).mbText(theme.type.bodyStrong).foregroundStyle(theme.colors.fg)
-                    if !preview.classLabels.isEmpty {
-                        Text(verbatim: preview.classLabels.joined(separator: "، ")).mbText(theme.type.small)
-                            .foregroundStyle(theme.colors.fg2)
+                    if let selection = model.edit?.content.selection {
+                        Text(verbatim: ([audienceLabel(selection)] + [preview.classLabels.joined(separator: "، ")]).filter { !$0.isEmpty }.joined(separator: " · "))
+                            .mbText(theme.type.small).foregroundStyle(theme.colors.fg2)
                     }
                     MbStatusChip(kind: .neutral, label: l10n.t("inbox-preview-count", preview.recipientCount), showsIcon: false)
                 }
                 .frame(maxWidth: .infinity, alignment: .leading).padding(Tokens.Space.s4)
+            }
+            if model.reachesNobody { MbBanner(kind: .error, text: l10n.t("inbox-audience-nobody")) }
+            if let left = preview.excludedUnverifiedCount, left > 0 {
+                MbBanner(
+                    kind: .warning, text: digits.format(l10n.t("inbox-excluded-unverified", left)),
+                    actionLabel: env.office ? l10n.t("inbox-verify-guardians") : nil, onAction: env.office ? onVerify : nil
+                )
             }
             MbListCard {
                 Text(verbatim: body).mbText(theme.type.body).foregroundStyle(theme.colors.fg)
@@ -533,23 +602,39 @@ struct ComposeNoticeView: View {
     }
 
     private func reviewButtons(_ preview: InboxSchemas.Preview) -> some View {
-        VStack(spacing: Tokens.Space.s2) {
-            MbButton(l10n.t("inbox-publish"), size: .wide, enabled: !model.actions.busy && !model.actions.canRetry) {
+        MbButtonRow {
+            MbButton(l10n.t("inbox-edit-notice"), variant: .secondary, size: .wide) { model.discardPreview() }
+            MbButton(l10n.t("inbox-publish"), size: .wide, enabled: !model.actions.busy && !model.actions.canRetry && !model.reachesNobody) {
                 Task { await model.publish() }
             }
             .accessibilityIdentifier("compose.confirm")
-            MbButton(l10n.t("inbox-edit-notice"), variant: .secondary, size: .wide) { model.discardPreview() }
-            MbButton(l10n.t("inbox-save"), variant: .quiet, size: .wide) { model.discardPreview() }
         }
     }
 
     private func summary(_ selection: NoticeDraftSelection) -> String {
-        let count: Int? = switch selection.mode {
-        case .selectedStaff: selection.staffMembershipIds?.count
-        case .groups: selection.groupIds?.count
-        default: nil
+        let ids: [String] = switch selection.mode {
+        case .selectedStaff: selection.staffMembershipIds ?? []
+        case .groups: selection.groupIds ?? []
+        default: []
         }
-        return [modeLabel(selection.mode), count.map { digits.format("\($0)") }].compactMap { $0 }.joined(separator: " · ")
+        let known = ids.compactMap { names[$0] }
+        let chosen = ids.isEmpty ? nil : known.count == ids.count ? known.joined(separator: "، ") : digits.format("\(ids.count)")
+        return [audienceLabel(selection), chosen].compactMap { $0 }.joined(separator: " · ")
+    }
+
+    /// Who receives it: the recipient type of chosen groups, how many selected pupils, else the category (FR-039).
+    private func audienceLabel(_ selection: NoticeDraftSelection) -> String {
+        switch selection.mode {
+        case .pupils: digits.format(l10n.t("inbox-audience-pupils-readonly", selection.studentIds?.count ?? 0))
+        case .groups:
+            switch selection.groupRecipients {
+            case .guardians: l10n.t("inbox-guardians")
+            case .students: l10n.t("inbox-students")
+            case .both: l10n.t("inbox-both")
+            case nil: modeLabel(.groups)
+            }
+        default: modeLabel(selection.mode)
+        }
     }
 
     fileprivate func groups(_ selection: Binding<NoticeDraftSelection>, search: String) -> some View {
@@ -635,7 +720,7 @@ private struct RecipientPicker: View {
         self.view = view
         self.original = selection
         self.onConfirm = onConfirm
-        _selection = State(initialValue: selection)
+        _selection = State(initialValue: selection.withRecipients)
         _touched = State(initialValue: selection.isChosen || !view.env.office)
     }
 
@@ -659,7 +744,7 @@ private struct RecipientPicker: View {
                             guard let mode = NoticeDraftSelection.Mode(rawValue: id) else { return }
                             touched = true
                             search = ""
-                            selection = NoticeDraftSelection(mode: mode)
+                            selection = NoticeDraftSelection(mode: mode).withRecipients
                         }
                     } else {
                         InboxHeading(text: view.modeLabel(.groups))
@@ -673,11 +758,16 @@ private struct RecipientPicker: View {
                 .padding(Tokens.Space.s4)
             }
             MbHairline()
-            MbButton(l10n.t("inbox-confirm-selection"), size: .wide, enabled: touched && selection.isChosen) {
-                onConfirm(selection)
-                dismiss()
+            VStack(alignment: .leading, spacing: Tokens.Space.s2) {
+                if touched, selection.mode == .groups, (selection.groupIds ?? []).isEmpty {
+                    Text(verbatim: l10n.t("inbox-choose-one-class")).mbText(theme.type.caption).foregroundStyle(theme.colors.fg2)
+                }
+                MbButton(l10n.t("inbox-confirm-selection"), size: .wide, enabled: touched && selection.isChosen) {
+                    onConfirm(selection)
+                    dismiss()
+                }
+                .accessibilityIdentifier("recipients.confirm")
             }
-            .accessibilityIdentifier("recipients.confirm")
             .padding(Tokens.Space.s4)
         }
         .background(theme.colors.raised)

@@ -22,8 +22,9 @@ final class ChangesModel: Failing {
     private(set) var notice: Notice?
     private(set) var answered = false
     private(set) var groups: [Sched.Ref] = []
-    private(set) var teachers: [Sched.Ref] = []
-    private(set) var rooms: [Sched.Ref] = []
+    private(set) var choices = SlotChoices()
+    /// Whether the guardians of the affected groups are told; the teachers always are (FR-025).
+    var notifyFamilies = true
 
     @ObservationIgnored private let service: any ChangesService
     @ObservationIgnored private var window: (from: String, to: String)?
@@ -58,8 +59,7 @@ final class ChangesModel: Failing {
             sessions = try await service.sessions(from: from, to: to)
             try await reloadDrafts()
             groups = try await service.groupChoices()
-            teachers = try await service.teacherChoices()
-            rooms = try await service.roomChoices()
+            choices = try await service.slotChoices()
             preview = nil
         }
         if ok { answered = true }
@@ -91,6 +91,41 @@ final class ChangesModel: Failing {
         return ok
     }
 
+    /// What differs from the lesson, one draft each (FR-024); an empty room or teacher is none.
+    static func changes(
+        of session: Sched.Session, reason: String, roomId: String, teacherId: String, startTime: String, endTime: String
+    ) -> [Sched.ChangeDraft] {
+        var drafts: [Sched.ChangeDraft] = []
+        if roomId != session.roomId ?? "" { drafts.append(.init(kind: "room", sessionId: session.id, reason: reason, roomId: roomId)) }
+        if startTime != String(session.startTime.prefix(5)) || endTime != String(session.endTime.prefix(5)) {
+            drafts.append(.init(kind: "time", sessionId: session.id, reason: reason, startTime: startTime, endTime: endTime))
+        }
+        if teacherId != session.teacherId ?? "" {
+            drafts.append(.init(kind: "teacher", sessionId: session.id, reason: reason, teacherId: teacherId))
+        }
+        return drafts
+    }
+
+    /// Drafts them together: a refusal of one takes back those drafted before it, so trying again never drafts twice.
+    @discardableResult
+    func draft(all changes: [Sched.ChangeDraft]) async -> Bool {
+        notice = nil
+        var created: [String] = []
+        let ok = await attempt {
+            for change in changes { created.append(try await service.draft(change).id) }
+            draftChanges = try await service.changes(draftOnly: true)
+            selectedChangeIds.formUnion(created)
+            preview = nil
+        }
+        if ok {
+            notice = .drafted
+        } else {
+            // One that cannot be taken back stays in the drafts, where the person can discard it.
+            for id in created { try? await service.discard(changeId: id) }
+        }
+        return ok
+    }
+
     @discardableResult
     func discard(_ id: String) async -> Bool {
         notice = nil
@@ -117,7 +152,8 @@ final class ChangesModel: Failing {
     func publishSelected() async -> Bool {
         notice = nil
         let ok = await attempt {
-            try await service.publish(changeIds: selectedChangeIds.sorted(), exceptionIds: selectedExceptionIds.sorted())
+            try await service.publish(changeIds: selectedChangeIds.sorted(), exceptionIds: selectedExceptionIds.sorted(), notifyFamilies: notifyFamilies)
+            notifyFamilies = true
             preview = nil
             try await reloadDrafts()
             if let window { sessions = try await service.sessions(from: window.from, to: window.to) }

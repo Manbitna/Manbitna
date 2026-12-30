@@ -380,8 +380,18 @@ Android:  T048 → T049 → T050 (after T043/T044 exist)
 US2 (school identity) → US4 and US3 (contexts and families, completed with 002) → US5
 (revocation) → US6 and US7 (grants, support) → Polish.
 
+## Sign-in address and code screen in the apps (FR-028, issue 165)
+
+- [X] T095 [P] Android: address check, Latin keyboard hint, address and focus on the code screen, tests in `SignInViewModelTest.kt`
+- [x] T096 [P] iPhone: the same, tests in `SignInModelTests.swift`
+- [X] T097 Web: focus the code field in `crates/app/templates/auth/code.html`
+
 ## Notes
 
 - Every task touching school data keeps the isolation suites green.
 - Commit after each task with the feature and requirement, e.g.
   `feat(001): email code sign-in (FR-008)`. Push to `main` (AGENTS.md).
+
+## Amendment 2026-12-29: a readable audit log (FR-020a)
+
+- [x] T098 Name every written action and field in `locales/*.ftl`, complete `KNOWN_ACTIONS`, resolve ids once per page in `crates/db/src/audit_trail.rs`, widen the time column; tests in `crates/app/src/web/admin/audit.rs` and `crates/app/tests/us2.rs`

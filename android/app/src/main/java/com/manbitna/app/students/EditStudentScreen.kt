@@ -27,6 +27,7 @@ import com.manbitna.app.ui.components.MbBanner
 import com.manbitna.app.ui.components.MbBannerKind
 import com.manbitna.app.ui.components.MbButton
 import com.manbitna.app.ui.components.MbButtonSize
+import com.manbitna.app.ui.components.MbDateField
 import com.manbitna.app.ui.components.MbFieldKind
 import com.manbitna.app.ui.components.MbOption
 import com.manbitna.app.ui.components.MbRadioGroup
@@ -95,12 +96,12 @@ fun EditStudentScreen(
                 onSelect = { w -> Sex.fromWire(w)?.let { sex = it } },
                 legend = stringResource(R.string.students_field_sex),
             )
-            MbTextField(
+            MbDateField(
                 value = dob,
                 onValueChange = { dob = it },
                 label = stringResource(R.string.students_field_dob),
-                kind = MbFieldKind.Ltr,
                 error = fieldErrors["date_of_birth"],
+                optional = true,
             )
             MbTextField(
                 value = schoolNumber,

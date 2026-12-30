@@ -8,9 +8,11 @@ struct InventoryListView: View {
     @State private var adding = false
     @State private var editing: InvWire.Item?
     @State private var failure: APIError?
+    @State private var changing: InventoryBulkSheet.Kind?
     @Environment(\.mbTheme) private var theme
     @Environment(\.l10n) private var l10n
     @Environment(\.schoolDigits) private var digits
+    @Environment(\.inviter) private var inviter
 
     var body: some View {
         VStack(spacing: 0) {
@@ -21,6 +23,7 @@ struct InventoryListView: View {
                 list: model.data, rows: model.data.page.items.map(row), emptyText: l10n.t("inventory-empty"), views: views,
                 searchLabel: l10n.t("inventory-number"), filters: filters,
                 onOpen: { open(SchoolRoute(.Inventory, id: $0.id)) },
+                bulk: bulk,
                 onFailure: { failure = $0 as? APIError },
                 title: l10n.t("inventory-title"),
                 document: { [service = model.service] state throws(APIError) in try await service.printList(state) }
@@ -29,6 +32,19 @@ struct InventoryListView: View {
         .background(theme.colors.bg)
         .toolbar { ToolbarItem(placement: .topBarTrailing) { MbIconButton(icon: "plus", label: l10n.t("inventory-add")) { adding = true } } }
         .task { await model.loadOptions() }
+        .mbBottomSheet(
+            isPresented: Binding(get: { changing != nil }, set: { if !$0 { changing = nil } }), title: changing.map { l10n.t($0.labelKey) } ?? ""
+        ) {
+            if let changing {
+                InventoryBulkSheet(kind: changing, rooms: model.rooms) { change throws(APIError) in
+                    let changed = try await model.service.change(change, model.data.state)
+                    self.changing = nil
+                    model.data.state = model.data.state.leaveSelection()
+                    inviter?.toast.show(l10n.t("inventory-notice-changed", digits.format(changed)))
+                    Task { await model.data.load() }
+                }
+            }
+        }
         .sheet(isPresented: $adding) { form(nil).mbSheetRoot() }
         .sheet(isPresented: Binding(get: { editing != nil }, set: { if !$0 { editing = nil } })) {
             if let editing { form(editing).mbSheetRoot() }
@@ -41,6 +57,13 @@ struct InventoryListView: View {
             Task { await model.data.load(); await model.loadOptions() }
         }
         .environment(\.mbTheme, theme).environment(\.l10n, l10n).environment(\.schoolDigits, digits)
+    }
+
+    /// Retired items are left as they are, so their own view offers nothing (021 FR-013).
+    private var bulk: [MbDataAction] {
+        model.data.state.view == "retired" ? [] : InventoryBulkSheet.Kind.allCases.map { kind in
+            MbDataAction(label: l10n.t(kind.labelKey), icon: kind.icon, danger: kind == .retire) { changing = kind }
+        }
     }
 
     private var views: [MbViewTab] {
@@ -84,6 +107,72 @@ struct InventoryListView: View {
             chip: item.condition == .repair ? MbDataChip(kind: .late, label: l10n.t("inventory-condition-repair")) : nil,
             menu: menu
         )
+    }
+}
+
+/// The one question a change of the selection asks: which room, which condition, or why (021 FR-013).
+struct InventoryBulkSheet: View {
+    enum Kind: String, CaseIterable {
+        case move, condition, retire
+
+        var labelKey: String { "inventory-bulk-\(rawValue)" }
+        var icon: String {
+            switch self {
+            case .move: "arrow-right"
+            case .condition: "pencil"
+            case .retire: "circle-minus"
+            }
+        }
+    }
+
+    let kind: Kind
+    let rooms: [InvWire.Room]
+    let change: (InventoryChange) async throws(APIError) -> Void
+
+    @State private var roomId = ""
+    @State private var repair = false
+    @State private var reason = ""
+    @State private var saving = false
+    @State private var failure: APIError?
+    @Environment(\.l10n) private var l10n
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: Tokens.Space.s3) {
+            switch kind {
+            case .move:
+                MbSelect(
+                    label: l10n.t("inventory-room"),
+                    options: [MbOption(id: "", label: l10n.t("inventory-no-room"))]
+                        + rooms.map { MbOption(id: $0.id, label: [$0.name, $0.campus].compactMap { $0 }.joined(separator: " · ")) },
+                    selectedId: roomId
+                ) { roomId = $0 }
+            case .condition:
+                MbSegmented(
+                    options: [MbOption(id: "good", label: l10n.t("inventory-condition-good")), MbOption(id: "repair", label: l10n.t("inventory-condition-repair"))],
+                    selectedId: repair ? "repair" : "good"
+                ) { repair = $0 == "repair" }
+            case .retire:
+                MbTextField(label: l10n.t("inventory-reason"), text: $reason)
+            }
+            if let failure { MbBanner(kind: .error, text: failure.userMessage(l10n)) }
+            MbButton(
+                l10n.t(kind.labelKey), variant: kind == .retire ? .danger : .primary, size: .wide, loading: saving,
+                enabled: !saving && (kind != .retire || InventoryForm.validReason(reason))
+            ) { Task { await send() } }
+        }
+        .padding(Tokens.Space.s4)
+    }
+
+    private func send() async {
+        (saving, failure) = (true, nil)
+        defer { saving = false }
+        do throws(APIError) {
+            switch kind {
+            case .move: try await change(.move(roomId: roomId.isEmpty ? nil : roomId))
+            case .condition: try await change(.condition(repair: repair))
+            case .retire: try await change(.retire(reason: reason.trimmingCharacters(in: .whitespacesAndNewlines)))
+            }
+        } catch { failure = error }
     }
 }
 

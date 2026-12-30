@@ -104,7 +104,11 @@ fun UnsentSignOutDialog(pending: PendingSignOut, onConfirm: () -> Unit, onDismis
     MbDialog(
         title = stringResource(if (count == null) R.string.action_sign_out else R.string.offline_signout_title),
         body = if (count == null) stringResource(R.string.offline_signout_unknown) else {
-            pluralStringResource(R.plurals.offline_signout_body, count, count, isolate(LocalMbDigits.current.format(count)))
+            val sendable = count - pending.differingMarks
+            listOfNotNull(
+                if (sendable > 0) pluralStringResource(R.plurals.offline_signout_body, sendable, sendable, isolate(LocalMbDigits.current.format(sendable))) else null,
+                stringResource(R.string.offline_signout_differ).takeIf { pending.differingMarks > 0 },
+            ).joinToString("\n")
         },
         confirmLabel = stringResource(R.string.offline_signout_confirm),
         cancelLabel = stringResource(R.string.action_cancel),

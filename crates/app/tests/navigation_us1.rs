@@ -334,19 +334,19 @@ async fn the_items_of_each_role_and_the_current_page() {
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn office_homes_show_only_the_blocks_their_access_allows() {
     // 012 US1 scenario 4, FR-025, FR-027 (T028): the director and the administrator get the decision,
-    // attendance, timeline and group blocks; a finance officer gets only the finance area its grant
+    // day summary and timeline blocks (027 view 1, 033 FR-026); a finance officer gets only the finance area its grant
     // opens, and not one student or attendance count.
     let Some(site) = site().await else { return };
     let director = site.cookie_for(ids::MEMBERSHIP_SIDR_DIRECTOR).await;
     let body = site.get("/s/sidr/director/", &director).await.body;
-    for block in ["decisions", "today-marks", "timeline"] {
+    for block in ["decisions", "day-summary", "timeline"] {
         assert!(body.contains(&format!(r#"data-block="{block}""#)), "director home lacks {block}");
     }
     // FR-045: only rows with something to do; the fixtures leave applicants waiting.
     assert!(body.contains(r#"data-decision="enrolment""#));
     let desk = site.cookie_for(sids::MEMBERSHIP_SIDR_DESK).await;
     let body = site.get("/s/sidr/administrator/", &desk).await.body;
-    for block in ["decisions", "today-marks", "timeline"] {
+    for block in ["decisions", "day-summary", "timeline"] {
         assert!(body.contains(&format!(r#"data-block="{block}""#)), "administrator home lacks {block}");
     }
 
@@ -356,7 +356,7 @@ async fn office_homes_show_only_the_blocks_their_access_allows() {
     let reply = site.get("/s/sidr/finance_officer/", &cookie).await;
     assert_eq!(reply.status, StatusCode::OK);
     assert!(!reply.body.contains("data-area="), "no link to the unbuilt finance areas (FR-050)");
-    for block in ["decisions", "today-marks", "timeline", "groups", "notice", "contracts"] {
+    for block in ["decisions", "attention", "day-summary", "timeline", "quick-tasks"] {
         assert!(!reply.body.contains(&format!(r#"data-block="{block}""#)), "finance home shows {block}");
     }
     assert!(!reply.body.contains("data-decision"), "no decision counts for finance");

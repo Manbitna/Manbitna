@@ -5,6 +5,8 @@
 //! level security limits every table to the request's school, so nothing of another school can
 //! appear; the person filter only narrows what the school's own rows say.
 
+use std::collections::HashMap;
+
 use chrono::{DateTime, NaiveDate, NaiveDateTime, Utc};
 use serde_json::Value;
 use tokio_postgres::GenericClient;
@@ -37,6 +39,7 @@ pub const KNOWN_ACTIONS: &[&str] = &[
     "guardian.created",
     "guardian.updated",
     "guardian.verified",
+    "guardian.merged",
     "guardian_link.created",
     "guardian_link.changed",
     "guardian_link.ended",
@@ -48,6 +51,7 @@ pub const KNOWN_ACTIONS: &[&str] = &[
     "import.confirmed",
     "import.completed",
     "import.cancelled",
+    "import.left_out_exported",
     "staff.created",
     "staff.updated",
     "staff.ended",
@@ -104,6 +108,9 @@ pub const KNOWN_ACTIONS: &[&str] = &[
     "register.submitted_late",
     "register.released",
     "register.reminded",
+    "pupil_absence.reported",
+    "pupil_absence.changed",
+    "pupil_absence.cancelled",
     "attendance.corrected",
     "contact.attempted",
     "attendance_settings.updated",
@@ -119,6 +126,69 @@ pub const KNOWN_ACTIONS: &[&str] = &[
     "student.enrolled",
     "student.withdrawn",
     "school.provisioned",
+    "school.created",
+    "school.activated",
+    "person.updated",
+    "insurance.set",
+    "directory.printed",
+    "activity.created",
+    "activity.updated",
+    "activity.published",
+    "activity.discarded",
+    "activity.invited",
+    "activity.reminded",
+    "activity.answer_recorded",
+    "activity.supervisors_asked",
+    "activity.supervisor_replied",
+    "activity.printed",
+    "activity.cancelled",
+    "extra_session.added",
+    "extra_session.edited",
+    "extra_session.cancelled",
+    "extra_session.seen",
+    "extra_session_type.added",
+    "extra_session_type.changed",
+    "behaviour_note.sent",
+    "behaviour_note.corrected",
+    "behaviour_note.exported",
+    "thread.assigned",
+    "thread.resolved",
+    "notification_center.read",
+    "notification_center.read_all",
+    "progress_lesson.corrected",
+    "progress_lesson.voided",
+    "progress_practice.reversed",
+    "progress_unit.changed",
+    "progress_settings.changed",
+    "progress_exercise.withdrawn",
+    "progress_handin.reversed",
+    "progress_goals.changed",
+    "tuition.charges.posted",
+    "tuition.charge.added",
+    "tuition.charge.adjusted",
+    "tuition.payment.recorded",
+    "tuition.payment.allocated",
+    "tuition.payment.reversed",
+    "tuition.refund.recorded",
+    "tuition.schedule.created",
+    "tuition.schedule.archived",
+    "tuition.settings.updated",
+    "tuition.receipt.issued",
+    "tuition.receipt.printed",
+    "tuition.receipt.downloaded",
+    "voice.policy_changed",
+    "voice.lesson_prepared",
+    "voice.lesson_started",
+    "voice.lesson_action",
+    "voice.lesson_ended",
+    "mcp_token.created",
+    "mcp_token.revoked",
+    "support.opened",
+    "support.entered",
+    "support.impersonation_started",
+    "support.members_listed",
+    "support.request",
+    "support.ended",
 ];
 
 /// The filters of the audit page and `GET .../admin/audit`.
@@ -240,4 +310,63 @@ pub async fn list(tx: &impl GenericClient, timezone: &str, query: &AuditQuery) -
             })
         })
         .collect()
+}
+
+/// What an id in the details of an event points at.
+#[derive(Clone, Debug)]
+pub struct Named {
+    pub name: String,
+    /// The day of a session or a register, which its group alone does not tell apart.
+    pub day: Option<NaiveDate>,
+}
+
+/// The names behind `ids`, in one statement for a whole page: people (as a person, a member, a member of
+/// staff, a pupil or a guardian), and what the school named itself. An id of another school or of
+/// anything else is simply absent. Request context only.
+pub async fn names(tx: &impl GenericClient, ids: &[Uuid]) -> Result<HashMap<Uuid, Named>> {
+    let ids = ids.to_vec();
+    let rows = tx
+        .query_typed(
+            "WITH who AS ( \
+                 SELECT id, id AS person_id FROM persons WHERE id = ANY($1) \
+                 UNION ALL SELECT id, person_id FROM memberships WHERE id = ANY($1) \
+                 UNION ALL SELECT id, person_id FROM staff WHERE id = ANY($1) \
+                 UNION ALL SELECT id, person_id FROM students WHERE id = ANY($1) \
+                 UNION ALL SELECT id, person_id FROM guardians WHERE id = ANY($1) \
+                 UNION ALL SELECT id, person_id FROM contact_numbers WHERE id = ANY($1) \
+                 UNION ALL SELECT a.id, s.person_id FROM teacher_absences a \
+                      JOIN staff s ON s.school_id = a.school_id AND s.id = a.staff_id WHERE a.id = ANY($1) \
+                 UNION ALL SELECT e.id, s.person_id FROM group_enrolments e \
+                      JOIN students s ON s.school_id = e.school_id AND s.id = e.student_id WHERE e.id = ANY($1)) \
+             SELECT who.id, coalesce(nullif(btrim(p.name_ar), ''), p.name_latin, ''), NULL::date \
+               FROM who JOIN persons p ON p.id = who.person_id \
+             UNION ALL SELECT id, label, NULL FROM groups WHERE id = ANY($1) \
+             UNION ALL SELECT id, name, NULL FROM rooms WHERE id = ANY($1) \
+             UNION ALL SELECT id, name, NULL FROM programmes WHERE id = ANY($1) \
+             UNION ALL SELECT id, name, NULL FROM campuses WHERE id = ANY($1) \
+             UNION ALL SELECT id, label, NULL FROM academic_years WHERE id = ANY($1) \
+             UNION ALL SELECT id, label, NULL FROM terms WHERE id = ANY($1) \
+             UNION ALL SELECT id, label, NULL FROM timetables WHERE id = ANY($1) \
+             UNION ALL SELECT id, label, NULL FROM calendar_exceptions WHERE id = ANY($1) \
+             UNION ALL SELECT id, label, NULL FROM extra_session_types WHERE id = ANY($1) \
+             UNION ALL SELECT id, name, NULL FROM activities WHERE id = ANY($1) \
+             UNION ALL SELECT id, name, NULL FROM fee_schedules WHERE id = ANY($1) \
+             UNION ALL SELECT id, kind || ' ' || number, NULL FROM inventory_items WHERE id = ANY($1) \
+             UNION ALL SELECT a.id, g.label, NULL FROM teaching_assignments a \
+                  JOIN groups g ON g.school_id = a.school_id AND g.id = a.group_id WHERE a.id = ANY($1) \
+             UNION ALL SELECT s.id, g.label, s.session_date FROM sessions s \
+                  JOIN groups g ON g.school_id = s.school_id AND g.id = s.group_id WHERE s.id = ANY($1) \
+             UNION ALL SELECT r.id, g.label, r.register_date FROM registers r \
+                  JOIN groups g ON g.school_id = r.school_id AND g.id = r.group_id WHERE r.id = ANY($1)",
+            &[(&ids, Type::UUID_ARRAY)],
+        )
+        .await?;
+    let mut names = HashMap::new();
+    for row in rows {
+        let name: Option<String> = row.try_get(1)?;
+        if let Some(name) = name.filter(|n| !n.trim().is_empty()) {
+            names.insert(row.try_get(0)?, Named { name, day: row.try_get(2)? });
+        }
+    }
+    Ok(names)
 }

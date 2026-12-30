@@ -66,6 +66,9 @@ class OfficeNavigationTest {
         assertEquals(SchoolRoute(SchoolPage.CoverDesk), routeFor(Target("cover_desk", null, emptyMap(), "/x")))
         assertEquals(SchoolRoute(SchoolPage.TuitionPayer, "p1"), routeFor(Target("payer", "p1", emptyMap(), "/x")))
         // a target that needs an id and has none opens nothing
+        // 002 FR-029: the home names the status; the list opens on that view.
+        assertEquals(mapOf("view" to "applicant"), routeFor(Target("students", null, mapOf("status" to "applicant"), "/x"))?.prefill)
+        assertEquals(SchoolRoute(SchoolPage.Students), routeFor(Target("students", null, emptyMap(), "/x")))
         assertNull(routeFor(Target("group", null, emptyMap(), "/x")))
         assertNull(routeFor(Target("unknown_screen", null, emptyMap(), "/x")))
     }

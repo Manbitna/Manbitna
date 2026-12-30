@@ -54,7 +54,7 @@ fun FamilyNoteContent(copy: BehaviourFamilyCopy, timezone: String?, modifier: Mo
         copy.withdrawnReason?.let { reason ->
             Column(Modifier.fillMaxWidth().mbCard().padding(space.s4), verticalArrangement = Arrangement.spacedBy(space.s1)) {
                 BasicText(
-                    stringResource(if (feminine(copy.authorGender)) R.string.behaviour_family_withdrawn_female else R.string.behaviour_family_withdrawn_male),
+                    stringResource(withdrawnWord(copy.withdrawnByRole, copy.withdrawnByGender)),
                     style = type.bodyStrong.copy(color = colors.fg2),
                 )
                 BasicText(reason, style = type.body.copy(color = colors.fg2))

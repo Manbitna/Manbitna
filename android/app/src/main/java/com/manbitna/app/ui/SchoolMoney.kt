@@ -40,4 +40,8 @@ fun schoolMinorUnits(currency: String): Int = LocalMinorUnits.current ?: minorUn
 
 @Composable
 fun moneyText(minor: Long, currency: String): String =
-    isolate(formatMoney(minor, currency, currencySymbol(currency), LocalMbDigits.current, schoolMinorUnits(currency)))
+    isolate(
+        formatMoney(minor, currency, currencySymbol(currency), LocalMbDigits.current, schoolMinorUnits(currency))
+            // Its own isolate keeps a minus at the left of its digits.
+            .let { if (minor < 0) "\u2066" + it.replaceFirst("\u00A0", "\u2069\u00A0") else it },
+    )

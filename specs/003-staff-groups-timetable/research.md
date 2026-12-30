@@ -257,6 +257,9 @@ enters the database through `app.begin_job(school_id)`, and jobs stay inside one
   session and register records intact. Other dates covered by this rule are refused with
   `effective_date_in_past` (HTTP 422) when they precede today. A start date in the future may be
   corrected until it takes effect.
+- FR-008d allows any past start for a **new** staff stint: it has no history to rewrite, and a year
+  limit would block staff before the first academic year exists. Changing the start or the end of an
+  existing stint keeps E ≥ today.
 - A staff member who returns after leaving gets a **new `staff` row**, a new "stint". Rows for
   the same person cannot overlap (exclusion constraint), so earlier assignments and sessions
   keep pointing at the earlier stint.

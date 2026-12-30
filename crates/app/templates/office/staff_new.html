@@ -49,7 +49,7 @@
   {% call inputs::section(title, 2) %}
     {% call inputs::select(form.name("kind"), tr.t("staff-kind-label"), kinds, form.v("kind"), "", form.e("kind"), true) %}{% endcall %}
     {% call inputs::field(form.name("title"), tr.t("staff-title-label"), "text", form.v("title"), "", form.e("title")) %}{% endcall %}
-    {% call dates::date(form.name("starts_on"), tr.t("staff-starts-label"), date_cfg, form.v("starts_on"), false, "", tr.t("problem-effective-date-in-past"), form.e("starts_on"), true) %}{% endcall %}
+    {% call dates::date(form.name("starts_on"), tr.t("staff-starts-label"), date_cfg, form.v("starts_on"), false, "", "", form.e("starts_on"), true) %}{% endcall %}
     {% call dates::date(form.name("ends_on"), tr.t("staff-ends-label"), date_cfg, form.v("ends_on"), false, "", tr.t("staff-ends-help"), form.e("ends_on")) %}{% endcall %}
   {% endcall %}
   {% if can_invite %}

@@ -1,7 +1,6 @@
 {% extends "layouts/task.html" %}
 {# Teacher & substitute register (004 US3/US7, 012 US2, 015 US1). #}
 {% import "components/navigation.html" as nav %}
-{% import "schedule/_session_actions.html" as sa %}
 {% import "components/feedback.html" as fb %}
 {% import "components/content.html" as content %}
 {% import "components/attendance.html" as att %}
@@ -23,7 +22,8 @@
      data-t-rest="{{ progress.rest_template }}"
      data-t-done="{{ progress.done_text }}"
      data-t-sub-local="{{ tr.t("sync-submitted-local") }}"
-     data-t-conflict="{{ tr.t("register-conflict-banner") }}"
+     data-rendered-at="{{ rendered_at }}"
+     data-t-conflict-names="{{ conflict_names }}" data-t-matching="{{ tr.t("register-already-matching") }}"
      data-t-sub-elsewhere="{{ tr.t("register-submitted-elsewhere-banner") }}"
      data-t-not-roster="{{ tr.t("register-sync-not-on-roster") }}"
      data-t-proposed="{{ tr.t("register-proposed-mark") }}"
@@ -43,13 +43,21 @@
       <h1 class="page-title t-title">{{ title }}</h1>
       <p class="reg-chips">{% for (icon, text) in chips %}<span><svg class="icon icon-sm" aria-hidden="true"><use href="#i-{{ icon }}"/></svg><bdi>{{ text }}</bdi></span>{% endfor %}<span data-testid="register-scope-chip">{{ scope_label }}</span></p>
     </div>
+    {# 038 FR-052: cancelling lives here, and says why when it is no longer possible. #}
+    {% if !actions.cancel_href.is_empty() || !actions.why_not.is_empty() %}
+    <button type="button" class="hdr-btn reg-more" popovertarget="register-more" aria-label="{{ tr.t("nav-more") }}" data-testid="register-more"><svg class="icon icon-lg" aria-hidden="true"><use href="#i-ellipsis-vertical"/></svg></button>
+    <div class="dv-menu" id="register-more" popover>
+      {% if !actions.cancel_href.is_empty() %}<a class="dv-mi" data-danger href="{{ actions.cancel_href }}" data-testid="session-cancel-link"><svg class="icon icon-md" aria-hidden="true"><use href="#i-x"/></svg><span>{{ tr.t("session-cancel-action") }}</span></a>
+      {% else %}<details class="reg-why"><summary class="dv-mi"><svg class="icon icon-md" aria-hidden="true"><use href="#i-x"/></svg><span>{{ tr.t("session-cancel-action") }}</span></summary><p class="t-small">{{ actions.why_not }}</p></details>{% endif %}
+    </div>
+    {% endif %}
   </header>
 
   {% if !roster.is_empty() %}{{ att::progress(progress.marked, progress.of_total, progress.rest, progress.cells, progress.counts) }}{% endif %}
 
   <div class="att-meta">
     {% if can_write %}
-    <span class="att-chip {{ chip_class }}{% if sync_text == status_label %} visually-hidden{% endif %}" data-testid="register-status-chip">{{ status_label }}</span>
+    <span class="att-chip {{ chip_class }}"{% if status == "untouched" %} data-untouched{% endif %} data-testid="register-status-chip">{{ status_label }}</span>
     {% else %}
     <span data-testid="register-status-chip">{{ content::status("neutral", status_label, "clipboard-check") }}</span>
     {% endif %}
@@ -59,9 +67,8 @@
   {% if let Some(msg) = notice %}{{ fb::banner("success", msg) }}{% endif %}
   {# 040 (FR-003): notes queued offline and refusals at replay; static/js/behaviour-register.js fills it. #}
   {% if let Some((href, label)) = voice %}<div class="cluster"><a class="btn" data-variant="primary" href="{{ href }}" data-testid="btn-voice">{{ label }}</a></div>{% endif %}
-  {% if !actions.cancel_href.is_empty() %}<div class="cluster">{% call sa::buttons(actions, tr) %}{% endcall %}</div>{% endif %}
-  {% call sa::notes(actions, tr) %}{% endcall %}
   <p class="banner" data-kind="warning" role="status" data-bn-queue data-session="{{ session_id }}" data-queued="{{ tr.t("behaviour-compose-queued") }}" data-refused="" hidden></p>
+  {% if closed %}<p class="banner" data-kind="info" role="status" data-testid="register-closed">{{ tr.t("register-closed-note") }}</p>{% endif %}
   {% if let Some(err) = problem %}{{ fb::banner("error", err) }}{% endif %}
   {% if !suggested.message.is_empty() %}{{ fb::banner("info", suggested.message) }}{% endif %}
   <p class="banner" data-kind="warning" data-register-legacy data-testid="register-legacy-help" role="status" hidden>{{ tr.t("register-legacy-help") }}</p>
@@ -94,27 +101,27 @@
       {% if !scan_late.is_empty() %}<p class="of-foot" data-testid="scan-late-note">{{ scan_late }}</p>{% endif %}{% endif %}
       {% if progress.unmarked > 0 %}
       <div class="reg-sec">
-        <h2 class="reg-sec-title">{{ unmarked_title }} <span class="count">{{ progress.unmarked_text }}</span></h2>
+        <h2 class="reg-sec-title">{{ unmarked_title }} <span class="count" data-count-rest>{{ progress.unmarked_text }}</span></h2>
         <button class="btn" data-variant="tinted" type="submit" formaction="{{ mark_remaining_url }}" data-mark-remaining data-testid="btn-mark-remaining"><svg class="icon icon-md" aria-hidden="true"><use href="#i-circle-check"/></svg><span class="btn-label">{{ tr.t("register-mark-remaining") }}</span></button>
         <button class="btn" data-variant="secondary" type="button" data-undo-remaining hidden>{{ tr.t("register-undo") }}</button>
       </div>
       <div class="card reg-list">
-        {% for p in roster %}{% if p.mark.is_empty() %}{% if p.student_id == suggested.student_id %}{{ att::register_row(p.student_id, p.name, p.mark, words, "", p.note_href, p.note_label, p.note_sent, suggested.mark) }}{% else %}{{ att::register_row(p.student_id, p.name, p.mark, words, "", p.note_href, p.note_label, p.note_sent) }}{% endif %}{% endif %}{% endfor %}
+        {% for p in roster %}{% if p.mark.is_empty() %}{% if p.student_id == suggested.student_id %}{{ att::register_row(p.student_id, p.name, p.mark, words, p.flags, p.note_href, p.note_label, p.note_sent, suggested.mark, announced=p.announced) }}{% else %}{{ att::register_row(p.student_id, p.name, p.mark, words, p.flags, p.note_href, p.note_label, p.note_sent, announced=p.announced) }}{% endif %}{% endif %}{% endfor %}
       </div>
       {% endif %}
       {% if progress.marked_count > 0 %}
       <div class="reg-sec">
-        <h2 class="reg-sec-title">{{ marked_title }} <span class="count">{{ progress.marked }}</span></h2>
+        <h2 class="reg-sec-title">{{ marked_title }} <span class="count" data-count-marked>{{ progress.marked }}</span></h2>
         <span class="reg-hint">{{ marked_hint }}</span>
       </div>
       <div class="card reg-list">
-        {% for p in roster %}{% if !p.mark.is_empty() %}{% if p.student_id == suggested.student_id %}{{ att::register_row(p.student_id, p.name, p.mark, words, "", p.note_href, p.note_label, p.note_sent, suggested.mark) }}{% else %}{{ att::register_row(p.student_id, p.name, p.mark, words, "", p.note_href, p.note_label, p.note_sent) }}{% endif %}{% endif %}{% endfor %}
+        {% for p in roster %}{% if !p.mark.is_empty() %}{% if p.student_id == suggested.student_id %}{{ att::register_row(p.student_id, p.name, p.mark, words, p.flags, p.note_href, p.note_label, p.note_sent, suggested.mark, announced=p.announced) }}{% else %}{{ att::register_row(p.student_id, p.name, p.mark, words, p.flags, p.note_href, p.note_label, p.note_sent, announced=p.announced) }}{% endif %}{% endif %}{% endfor %}
       </div>
       {% endif %}
     </div>
 
     <div class="task-foot att-sticky-bar">
-      <span class="reg-foot-info"><b data-prog-rest>{{ progress.rest }}</b><small>{{ progress.foot_info }}</small></span>
+      <b class="reg-foot-info" data-prog-rest>{{ progress.rest }}</b>
       <span class="att-sync-indicator" aria-hidden="true" data-sync-indicator data-sync-state="{{ sync_state }}" data-testid="sync-indicator-bottom">{{ sync_text }}</span>
       <button class="btn" data-variant="primary" data-size="wide" type="submit" name="submit" value="1" data-testid="btn-submit-register"><svg class="icon icon-md" aria-hidden="true"><use href="#i-send"/></svg><span class="btn-label">{{ tr.t("register-submit") }}</span></button>
     </div>
@@ -125,7 +132,7 @@
     <thead role="rowgroup"><tr role="row"><th scope="col">{{ tr.t("records-pupil") }}</th><th scope="col">{{ tr.t("ui-col-status") }}</th><th scope="col">{{ tr.t("ui-col-actions") }}</th></tr></thead><tbody role="rowgroup">
     {% for p in roster %}
     <tr role="row" id="teacher-pupil-{{ p.student_id }}" data-student-row data-student-id="{{ p.student_id }}" data-effective-mark="{{ p.mark }}"{% if p.student_id == suggested.student_id %} data-suggested="{{ suggested.mark }}" tabindex="-1" autofocus{% endif %}>
-      <td role="cell"><strong><bdi>{{ p.name }}</bdi></strong>{% if p.activity %}<span class="cell-sub">{{ tr.t("activities-register-mark") }}</span>{% endif %}{% if p.scanned %}<span class="cell-sub">{{ tr.t("register-scanned-flag") }}</span>{% endif %}{% if p.corrected %}<span class="cell-sub">{{ tr.t("register-corrected-flag") }}</span>{% endif %}</td>
+      <td role="cell"><strong><bdi>{{ p.name }}</bdi></strong>{% if !p.flags.is_empty() %}<span class="cell-sub">{{ p.flags }}</span>{% endif %}{% if p.scanned %}<span class="cell-sub">{{ tr.t("register-scanned-flag") }}</span>{% endif %}{% if p.corrected %}<span class="cell-sub">{{ tr.t("register-corrected-flag") }}</span>{% endif %}</td>
       <td role="cell">{% if p.mark.is_empty() %}{{ content::status("unmarked", p.mark_label) }}{% else %}{{ content::status(p.mark, p.mark_label) }}{% endif %}
         <span class="cell-sub" data-proposed-mark hidden></span>
         {% if p.student_id == corrected_id && p.corrected %}<span class="cell-sub" role="status">{{ tr.t("register-correct-success") }}</span>{% endif %}
@@ -143,7 +150,7 @@
   {% for p in roster %}
   {% let sheet_id = format!("teacher-correct-{}", p.student_id) %}
   {% let row_id = format!("teacher-pupil-{}", p.student_id) %}
-  {{ correct::sheet(sheet_id, row_id, p, words, corr_url, correction, tr) }}
+  {{ correct::sheet(sheet_id, row_id, p, words, corr_url, correction, tr, can_excuse) }}
     {% endfor %}
   {% endif %}
   {% endif %}
