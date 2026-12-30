@@ -47,7 +47,8 @@ class InboxApi internal constructor(
     // Explicit nulls preserve required nullable fields, including clearing a pin or an assignment.
     private val wireJson = Json(manbitnaJson) { explicitNulls = true }
 
-    suspend fun resolveLink(locator: String): LinkTarget = read("/inbox/links/$locator")
+    suspend fun resolveLink(locator: String, dispatchId: String? = null): LinkTarget =
+        read("/inbox/links/$locator", "d" to dispatchId)
 
     fun withSession(bearerToken: String): InboxApi = InboxApi(base, client, { bearerToken }, language)
 

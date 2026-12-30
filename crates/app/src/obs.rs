@@ -53,6 +53,8 @@ pub enum Kind {
     Request,
     Job,
     Send,
+    PushSkip,
+    PushOpen,
     DbWait,
     Error,
     /// A business step inside a request, at debug level (FR-029).
@@ -69,6 +71,8 @@ impl Kind {
             Kind::Request => "request",
             Kind::Job => "job",
             Kind::Send => "send",
+            Kind::PushSkip => "push_skip",
+            Kind::PushOpen => "push_open",
             Kind::DbWait => "db_wait",
             Kind::Error => "error",
             Kind::Step => "step",
@@ -286,6 +290,7 @@ pub enum ErrorClass {
     Timeout,
     Transport,
     ProviderRefused,
+    DestinationExpired,
     Quota,
     Unreadable,
     Internal,
@@ -299,6 +304,7 @@ impl ErrorClass {
             ErrorClass::Timeout => "timeout",
             ErrorClass::Transport => "transport",
             ErrorClass::ProviderRefused => "provider_refused",
+            ErrorClass::DestinationExpired => "destination_expired",
             ErrorClass::Quota => "quota",
             ErrorClass::Unreadable => "unreadable",
             ErrorClass::Internal => "internal",
@@ -600,6 +606,16 @@ impl Entry {
         Entry::new(Level::Error, Kind::Error).text("class", class.as_str())
     }
 
+    /// A push dispatch skipped before or after calling the provider (032 FR-045).
+    pub fn push_skip(school: Uuid) -> Entry {
+        Entry::new(Level::Info, Kind::PushSkip).school(school)
+    }
+
+    /// A push tap resolved via `/api/v1/inbox/links/{locator}` or `/inbox/open/{locator}` (032 FR-046).
+    pub fn push_open(req: Uuid, school: Uuid) -> Entry {
+        Entry::new(Level::Info, Kind::PushOpen).req(req).school(school)
+    }
+
     pub fn level(mut self, level: Level) -> Entry {
         self.level = level;
         self
@@ -708,6 +724,72 @@ impl Entry {
 
     pub fn attempt(self, attempt: u32) -> Entry {
         self.number("attempt", u64::from(attempt))
+    }
+
+    pub fn dispatch(self, id: Uuid) -> Entry {
+        self.uuid("dispatch_id", id)
+    }
+
+    /// Validates against `domain::notifications::Category::ALL`; unknown strings are dropped.
+    pub fn category(self, code: &str) -> Entry {
+        match domain::notifications::Category::ALL.iter().find(|c| c.code() == code) {
+            Some(c) => self.text("category", c.code()),
+            None => self,
+        }
+    }
+
+    /// Validates against `domain::notifications::Event::ALL`; unknown strings are dropped.
+    pub fn event(self, code: Option<&str>) -> Entry {
+        let Some(code) = code else { return self };
+        match domain::notifications::Event::ALL.iter().find(|e| e.code() == code) {
+            Some(e) => self.text("event", e.code()),
+            None => self,
+        }
+    }
+
+    /// Validates via `domain::Role::parse`; unknown strings are dropped.
+    pub fn role(self, role: &str) -> Entry {
+        match domain::Role::parse(role) {
+            Some(r) => self.text("role", r.as_str()),
+            None => self,
+        }
+    }
+
+    pub fn channel_code(self, code: &str) -> Entry {
+        let name = match code {
+            "fcm" => "fcm",
+            "apns" => "apns",
+            "web_push" => "web_push",
+            "demo" => "demo",
+            "email" => "email",
+            _ => "unknown",
+        };
+        self.text("channel", name)
+    }
+
+    pub fn reason(self, reason: &'static str) -> Entry {
+        self.text("reason", reason)
+    }
+
+    pub fn resolve_outcome(self, outcome: &'static str) -> Entry {
+        self.text("resolve_outcome", outcome)
+    }
+
+    pub fn first_open(mut self, first: bool) -> Entry {
+        self.fields.insert("first_open", Value::Bool(first));
+        self
+    }
+
+    pub fn provider_ms(self, ms: u64) -> Entry {
+        self.number("provider_ms", ms)
+    }
+
+    pub fn lag_ms(self, ms: u64) -> Entry {
+        self.number("lag_ms", ms)
+    }
+
+    pub fn time_to_open_ms(self, ms: u64) -> Entry {
+        self.number("time_to_open_ms", ms)
     }
 
     /// A fixed name for the thing a failure or step concerns (`timetable_queue`, `services`, a phase).
@@ -1519,5 +1601,47 @@ mod tests {
             keys,
             ["count", "env", "ev", "event", "lvl", "mode", "req", "rev", "role", "school", "surface"]
         );
+    }
+
+    #[test]
+    fn push_telemetry_drops_unknown_values_and_keeps_valid_enums() {
+        let (log, sink) = logger(Level::Info);
+        let school = Uuid::from_u128(10);
+        let req = Uuid::from_u128(11);
+        let dispatch = Uuid::from_u128(12);
+        log.emit(
+            &Entry::push_skip(school)
+                .dispatch(dispatch)
+                .category("private-secret-category")
+                .event(Some("private-secret-event"))
+                .role("private-secret-role")
+                .reason("ineligible"),
+        );
+        log.emit(
+            &Entry::push_open(req, school)
+                .dispatch(dispatch)
+                .channel_code("fcm")
+                .category("urgent_presence_requests")
+                .event(Some("urgent_request_sent"))
+                .role("guardian")
+                .resolve_outcome("ok")
+                .first_open(true)
+                .time_to_open_ms(4500),
+        );
+        let lines = sink.lines();
+        assert_eq!(lines.len(), 2);
+        assert!(!lines[0].contains("private-secret"));
+        let skip = parse(&lines[0]);
+        assert_eq!(skip["ev"], "push_skip");
+        assert!(skip.get("category").is_none() && skip.get("event").is_none() && skip.get("role").is_none());
+        let open = parse(&lines[1]);
+        assert_eq!(open["ev"], "push_open");
+        assert_eq!(open["channel"], "fcm");
+        assert_eq!(open["category"], "urgent_presence_requests");
+        assert_eq!(open["event"], "urgent_request_sent");
+        assert_eq!(open["role"], "guardian");
+        assert_eq!(open["resolve_outcome"], "ok");
+        assert_eq!(open["first_open"], true);
+        assert_eq!(open["time_to_open_ms"], 4500);
     }
 }

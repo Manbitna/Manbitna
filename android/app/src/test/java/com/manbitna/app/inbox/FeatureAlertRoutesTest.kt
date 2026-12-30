@@ -47,4 +47,15 @@ class FeatureAlertRoutesTest {
         assertNull(inboxLocatorFromUri("https://xn--abc.manbitna.com/inbox/open/$locator", "https://manbitna.com/api/v1"))
         assertNull(inboxLocatorFromUri("https://evil.example/inbox/open/$locator", "https://manbitna.com/api/v1"))
     }
+
+    @Test
+    fun optionalDispatchQueryParamIsAcceptedOnlyWhenValidUuid() {
+        val locator = "D4-tW9zLRp-hZXCGdyiVDioqKioqKioqKioqKioqKio"
+        val dispatch = "01940000-0000-7000-8000-000000000042"
+        val valid = "https://sidr.manbitna.com/inbox/open/$locator?d=$dispatch"
+        assertEquals(locator, inboxLocatorFromUri(valid, "https://manbitna.com/api/v1"))
+        assertEquals(dispatch, inboxDispatchIdFromUri(valid))
+        assertNull(inboxLocatorFromUri("https://sidr.manbitna.com/inbox/open/$locator?d=not-a-uuid", "https://manbitna.com/api/v1"))
+        assertNull(inboxLocatorFromUri("https://sidr.manbitna.com/inbox/open/$locator?x=1", "https://manbitna.com/api/v1"))
+    }
 }

@@ -184,3 +184,8 @@ For notices, urgent means both important and acknowledgement requested, matching
 ### Remaining delivery details
 
 FR-001 and FR-012 use 15-minute UTC windows, dispatched after the window closes. A new enquiry awaiting assignment alerts the current office handover audience and opens the handover list. Once assigned, replies alert current thread participants and assignment alerts only the current assignee. Opening an alert rechecks source access through the selected membership.
+
+### Push delivery monitoring and click attribution (amended 2026-12-30)
+
+- **FR-033**: Push taps across web, Android and iOS may attach the dispatch ID as the optional query parameter `?d={dispatch_id}` on `/api/v1/inbox/links/{locator}` or `/inbox/open/{locator}`. The server records `opened_at` once (`COALESCE(opened_at, now())`) on `inbox_dispatches` or `staff_alert_dispatches` only when the school, recipient and active membership all match the accepted push dispatch, and emits `ev=push_open` per 032 FR-046.
+- **FR-034**: The platform operator console exposes `/ops/push` with count-only metrics (never names, contacts or message text): period and school filters (`1`, `7`, `30` days), KPI summary cards (sent, clicked and click-through rate, failed, expired, skipped, stuck), live device reachability by role and platform (`fcm`, `apns`, `web_push`), and a delivery funnel grouped by event, category and channel. A daily cron job (`push_stats_daily`) rolls UTC day counts into the owner-only platform table `push_daily_stats`.

@@ -99,9 +99,16 @@ struct LinkRouterTests {
     }
 
     @Test func notificationPathRoutesLikeTheLink() {
+        let dispatchId = "01940000-0000-7000-8000-000000000042"
         let payload: [AnyHashable: Any] = ["aps": ["alert": ["title": "Sidr", "body": "New notice"]], "path": "/inbox/open/\(Self.locator)"]
         #expect(router.route(notification: payload) == .inboxOpen(locator: Self.locator, schoolSlug: nil))
         #expect(router.route(notification: payload) == route("https://manbitna.com/inbox/open/\(Self.locator)"))
+
+        var withDispatch = payload
+        withDispatch["id"] = dispatchId
+        #expect(router.route(notification: withDispatch) == .inboxOpen(locator: Self.locator, schoolSlug: nil, dispatchId: dispatchId))
+        #expect(route("https://sidr.manbitna.com/inbox/open/\(Self.locator)?d=\(dispatchId)") == .inboxOpen(locator: Self.locator, schoolSlug: "sidr", dispatchId: dispatchId))
+        #expect(route("https://sidr.manbitna.com/inbox/open/\(Self.locator)?d=not-a-uuid") == .external)
     }
 
     @Test func notificationWithAnythingElseIsIgnored() {

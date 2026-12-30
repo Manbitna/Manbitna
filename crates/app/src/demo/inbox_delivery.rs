@@ -101,5 +101,6 @@ pub(super) fn outbound(db: Db, now_ms: fn() -> u64) -> Outbound {
         releases: &crate::release::NONE,
         push: Arc::new(DemoPush(mailbox.clone())),
         email: Arc::new(DemoInboxEmail(mailbox)),
+        log: None,
     }
 }

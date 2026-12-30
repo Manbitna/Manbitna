@@ -183,6 +183,7 @@ import com.manbitna.app.inbox.ChildItemsSource
 import com.manbitna.app.inbox.InboxLinkGate
 import com.manbitna.app.inbox.InboxScreen
 import com.manbitna.app.inbox.ThreadScreen
+import com.manbitna.app.inbox.inboxDispatchIdFromUri
 import com.manbitna.app.inbox.inboxLocatorFromUri
 import com.manbitna.app.inbox.refreshInboxPush
 import com.manbitna.app.students.StudentsNavGraph
@@ -205,6 +206,7 @@ import kotlinx.coroutines.launch
 class MainActivity : AppCompatActivity() {
     private val pendingInvitationToken = MutableStateFlow<String?>(null)
     private val pendingInboxLocator = MutableStateFlow<String?>(null)
+    private val pendingInboxDispatchId = MutableStateFlow<String?>(null)
     /** 038: a `/presence/{requestId}` link, opened in the current school once signed in. */
     private val pendingPresence = MutableStateFlow<String?>(null)
     private val pendingSheet = MutableStateFlow<String?>(null)
@@ -237,11 +239,13 @@ class MainActivity : AppCompatActivity() {
                 drafts = drafts,
                 invitationTokens = pendingInvitationToken,
                 inboxLocators = pendingInboxLocator,
+                inboxDispatchIds = pendingInboxDispatchId,
                 presenceLinks = pendingPresence,
                 sheetLinks = pendingSheet,
                 onConsumeInvitation = { pendingInvitationToken.value = null },
                 onConsumeInboxLink = {
                     pendingInboxLocator.value = null
+                    pendingInboxDispatchId.value = null
                     intent?.data = null
                 },
             )
@@ -264,6 +268,7 @@ class MainActivity : AppCompatActivity() {
         val locator = inboxLocatorFromUri(uri.toString(), BuildConfig.API_BASE_URL)
         if (locator != null) {
             pendingInboxLocator.value = locator
+            pendingInboxDispatchId.value = inboxDispatchIdFromUri(uri.toString())
         } else if (uri.scheme == "https" && com.manbitna.app.inbox.isVerifiedSchoolHost(uri.host) &&
             com.manbitna.app.presence.presenceIdFromPath(uri.path) != null) {
             pendingPresence.value = com.manbitna.app.presence.presenceIdFromPath(uri.path)
@@ -283,6 +288,7 @@ private fun ManbitnaAppRoot(
     drafts: ScreenDrafts,
     invitationTokens: MutableStateFlow<String?>,
     inboxLocators: MutableStateFlow<String?>,
+    inboxDispatchIds: MutableStateFlow<String?>,
     presenceLinks: MutableStateFlow<String?>,
     sheetLinks: MutableStateFlow<String?>,
     onConsumeInvitation: () -> Unit,
@@ -303,6 +309,7 @@ private fun ManbitnaAppRoot(
     val demoState by demoVm.state.collectAsState()
     val invite by invitationTokens.collectAsState()
     val locator by inboxLocators.collectAsState()
+    val dispatchId by inboxDispatchIds.collectAsState()
     val token by store.tokenFlow.collectAsState(initial = null)
     val screenStates = rememberSaveableStateHolder()
     var savedNavigation by rememberSaveable { mutableStateOf<ArrayList<String>?>(null) }
@@ -552,6 +559,7 @@ private fun ManbitnaAppRoot(
                                     InboxLinkGate(
                                         api = remember(liveSession) { api.inbox.withSession(liveSession) },
                                         locator = link,
+                                        dispatchId = dispatchId,
                                         onOpen = { membership, route ->
                                             pendingMembership = membership
                                             pendingAlert = route

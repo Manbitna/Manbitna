@@ -25,6 +25,7 @@ paths:
       description: "Resolve only the authorized account's intended active membership and notice. No access grant, content or open receipt."
       parameters:
         - {"name":"locator","in":"path","required":true,"schema":{"type":"string","pattern":"^[A-Za-z0-9_-]{43}$"}}
+        - {"name":"d","in":"query","required":false,"schema":{"type":"string","format":"uuid"},"description":"Optional push dispatch ID carried from a notification tap for aggregate open attribution (037 FR-033)."}
       responses:
         '200': {"description":"Authorized result.","content":{"application/json":{"schema":{"$ref":"#/components/schemas/LinkTarget"}}}}
         '401': {"$ref":"#/components/responses/Unauthenticated"}

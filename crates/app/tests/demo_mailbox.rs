@@ -427,7 +427,7 @@ async fn inbox_push_and_email_write_once_to_the_sending_copys_mailbox() {
     let push = PushAlert {
         school_id: school, dispatch_id: new_id(), ttl_seconds: 600, destination: PushDestination::Demo { label: "Fictional guardian" },
         title: "Demo school", prompt: "New school notice", path: "/inbox/open/fictional-push", category: "school_notices",
-        event: None,
+        event: None, role: "guardian", lag_ms: 0,
     };
     let email = Email { to: "guardian@example.test".into(), subject: "Demo school".into(), text: "New school notice: /inbox/open/fictional-email".into(), html: String::new(), idempotency_key: None };
     let mail = ScopedEmail { school_id: school, dispatch_id: new_id(), message: &email };

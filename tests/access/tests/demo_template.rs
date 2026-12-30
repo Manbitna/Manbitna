@@ -15,7 +15,7 @@ use uuid::Uuid;
 
 /// Tables with a `school_id` that the template legitimately leaves empty. Keep this short: a feature
 /// that ships school data adds its demo data instead of adding itself here (AGENTS.md).
-const ALLOWED_EMPTY: [(&str, &str); 6] = [
+const ALLOWED_EMPTY: [(&str, &str); 7] = [
     // A copy is never imported into, and the template is not a school anyone works in: a batch is
     // what a visitor starts in a copy (the sample rosters only, FR-013).
     ("import_batches", "the work of a visitor in a copy, never part of the template"),
@@ -26,6 +26,8 @@ const ALLOWED_EMPTY: [(&str, &str); 6] = [
     ("operator_access_notices", "waiting to be sent, about an access to a real school"),
     // The mailbox fills when a copy invites someone (FR-012); the template sends nothing.
     ("demo_mailbox", "filled by what a copy would send"),
+    // Platform daily push rollup populated by the daily cron job.
+    ("push_daily_stats", "platform daily push delivery rollup populated by the daily cron job"),
 ];
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]

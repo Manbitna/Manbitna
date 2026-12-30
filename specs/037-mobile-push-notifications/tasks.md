@@ -135,3 +135,12 @@ Convergence pass for the 2026-12-20 amendment (FR-015 to FR-022, SC-007, new inv
 - [x] Update iOS (`suggestions` race fix, `session` vs `session_cancellation`, `LinkTarget` routes, `CoverDesk` coordinator cold-launch allowance, foreground `.sound`, multi-role auto-enrollment, `voice_lessons`/`tuition` labels, guardian thread child-item link).
 - [x] Update & verify unit tests across domain, i18n, worker JS, `db::staff_alerts`, `app --lib`, Android (8 test classes), iOS (73 tests / 8 suites), and `tokens parity`.
 - [ ] Run DB-backed integration tests (`demo_mailbox`, `access-tests`) in CI or with Postgres started and `DATABASE_URL_OWNER` + `MANBITNA_REQUIRE_DB=1`.
+
+## 2026-12-30 Follow-up: Push Monitoring, Click Attribution & `/ops/push`
+
+- [x] Amend `032` (FR-045, FR-046, `log-fields.md`), `037` (FR-033, FR-034), and `Inbox005` OpenAPI contracts (`?d` query param on `/inbox/links/{locator}`).
+- [x] Add migration `0144_push_monitoring.sql` (`device_kind`, `opened_at`, `push_daily_stats`, `app.record_push_open`, `app.rollup_push_daily_stats`, `app.operator_push_summary`, `app.operator_push_reachability`) and update access allowlists.
+- [x] Enrich `ev=send` and emit `ev=push_skip` and `ev=push_open` in `crates/app`, `crates/db`, and `crates/worker`.
+- [x] Attach `?d={dispatch_id}` on push taps across Web SW, Android, and iOS.
+- [x] Add `push_stats_daily` cron job and `/ops/push` dashboard with translations and Grafana LogQL runbook.
+- [x] Add unit and DB access tests and verify across Rust, JS, Android, and iOS (live DB execution left to CI with `DATABASE_URL_OWNER` + `MANBITNA_REQUIRE_DB=1`).

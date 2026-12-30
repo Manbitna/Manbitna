@@ -209,7 +209,7 @@ pub const STUDENT_TABLES: [(&str, &str); 7] = [
 ];
 
 /// Tables that no manbitna_app privilege reaches. Everything else in `public` is a tenant table.
-pub const GLOBAL_TABLES: [&str; 8] = [
+pub const GLOBAL_TABLES: [&str; 9] = [
     // 053: owner only, read and written by the entry functions before any school context exists.
     "operator_entry_tickets",
     "accounts",
@@ -217,6 +217,7 @@ pub const GLOBAL_TABLES: [&str; 8] = [
     "sign_in_codes",
     "platform_operators",
     "usage_daily",
+    "push_daily_stats",
     "mail_quota_reservations",
     "schema_migrations",
 ];
@@ -226,10 +227,14 @@ pub const GLOBAL_TABLES: [&str; 8] = [
 /// call as the invoker. Anything else (the private helpers, `app.start_session` above all) is
 /// owner-only. A feature that adds a function for the app role adds it here, in the same change as
 /// its `GRANT EXECUTE`; a new function that is not granted must `REVOKE EXECUTE ... FROM PUBLIC`.
-pub const APP_CALLABLE_FUNCTIONS: [&str; 114] = [
+pub const APP_CALLABLE_FUNCTIONS: [&str; 118] = [
     "business_metrics_schools",
     "business_metrics_hourly",
     "business_metrics_daily",
+    "record_push_open",
+    "rollup_push_daily_stats",
+    "operator_push_summary",
+    "operator_push_reachability",
     "school_operator_accesses",
     "pending_operator_notices",
     "schools_with_operator_notices",

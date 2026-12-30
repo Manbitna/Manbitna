@@ -493,6 +493,7 @@ fn logged_outbound(
         )),
         email: inner.email,
         releases: inner.releases,
+        log: Some(log.clone()),
     }
 }
 
@@ -519,6 +520,7 @@ pub fn inbox_outbound(env: &Env) -> worker::Result<app::inbox::delivery::Outboun
             releases: releases(env),
             push: Arc::new(crate::push::Providers::from_env(env)),
             email: Arc::new(app::inbox::delivery::MailTransport(mailer(env)?)),
+            log: Some(log.clone()),
         },
         &log,
     ))

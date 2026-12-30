@@ -287,6 +287,25 @@ pub async fn record_daily_usage(
     Ok(figures.len())
 }
 
+/// Daily: rolls the last 7 UTC days of push delivery counts into `push_daily_stats` inside the
+/// system transaction of the first active school (037 FR-034). Returns how many rows were written.
+pub async fn rollup_push_stats(db: &Db, now_ms: u64) -> Result<i64, JobError> {
+    let today = quota_date(now_ms);
+    let mut conn = db.lease().await?;
+    let Some(school) = active_school_ids(&*conn).await?.into_iter().next() else {
+        return Ok(0);
+    };
+    let job = begin_job(&mut conn, school, uuid_v7(now_ms)).await?;
+    let mut total: i64 = 0;
+    for offset in 0..=6_u64 {
+        if let Some(day) = today.checked_sub_days(Days::new(offset)) {
+            total += db::operator::rollup_push_daily_stats(&job.tx, day).await?;
+        }
+    }
+    job.commit().await?;
+    Ok(total)
+}
+
 /// A request id for log lines of jobs that have no database transaction.
 pub fn job_id(now_ms: u64) -> Uuid {
     uuid_v7(now_ms)

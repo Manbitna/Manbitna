@@ -165,7 +165,7 @@ async fn alerts(site: &Site, releases: &'static Releases, lesson: Uuid) -> usize
     let intent = db::inbox::dispatch::voice_started(&request, lesson).await.unwrap().unwrap();
     request.commit().await.unwrap();
     let mailer = DevMailer::new(|_| {});
-    let ports = Outbound { push: Arc::new(NoPush), email: Arc::new(MailTransport(Arc::new(mailer.clone()))), releases };
+    let ports = Outbound { push: Arc::new(NoPush), email: Arc::new(MailTransport(Arc::new(mailer.clone()))), releases, log: None };
     let settings = Settings { app_origin: "http://localhost:8787".into(), otp_pepper: "test-pepper".into(), check_in_secret: "fictional-check-in-secret".into() };
     let source = Db::new(TestSource(site.db.clone()));
     let mut queue = vec![Work::InboxFanout { school_id: ids::SIDR, intent_id: intent }];

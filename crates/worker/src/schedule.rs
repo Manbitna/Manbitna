@@ -61,7 +61,7 @@ pub struct Job {
 /// imports) and 003 the daily timetable catch-up (no cron trigger of its own: it runs in the 02:00 UTC
 /// tick) and 004 the every-tick `outbox_sweep` (no cron trigger of its own either). A demo build (feature 010) adds
 /// `demo.erase_expired` on every tick: no cron trigger is added, the one `*/10 * * * *` trigger runs it.
-pub const JOB_COUNT: usize = 12 + cfg!(feature = "demo") as usize;
+pub const JOB_COUNT: usize = 13 + cfg!(feature = "demo") as usize;
 
 pub static JOBS: [Job; JOB_COUNT] = [
     Job {
@@ -126,6 +126,12 @@ pub static JOBS: [Job; JOB_COUNT] = [
         name: "business_metrics.daily",
         cadence: Cadence::Daily,
         run: business_metrics_daily,
+    },
+    // 037 FR-034: rolls the last 7 UTC days of push stats into push_daily_stats.
+    Job {
+        name: "push_stats_daily",
+        cadence: Cadence::Daily,
+        run: push_stats_daily,
     },
     #[cfg(feature = "demo")]
     Job {
@@ -314,6 +320,14 @@ fn business_metrics_daily(ctx: &JobContext) -> BoxFuture<'_, JobResult> {
     })
 }
 
+/// Daily: rolls the last 7 UTC days of push delivery stats into `push_daily_stats` (037 FR-034).
+fn push_stats_daily(ctx: &JobContext) -> BoxFuture<'_, JobResult> {
+    Box::pin(async move {
+        let n = jobs::rollup_push_stats(&ctx.db, ctx.now_ms).await?;
+        Ok(format!("rolled up {n} push stat rows"))
+    })
+}
+
 // Feature 010
 
 /// Every tick, demo builds only: erases up to 5 copies idle for 7 days and prunes the address counts
@@ -387,6 +401,7 @@ mod tests {
             ("pupil_absence.retention", Cadence::Daily),
             ("business_metrics.hourly", Cadence::Hourly),
             ("business_metrics.daily", Cadence::Daily),
+            ("push_stats_daily", Cadence::Daily),
         ];
         // Feature 010: the demo build adds its cleanup, and only it (no cron trigger of its own).
         if cfg!(feature = "demo") {

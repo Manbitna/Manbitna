@@ -248,6 +248,34 @@ Levels are `error`, `warn`, `info` and `debug`. `info` is the default and the on
 `wrangler.jsonc` as `LOG_LEVEL`, the same path as the observability flag above). Set it back to `info` after
 the investigation; no code change is involved. Lines never hold names, addresses, SQL or request bodies.
 
+### Push notification monitoring (Grafana Cloud LogQL and alerts)
+
+Push delivery logs follow `specs/032-observability/contracts/log-fields.md` (FR-045, FR-046):
+`ev=send` carries `channel`, `category`, `event`, `role`, `dispatch_id`, `outcome`, `class`, `provider_ms` and `lag_ms`;
+`ev=push_skip` carries `reason`; and `ev=push_open` carries `resolve_outcome`, `first_open` and `time_to_open_ms`.
+Count-only aggregates and live device reachability are available at `/ops/push`.
+
+```logql
+# Sends by exact event and channel (last 1h)
+sum by (event, channel) (count_over_time({env="production"} | json | ev="send" | channel=~"fcm|apns|web_push" | outcome="sent" [1h]))
+
+# Delivery lag p50 and p95 in ms (time from due_at to claim)
+quantile_over_time(0.95, {env="production"} | json | ev="send" | channel=~"fcm|apns|web_push" | unwrap lag_ms [15m]) by (category)
+
+# Click-through opens by event (first open only)
+sum by (event, channel) (count_over_time({env="production"} | json | ev="push_open" | resolve_outcome="ok" | first_open="true" [24h]))
+
+# Broken deeplinks after deploy
+sum(count_over_time({env="production"} | json | ev="push_open" | resolve_outcome!="ok" [15m]))
+```
+
+Recommended Grafana Cloud alert rules:
+1. Provider auth/cert failure: `sum(count_over_time({env="production"} | json | ev="send" | class="provider_refused" [5m])) > 5`.
+2. Urgent presence lag: `max_over_time({env="production"} | json | ev="send" | category="urgent_presence_requests" | unwrap lag_ms [5m]) > 120000`.
+3. Broken deeplinks: `resolve_outcome != "ok"` exceeding 5% of `ev=push_open` over 15 minutes.
+4. Token rot spike: sudden rise in `ev=send | class="destination_expired"` (check APNs environment or FCM registration).
+5. Delivery stall: `/ops/push` stuck count growing or zero `ev=send` lines during active school hours.
+
 At `debug`, each request also logs `ev=step` lines before its summary, with the same `req`: one `step=access` per
 distinct policy check (`check`, `decision`, `deny`, `n`) and one `step=write` per verb and table the request changed
 (`op`, `table`, `stmts`, `rows`). They show what the request did without any of the data it touched. Read them with

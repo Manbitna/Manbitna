@@ -1174,6 +1174,7 @@ async fn link(
 ) -> Result<Response, Problem> {
     use crate::web::see_other_with_cookie;
     let (parts, _) = request.into_parts();
+    let dispatch_id = delivery::parse_dispatch_query(parts.uri.query());
     let sign_in = || {
         no_store(see_other_with_cookie(
             "/sign-in",
@@ -1280,14 +1281,18 @@ async fn link(
                     _ => return Err(auth.problem(ProblemCode::NotFound)),
                 }
             } else {
-                let (route, target) = db::staff_alerts::linked_staff_web_alert(&req, recipient)
+                let Some((route, target)) = db::staff_alerts::linked_staff_web_alert(&req, recipient)
                     .await
                     .map_err(|e| problem(&auth, e))?
-                    .ok_or_else(|| auth.problem(ProblemCode::NotFound))?;
+                else {
+                    delivery::record_and_log_open(&req, &parts, dispatch_id, recipient, "not_found").await;
+                    return Err(auth.problem(ProblemCode::NotFound));
+                };
                 staff_alert_path(&req.actor, &route, target)
             }
         }
     };
+    delivery::record_and_log_open(&req, &parts, dispatch_id, recipient, "ok").await;
     req.commit().await.map_err(|e| auth.internal(e))?;
     Ok(no_store(see_other_with_cookie(
         &path,
