@@ -5,11 +5,12 @@
    back as the fragment of scan_result.html and is announced politely without moving focus. #}
 {% import "components/navigation.html" as nav %}
 {% import "components/feedback.html" as fb %}
+{% block browser_telemetry_options %} data-skip-replay{% endblock %}
 {% block page_head %}<link rel="stylesheet" href="/css/scan.css"><script nonce="{{ layout.nonce }}" src="/js/scan.js" defer></script>{% endblock %}
 {% block page %}
 {{ nav::page_header(title, no_actions, back_href, tr.t("action-back"), subtitle) }}
 
-<section class="scan" data-scan data-post="{{ post_href }}" data-t-offline="{{ tr.t("scan-offline") }}" data-t-offline-state="{{ tr.t("scan-offline-state") }}" data-t-online="{{ tr.t("scan-online") }}" data-t-sound-on="{{ tr.t("scan-sound-on") }}" data-t-sound-off="{{ tr.t("scan-sound-off") }}" data-t-pending="{{ tr.t("scan-pending") }}" data-t-denied="{{ tr.t("scan-denied") }}" data-t-unsupported="{{ tr.t("scan-unsupported") }}" data-t-busy="{{ tr.t("scan-busy") }}" data-t-ready="{{ tr.t("scan-ready") }}" data-t-stopped="{{ tr.t("scan-stopped") }}" data-t-retry="{{ tr.t("scan-retry") }}" data-testid="scan-page">
+<section class="scan" data-scan data-post="{{ post_href }}"{% if can_read_sheets %} data-sheet-resolve="{{ sheet_resolve_href }}" data-sheets-base="{{ sheets_base_href }}"{% endif %} data-t-offline="{{ tr.t("scan-offline") }}" data-t-offline-state="{{ tr.t("scan-offline-state") }}" data-t-online="{{ tr.t("scan-online") }}" data-t-sound-on="{{ tr.t("scan-sound-on") }}" data-t-sound-off="{{ tr.t("scan-sound-off") }}" data-t-pending="{{ tr.t("scan-pending") }}" data-t-denied="{{ tr.t("scan-denied") }}" data-t-unsupported="{{ tr.t("scan-unsupported") }}" data-t-busy="{{ tr.t("scan-busy") }}" data-t-ready="{{ tr.t("scan-ready") }}" data-t-stopped="{{ tr.t("scan-stopped") }}" data-t-retry="{{ tr.t("scan-retry") }}" data-testid="scan-page">
   {% if !blocked.is_empty() %}
   <div class="scan-panel" data-testid="scan-blocked">{{ fb::banner("info", blocked) }}
   {% if !manual_href.is_empty() %}<p class="scan-pad"><a class="btn" data-variant="secondary" href="{{ manual_href }}">{{ manual_label }}</a></p>{% endif %}</div>
@@ -25,15 +26,17 @@
         <svg class="scan-card" viewBox="0 0 120 80" aria-hidden="true" data-scan-placeholder><rect x="3" y="3" width="114" height="74" rx="8"/><g><circle cx="92" cy="27" r="10"/><path d="M75 54q17-36 34 0M15 16h16v16H15zM36 16h16v16H36zM15 37h16v16H15zM37 39h6v6h-6zM46 47h7v7h-7zM14 62h92v3H14z"/></g></svg>
         <video class="scan-video" data-scan-video playsinline muted hidden></video>
       </div>
-      <b class="scan-hint t-title" data-scan-hint>{{ tr.t("scan-frame-hint") }}</b>
+      <b class="scan-hint t-title" data-scan-hint>{% if can_read_sheets %}{{ tr.t("paper-photo-idle-hint") }}{% else %}{{ tr.t("scan-frame-hint") }}{% endif %}</b>
       <div class="scan-controls">
         <button type="button" class="btn" data-variant="secondary" data-scan-start><svg class="icon" aria-hidden="true"><use href="#i-camera"/></svg> {{ tr.t("scan-start") }}</button>
+        {% if can_read_sheets %}<label class="btn scan-file-label" data-variant="secondary"><input class="scan-file-input" type="file" accept="image/*" data-scan-file><svg class="icon" aria-hidden="true"><use href="#i-upload"/></svg> {{ tr.t("paper-photo-choose-image") }}</label>{% endif %}
         <button type="button" class="btn" data-variant="secondary" data-scan-stop hidden>{{ tr.t("scan-stop") }}</button>
         <label class="scan-camera t-small" data-scan-camera-wrap hidden>{{ tr.t("scan-camera-label") }} <select data-scan-camera></select></label>
       </div>
     </div>
     <noscript><p class="scan-pad t-small">{{ tr.t("scan-unsupported") }}</p></noscript>
     <div class="scan-result-slot" data-scan-result aria-live="polite" aria-atomic="true" data-testid="scan-result"></div>
+    {% if can_read_sheets %}<div class="sr-mount" data-sr-mount aria-live="polite"></div><script type="application/json" data-sr-i18n>{{ photo_i18n|safe }}</script>{% endif %}
   </div>
   {% endif %}
   <p class="scan-progress t-heading" id="scan-progress" data-testid="scan-progress"{% if recent.progress.is_empty() %} hidden{% endif %}>{{ recent.progress }}</p>

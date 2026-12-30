@@ -57,6 +57,10 @@ pub(super) struct MemoriseView {
     actions: Vec<crate::ui::HeaderAction>,
     back_href: String,
     action: String,
+    sheet_id: Uuid,
+    sheets_base: String,
+    photo_i18n: String,
+    from_photo: bool,
     subtitle: String,
     state: String,
     saved: bool,
@@ -136,6 +140,10 @@ pub(super) async fn view(
         state: state_label(tr, found.state),
         back_href: base(req),
         action: format!("{}/{}/enter", base(req), sheet.id),
+        sheet_id: sheet.id,
+        sheets_base: base(req),
+        photo_i18n: super::photo_i18n_json(tr),
+        from_photo: typed.text("from_photo") == "1",
         saved,
         errors: errors
             .iter()
@@ -216,6 +224,7 @@ fn start_row(form: &Form, student: Uuid, has_unit: bool) -> Result<StartRow, &'s
 /// Saves the posted sheet as the teacher's.
 pub(super) async fn save(req: &Request<'_>, found: &Standing, form: &Form, uuid: impl Fn() -> Uuid) -> Result<(), Refused> {
     let batch = Uuid::parse_str(&form.text("batch")).map_err(|_| Refused::Rows(vec![(None, "paper-error-not-allowed")]))?;
+    let from_photo = form.text("from_photo") == "1";
     let students = students_of(&found.sheet);
     let mut errors = Errors::new();
     if found.sheet.kind == Kind::Start {
@@ -230,7 +239,7 @@ pub(super) async fn save(req: &Request<'_>, found: &Standing, form: &Form, uuid:
         if !errors.is_empty() {
             return Err(Refused::Rows(errors));
         }
-        return recitation::save_start(req, found, &rows, false, uuid).await;
+        return recitation::save_start(req, found, &rows, from_photo, uuid).await;
     }
     let mut rows = Vec::new();
     for student in students {
@@ -242,5 +251,5 @@ pub(super) async fn save(req: &Request<'_>, found: &Standing, form: &Form, uuid:
     if !errors.is_empty() {
         return Err(Refused::Rows(errors));
     }
-    recitation::save(req, found, &rows, batch, form.text("keep") == "1", false, uuid).await
+    recitation::save(req, found, &rows, batch, form.text("keep") == "1", from_photo, uuid).await
 }

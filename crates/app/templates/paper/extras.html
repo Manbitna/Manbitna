@@ -3,14 +3,27 @@
 {% import "components/navigation.html" as nav %}
 {% import "components/actions.html" as actions %}
 {% import "components/feedback.html" as fb %}
+{% block browser_telemetry_options %} data-skip-replay{% endblock %}
+{% block page_head %}<link rel="stylesheet" href="/css/scan.css"><script nonce="{{ layout.nonce }}" src="/js/sheet-entry.js" defer></script>{% endblock %}
 {% block page %}
 <div class="stack">
 {{ nav::page_header(title, actions, back_href, tr.t("action-back"), "", false, true) }}
 <p><bdi>{{ subtitle }}</bdi> · {{ state }}</p>
+<section class="stack" data-sheet-entry data-sheet-id="{{ sheet_id }}" data-sheets-base="{{ sheets_base }}">
+  <div class="sr-entry-bar">
+    <button type="button" class="btn" data-variant="secondary" data-se-camera><svg class="icon" aria-hidden="true"><use href="#i-camera"/></svg> {{ tr.t("paper-photo-read-from-image") }}</button>
+    <label class="btn scan-file-label" data-variant="secondary"><input class="scan-file-input" type="file" accept="image/*" data-se-file><svg class="icon" aria-hidden="true"><use href="#i-upload"/></svg> {{ tr.t("paper-photo-choose-image") }}</label>
+    <button type="button" class="btn" data-variant="quiet" data-se-stop hidden>{{ tr.t("scan-stop") }}</button>
+  </div>
+  <video class="scan-video" data-se-video playsinline muted hidden></video>
+  <div class="sr-mount" data-sr-mount aria-live="polite"></div>
+  <script type="application/json" data-sr-i18n>{{ photo_i18n|safe }}</script>
+</section>
 {% if saved %}{{ fb::banner("success", tr.t("paper-notice-saved"), "", "", tr.t("action-close")) }}{% endif %}
 {% for w in warnings %}{{ fb::banner("warning", w, "", "", tr.t("action-close")) }}{% endfor %}
 {% for e in errors %}{{ fb::banner("danger", e.clone(), "", "", tr.t("action-close")) }}{% endfor %}
 <form class="stack" method="post" action="{{ action }}">
+<input type="hidden" name="from_photo" value="{% if from_photo %}1{% endif %}">
 <input type="hidden" name="batch" value="{{ batch }}">
 
 {% if kind == "exercises" %}

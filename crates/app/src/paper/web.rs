@@ -53,8 +53,13 @@ pub fn routes() -> Router<Config> {
         .route(&format!("{BASE}/print"), post(print))
         .route(&format!("{BASE}/choices"), get(extras::choices_page).post(extras::choices_save))
         .route(&format!("{BASE}/check-in"), get(pile).post(take_in))
+        .route(&format!("{BASE}/check-in.json"), post(check_in_api))
+        .route(&format!("{BASE}/resolve"), post(resolve_api))
         .route(&format!("{BASE}/form"), get(form::page))
         .route(&format!("{BASE}/{{id}}"), get(sheet))
+        .route(&format!("{BASE}/{{id}}/entry"), get(entry_api))
+        .route(&format!("{BASE}/{{id}}/attendance"), post(attendance_api))
+        .route(&format!("{BASE}/{{id}}/save"), axum::routing::put(save_api))
         .route(&format!("{BASE}/{{id}}/enter"), post(enter))
 }
 
@@ -93,7 +98,250 @@ async fn open<'a>(auth: &Auth, conn: &'a mut db::tokio_postgres::Client) -> Resu
     Ok(req)
 }
 
-fn base(req: &Request<'_>) -> String {
+async fn open_not_found<'a>(auth: &Auth, conn: &'a mut db::tokio_postgres::Client) -> Result<Request<'a>, Problem> {
+    let req = auth.begin(conn).await?;
+    let today = req.actor.school.today;
+    if !allow_action(&req, Action::ManagePaper, &Resource::School(req.actor.school_id), today).await {
+        return Err(auth.problem(ProblemCode::NotFound));
+    }
+    Ok(req)
+}
+
+async fn resolve_api(
+    auth: Auth,
+    State(config): State<Config>,
+    Extension(db): Extension<Db>,
+    Extension(services): Extension<Services>,
+    headers: HeaderMap,
+    body: Bytes,
+) -> Result<Response, Problem> {
+    let mut conn = db.lease().await.map_err(|e| auth.internal(e))?;
+    let req = open_not_found(&auth, &mut conn).await?;
+    let mut out = crate::api::paper::resolve_json(&req, &auth, &config, &services, &headers, &body).await?;
+    let base = base(&req);
+    if let Some(id) = out.get("sheet").and_then(|s| s.get("id")).and_then(|v| v.as_str()) {
+        out["entry_url"] = serde_json::json!(format!("{base}/{id}"));
+    }
+    if let Some(form) = out.get("form") {
+        let form_num = if form.get("kind").and_then(|v| v.as_str()) == Some("behaviour_slip") { 1 } else { 2 };
+        let url = match form.get("staff_id").and_then(|v| v.as_str()) {
+            Some(staff) => format!("{base}/form?staff={staff}&form={form_num}"),
+            None => format!("{base}/form?form={form_num}"),
+        };
+        out["form_url"] = serde_json::json!(url);
+    }
+    req.commit().await.map_err(|e| auth.internal(e))?;
+    Ok(no_store(crate::api::reply(axum::http::StatusCode::OK, &out)))
+}
+
+async fn entry_api(
+    auth: Auth,
+    State(config): State<Config>,
+    Extension(db): Extension<Db>,
+    Path(params): Path<HashMap<String, String>>,
+) -> Result<Response, Problem> {
+    let mut conn = db.lease().await.map_err(|e| auth.internal(e))?;
+    let req = open_not_found(&auth, &mut conn).await?;
+    let found = found(&req, &auth, &config, params.get("id").map_or("", String::as_str)).await?;
+    let out = crate::api::paper::sheet_entry(&req, &auth, &found).await?;
+    req.commit().await.map_err(|e| auth.internal(e))?;
+    Ok(no_store(crate::api::reply(axum::http::StatusCode::OK, &out)))
+}
+
+async fn check_in_api(
+    auth: Auth,
+    State(config): State<Config>,
+    Extension(db): Extension<Db>,
+    Extension(services): Extension<Services>,
+    headers: HeaderMap,
+    body: Bytes,
+) -> Result<Response, Problem> {
+    let mut conn = db.lease().await.map_err(|e| auth.internal(e))?;
+    let req = open_not_found(&auth, &mut conn).await?;
+    let out = crate::api::paper::check_in_json(&req, &auth, &config, &services, &headers, &body).await?;
+    req.commit().await.map_err(|e| auth.internal(e))?;
+    Ok(no_store(crate::api::reply(axum::http::StatusCode::OK, &out)))
+}
+
+async fn attendance_api(
+    auth: Auth,
+    State(config): State<Config>,
+    Extension(db): Extension<Db>,
+    Path(params): Path<HashMap<String, String>>,
+    headers: HeaderMap,
+    body: Bytes,
+) -> Result<Response, Problem> {
+    let mut conn = db.lease().await.map_err(|e| auth.internal(e))?;
+    let req = open_not_found(&auth, &mut conn).await?;
+    let id = Uuid::parse_str(params.get("id").map_or("", String::as_str)).map_err(|_| auth.problem(ProblemCode::NotFound))?;
+    let (out, commit) = crate::api::paper::attendance_json(&req, &auth, &config, id, &headers, &body).await?;
+    if commit {
+        req.commit().await.map_err(|e| auth.internal(e))?;
+    }
+    Ok(no_store(crate::api::reply(axum::http::StatusCode::OK, &out)))
+}
+
+async fn save_api(
+    auth: Auth,
+    State(config): State<Config>,
+    Extension(db): Extension<Db>,
+    Path(params): Path<HashMap<String, String>>,
+    headers: HeaderMap,
+    body: Bytes,
+) -> Result<Response, Problem> {
+    let mut conn = db.lease().await.map_err(|e| auth.internal(e))?;
+    let req = open_not_found(&auth, &mut conn).await?;
+    let id = Uuid::parse_str(params.get("id").map_or("", String::as_str)).map_err(|_| auth.problem(ProblemCode::NotFound))?;
+    let (status, out) = crate::api::paper::save_json(&req, &auth, &config, id, &headers, &body).await?;
+    if status == axum::http::StatusCode::OK {
+        req.commit().await.map_err(|e| auth.internal(e))?;
+    }
+    Ok(no_store(crate::api::reply(status, &out)))
+}
+
+pub(crate) fn photo_i18n_json(tr: Translator) -> String {
+    const KEYS: &[&str] = &[
+        "paper-photo-idle-hint",
+        "paper-photo-move-back",
+        "paper-photo-reading-progress",
+        "paper-photo-read-complete",
+        "paper-photo-too-dark",
+        "paper-photo-blurry",
+        "paper-photo-two-sheets",
+        "paper-photo-private-note-web",
+        "paper-photo-manual-entry",
+        "paper-photo-choose-image",
+        "paper-photo-read-from-image",
+        "paper-photo-file-unsupported",
+        "paper-photo-file-too-dark",
+        "paper-photo-file-blurry",
+        "paper-photo-file-missing-corners",
+        "paper-photo-file-unreadable",
+        "paper-photo-nocam-web",
+        "paper-photo-nocam-none",
+        "paper-photo-layout-new-web",
+        "paper-photo-layout-old-web",
+        "paper-photo-sheet-progress",
+        "paper-photo-page-title",
+        "paper-photo-page-duplicate",
+        "paper-photo-page-manual",
+        "paper-photo-pages-progress",
+        "paper-photo-missing-pages",
+        "paper-photo-next-missing-page",
+        "paper-photo-count-absent",
+        "paper-photo-count-late",
+        "paper-photo-count-excused",
+        "paper-photo-count-present",
+        "paper-photo-count-confirm",
+        "paper-photo-another-sheet",
+        "paper-photo-review",
+        "paper-photo-to-confirm-count",
+        "paper-photo-clear-count",
+        "paper-photo-unread-count",
+        "paper-photo-fold-note",
+        "paper-photo-reason-double",
+        "paper-photo-reason-double-underlined",
+        "paper-photo-reason-faint",
+        "paper-photo-reason-unread",
+        "paper-photo-zoom-underline-hint",
+        "paper-photo-zoom-row",
+        "paper-photo-confirm-choice",
+        "paper-photo-rescan",
+        "paper-photo-rescan-missing",
+        "paper-photo-joined-pupils",
+        "paper-photo-mostly-doubtful-title",
+        "paper-photo-mostly-doubtful-body",
+        "paper-photo-clear-of-total",
+        "paper-photo-replaced-title",
+        "paper-photo-replaced-body",
+        "paper-photo-open-sheet",
+        "paper-photo-slip-title",
+        "paper-photo-slip-body",
+        "paper-photo-request-title",
+        "paper-photo-request-body",
+        "paper-photo-open-form",
+        "paper-photo-pile-next",
+        "paper-photo-queue-title",
+        "paper-photo-queue-ready",
+        "paper-photo-queue-private-web",
+        "paper-photo-queue-start",
+        "paper-photo-sent-next",
+        "paper-photo-next-sheet",
+        "paper-photo-handwriting-count",
+        "paper-photo-handwriting-other",
+        "paper-photo-handwriting-type",
+        "paper-photo-handwriting-empty",
+        "paper-photo-taken-unconfirmed",
+        "paper-photo-day-sent-locked",
+        "paper-photo-back-to-form",
+        "paper-photo-reading-error",
+        "paper-photo-conflict-sent",
+        "paper-photo-clear-rows",
+        "paper-photo-change-answer",
+        "paper-photo-save-confirm",
+        "paper-photo-apply-to-form",
+        "paper-photo-skip-sheet",
+        "paper-photo-check-in-camera",
+        "paper-photo-check-in-only-code",
+        "paper-photo-choose-option",
+        "paper-photo-clear-empty",
+        "paper-photo-drop-reading",
+        "paper-photo-sheet-named",
+        "paper-photo-network-kept",
+        "paper-photo-load-failed",
+        "paper-photo-other-pages",
+        "paper-photo-try-camera",
+        "paper-photo-send-day",
+        "paper-photo-review-day",
+        "paper-photo-open-register",
+        "paper-photo-unknown-sheet",
+        "paper-photo-method-read",
+        "paper-photo-method-manual",
+        "paper-mark-present",
+        "paper-mark-absent",
+        "paper-mark-late",
+        "paper-mark-excused",
+        "paper-word-mastered",
+        "paper-word-memorized",
+        "paper-word-revision",
+        "paper-col-owed",
+        "paper-col-all",
+        "paper-col-half",
+        "paper-col-review",
+        "paper-col-next",
+        "paper-col-other",
+        "paper-col-verse",
+        "paper-term-goal-new",
+        "paper-term-goal-review",
+        "paper-term-back-note",
+        "paper-exercises-new",
+        "paper-review-alerts",
+        "paper-review-quiet",
+        "paper-notice-sent",
+        "paper-notice-saved",
+        "paper-taken",
+        "progress-kind-new",
+        "progress-unit",
+        "progress-unit-size",
+        "progress-surah",
+        "progress-unit-choice-surah",
+        "progress-unit-choice-verses",
+        "progress-unit-choice-page",
+        "progress-unit-choice-eighth",
+        "progress-unit-choice-quarter",
+        "progress-unit-choice-half",
+        "progress-unit-choice-hizb",
+        "scan-stop",
+        "action-close",
+    ];
+    let mut map = serde_json::Map::new();
+    for key in KEYS {
+        map.insert((*key).to_string(), serde_json::Value::String(tr.t(key)));
+    }
+    serde_json::Value::Object(map).to_string().replace("</", "<\\/")
+}
+
+pub(crate) fn base(req: &Request<'_>) -> String {
     school_path(&req.actor.school.slug, format_args!("/{}/office/sheets", req.actor.role.as_str()))
 }
 
@@ -254,6 +502,8 @@ struct CheckInPage {
     actions: Vec<crate::ui::HeaderAction>,
     back_href: String,
     action: String,
+    sheets_base: String,
+    photo_i18n: String,
     count: String,
     said: String,
     warnings: Vec<String>,
@@ -286,6 +536,8 @@ async fn check_in_view(req: &Request<'_>, auth: &Auth, config: &Config, said: St
         actions: Vec::new(),
         back_href: base.clone(),
         action: format!("{base}/check-in"),
+        sheets_base: base.clone(),
+        photo_i18n: photo_i18n_json(tr),
         count: tr.t_args("paper-check-in-count", &count),
         returned: returned.iter().map(row).collect(),
         expected: expected.iter().map(row).collect(),
@@ -373,6 +625,10 @@ struct SheetView {
     actions: Vec<crate::ui::HeaderAction>,
     back_href: String,
     action: String,
+    sheet_id: Uuid,
+    sheets_base: String,
+    photo_i18n: String,
+    from_photo: bool,
     subtitle: String,
     state: String,
     notice: String,
@@ -386,6 +642,7 @@ const MARKS: [(&str, Mark); 3] = [("absent", Mark::Absent), ("late", Mark::Late)
 
 /// The columns a posted form holds.
 fn columns(form: &Form) -> Vec<Column> {
+    let from_photo = form.text("from_photo") == "1";
     form.all("day")
         .into_iter()
         .filter_map(|v| Uuid::parse_str(v).ok())
@@ -401,7 +658,7 @@ fn columns(form: &Form) -> Vec<Column> {
                     MARKS.iter().find(|(k, _)| *k == typed).map(|(_, m)| (student, *m))
                 })
                 .collect::<Vec<_>>();
-            (taken || !exceptions.is_empty()).then_some(Column { session_id: session, batch_id, taken, from_photo: false, exceptions })
+            (taken || !exceptions.is_empty()).then_some(Column { session_id: session, batch_id, taken, from_photo, exceptions })
         })
         .collect()
 }
@@ -488,6 +745,10 @@ async fn sheet_view(
         state: state_label(tr, found.state),
         back_href: base(req),
         action: format!("{}/{}/enter", base(req), found.sheet.id),
+        sheet_id: found.sheet.id,
+        sheets_base: base(req),
+        photo_i18n: photo_i18n_json(tr),
+        from_photo: typed.iter().any(|c| c.from_photo),
         warnings: super::warnings(found, today).into_iter().map(|k| tr.t(k)).collect(),
         notice,
         error,

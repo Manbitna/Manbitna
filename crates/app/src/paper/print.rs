@@ -320,8 +320,10 @@ mod tests {
         let contract = std::fs::read(root.join("specs/060-sheet-photo-reading/contracts/layout_v1.json")).expect("layout_v1.json contract");
         let android = std::fs::read(root.join("android/app/src/main/assets/layout_v1.json")).expect("android layout_v1.json");
         let ios = std::fs::read(root.join("ios/Manbitna/Resources/layout_v1.json")).expect("ios layout_v1.json");
+        let web = std::fs::read(root.join("static/data/layout_v1.json")).expect("web layout_v1.json");
         assert_eq!(contract, android, "android layout_v1.json must match contract verbatim");
         assert_eq!(contract, ios, "ios layout_v1.json must match contract verbatim");
+        assert_eq!(contract, web, "web layout_v1.json must match contract verbatim");
 
         let json: serde_json::Value = serde_json::from_slice(&contract).expect("valid layout_v1.json");
         assert_eq!(json["version"].as_u64(), Some(u64::from(domain::paper::LAYOUT)));
