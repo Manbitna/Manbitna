@@ -378,3 +378,197 @@ $$;
 
 REVOKE ALL ON FUNCTION app.operator_push_reachability(uuid) FROM PUBLIC;
 GRANT EXECUTE ON FUNCTION app.operator_push_reachability(uuid) TO manbitna_app;
+
+-- Extend feature 062's hourly Prometheus snapshot with push delivery and reachability gauges.
+CREATE OR REPLACE FUNCTION app.business_metrics_hourly()
+    RETURNS TABLE (metric text, school_id uuid, dimension text, value bigint)
+    LANGUAGE plpgsql STABLE
+    SECURITY DEFINER
+    SET search_path = pg_catalog, public, pg_temp
+    AS $$
+BEGIN
+    PERFORM app.require_platform_actor();
+    RETURN QUERY
+    -- Platform: schools by lifecycle status.
+    SELECT 'schools_by_status'::text, NULL::uuid, s.status::text, count(*)::bigint
+      FROM public.schools s
+     GROUP BY s.status
+
+    UNION ALL
+    -- Per school: scheduled/changed/taught sessions on the school's local today.
+    SELECT 'sessions_today_scheduled', se.school_id, ''::text, count(*)::bigint
+      FROM public.sessions se
+      JOIN public.schools s ON s.id = se.school_id
+     WHERE se.session_date = (now() AT TIME ZONE s.timezone)::date
+       AND se.status IN ('scheduled', 'changed', 'taught')
+     GROUP BY se.school_id
+
+    UNION ALL
+    -- Per school: submitted registers for local today.
+    SELECT 'registers_today_submitted', r.school_id, ''::text, count(*)::bigint
+      FROM public.registers r
+      JOIN public.schools s ON s.id = r.school_id
+     WHERE r.register_date = (now() AT TIME ZONE s.timezone)::date
+       AND r.status = 'submitted'
+     GROUP BY r.school_id
+
+    UNION ALL
+    -- Per school: in-progress registers for local today.
+    SELECT 'registers_today_in_progress', r.school_id, ''::text, count(*)::bigint
+      FROM public.registers r
+      JOIN public.schools s ON s.id = r.school_id
+     WHERE r.register_date = (now() AT TIME ZONE s.timezone)::date
+       AND r.status = 'in_progress'
+     GROUP BY r.school_id
+
+    UNION ALL
+    -- Per school: open urgent guardian presence requests.
+    SELECT 'presence_urgent_open', p.school_id, ''::text, count(*)::bigint
+      FROM public.presence_requests p
+     WHERE p.urgent AND p.state = 'open'
+     GROUP BY p.school_id
+
+    UNION ALL
+    -- Per school: open urgent presence requests overdue > 15m past escalation deadline.
+    SELECT 'presence_urgent_overdue', p.school_id, ''::text, count(*)::bigint
+      FROM public.presence_requests p
+     WHERE p.urgent AND p.state = 'open'
+       AND p.next_escalation_at IS NOT NULL
+       AND p.next_escalation_at < now() - interval '15 minutes'
+     GROUP BY p.school_id
+
+    UNION ALL
+    -- Per school: pending attendance outbox and pending/leased notification dispatches.
+    SELECT 'outbox_pending', q.school_id, ''::text, sum(q.cnt)::bigint
+      FROM (
+          SELECT o.school_id, count(*)::bigint AS cnt
+            FROM public.attendance_outbox o
+           WHERE o.processed_at IS NULL AND o.attempts < 6
+           GROUP BY o.school_id
+          UNION ALL
+          SELECT d.school_id, count(*)::bigint AS cnt
+            FROM public.inbox_dispatches d
+           WHERE d.state IN ('pending', 'leased')
+           GROUP BY d.school_id
+          UNION ALL
+          SELECT sd.school_id, count(*)::bigint AS cnt
+            FROM public.staff_alert_dispatches sd
+           WHERE sd.state IN ('pending', 'leased')
+           GROUP BY sd.school_id
+      ) q
+     GROUP BY q.school_id
+
+    UNION ALL
+    -- Per school: stuck attendance outbox rows (exhausted retries).
+    SELECT 'outbox_stuck', o.school_id, ''::text, count(*)::bigint
+      FROM public.attendance_outbox o
+     WHERE o.processed_at IS NULL AND o.attempts >= 6
+     GROUP BY o.school_id
+
+    UNION ALL
+    -- Per school: last 24h outbound email and push outcomes.
+    SELECT 'delivery_24h', d.school_id,
+           d.channel || ':' || CASE WHEN d.state = 'accepted' THEN 'sent' ELSE 'failed' END,
+           count(*)::bigint
+      FROM (
+          SELECT school_id, channel, state, finished_at FROM public.inbox_dispatches
+          UNION ALL
+          SELECT school_id, channel, state, finished_at FROM public.staff_alert_dispatches
+      ) d
+     WHERE d.state IN ('accepted', 'failed')
+       AND d.finished_at > now() - interval '24 hours'
+     GROUP BY d.school_id, d.channel, CASE WHEN d.state = 'accepted' THEN 'sent' ELSE 'failed' END
+
+    UNION ALL
+    -- Per school: last 24h accepted push dispatches that were opened (by platform).
+    SELECT 'push_opened_24h', d.school_id, coalesce(d.device_kind, dev.kind, 'unknown'), count(*)::bigint
+      FROM (
+          SELECT school_id, device_kind, registration_id, state, opened_at, finished_at
+            FROM public.inbox_dispatches WHERE channel = 'push'
+          UNION ALL
+          SELECT school_id, device_kind, registration_id, state, opened_at, finished_at
+            FROM public.staff_alert_dispatches WHERE channel = 'push'
+      ) d
+      LEFT JOIN public.inbox_devices dev ON dev.school_id = d.school_id AND dev.id = d.registration_id
+     WHERE d.state = 'accepted'
+       AND d.opened_at IS NOT NULL
+       AND d.finished_at > now() - interval '24 hours'
+     GROUP BY d.school_id, coalesce(d.device_kind, dev.kind, 'unknown')
+
+    UNION ALL
+    -- Per school: last 24h expired push tokens (by platform).
+    SELECT 'push_expired_24h', d.school_id, coalesce(d.device_kind, dev.kind, 'unknown'), count(*)::bigint
+      FROM (
+          SELECT school_id, device_kind, registration_id, state, outcome, finished_at
+            FROM public.inbox_dispatches WHERE channel = 'push'
+          UNION ALL
+          SELECT school_id, device_kind, registration_id, state, outcome, finished_at
+            FROM public.staff_alert_dispatches WHERE channel = 'push'
+      ) d
+      LEFT JOIN public.inbox_devices dev ON dev.school_id = d.school_id AND dev.id = d.registration_id
+     WHERE d.state = 'skipped'
+       AND d.outcome = 'destination_expired'
+       AND d.finished_at > now() - interval '24 hours'
+     GROUP BY d.school_id, coalesce(d.device_kind, dev.kind, 'unknown')
+
+    UNION ALL
+    -- Per school: pending/leased push dispatches overdue > 5 minutes.
+    SELECT 'push_stuck', q.school_id, ''::text, sum(q.cnt)::bigint
+      FROM (
+          SELECT d.school_id, count(*)::bigint AS cnt
+            FROM public.inbox_dispatches d
+           WHERE d.channel = 'push' AND d.state IN ('pending', 'leased')
+             AND d.due_at < now() - interval '5 minutes'
+           GROUP BY d.school_id
+          UNION ALL
+          SELECT sd.school_id, count(*)::bigint AS cnt
+            FROM public.staff_alert_dispatches sd
+           WHERE sd.channel = 'push' AND sd.state IN ('pending', 'leased')
+             AND sd.due_at < now() - interval '5 minutes'
+           GROUP BY sd.school_id
+      ) q
+     GROUP BY q.school_id
+
+    UNION ALL
+    -- Per school and role: active memberships with at least one live push device.
+    SELECT 'push_reachable_members', m.school_id, m.role::text, count(*)::bigint
+      FROM public.memberships m
+      JOIN public.schools s ON s.id = m.school_id AND s.status = 'active'
+     WHERE m.status = 'active'
+       AND daterange(m.starts_on, m.ends_on) @> (now() AT TIME ZONE s.timezone)::date
+       AND EXISTS (
+           SELECT 1 FROM public.inbox_devices dev
+            WHERE dev.school_id = m.school_id AND dev.membership_id = m.id
+              AND dev.revoked_at IS NULL AND dev.expires_at > now()
+       )
+     GROUP BY m.school_id, m.role
+
+    UNION ALL
+    -- Per school and role: total active memberships (denominator for reachability %).
+    SELECT 'push_active_members', m.school_id, m.role::text, count(*)::bigint
+      FROM public.memberships m
+      JOIN public.schools s ON s.id = m.school_id AND s.status = 'active'
+     WHERE m.status = 'active'
+       AND daterange(m.starts_on, m.ends_on) @> (now() AT TIME ZONE s.timezone)::date
+     GROUP BY m.school_id, m.role
+
+    UNION ALL
+    -- Platform: latest day's free-tier usage counters.
+    SELECT 'usage_daily_latest', NULL::uuid, u.metric, u.value
+      FROM (
+          SELECT DISTINCT ON (metric) metric, value
+            FROM public.usage_daily
+           ORDER BY metric, day DESC
+      ) u
+
+    UNION ALL
+    -- Per school: currently open operator support accesses.
+    SELECT 'operator_access_active', oa.school_id, ''::text, count(*)::bigint
+      FROM public.operator_accesses oa
+     WHERE oa.ended_at IS NULL
+     GROUP BY oa.school_id;
+END
+$$;
+
+REVOKE ALL ON FUNCTION app.business_metrics_hourly() FROM PUBLIC;
+GRANT EXECUTE ON FUNCTION app.business_metrics_hourly() TO manbitna_app;

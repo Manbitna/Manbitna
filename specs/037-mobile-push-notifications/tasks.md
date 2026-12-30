@@ -139,8 +139,8 @@ Convergence pass for the 2026-12-20 amendment (FR-015 to FR-022, SC-007, new inv
 ## 2026-12-30 Follow-up: Push Monitoring, Click Attribution & `/ops/push`
 
 - [x] Amend `032` (FR-045, FR-046, `log-fields.md`), `037` (FR-033, FR-034), and `Inbox005` OpenAPI contracts (`?d` query param on `/inbox/links/{locator}`).
-- [x] Add migration `0144_push_monitoring.sql` (`device_kind`, `opened_at`, `push_daily_stats`, `app.record_push_open`, `app.rollup_push_daily_stats`, `app.operator_push_summary`, `app.operator_push_reachability`) and update access allowlists.
+- [x] Add migration `0145_push_monitoring.sql` (`device_kind`, `opened_at`, `push_daily_stats`, `app.record_push_open`, `app.rollup_push_daily_stats`, `app.operator_push_summary`, `app.operator_push_reachability`, plus 5 push gauges in `app.business_metrics_hourly`) and update access allowlists.
 - [x] Enrich `ev=send` and emit `ev=push_skip` and `ev=push_open` in `crates/app`, `crates/db`, and `crates/worker`.
 - [x] Attach `?d={dispatch_id}` on push taps across Web SW, Android, and iOS.
-- [x] Add `push_stats_daily` cron job and `/ops/push` dashboard with translations and Grafana LogQL runbook.
+- [x] Add `push_stats_daily` cron job, `/ops/push` dashboard, Grafana Cloud dashboard `06-push-notifications.json` and `manbitna-push-alerts` rule group in `infra/modules/grafana/`, translations, and runbook in `infra/README.md`.
 - [x] Add unit and DB access tests and verify across Rust, JS, Android, and iOS (live DB execution left to CI with `DATABASE_URL_OWNER` + `MANBITNA_REQUIRE_DB=1`).

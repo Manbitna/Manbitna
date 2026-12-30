@@ -253,28 +253,31 @@ the investigation; no code change is involved. Lines never hold names, addresses
 Push delivery logs follow `specs/032-observability/contracts/log-fields.md` (FR-045, FR-046):
 `ev=send` carries `channel`, `category`, `event`, `role`, `dispatch_id`, `outcome`, `class`, `provider_ms` and `lag_ms`;
 `ev=push_skip` carries `reason`; and `ev=push_open` carries `resolve_outcome`, `first_open` and `time_to_open_ms`.
-Count-only aggregates and live device reachability are available at `/ops/push`.
+Count-only aggregates and live device reachability are available both in-app at `/ops/push` and in Grafana Cloud
+on the managed dashboard `infra/modules/grafana/dashboards/06-push-notifications.json` (`manbitna-push`), backed by
+the hourly gauges in `app.business_metrics_hourly()` (`push_opened_24h`, `push_expired_24h`, `push_stuck`,
+`push_reachable_members`, `push_active_members`) and the `manbitna-push-alerts` rule group in `infra/modules/grafana/main.tf`.
 
 ```logql
 # Sends by exact event and channel (last 1h)
-sum by (event, channel) (count_over_time({env="production"} | json | ev="send" | channel=~"fcm|apns|web_push" | outcome="sent" [1h]))
+sum by (event, channel) (count_over_time({service_name=~"manbitna-production|manbitna"} | json | ev="send" | channel=~"fcm|apns|web_push" | outcome="sent" [1h]))
 
-# Delivery lag p50 and p95 in ms (time from due_at to claim)
-quantile_over_time(0.95, {env="production"} | json | ev="send" | channel=~"fcm|apns|web_push" | unwrap lag_ms [15m]) by (category)
+# Delivery lag p95 in ms (time from due_at to claim)
+quantile_over_time(0.95, {service_name=~"manbitna-production|manbitna"} | json | ev="send" | channel=~"fcm|apns|web_push" | unwrap lag_ms [15m]) by (category)
 
 # Click-through opens by event (first open only)
-sum by (event, channel) (count_over_time({env="production"} | json | ev="push_open" | resolve_outcome="ok" | first_open="true" [24h]))
+sum by (event, channel) (count_over_time({service_name=~"manbitna-production|manbitna"} | json | ev="push_open" | resolve_outcome="ok" | first_open="true" [24h]))
 
 # Broken deeplinks after deploy
-sum(count_over_time({env="production"} | json | ev="push_open" | resolve_outcome!="ok" [15m]))
+sum(count_over_time({service_name=~"manbitna-production|manbitna"} | json | ev="push_open" | resolve_outcome!="ok" [15m]))
 ```
 
-Recommended Grafana Cloud alert rules:
-1. Provider auth/cert failure: `sum(count_over_time({env="production"} | json | ev="send" | class="provider_refused" [5m])) > 5`.
-2. Urgent presence lag: `max_over_time({env="production"} | json | ev="send" | category="urgent_presence_requests" | unwrap lag_ms [5m]) > 120000`.
-3. Broken deeplinks: `resolve_outcome != "ok"` exceeding 5% of `ev=push_open` over 15 minutes.
-4. Token rot spike: sudden rise in `ev=send | class="destination_expired"` (check APNs environment or FCM registration).
-5. Delivery stall: `/ops/push` stuck count growing or zero `ev=send` lines during active school hours.
+Managed Grafana Cloud alert rules (`grafana_rule_group.push_monitoring`):
+1. Provider auth/cert failure: `ev="send" | class="provider_refused"` > 5 in 5m (`critical`).
+2. Urgent presence lag: `ev="send" | category="urgent_presence_requests" | unwrap lag_ms` max > 120000 ms in 5m (`critical`).
+3. Broken deeplinks: `ev="push_open" | resolve_outcome!="ok"` > 3 in 15m (`warning`).
+4. Stuck push dispatches: `sum(manbitna_push_stuck) > 0` for 15m (`critical`).
+5. Token rot spike: `ev="send" | class="destination_expired"` > 20 in 1h (`warning`).
 
 At `debug`, each request also logs `ev=step` lines before its summary, with the same `req`: one `step=access` per
 distinct policy check (`check`, `decision`, `deny`, `n`) and one `step=write` per verb and table the request changed
