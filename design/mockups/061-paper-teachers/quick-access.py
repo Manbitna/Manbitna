@@ -19,36 +19,57 @@ def card(title, status, action, variant="primary"):
             f'<h3 class="attn-title">{title}</h3><p class="attn-status">{status}</p></div><a class="btn" data-variant="{variant}" data-size="small" href="#"><span class="btn-label">{action}</span></a></li>')
 
 
-# home: the captured page already carries the "to enter" card; add the "to print" one above it
-home = web["home"].replace('id="home-attention-list">', 'id="home-attention-list">' + card("أوراق الأسبوع القادم لم تُطبع", "معلّمان · 3 إلى 7 جانفي", "طباعة"), 1)
+# round 2: paper follow-up has its own menu entry with the number to enter; the home carries no paper card
+item = (f'<li><a class="side-item" href="#"{{}}>{I("printer", "icon icon-lg")}<span class="side-label">المتابعة الورقية</span>'
+        '<span class="badge">4</span></a></li>')
 
-# sidebar variant: the list gets its own entry after the teachers
-item = f'<li><a class="side-item" href="#" aria-current="page">{I("printer", "icon icon-lg")}<span class="side-label">المتابعة الورقية</span></a></li>'
-own = head.replace(' aria-current="page"', "")
-own = re.sub(r'(<li>(?:(?!</li>).)*?المعلّمون(?:(?!</li>).)*?</li>)', lambda m: m[1] + item, own, count=1, flags=re.S)
-assert item in own
+
+def shell(current):
+    h = head.replace(' aria-current="page"', "")
+    h = re.sub(r'(<li>(?:(?!</li>).)*?المعلّمون(?:(?!</li>).)*?</li>)', lambda m: m[1] + item.replace("{}", ' aria-current="page"' if current == "المتابعة الورقية" else ""), h, count=1, flags=re.S)
+    if current != "المتابعة الورقية":
+        h = re.sub(r'(<a class="side-item" href="#")(>(?:(?!</a>).)*?<span class="side-label">' + current + "</span>)", r'\1 aria-current="page"\2', h, count=1, flags=re.S)
+    assert "المتابعة الورقية" in h
+    return h
+
+
+home = re.sub(r'<li class="attn-card"><div class="attn-text"><p class="attn-kind">(?:(?!</li>).)*?المتابعة الورقية(?:(?!</li>).)*?</li>\s*', "", web["home"], count=1, flags=re.S)
+home = home.replace("مسح بطاقات الطلاب", "مسح")
+assert "4 أوراق" not in home
 lst = re.sub(r'<div class="place-tabs">.*?</div>', "", web["list"], count=1, flags=re.S)
 
 
-def phone(ios):
-    title = "مدرسة السدر"
-    bar = "".join(f'<span{" aria-current=page" if t == "الرئيسية" else ""}>{I(i, "icon icon-lg")}{t}</span>'
+def phone(ios, title, content, current):
+    bar = "".join(f'<span{" aria-current=page" if t == current else ""}>{I(i, "icon icon-lg")}{t}</span>'
                   for i, t in [("house", "الرئيسية"), ("sun", "اليوم"), ("camera", "المسح"), ("message-circle", "الرسائل"), ("layout-grid", "المدرسة")])
-    body = ('<section class="of-panel attn"><div class="of-panel-head"><h2 class="of-title">يحتاج انتباهك</h2></div><ul class="attn-list">'
-            + card("أوراق الأسبوع القادم لم تُطبع", "معلّمان · 3 إلى 7 جانفي", "طباعة") + card("4 أوراق بانتظار الإدخال", "منها حضور الثالثة أ اليوم", "إدخال", "secondary") + "</ul></section>")
     # the product's <head> (theme attributes and styles) and icon sprite, around a phone frame
     top = head[:head.index("</head>") + 7]
     sprite = "".join(re.findall(r"<symbol\b.*?</symbol>", head, re.S))
     return (f'{top}<body class="phone"><svg hidden>{sprite}</svg><div class="ph{" ios" if ios else ""}"><div class="st"><span>9:41</span><span>▮▮▮</span></div>'
-            f'<div class="tp"><b>{title}</b></div><div class="sc">{body}</div><div class="bb">{bar}</div></div></body></html>')
+            f'<div class="tp"><b>{title}</b></div><div class="sc">{content}</div><div class="bb">{bar}</div></div></body></html>')
 
+
+def line(icon, label, end=""):
+    return (f'<div style="display:flex;align-items:center;gap:12px;min-height:52px;padding:0 14px;border-bottom:1px solid var(--mb-line)">{I(icon, "icon icon-lg")}'
+            f'<b style="flex:1;font-weight:600">{label}</b>{end}</div>')
+
+
+menu = '<div class="card" style="padding:0">' + "".join(line(i, t) for i, t in [("graduation-cap", "الطلاب"), ("users", "المجموعات"), ("user", "المعلّمون")]) \
+    + line("printer", "المتابعة الورقية", '<span class="badge">4</span>') + line("wallet", "المالية") + "</div>"
+late = ('<section class="of-panel attn"><div class="of-panel-head"><h2 class="of-title">يحتاج انتباهك</h2></div><ul class="attn-list">'
+        '<li class="attn-card" style="display:flex;flex-direction:row;align-items:center;gap:12px"><div class="attn-text" style="flex:1">'
+        f'<p class="attn-kind">{I("printer", "icon icon-sm")}<span>المتابعة الورقية</span></p><h3 class="attn-title">ورقتان متأخّرتان</h3><p class="attn-status">من الأسبوع الماضي</p></div>'
+        '<a class="btn" data-variant="secondary" data-size="small" href="#"><span class="btn-label">إدخال</span></a></li></ul></section>')
 
 frames = [
-    ("1 · Home card, to print and to enter", "Recommended. «إدخال» was approved in the first mockup (FR-006) and never built. «طباعة» is new: it shows from Thursday while next week's sheets are not printed, and opens the print form.", [head + home + tail]),
-    ("2 · The teacher's own page", "Approved in the first mockup, never built: how the teacher works, and a printer button that prints only their sheets.", [head + web["staff"] + tail]),
-    ("3 · Its own place in the menu", "Alternative to the sixth tab of «اليوم»: one tap from anywhere. Costs a menu line in every school, including those with no teacher on paper, unless it shows only when one exists (recommended).", [own + lst + tail]),
+    ("1 · Home, with nothing added", "No paper card in «يحتاج انتباهك». The menu entry and its number carry it. The yellow button says «مسح»; building that means the web scanner must also open sheet codes.", [shell("الرئيسية") + home + tail]),
+    ("2 · Its own place in the menu", "Your pick. Leaves the «اليوم» tabs. Shown only in schools with a teacher on paper; the number is the sheets waiting to be entered.", [shell("المتابعة الورقية") + lst + tail]),
+    ("3 · The teacher's own page", "How the teacher works, and a printer button for their sheets only.", [shell("المعلّمون") + web["staff"] + tail]),
 ]
-phones = [("4 · Android and iPhone home", "The same two cards. «طباعة» opens the print sheet, «إدخال» the list.", [phone(False), phone(True)])]
+phones = [
+    ("4 · Android and iPhone: the «المدرسة» tab", "The same entry and number.", [phone(False, "المدرسة", menu, "المدرسة"), phone(True, "المدرسة", menu, "المدرسة")]),
+    ("5 · Optional: a home card only when sheets are late", "Not recommended unless sheets get forgotten. One card, with the button beside the text.", [phone(False, "مدرسة السدر", late, "الرئيسية"), phone(True, "مدرسة السدر", late, "الرئيسية")]),
+]
 
 
 def esc(x):
@@ -58,7 +79,7 @@ def esc(x):
 out = ['<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Manbitna · 061 · Quick access to paper sheets (mockup)</title>'
        '<style>body{margin:0 auto;max-width:1330px;padding:40px 24px 100px;background:#FAF9F7;color:#1C1B19;font:16px/1.6 Figtree,system-ui,sans-serif}h1{margin:0}h2{margin:56px 0 4px;font-size:22px}p{margin:4px 0 16px;color:#57534C;max-width:90ch}'
        'iframe{display:block;border:1px solid #D8D2C6;border-radius:12px;background:#fff}.row{display:flex;flex-wrap:wrap;gap:28px;overflow-x:auto}</style></head><body>'
-       '<h1>061 · Where the paper sheets should be reachable</h1><p>Spotlight actions are already built («طباعة أوراق الأسبوع», «إدخال ورقة»). Pick any of the four.</p>']
+       '<h1>061 · Where the paper sheets should be reachable</h1><p>Spotlight actions are already built («طباعة أوراق الأسبوع», «إدخال ورقة»). Round 2.</p>']
 for group, w, h in ((frames, 1280, 800), (phones, 392, 802)):
     for t, p, docs in group:
         out.append(f"<h2>{t}</h2><p>{p}</p><div class=row>" + "".join(f'<iframe width="{w}" height="{h}" title="{t}" srcdoc="{esc(doc)}"></iframe>' for doc in docs) + "</div>")

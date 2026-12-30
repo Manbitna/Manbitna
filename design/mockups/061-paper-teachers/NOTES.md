@@ -134,3 +134,8 @@ Screens: `quick-access.html`, built by `quick-access.py` from the pages captured
   printer button on the teacher's page.
 - Proposed, to decide: a second home card from Thursday while next week's sheets are not printed (recommended);
   «المتابعة الورقية» as its own menu entry, shown only when a teacher works on paper (recommended if it moves).
+
+Founder review, round 1: leans to the own menu entry; asks that the scan button no longer name cards only; doubts
+two more cards in «يحتاج انتباهك»; wants card buttons beside the text. Round 2 applies these: menu entry with the
+number to enter, no home card (one "late" card kept as an option, which would replace FR-006's "due" card), and
+«مسح» on the home button, which needs the web scanner to open sheet codes.
