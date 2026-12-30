@@ -11,7 +11,7 @@ SELECT and INSERT only to `manbitna_app` (no UPDATE, no DELETE). New SQL functio
 - `behaviour_kind`: `praise`, `concern`, `incident` (FR-005).
 - `behaviour_audience`: `direction`, `guardians`, `both` (FR-010).
 - `behaviour_event_kind`: `direction_acknowledged`, `forwarded`, `called`, `follow_up_set`,
-  `follow_up_cleared`, `withdrawn` (FR-020 to FR-023, FR-029).
+  `follow_up_done` (FR-045), `follow_up_cleared`, `withdrawn` (FR-020 to FR-023, FR-029).
 
 ## `behaviour_notes`
 
@@ -88,7 +88,7 @@ current directors (FR-017, FR-020).
 - **Card «حادثة للإدارة»** (FR-044): latest kind `incident`, audience includes direction, no
   `direction_acknowledged`, not withdrawn.
 - **Card «متابعة مستحقة»**: latest `follow_up_set` with `follow_up_on <= school_today()` and no later
-  `follow_up_cleared` or `withdrawn`.
+  `follow_up_done`, `follow_up_cleared` or `withdrawn`.
 - **Term counts** (FR-025): count of non-withdrawn notes by latest kind within the school's term dates.
 
 ## Row-level security
@@ -104,7 +104,7 @@ current directors (FR-017, FR-020).
 ## Audit (001)
 
 `audit_events` rows for every state-changing event: `behaviour_note.sent`, `.corrected`, `.withdrawn`,
-`.forwarded`, `.direction_acknowledged`, `.called`, `.follow_up_set`, `.follow_up_cleared`, with actor, time,
+`.forwarded`, `.direction_acknowledged`, `.called`, `.follow_up_set`, `.follow_up_done`, `.follow_up_cleared`, with actor, time,
 note id and pupil id; `behaviour_note.exported` with
 actor, time and the list of note ids (FR-031a). No text, motives or reason (FR-030). Reads and opens are not audit events: staff reads are
 `behaviour_note_reads`, guardian opens and acknowledgements are 005 receipts, and replies are thread

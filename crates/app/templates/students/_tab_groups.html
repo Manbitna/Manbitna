@@ -7,7 +7,8 @@
 {% import "components/feedback.html" as fb %}
 <section class="stack" aria-labelledby="record-groups-h" data-testid="student-groups">
   <h2 class="t-heading visually-hidden" id="record-groups-h">{{ tr.t("students-tab-groups") }}</h2>
-  {% if groups.rows.is_empty() %}{{ fb::empty(tr.t("groups-student-empty"), "", "", "", "users") }}{% endif %}
+  {% if groups.rows.is_empty() %}{{ fb::empty(tr.t("groups-student-empty"), "", groups.add_label, groups.add_href, "users") }}
+  {% else if !groups.add_href.is_empty() %}<p><a class="btn" data-variant="secondary" href="{{ groups.add_href }}" data-testid="add-to-group"><svg class="icon icon-md" aria-hidden="true"><use href="#i-plus"/></svg><span class="btn-label">{{ groups.add_label }}</span></a></p>{% endif %}
   <ul class="sched-rows">
     {% for r in groups.rows %}
     <li class="sched-row" data-testid="student-group-row" data-open="{{ r.open }}">

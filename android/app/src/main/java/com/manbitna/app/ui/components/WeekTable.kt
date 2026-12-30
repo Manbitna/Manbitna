@@ -21,6 +21,11 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicText
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
@@ -182,8 +187,9 @@ private fun DaySwitcher(days: List<MbWeekTableDay>, counts: Map<Int, Int>, selec
     val rest = stringResource(R.string.wg_rest_day)
     val none = stringResource(R.string.wg_day_empty)
     // One row of equal cells: the weekday, and under it the day of the month (no month: the week is one page).
-    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-        days.forEachIndexed { index, day ->
+    val labelStyle = type.caption.copy(fontWeight = FontWeight(600))
+    MbDayStrip(days.size, selectedIndex, 4.dp, widestText(days.map { it.label }, labelStyle) + 4.dp) { index, cell ->
+            val day = days[index]
             val on = index == selectedIndex
             val lessonsToday = counts[index] ?: 0
             val spoken = listOfNotNull(
@@ -193,8 +199,7 @@ private fun DaySwitcher(days: List<MbWeekTableDay>, counts: Map<Int, Int>, selec
                 none.takeIf { lessonsToday == 0 },
             ).joinToString("، ")
             Column(
-                modifier = Modifier
-                    .weight(1f)
+                modifier = cell
                     .defaultMinSize(minHeight = TARGET)
                     .clip(shape)
                     .background(
@@ -215,7 +220,7 @@ private fun DaySwitcher(days: List<MbWeekTableDay>, counts: Map<Int, Int>, selec
             ) {
                 BasicText(
                     day.label,
-                    style = type.caption.copy(color = if (on) colors.onMain else if (day.restDay) colors.fg2 else colors.fg, fontWeight = FontWeight(600)),
+                    style = labelStyle.copy(color = if (on) colors.onMain else if (day.restDay) colors.fg2 else colors.fg),
                     maxLines = 1,
                     softWrap = false,
                 )
@@ -223,8 +228,40 @@ private fun DaySwitcher(days: List<MbWeekTableDay>, counts: Map<Int, Int>, selec
                     BasicText(it, style = type.bodyStrong.copy(color = if (on) colors.onMain else colors.fg2), maxLines = 1)
                 }
             }
+    }
+}
+
+/**
+ * One row of equal day cells. When large text needs cells wider than [minCell] times the room allows, the row
+ * scrolls sideways instead of cutting a name, with [current] in view (009 FR-031).
+ */
+@Composable
+internal fun MbDayStrip(count: Int, current: Int, gap: Dp, minCell: Dp, modifier: Modifier = Modifier, content: @Composable (Int, Modifier) -> Unit) {
+    BoxWithConstraints(modifier.fillMaxWidth()) {
+        val equal = (maxWidth - gap * (count - 1)) / count
+        if (minCell <= equal) {
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(gap)) {
+                repeat(count) { content(it, Modifier.weight(1f)) }
+            }
+        } else {
+            val cell = minCell + 8.dp
+            val target = with(LocalDensity.current) { ((cell + gap) * current - (maxWidth - cell) / 2).roundToPx() }
+            // It opens there; the effect follows a later choice.
+            val scroll = rememberScrollState(target.coerceAtLeast(0))
+            LaunchedEffect(target) { scroll.scrollTo(target.coerceAtLeast(0)) }
+            Row(Modifier.horizontalScroll(scroll), horizontalArrangement = Arrangement.spacedBy(gap)) {
+                repeat(count) { content(it, Modifier.width(cell)) }
+            }
         }
     }
+}
+
+/** The width of the widest of [texts] on one line, at the person's text size. */
+@Composable
+internal fun widestText(texts: List<String>, style: TextStyle): Dp {
+    val measurer = rememberTextMeasurer()
+    val widest = texts.maxOfOrNull { measurer.measure(it, style, softWrap = false, maxLines = 1).size.width } ?: 0
+    return with(LocalDensity.current) { (widest + 1).toDp() }
 }
 
 @Composable
@@ -444,15 +481,14 @@ private fun LessonBlock(placed: PlacedLesson, selected: Boolean, onClick: () -> 
             style = type.caption.copy(color = colors.fg2, fontFeatureSettings = "tnum"),
             maxLines = 1,
         )
-        // 039: the extra mark comes before the room, so an hour-long block still shows it.
-        if (extra) lesson.statusWord?.let { word ->
+        // The status word comes before the room, so an hour-long block still shows it.
+        lesson.statusWord?.let { word ->
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(2.dp)) {
-                Icon(painterResource(R.drawable.ic_plus), contentDescription = null, tint = colors.fg, modifier = Modifier.size(12.dp))
+                if (extra) Icon(painterResource(R.drawable.ic_plus), contentDescription = null, tint = colors.fg, modifier = Modifier.size(12.dp))
                 BasicText(word, style = type.caption.copy(color = colors.fg, fontWeight = FontWeight(600)), maxLines = 1)
             }
         }
         lesson.room?.let { BasicText(it, style = type.caption.copy(color = colors.fg2), maxLines = 1, overflow = TextOverflow.Ellipsis) }
-        if (!extra) lesson.statusWord?.let { BasicText(it, style = type.caption.copy(color = colors.fg, fontWeight = FontWeight(600)), maxLines = 1) }
         lesson.subLine?.let { BasicText(it, style = type.caption.copy(color = colors.fg2), maxLines = 1, overflow = TextOverflow.Ellipsis) }
     }
 }

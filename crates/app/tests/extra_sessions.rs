@@ -215,7 +215,7 @@ async fn a_teacher_adds_an_extra_session_and_the_direction_reviews_it() {
         .post(TEACHER_SAVE, &teacher, &[("group_id", &group), ("locked", "1"), ("date", &date), ("start", "16:00"), ("end", "17:00"), ("room_id", ""), ("type_id", &type_id), ("note", note), ("reason", "")])
         .await;
     assert_eq!(saved.status, StatusCode::SEE_OTHER, "{}", saved.body);
-    assert_eq!(saved.location, format!("/s/sidr/teacher/schedule?week={date}&notice=extra-added"));
+    assert_eq!(saved.location, format!("/s/sidr/teacher/schedule?date={date}&notice=extra-added"), "the week opens on the session's day");
     let week = site.get(&saved.location, &teacher).await;
     assert_eq!(week.status, StatusCode::OK);
     assert!(week.body.contains("أُضيفت الحصة، وأُبلغت الإدارة."));
@@ -251,6 +251,11 @@ async fn a_teacher_adds_an_extra_session_and_the_direction_reviews_it() {
     let unseen = "/s/sidr/director/office/extra-sessions?view=unseen";
     assert!(list.body.contains(&row));
     assert!(site.get(unseen, &director).await.body.contains(&row), "new for this member");
+    // FR-045: the Home card opens them, and so does the address it had before.
+    let home = site.get("/s/sidr/director/", &director).await;
+    assert!(home.body.contains(unseen), "{}", home.body);
+    let old = site.get("/s/sidr/director/office/extra-sessions?filter=unseen", &director).await;
+    assert!(old.body.contains(&row), "{}", old.body);
     assert!(list.body.contains("ops-tab") || list.body.contains("الحصص الإضافية"));
     let sheet = site.htmx(&format!("/s/sidr/director/office/extra-sessions/{id}"), &director).await;
     assert_eq!(sheet.status, StatusCode::OK, "{}", sheet.body);
@@ -303,13 +308,15 @@ async fn the_direction_adds_from_the_003_page_and_keeps_the_types() {
         .await;
     assert_eq!(check.status, StatusCode::OK, "{}", check.body);
     assert!(check.body.contains("<optgroup"), "free teachers first, the others with why (FR-014)");
+    let amina = access_tests::seed::scheduling::staff::ids::STAFF_SIDR_AMINA.to_string();
+    assert!(check.body.contains(&format!(r#"<option value="{amina}" selected"#)), "the group's teacher is preselected (FR-014): {}", check.body);
     let fields = |draft: &'static str| {
         vec![
             ("group_id", gid::SIDR_FIRST_A.to_string()),
             ("date", day.to_string()),
             ("start", "16:00".to_string()),
             ("end", "17:00".to_string()),
-            ("teacher_id", String::new()),
+            ("teacher_id", amina.clone()),
             ("room_id", String::new()),
             ("type_id", type_id.clone()),
             ("note", "تقييم".to_string()),
@@ -321,6 +328,10 @@ async fn the_direction_adds_from_the_003_page_and_keeps_the_types() {
     let as_ref = |v: &Vec<(&'static str, String)>| v.iter().map(|(k, v)| (*k, v.clone())).collect::<Vec<_>>();
     let pairs: Vec<(&str, String)> = as_ref(&draft);
     let pairs: Vec<(&str, &str)> = pairs.iter().map(|(k, v)| (*k, v.as_str())).collect();
+    let nobody: Vec<(&str, &str)> = pairs.iter().map(|(k, v)| (*k, if *k == "teacher_id" { "" } else { *v })).collect();
+    let refused = site.post("/s/sidr/director/office/sessions/new", &director, &nobody).await;
+    assert_eq!(refused.status, StatusCode::UNPROCESSABLE_ENTITY);
+    assert!(refused.body.contains("teacher_id-error") && refused.body.contains("اختر المعلّم."), "{}", refused.body);
     let drafted = site.post("/s/sidr/director/office/sessions/new", &director, &pairs).await;
     assert_eq!(drafted.status, StatusCode::SEE_OTHER, "{}", drafted.body);
     assert!(drafted.location.ends_with("/changes?notice=drafted"));

@@ -42,11 +42,16 @@ internal class FakePresenceApi : PresenceApi {
         ),
         10, null, "طلب عاجل: نرجو حضوركم إلى المدرسة",
     )
-    var preview = PresenceGroupPreview(18, 30, 4, listOf(PresenceExcluded("s9", "مريم أمين", "otherSession", "حصة أخرى اليوم")), "نرجو حضوركم إلى مكتب الإدارة")
 
     private fun check() = fail?.let { throw ProblemException(it) }
 
-    override suspend fun detail(id: String) = check().let { detail }
+    /** Detail reads that fail before one works. */
+    var failingReads = 0
+    override suspend fun detail(id: String): PresenceDetail {
+        check()
+        if (failingReads-- > 0) throw ProblemException(ApiProblem(503, "unavailable", ""))
+        return detail
+    }
     override suspend fun answer(id: String, input: PresenceAnswerInput): PresenceDetail {
         check(); answers += input; return detail
     }
@@ -54,11 +59,11 @@ internal class FakePresenceApi : PresenceApi {
     override suspend fun send(studentId: String, input: PresenceInput): PresenceDetail {
         check(); sends += input; return detail
     }
-    override suspend fun groupPreview(sessionId: String) = check().let { preview }
     override suspend fun group(groupId: String) = throw NotImplementedError()
     var rows = emptyList<PresenceTrackingRow>()
     override suspend fun list(state: String) = check().let { rows }
-    override suspend fun remind(id: String) = check().let { 2 }
+    var reminder = PresenceReminder(2, 0)
+    override suspend fun remind(id: String) = check().let { reminder }
     override suspend fun handover(id: String, input: PresenceHandoverInput): PresenceDetail {
         check(); handovers += input; return detail
     }

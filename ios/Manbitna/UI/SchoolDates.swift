@@ -1,4 +1,4 @@
-import Foundation
+import SwiftUI
 
 /// A calendar day with no time and no zone (Java `LocalDate`): what a person picked, or the day a
 /// register belongs to. Months are 1 to 12.
@@ -29,6 +29,19 @@ struct LocalDate: Equatable, Hashable, Comparable, Sendable {
         else { return nil }
         self.init(year: year, month: month, day: day)
     }
+
+    /// The day an instant falls on in a zone.
+    init(_ instant: Date, zone: TimeZone) {
+        var calendar = Calendar(identifier: .gregorian)
+        calendar.timeZone = zone
+        let parts = calendar.dateComponents([.year, .month, .day], from: instant)
+        year = parts.year ?? 1970
+        month = parts.month ?? 1
+        day = parts.day ?? 1
+    }
+
+    /// `YYYY-MM-DD`, as the API reads and writes a day.
+    var iso: String { String(format: "%04d-%02d-%02d", year, month, day) }
 
     /// `Calendar` weekday: 1 is Sunday, 7 is Saturday.
     var weekday: Int {
@@ -158,25 +171,100 @@ func formatMonthYear(
     "\(monthName(month.month, language: language, monthNames: monthNames)) \(digits.format(month.year))"
 }
 
-/// A server timestamp (RFC 3339) as the school's local date and time, for example
-/// "الخميس 3 ديسمبر 14:30", never `2026-12-03T13:30:00Z`. The original text is returned only
-/// when it cannot be read (or the zone is unknown), so nothing is hidden.
+/// "3 ديسمبر 2026": a record date (birth, since, period), always with its year (009 FR-036).
+func formatRecordDate(
+    _ date: LocalDate, language: String, monthNames: String?, digits: SchoolDigits = SchoolDigits()
+) -> String {
+    "\(formatShortDate(date, language: language, monthNames: monthNames, digits: digits)) \(digits.format(date.year))"
+}
+
+/// "الخميس 3 ديسمبر": the day of a session, with the year when it is not the one of `today` (009 FR-036).
+func formatSessionDay(
+    _ date: LocalDate, language: String, monthNames: String?, digits: SchoolDigits = SchoolDigits(),
+    today: LocalDate = MbCalendarLogic.today()
+) -> String {
+    date.year == today.year
+        ? formatDayDate(date, language: language, monthNames: monthNames, digits: digits)
+        : formatFullDate(date, language: language, monthNames: monthNames, digits: digits)
+}
+
+/// A moment as the school's local date and time, for example "الخميس 3 ديسمبر 14:30"; another year is named.
+func formatMoment(
+    _ instant: Date, zone timeZone: TimeZone, language: String, monthNames: String?,
+    digits: SchoolDigits = SchoolDigits(), today: LocalDate? = nil
+) -> String {
+    var local = Calendar(identifier: .gregorian)
+    local.timeZone = timeZone
+    let parts = local.dateComponents([.hour, .minute], from: instant)
+    let time = String(format: "%02d:%02d", parts.hour ?? 0, parts.minute ?? 0)
+    let day = formatSessionDay(
+        LocalDate(instant, zone: timeZone), language: language, monthNames: monthNames, digits: digits,
+        today: today ?? LocalDate(Date(), zone: timeZone)
+    )
+    return "\(day) \(isolate(digits.format(time)))"
+}
+
+/// A server timestamp (RFC 3339) as `formatMoment` writes it, never `2026-12-03T13:30:00Z`. The original text is
+/// returned only when it cannot be read (or the zone is unknown), so nothing is hidden.
 func formatMoment(
     _ timestamp: String, zone: String, language: String, monthNames: String?,
-    digits: SchoolDigits = SchoolDigits()
+    digits: SchoolDigits = SchoolDigits(), today: LocalDate? = nil
 ) -> String {
     guard let instant = parseRFC3339(timestamp), let timeZone = TimeZone(identifier: zone) else {
         return timestamp
     }
-    var local = Calendar(identifier: .gregorian)
-    local.timeZone = timeZone
-    let parts = local.dateComponents([.year, .month, .day, .hour, .minute], from: instant)
-    guard let year = parts.year, let month = parts.month, let day = parts.day,
-          let hour = parts.hour, let minute = parts.minute,
-          let date = LocalDate(year: year, month: month, day: day)
-    else { return timestamp }
-    let time = String(format: "%02d:%02d", hour, minute)
-    return "\(formatDayDate(date, language: language, monthNames: monthNames, digits: digits)) \(isolate(digits.format(time)))"
+    return formatMoment(instant, zone: timeZone, language: language, monthNames: monthNames, digits: digits, today: today)
+}
+
+/// "08:00–09:00", start first in either direction and either digit style: Arabic-Indic digits need the
+/// left-to-right marks round the dash as well as the isolate (009 FR-037).
+func timeRange(_ start: some StringProtocol, _ end: some StringProtocol, _ digits: SchoolDigits = SchoolDigits()) -> String {
+    "\u{2066}\(digits.format(String(start.prefix(5))))\u{200E}–\u{2060}\u{200E}\(digits.format(String(end.prefix(5))))\u{2069}"
+}
+
+/// The school's `month_names` and time zone, set once at the root beside the digits.
+struct SchoolCalendar: Equatable, Sendable {
+    var monthNames: String?
+    var zone: String?
+
+    /// The school's zone; the phone's while no school is open.
+    var timeZone: TimeZone { zone.flatMap(TimeZone.init(identifier:)) ?? .current }
+    var today: LocalDate { LocalDate(Date(), zone: timeZone) }
+}
+
+extension EnvironmentValues {
+    @Entry var schoolCalendar = SchoolCalendar()
+}
+
+/// The functions above with the school's settings filled in, for ISO text from the API. Unreadable text stays as it came.
+struct SchoolDates {
+    let language: String
+    let calendar: SchoolCalendar
+    let digits: SchoolDigits
+
+    func date(_ iso: String) -> String {
+        LocalDate(iso: iso).map { formatRecordDate($0, language: language, monthNames: calendar.monthNames, digits: digits) } ?? iso
+    }
+
+    func day(_ iso: String) -> String {
+        LocalDate(iso: iso).map {
+            formatSessionDay($0, language: language, monthNames: calendar.monthNames, digits: digits, today: calendar.today)
+        } ?? iso
+    }
+
+    func moment(_ instant: Date) -> String {
+        formatMoment(instant, zone: calendar.timeZone, language: language, monthNames: calendar.monthNames, digits: digits)
+    }
+}
+
+/// `@WrittenDates private var dates`: the school's dates for a view.
+@propertyWrapper
+struct WrittenDates: DynamicProperty {
+    @Environment(\.l10n) private var l10n
+    @Environment(\.schoolDigits) private var digits
+    @Environment(\.schoolCalendar) private var calendar
+
+    var wrappedValue: SchoolDates { SchoolDates(language: l10n.language.rawValue, calendar: calendar, digits: digits) }
 }
 
 /// Bidi-isolates times, IDs and numbers inside text in either direction (contracts/ui-screens.md

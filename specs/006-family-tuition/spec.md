@@ -45,6 +45,17 @@ handle", and the Arabic director brief ("مراجعة الرسوم والأجو�
 - Q: Who sets the approval limit? → A: The director or the finance officer. Adjustments above it
   still need the director. (Founder decision 2026-12-10.)
 
+### Session 2026-12-29 (usability audit, issue 166)
+
+- Q: How is a desk payment allocated? → A: The form fills the lines oldest due first and the officer
+  confirms a remainder; the server never allocates silently (FR-007).
+- Q: How far does overdue follow-up go? → A: A by-family view and a conversation opened with an
+  editable draft, or a call. No bulk reminder.
+- Q: What happens to an adjustment above the limit? → A: It stays director-only. The refusal names
+  the limit and offers a message to the director with a draft.
+- Q: What does a printed payer account carry in its footer? → A: Who printed it and when, without
+  «وثيقة داخلية»: the family receives it.
+
 ## User Scenarios & Testing *(mandatory)*
 
 ### User Story 1 - Set up what each family owes (Priority: P1)
@@ -220,7 +231,10 @@ per day; verify totals and the overdue list.
 - **FR-007**: A payment MUST be allocated explicitly to one or more of the payer's charges, across
   siblings if needed; any unallocated amount MUST be held as unapplied credit. The payer's charges
   are those billed to them and those of any child for whom they are a current payer (a charge is
-  billed to one payer; a second payer of the same child may pay it).
+  billed to one payer; a second payer of the same child may pay it). The desk form MUST fill the
+  allocation lines from the amount, oldest due first, as the amount is typed; the officer may change
+  them. Saving a payment that leaves money as credit while an open charge of the payer could take it
+  MUST ask for confirmation first.
 - **FR-008** *(deferred 2026-12-10, planned in the receipts milestone 2026-12-15)*: Each payment MUST produce a receipt with a number that is unique and sequential within
   the school, the school's name, logo, contact details and configured legal identifiers, the
   payer, the allocations, and amounts in the school's digit style.
@@ -266,16 +280,25 @@ uses fictional data. The «نموذج تجريبي» mark belongs only to the sa
 **Statements and follow-up**
 
 - **FR-012**: A payer MUST be able to see, in the app, their own charges, payments, receipts and
-  remaining balance, and nothing else.
+  remaining balance, and nothing else. A statement printed for a payer account MUST name the payer
+  and their children and show the totals charged, paid, outstanding and credit. The receipts of one
+  payment MUST open together.
 - **FR-013**: Non-paying guardians MUST NOT see amounts unless granted the "can see charges" flag for
   that child (feature 002).
 - **FR-014**: Finance MUST be able to filter charges by status (due, overdue, paid, waived), term,
-  group and family.
+  group and family. Payers MUST be findable by their name, a child's name or admission number and,
+  for a holder of the contact permission, a phone number. Overdue charges MUST be viewable by family,
+  with a way to contact the payer; nothing is sent without the officer confirming the text.
 - **FR-015**: Finance MUST be able to reconcile cash and transfers separately for a date range, with
-  the receipts behind each total.
+  the receipts behind each total. The page MUST show the received, refunded, reversed and net totals
+  of the range and offer today and this month.
 - **FR-016**: Tuition data MUST be accessible only to people holding the tuition permission
   (feature 001); teachers MUST never see family balances.
 - **FR-017**: Tuition events MUST have no effect on teacher pay records (feature 007).
+- **FR-018** *(added 2026-12-29)*: Submitting the same payment form or API request again MUST record
+  one payment and one set of receipts. The same request with different content is refused.
+- **FR-019** *(added 2026-12-29)*: A holder of the tuition permission MUST see on a student's record
+  what is owed, with the ways to the payer account and to a new payment.
 
 ### Key Entities
 

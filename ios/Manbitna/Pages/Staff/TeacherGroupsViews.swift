@@ -52,6 +52,8 @@ struct ClassRosterView: View {
     let groupId: String
     var onOpenWeek: (() -> Void)?
     var onAddExtra: (() -> Void)?
+    var onNotice: (() -> Void)?
+    var onRecite: (() -> Void)?
     var noteService: BehaviourService?
     let onOpenStudent: (String) -> Void
 
@@ -123,16 +125,23 @@ struct ClassRosterView: View {
                 Text(verbatim: "\(group.programmeName) · \(group.periodLabel)")
                     .mbText(theme.type.body).foregroundStyle(theme.colors.fg2)
             }
-            HStack(spacing: Tokens.Space.s2) {
-                if let onOpenWeek { MbButton(l10n.t("subject-timetable-action"), variant: .secondary, action: onOpenWeek) }
-                if let onAddExtra, group?.archived == false {
-                    MbButton(l10n.t("extra-add-action"), variant: .secondary, icon: "plus", action: onAddExtra)
-                        .accessibilityIdentifier("group.extra.add")
+            MbButtonRow(more: extra) {
+                if let onOpenWeek { MbButton(l10n.t("subject-timetable-action"), variant: .secondary, size: .wide, action: onOpenWeek) }
+                if let onRecite {
+                    MbButton(l10n.t("recitation-title"), size: .wide, action: onRecite).accessibilityIdentifier("group.recite")
                 }
             }
         }
         .frame(maxWidth: .infinity, alignment: .leading)
         .padding(.vertical, Tokens.Space.s2)
+    }
+
+    private var extra: [MbDataAction] {
+        guard group?.archived == false else { return [] }
+        return [
+            onNotice.map { MbDataAction(label: l10n.t("inbox-notice-to-class"), icon: "pencil", action: $0) },
+            onAddExtra.map { MbDataAction(label: l10n.t("extra-add-action"), icon: "plus", action: $0) },
+        ].compactMap { $0 }
     }
 
     private func noteAction(_ ids: @escaping () -> Set<String>) -> MbDataAction {

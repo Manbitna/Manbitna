@@ -13,7 +13,7 @@ enum PresencePages: PageArea {
         let zone = context.app.context?.school.timezone
         switch route.page {
         case .PresenceRequest where context.app.access?.office == true:
-            return AnyView(OfficeTrackingView(model: PresenceRequestModel(service: service, requestId: id), open: context.open, zone: zone))
+            return AnyView(OfficeTrackingView(model: PresenceRequestModel(service: service, requestId: id, justSent: route.prefill["sent"] != nil), open: context.open, zone: zone))
         case .PresenceRequest:
             return AnyView(GuardianRequestView(model: PresenceRequestModel(service: service, requestId: id), open: context.open, zone: zone))
         case .PresenceGroup:
@@ -25,11 +25,11 @@ enum PresencePages: PageArea {
             // relatedId: the guardian whose row asked (FR-022), selected alone.
             let model = PresenceComposeModel(service: service, studentId: id, urgency: .urgent, guardianId: route.relatedId)
             model.draft.zone = zone
-            return AnyView(OfficeComposeView(model: model) { requestId in
+            return AnyView(OfficeComposeView(model: model, showRequest: { requestId, sent in
                 // The compose page gives way to the request's tracking, so back returns to the pupil.
                 context.back()
-                context.open(SchoolRoute(.PresenceRequest, id: requestId))
-            })
+                context.open(SchoolRoute(.PresenceRequest, id: requestId, prefill: sent ? ["sent": "1"] : [:]))
+            }, openGuardian: { context.open(SchoolRoute(.GuardianRecord, id: $0)) }))
         }
     }
 }

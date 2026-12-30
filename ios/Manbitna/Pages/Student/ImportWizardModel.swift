@@ -57,7 +57,7 @@ final class ImportWizardModel {
     /// Fields a person can map, in the order of the form. The phone only for the permission that sees numbers.
     var targets: [String] {
         [
-            "s.name_ar", "s.name_latin", "s.date_of_birth", "s.sex", "s.school_number",
+            "s.name_ar", "s.name_latin", "s.date_of_birth", "s.sex", "s.school_number", "s.group",
             "g1.name_ar", "g1.relationship",
         ] + (withPhone ? ["g1.phone"] : [])
     }
@@ -217,6 +217,20 @@ final class ImportWizardModel {
         await loadRows(cursor: cursor)
     }
 
+    /// The rows that will not be created, as a file to share; nil when refused, which the page says.
+    func leftOut() async -> URL? {
+        guard let batchId = batch?.batchId else { return nil }
+        do {
+            let csv = try await service.importLeftOut(batchId)
+            let url = FileManager.default.temporaryDirectory.appendingPathComponent("import-left-out.csv")
+            try? csv.write(to: url, options: [.atomic, .completeFileProtection])
+            return url
+        } catch {
+            fail(error)
+            return nil
+        }
+    }
+
     func decide(rowNo: Int, decision: String) async {
         guard let batchId = batch?.batchId else { return }
         do {
@@ -259,6 +273,8 @@ final class ImportWizardModel {
                 if applied.status != .applying {
                     step = applied.status == .completed ? .completed : .preview
                     busy = false
+                    // The created rows now carry the pupil's own name and page (FR-031).
+                    if step == .completed { await loadRows(filter: "all") }
                     return
                 }
             } catch {

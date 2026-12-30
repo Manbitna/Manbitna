@@ -67,7 +67,7 @@ struct SignInModelTests {
         await model.requestCode()
         #expect(script.requests == ["amina@example.test"], "the address is trimmed")
         #expect(model.step == .code)
-        #expect(model.codeRequested, "the same words whether or not the address has an account")
+        #expect(!model.codeRequested, "the page's own neutral sentence says it once (001 FR-028)")
         #expect(model.error == nil)
         #expect(model.resendSecondsLeft == 60, "the school's own cooldown")
         #expect(!model.canResend)
@@ -163,5 +163,23 @@ struct SignInModelTests {
         #expect(roleTitle("teacher", formOfAddress: "f", ar) != roleTitle("teacher", formOfAddress: "m", ar))
         #expect(roleTitle("teacher", formOfAddress: nil, ar) == roleTitle("teacher", formOfAddress: "m", ar), "masculine when not set")
         #expect(roleTitle("operator", formOfAddress: "f", ar) == ar.t("role-operator"))
+    }
+
+    /// 001 FR-028: an address in Arabic letters, or without the shape of one, asks for nothing.
+    @Test func anImplausibleAddressIsRefusedUnderTheFieldWithoutARequest() async {
+        let script = Script()
+        let model = model(script)
+        for wrong in ["أمينة@مدرسة.تونس", "amina@", "@example.test", "amina@example", "a@b@example.test", "a b@example.test", "a@.test", "a@test."] {
+            model.setEmail(wrong)
+            await model.requestCode()
+            #expect(model.emailInvalid, "\(wrong)")
+            #expect(model.step == .email)
+        }
+        #expect(script.requests.isEmpty)
+        model.setEmail("amina@example.test")
+        #expect(!model.emailInvalid, "typing clears the message")
+        await model.requestCode()
+        #expect(script.requests == ["amina@example.test"])
+        model.stop()
     }
 }

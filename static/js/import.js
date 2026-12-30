@@ -174,6 +174,7 @@
     ['s.date_of_birth', 'الميلاد ميلاد birth birthdate dob naissance ne nee birthday'],
     ['s.sex', 'الجنس جنس sex sexe gender genre'],
     ['s.enrolled_on', 'التسجيل تسجيل الالتحاق enrolment enrollment inscription enrolled'],
+    ['s.group', 'المجموعه مجموعه الفوج فوج القسم قسم الصف صف الحلقه حلقه group groupe class classe'],
     ['*.name', 'اسم الاسم name nom prenom الطالب التلميذ student eleve'],
   ].map(([k, w]) => [k, w.split(' ')]);
   const GUARDIAN = 'ولي الولي اولياء الاب الام اب ام parent parents guardian tuteur pere mere father mother'.split(' ');

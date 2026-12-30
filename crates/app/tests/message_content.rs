@@ -230,6 +230,8 @@ fn every_approved_line_and_detail_row_is_what_is_rendered() {
         if label.is_empty() {
             if let Some(want) = expected.details.get(&row) {
                 let got = message.details.iter().map(|(l, v)| format!("{l} = {v}")).collect::<Vec<_>>().join(" · ");
+                // The contract writes the hours without the direction marks of 009 FR-037.
+                let got = got.replace(['\u{2066}', '\u{200e}', '\u{2069}'], "");
                 if &got != want {
                     wrong.push(format!("{row} details:\n  {got}\n  {want}"));
                 }

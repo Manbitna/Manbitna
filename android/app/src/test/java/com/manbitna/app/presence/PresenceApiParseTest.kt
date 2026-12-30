@@ -43,7 +43,7 @@ class PresenceApiParseTest {
                 {"id":"r1","viewer":"office","studentId":"s1","studentName":"آدم خليفي","title":"طلب حضور عاجل","urgency":"urgent",
                  "slots":[],"state":"handedOver","stateLabel":"سُلِّم","sentAt":"x","sentBy":"y","escalated":true,"canCall":true,
                  "recipients":[{"guardianId":"g1","name":"زينب","relationship":"الأم","state":"noAnswer","stateLabel":"لم تردّ","appActive":true,"answer":null}],
-                 "counts":{"coming":0,"someoneElse":0,"callMe":0,"noAnswer":1,"notReached":0,"handedOver":1,"answered":0,"total":1},
+                 "noGuardian":true,"counts":{"coming":0,"someoneElse":0,"callMe":0,"noAnswer":1,"noGuardian":1,"notReached":0,"handedOver":1,"answered":0,"total":1},
                  "handover":{"collector":"زينب خليفي","at":"2026-12-20T10:30:00Z","recordedBy":"سمير بوشامة"},
                  "history":[{"kind":"escalated","at":"z","actor":"النظام","label":"نُبِّه سمير بوشامة"}]}
                 """.trimIndent(),
@@ -52,6 +52,8 @@ class PresenceApiParseTest {
         assertTrue(d.office && d.escalated && d.canCall && !d.open)
         assertEquals("noAnswer", d.recipients.single().state)
         assertEquals(1, d.counts?.handedOver)
+        assertTrue(d.noGuardian)
+        assertEquals(1, d.counts?.noGuardian)
         assertEquals("زينب خليفي", d.handover?.collector)
         assertEquals("escalated", d.history.single().kind)
     }
@@ -76,9 +78,10 @@ class PresenceApiParseTest {
         assertNull(page.openUrgentRequestId)
         assertFalse(page.guardians.single().appActive)
         val group = parseGroupPreview(
-            JSONObject("""{"pupilCount":18,"recipientCount":30,"withoutAppCount":4,"excluded":[{"studentId":"s9","name":"مريم","cause":"age18","causeLabel":"18 سنة أو أكثر"}],"messagePreview":"نرجو حضوركم"}"""),
+            JSONObject("""{"pupilCount":18,"recipientCount":30,"withoutAppCount":4,"withoutRecipient":2,"excluded":[{"studentId":"s9","name":"مريم","cause":"age18","causeLabel":"18 سنة أو أكثر"}],"messagePreview":"نرجو حضوركم"}"""),
         )
         assertEquals("age18", group.excluded.single().cause)
+        assertEquals(2, group.withoutRecipient)
     }
 
     @Test fun linksOpenAPresenceRequestOnItsOwnPage() {

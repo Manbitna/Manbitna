@@ -39,7 +39,7 @@ struct MbRecordPage<Actions: View, Portrait: View, Header: View, Tabs: View, Con
     private static var takeover: CGFloat { 24 }
     private static var nameGone: CGFloat { 64 }
     private static var barHeight: CGFloat { Tokens.Size.touchTarget + Tokens.Space.s2 * 2 }
-    /// Back on one side and two actions on the other, so the portrait stays in the middle.
+    /// Back on one side and two actions at most on the other, so the portrait stays in the middle.
     private var side: CGFloat { Tokens.Size.touchTarget * 2 + Tokens.Space.s2 }
 
     var body: some View {
@@ -150,5 +150,40 @@ struct MbRecordAction: View {
             .contentShape(RoundedRectangle(cornerRadius: theme.radius.control))
         }
         .buttonStyle(.plain)
+    }
+}
+
+/// The facts of a record in one card: the short ones two by two, a long one on its own line (DESIGN.md "Phone screens").
+struct MbFacts: View {
+    let facts: [(String, String)]
+    var long: [(String, String)] = []
+
+    @Environment(\.mbTheme) private var theme
+
+    var body: some View {
+        if !facts.isEmpty || !long.isEmpty {
+            VStack(alignment: .leading, spacing: Tokens.Space.s3) {
+                Grid(alignment: .topLeading, horizontalSpacing: Tokens.Space.s3, verticalSpacing: Tokens.Space.s3) {
+                    ForEach(Array(stride(from: 0, to: facts.count, by: 2)), id: \.self) { i in
+                        GridRow {
+                            fact(facts[i])
+                            if i + 1 < facts.count { fact(facts[i + 1]) }
+                        }
+                    }
+                }
+                ForEach(Array(long.enumerated()), id: \.offset) { fact($1) }
+            }
+            .padding(Tokens.Space.s4)
+            .mbCard()
+        }
+    }
+
+    private func fact(_ fact: (String, String)) -> some View {
+        VStack(alignment: .leading, spacing: 2) {
+            Text(verbatim: fact.0).mbText(theme.type.small).foregroundStyle(theme.colors.fg2)
+            Text(verbatim: fact.1).mbText(theme.type.bodyStrong).foregroundStyle(theme.colors.fg)
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .accessibilityElement(children: .combine)
     }
 }

@@ -10,22 +10,16 @@ import com.manbitna.app.api.ProblemException
 import java.time.Instant
 
 /** State holder for teacher self-report and office on-behalf absence entry (feature 004 US1 T059, T060). */
-class ReportAbsenceViewModel(
-    private val api: AttendanceApi,
-    private val nowProvider: () -> Instant = { Instant.now() },
-) {
+class ReportAbsenceViewModel(private val api: AttendanceApi) {
     var submitting by mutableStateOf(false)
         private set
     var created by mutableStateOf<AbsenceDto?>(null)
         private set
     var problem by mutableStateOf<ApiProblem?>(null)
         private set
-
-    fun needsLateReason(onBehalf: Boolean, startsAtIso: String): Boolean {
-        if (!onBehalf) return false
-        val start = runCatching { Instant.parse(startsAtIso) }.getOrNull() ?: return false
-        return nowProvider().isAfter(start)
-    }
+    /** An affected session has started: only the school knows, so it says so once and the form then asks why (FR-011). */
+    var lateReasonNeeded by mutableStateOf(false)
+        private set
 
     suspend fun submit(
         staffId: String? = null,
@@ -33,6 +27,8 @@ class ReportAbsenceViewModel(
         endsAt: String,
         reason: String? = null,
         lateReason: String? = null,
+        /** The teacher's own report being changed while nobody confirmed it (FR-043). */
+        absenceId: String? = null,
     ): Boolean {
         val start = runCatching { Instant.parse(startsAt) }.getOrNull()
         val end = runCatching { Instant.parse(endsAt) }.getOrNull()
@@ -40,18 +36,19 @@ class ReportAbsenceViewModel(
             problem = ApiProblem(422, "validation_failed", "")
             return false
         }
-        val onBehalf = !staffId.isNullOrBlank()
-        if (needsLateReason(onBehalf, startsAt) && (lateReason?.trim()?.length ?: 0) < 3) {
+        if (lateReasonNeeded && (lateReason?.trim()?.length ?: 0) < 3) {
             problem = ApiProblem(422, "late_reason_required", "")
             return false
         }
         submitting = true
         problem = null
         return try {
-            created = api.reportAbsence(staffId, startsAt, endsAt, reason?.trim()?.takeIf { it.isNotEmpty() }, lateReason?.trim()?.takeIf { it.isNotEmpty() })
+            created = if (absenceId != null) api.updateAbsence(absenceId, startsAt, endsAt, reason?.trim().orEmpty())
+            else api.reportAbsence(staffId, startsAt, endsAt, reason?.trim()?.takeIf { it.isNotEmpty() }, lateReason?.trim()?.takeIf { it.isNotEmpty() })
             true
         } catch (e: ProblemException) {
             problem = e.problem
+            if (e.problem.code == "late_reason_required" || "late_reason" in e.problem.errors) lateReasonNeeded = true
             false
         } finally {
             submitting = false

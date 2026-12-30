@@ -12,9 +12,8 @@ use axum::response::{Html, IntoResponse, Response};
 use axum::routing::get;
 use db::context::Request;
 use db::inbox::NoticeView;
-use db::registers;
+use db::registers::{self, MyRegisterView};
 use domain::Role;
-use domain::attendance::RegisterState;
 
 use crate::Config;
 use crate::auth::Auth;
@@ -52,8 +51,8 @@ pub async fn figures(req: &Request<'_>, config: &Config) -> Result<Figures, Stri
     out.announcements = notices.unread_count;
     out.chat = db::conversations::rooms::unread_total(req).await.map_err(|e| format!("{e:?}"))?;
     if actor.role == Role::Teacher {
-        let mine = registers::list_mine(&req.tx, actor.person_id, today, today + chrono::Duration::days(3), now).await.map_err(|e| e.to_string())?;
-        out.my_registers = Some(mine.iter().filter(|i| i.status != RegisterState::Submitted).count() as i64);
+        let mine = registers::list_own(&req.tx, actor.person_id, today, now).await.map_err(|e| e.to_string())?;
+        out.my_registers = Some(mine.iter().filter(|i| i.view() == MyRegisterView::Todo).count() as i64);
     }
     Ok(out)
 }

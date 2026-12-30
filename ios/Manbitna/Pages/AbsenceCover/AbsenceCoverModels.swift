@@ -35,14 +35,11 @@ struct AbsenceClock: Equatable, Hashable, Sendable {
     }
 
     var text: String { String(format: "%02d:%02d", hour, minute) }
-
-    /// Quarter-hour choices for a whole day: every value is a real time, none needs typing.
-    static let quarterHours: [AbsenceClock] = (0..<96).compactMap { AbsenceClock(hour: $0 / 4, minute: ($0 % 4) * 15) }
 }
 
 extension LocalDate {
     /// `YYYY-MM-DD`, as routes and the server write a date.
-    var absenceISO: String { String(format: "%04d-%02d-%02d", year, month, day) }
+    var absenceISO: String { iso }
 }
 
 func absenceCalendar(_ zone: TimeZone) -> Calendar {
@@ -109,34 +106,29 @@ final class ReportAbsenceModel {
     private(set) var submitting = false
     private(set) var created: AbsenceRecord?
     private(set) var problem: APIError?
+    /// An affected session has started: only the school knows, so it says so once and the form then asks why (FR-011).
+    private(set) var lateReasonNeeded = false
 
     private let service: any AbsenceService
-    private let now: @Sendable () -> Date
 
-    init(service: any AbsenceService, now: @escaping @Sendable () -> Date = { Date() }) {
+    init(service: any AbsenceService) {
         self.service = service
-        self.now = now
-    }
-
-    /// An on-behalf entry for an absence that already started says why it is late (FR-011).
-    func needsLateReason(onBehalf: Bool, startsAt: Date) -> Bool {
-        onBehalf && now() > startsAt
     }
 
     func clearProblem() {
         problem = nil
     }
 
+    /// `absenceId` is the teacher's own report being changed while nobody confirmed it (FR-043).
     @discardableResult
-    func submit(staffId: String?, window: AbsenceWindow, reason: String?, lateReason: String?) async -> Bool {
+    func submit(staffId: String?, window: AbsenceWindow, reason: String?, lateReason: String?, absenceId: String? = nil) async -> Bool {
         guard !submitting else { return false }
         guard window.endsAt > window.startsAt else {
             problem = validation("validation_failed")
             return false
         }
         let onBehalf = !(staffId ?? "").isEmpty
-        let late = needsLateReason(onBehalf: onBehalf, startsAt: window.startsAt)
-        if late && !absenceReasonIsValid(lateReason) {
+        if lateReasonNeeded && !absenceReasonIsValid(lateReason) {
             problem = validation("late_reason_required")
             return false
         }
@@ -144,13 +136,20 @@ final class ReportAbsenceModel {
         problem = nil
         defer { submitting = false }
         do throws(APIError) {
-            created = try await service.report(
-                staffId: onBehalf ? staffId : nil, startsAt: window.startsAt, endsAt: window.endsAt,
-                reason: trimmedOrNil(reason), lateReason: late ? trimmedOrNil(lateReason) : nil
-            )
+            created = if let absenceId {
+                try await service.update(id: absenceId, startsAt: window.startsAt, endsAt: window.endsAt, reason: trimmedOrNil(reason))
+            } else {
+                try await service.report(
+                    staffId: onBehalf ? staffId : nil, startsAt: window.startsAt, endsAt: window.endsAt,
+                    reason: trimmedOrNil(reason), lateReason: lateReasonNeeded ? trimmedOrNil(lateReason) : nil
+                )
+            }
             return true
         } catch {
             problem = error
+            if case .problem(let refusal) = error, refusal.code == "late_reason_required" || refusal.errors?["late_reason"] != nil {
+                lateReasonNeeded = true
+            }
             return false
         }
     }
@@ -227,6 +226,8 @@ final class AbsenceStaffPickerModel {
     private(set) var loading = false
     private(set) var loaded = false
     private(set) var choices: [AbsenceStaffChoice] = []
+    /// The employees who do not teach, under their own heading (003 FR-026).
+    private(set) var others: [AbsenceStaffChoice] = []
     private(set) var problem: APIError?
 
     private let service: any AbsenceStaffService
@@ -243,8 +244,9 @@ final class AbsenceStaffPickerModel {
             loaded = true
         }
         do throws(APIError) {
-            let found = try await service.search(query)
-            if !Task.isCancelled { choices = found }
+            let found = try await service.search(query, teachers: true)
+            let rest = try await service.search(query, teachers: false)
+            if !Task.isCancelled { (choices, others) = (found, rest) }
         } catch {
             if !Task.isCancelled { problem = error }
         }
@@ -287,6 +289,16 @@ final class CoverOptionsModel {
 
     /// A decision that replaces one, or answers a conflict, says why (004 `reason_required`).
     var replacesDecision: Bool { expectedDecisionId != nil }
+    /// So does any decision about a session that has started (FR-011).
+    var needsReason: Bool { replacesDecision || options?.changeReasonRequired == true }
+
+    /// Confirms the absence, then reads the choices it opens (FR-042).
+    func confirmAbsence(_ id: String, sessionId: String, with absences: any AbsenceService) async -> Bool {
+        await run { () async throws(APIError) in
+            _ = try await absences.confirm(id: id)
+            options = try await service.options(sessionId: sessionId)
+        }
+    }
 
     @discardableResult
     func loadOptions(sessionId: String) async -> Bool {
@@ -306,7 +318,7 @@ final class CoverOptionsModel {
             problem = validation("override_reason_required")
             return false
         }
-        if replacesDecision && !absenceReasonIsValid(changeReason) {
+        if needsReason && !absenceReasonIsValid(changeReason) {
             problem = validation("reason_required")
             return false
         }
@@ -319,23 +331,21 @@ final class CoverOptionsModel {
         ))
     }
 
-    /// `kind` is `uncovered` or `cancelled`; both need the note.
+    /// Leaves the session without cover, which needs a note. Cancelling is 038's own confirmation.
     @discardableResult
-    func close(
-        sessionId: String, absenceId: String, kind: String, note: String, changeReason: String, presence: CoverCancelPresence? = nil
-    ) async -> Bool {
+    func leaveUncovered(sessionId: String, absenceId: String, note: String, changeReason: String) async -> Bool {
         guard absenceReasonIsValid(note) else {
             problem = validation("reason_required")
             return false
         }
-        if replacesDecision && !absenceReasonIsValid(changeReason) {
+        if needsReason && !absenceReasonIsValid(changeReason) {
             problem = validation("reason_required")
             return false
         }
         return await decide(sessionId: sessionId, CoverDecisionRequest(
-            absenceId: absenceId, expectedDecisionId: expectedDecisionId, kind: kind, substituteStaffId: nil,
+            absenceId: absenceId, expectedDecisionId: expectedDecisionId, kind: "uncovered", substituteStaffId: nil,
             overrideReason: nil, note: trimmedOrNil(note), changeReason: trimmedOrNil(changeReason),
-            inviteEmail: nil, allowAnnouncements: nil, presence: kind == "cancelled" ? presence : nil
+            inviteEmail: nil, allowAnnouncements: nil
         ))
     }
 

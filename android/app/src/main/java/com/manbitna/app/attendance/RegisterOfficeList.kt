@@ -58,11 +58,12 @@ internal fun RegisterOfficeList(
     val history = stringResource(R.string.pupil_attendance_title)
     val corrected = stringResource(R.string.register_corrected_flag)
     val onActivity = stringResource(R.string.activities_register_mark)
+    val announced = stringResource(R.string.absence_notice_register_mark)
     val rows = list.page.items.map { pupil ->
         MbDataRow(
             id = pupil.studentId,
             title = pupil.name,
-            second = listOfNotNull(onActivity.takeIf { pupil.activity }, corrected.takeIf { pupil.corrected }).joinToString(" · "),
+            second = listOfNotNull(onActivity.takeIf { pupil.activity }, announced.takeIf { pupil.announced }, corrected.takeIf { pupil.corrected }).joinToString(" · "),
             chip = when (pupil.mark) {
                 "present" -> MbDataChip(MbStatusKind.Present, reg.labels.present)
                 "absent" -> MbDataChip(MbStatusKind.Absent, reg.labels.absent)
@@ -70,8 +71,11 @@ internal fun RegisterOfficeList(
                 "excused" -> MbDataChip(MbStatusKind.Excused, reg.labels.excused)
                 else -> null
             },
-            button = onCorrect?.let { MbDataAction(correct, R.drawable.ic_pencil) { it(pupil.studentId, pupil.mark) } },
-            menu = onHistory?.let { listOf(MbDataAction(history, R.drawable.ic_clipboard_check) { it(pupil.studentId) }) }.orEmpty(),
+            // In the menu, so the whole name shows and namesakes can be told apart.
+            menu = listOfNotNull(
+                onCorrect?.let { MbDataAction(correct, R.drawable.ic_pencil) { it(pupil.studentId, pupil.mark) } },
+                onHistory?.let { MbDataAction(history, R.drawable.ic_clipboard_check) { it(pupil.studentId) } },
+            ),
         )
     }
     Column(modifier.fillMaxSize().background(LocalMbColors.current.bg)) {

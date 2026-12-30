@@ -238,6 +238,9 @@ nothing outside their current groups.
   status paragraph to `specs/README.md`. Include the SC-003 hallway test: a first-time office user
   answers the three questions in under 30 seconds each; record times in the same file.
 
+- [X] T044 [US3] `GET /calendar/week` answers a teacher for their own staff id (FR-010), access case in
+  `tests/access/tests/timetable_subjects.rs`; the iPhone teacher week reads `/my/sessions` (issue 165)
+
 ## Dependencies
 
 - Phase 1, then Phase 2 (T003 to T008) before any story.

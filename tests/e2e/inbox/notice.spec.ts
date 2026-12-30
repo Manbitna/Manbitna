@@ -5,9 +5,10 @@ import { DIRECTOR, inviteAndAccept, mailTo, needsDatabase, sessionCookies } from
 
 needsDatabase(test.skip);
 
+// 005 FR-038: the composer opens on nothing; the first text makes the draft and the address becomes its own.
 async function newDraft(page: Page) {
-  await page.goto('/s/sidr/director/inbox/drafts');
-  await page.locator('form[method="post"][action$="/drafts"] > button').click();
+  await page.goto('/s/sidr/director/inbox/compose');
+  await page.locator('#inbox-body').fill('مسودة');
   await expect(page).toHaveURL(/\/inbox\/drafts\/[0-9a-f-]{36}$/);
   return new URL(page.url()).pathname;
 }
@@ -64,7 +65,7 @@ test('sign-in resumes a scoped email link and opening stays separate from acknow
   const context = await browser.newContext({ ...use, baseURL });
   await context.addCookies(director);
   const page = await context.newPage();
-  await newDraft(page);
+  await page.goto('/s/sidr/director/inbox/compose');
   const text = `إعلان تجريبي ${info.project.name}`;
   await page.locator('#inbox-body').fill(text);
   await page.locator('#inbox-mode').selectOption('selected_staff');
@@ -101,19 +102,23 @@ test('sign-in resumes a scoped email link and opening stays separate from acknow
   await expect(reader.getByTestId('inbox-notice').getByRole('status')).toContainText('تم تأكيد الاطّلاع');
   await page.goto(`${notice}/recipients?view=all`);
   await expect(recipientRow).toContainText('تم تأكيد الاطّلاع');
-  await page.goto(`${notice}/history`);
+  // 005 FR-044: correcting and archiving are on the notice.
+  await page.goto(notice);
+  await page.locator('[commandfor="notice-correct-sheet"]').click();
   const corrected = `${text}، تغيّر الموعد`;
   await page.locator('#correction-body').fill(corrected);
   await page.locator('#correction-reason').fill('تحديث تجريبي');
   await checkInView(page.locator('input[name="significant"]'));
   await checkInView(page.locator('input[name="fresh_acknowledgement"]'));
   await page.locator('form[action$="/corrections"] button').click();
+  await page.goto(`${notice}/history`);
   await expect(page.locator('.inbox-message-body').filter({ hasText: text }).last()).toHaveText(text);
   await expect(page.locator('.inbox-message-body').filter({ hasText: corrected })).toHaveText(corrected);
   await reader.goto(recipientNotice);
   await expect(acknowledge).toBeVisible();
   await expect(reader.locator('form[action$="/opened"]')).toHaveCount(0);
-  await page.goto(`${notice}/history`);
+  await page.goto(notice);
+  await page.locator('[commandfor="notice-archive-sheet"]').click();
   await page.locator('#archive-reason').fill('انتهى الإعلان التجريبي');
   const archive = page.locator('form[action$="/archive"] button');
   await archive.evaluate((element) => element.scrollIntoView({ block: 'center' }));

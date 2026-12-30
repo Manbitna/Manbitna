@@ -120,10 +120,15 @@ struct MbDataRow: Identifiable {
     var chipColumn: String? = nil
     var button: MbDataAction?
     var menu: [MbDataAction] = []
+    /// The two answers of a row that waits for one, under its text: the usual one first.
+    var answers: [MbDataAction] = []
     /// Day heading of day lists; a heading is drawn where it changes.
     var day: String?
     /// 056: the parts of the second line a person can choose, by field key.
     var details: [String: String] = [:]
+
+    /// A chip and a button leave no room for the name beside them (009 FR-040).
+    var isCrowded: Bool { chip != nil && button != nil }
 }
 
 struct MbViewTab: Identifiable {
@@ -186,6 +191,8 @@ struct MbDataView<Header: View>: View {
     let rows: [MbDataRow]
     let total: Int
     let emptyText: String
+    /// The way out of an empty list: adding what it lacks (008 FR-012).
+    var emptyAction: MbDataAction?
     var views: [MbViewTab] = []
     /// Nil on lists without search.
     var searchLabel: String?
@@ -214,6 +221,7 @@ struct MbDataView<Header: View>: View {
     /// Scrolls above the card: a money total line.
     @ViewBuilder var header: () -> Header
 
+    @WrittenDates private var dates
     @Environment(\.mbTheme) private var theme
     @Environment(\.l10n) private var l10n
     @Environment(\.schoolDigits) private var digits
@@ -229,7 +237,9 @@ struct MbDataView<Header: View>: View {
 
     var body: some View {
         ScrollView {
-            LazyVStack(spacing: 0) {
+            // Not lazy: near its end a lazy stack kept swapping its measured height for an estimate, for ever, and froze
+            // (as 051 FR-018); a list reads 25 rows at a time.
+            VStack(spacing: 0) {
                 header()
                 top.modifier(MbCardSlice(top: true))
                 content
@@ -338,7 +348,9 @@ struct MbDataView<Header: View>: View {
                 MbButton(l10n.t("audit-filter-clear"), variant: .secondary, icon: "x") { state = state.cleared() }
             }
         } else if rows.isEmpty {
-            stateBlock(emptyText) { EmptyView() }
+            stateBlock(emptyText) {
+                if let emptyAction { MbButton(emptyAction.label, variant: .secondary, icon: emptyAction.icon, action: emptyAction.action) }
+            }
         } else {
             let rows = shownRows
             let loaded = rows.map(\.id)
@@ -366,7 +378,9 @@ struct MbDataView<Header: View>: View {
     // MARK: Bar
 
     @ViewBuilder private var dataBar: some View {
-        let layout = typeSize.isAccessibilitySize
+        // Beside three icons, or at large text sizes, the search words are cut: the field takes its own line (009 FR-040).
+        let crowded = searchLabel != nil && (!filters.isEmpty || !sorts.isEmpty || !fields.isEmpty)
+        let layout = crowded || typeSize.isAccessibilitySize
             ? AnyLayout(VStackLayout(alignment: .trailing, spacing: Tokens.Space.s1))
             : AnyLayout(HStackLayout(spacing: Tokens.Space.s1))
         layout {
@@ -429,12 +443,26 @@ struct MbDataView<Header: View>: View {
             .accessibilityLabel(l10n.t("mobile-data-view-select-all", digits.format(total)))
             .accessibilityValue(l10n.t("mobile-data-view-selected", digits.format(count)))
             .accessibilityAddTraits(state.all ? .isSelected : [])
-            ForEach(Array(bulk.enumerated()), id: \.offset) { _, item in
+            // More than three icons push the count out: the first stays, the others go behind «⋮».
+            ForEach(Array((bulk.count > 3 ? Array(bulk.prefix(1)) : bulk).enumerated()), id: \.offset) { _, item in
                 // Icons only: labels push the count out of the one row, sooner in French.
                 MbIconButton(
                     icon: item.icon, label: item.label, variant: item.danger ? .danger : .plain,
                     enabled: item.enabled && count > 0, action: item.action
                 )
+            }
+            if bulk.count > 3 {
+                Menu {
+                    ForEach(Array(bulk.dropFirst().enumerated()), id: \.offset) { _, item in
+                        Button(item.label, role: item.danger ? .destructive : nil, action: item.action).disabled(!item.enabled)
+                    }
+                } label: {
+                    MbIconImage(name: "ellipsis-vertical", color: count > 0 ? theme.colors.fg : theme.colors.stone)
+                        .frame(width: Tokens.Size.touchTarget, height: Tokens.Size.touchTarget)
+                        .contentShape(Rectangle())
+                }
+                .disabled(count == 0)
+                .accessibilityLabel(l10n.t("nav-more"))
             }
             MbIconButton(icon: "printer", label: l10n.t("mobile-data-view-print-selected"), enabled: count > 0, action: askTitle)
             MbIconButton(icon: "x", label: l10n.t("mobile-data-view-unselect")) { state = state.leaveSelection() }
@@ -464,7 +492,7 @@ struct MbDataView<Header: View>: View {
 
     private func chip(_ filter: MbDataFilter) -> some View {
         let value = state.filters[filter.name] ?? ""
-        let shown = filter.date ? mbLtr(digits.format(value)) : filter.choices.first { $0.id == value }?.label ?? value
+        let shown = filter.date ? dates.date(value) : filter.choices.first { $0.id == value }?.label ?? value
         let text = "\(filter.label): \(shown)"
         return Button { state = state.without(filter.name) } label: {
             HStack(spacing: Tokens.Space.s1) {
@@ -496,9 +524,9 @@ struct MbDataView<Header: View>: View {
     private func dataRow(_ row: MbDataRow, loaded: [String]) -> some View {
         let selecting = state.selecting
         let selected = selecting && state.isSelected(row.id)
-        // Beside the text there is no room at large sizes: the trailing part moves under it.
-        let stacked = typeSize > .xLarge
         let button = selecting ? nil : row.button
+        // Beside a chip and a button, or at large sizes, the name is cut: they move under the text (009 FR-040).
+        let stacked = typeSize > .xLarge || (!selecting && row.isCrowded)
         let hasExtra = row.amount != nil || row.chip != nil || button != nil
         let select: () -> Void = { state = state.startSelecting(row.id) }
         let tick: () -> Void = { state = state.toggle(row.id, loaded: loaded) }
@@ -507,11 +535,16 @@ struct MbDataView<Header: View>: View {
             actions.append(MbRowAction(name: l10n.t("mobile-data-view-select"), run: select))
             // Under the text the row button is part of the row for VoiceOver, so it is an action too.
             if stacked, let button, !button.done { actions.append(MbRowAction(name: button.label, run: button.action)) }
+            actions += row.answers.map { MbRowAction(name: $0.label, run: $0.action) }
             actions += row.menu.map { MbRowAction(name: $0.label, run: $0.action) }
         }
         let open: () -> Void = { onOpen?(row) }
-        let under: AnyView? = stacked && hasExtra ? AnyView(extra(row, button: button)) : nil
-        let beside = !stacked && hasExtra
+        let answering = !row.answers.isEmpty && !selecting
+        let under: AnyView? = answering ? AnyView(answers(row)) : stacked && hasExtra ? AnyView(
+            // A long chip (who comes, and when) sends the button to the next line.
+            MbChipFlowLayout { extra(row, button: button) }
+        ) : nil
+        let beside = (!stacked || answering) && hasExtra
         let onTap: () -> Void = selecting ? tick : open
         let hold: (() -> Void)? = selecting ? nil : select
         return MbListRow(
@@ -529,7 +562,7 @@ struct MbDataView<Header: View>: View {
 
     private func trailing(_ row: MbDataRow, extra beside: Bool, button: MbDataAction?) -> some View {
         HStack(spacing: 0) {
-            if beside { extra(row, button: button) }
+            if beside { HStack(spacing: Tokens.Space.s2) { extra(row, button: button) }.fixedSize() }
             if !state.selecting && !row.menu.isEmpty {
                 MbIconButton(icon: "ellipsis-vertical", label: l10n.t("mobile-data-view-more", row.title)) {
                     menuFor = row.id
@@ -538,18 +571,23 @@ struct MbDataView<Header: View>: View {
         }
     }
 
-    private func extra(_ row: MbDataRow, button: MbDataAction?) -> some View {
-        HStack(spacing: Tokens.Space.s2) {
-            if let amount = row.amount {
-                Text(verbatim: amount)
-                    .mbText(theme.type.bodyStrong)
-                    .monospacedDigit()
-                    .foregroundStyle(row.amountDanger ? theme.colors.absent : theme.colors.fg)
-            }
-            if let chip = row.chip { MbStatusChip(kind: chip.kind, label: chip.label) }
-            if let button { rowButton(button) }
+    @ViewBuilder private func extra(_ row: MbDataRow, button: MbDataAction?) -> some View {
+        if let amount = row.amount {
+            Text(verbatim: amount)
+                .mbText(theme.type.bodyStrong)
+                .monospacedDigit()
+                .foregroundStyle(row.amountDanger ? theme.colors.absent : theme.colors.fg)
         }
-        .fixedSize()
+        if let chip = row.chip { MbStatusChip(kind: chip.kind, label: chip.label) }
+        if let button { rowButton(button) }
+    }
+
+    private func answers(_ row: MbDataRow) -> some View {
+        HStack(spacing: Tokens.Space.s2) {
+            ForEach(Array(row.answers.enumerated()), id: \.offset) { index, answer in
+                MbButton(answer.label, variant: index == 0 ? .tinted : .secondary, icon: answer.icon, size: .wide, action: answer.action)
+            }
+        }
     }
 
     /// The school-tinted row button; once done it is a word with a tick.
@@ -597,7 +635,7 @@ struct MbDataView<Header: View>: View {
 
 extension MbDataView where Header == EmptyView {
     init(
-        state: Binding<MbDataViewState>, rows: [MbDataRow], total: Int, emptyText: String,
+        state: Binding<MbDataViewState>, rows: [MbDataRow], total: Int, emptyText: String, emptyAction: MbDataAction? = nil,
         views: [MbViewTab] = [], searchLabel: String? = nil, filters: [MbDataFilter] = [], sorts: [MbOption] = [],
         phase: MbDataPhase = .ready, onRetry: @escaping () -> Void = {}, loadingMore: Bool = false,
         onLoadMore: @escaping () -> Void = {}, onOpen: ((MbDataRow) -> Void)? = nil, bulk: [MbDataAction] = [],
@@ -606,7 +644,7 @@ extension MbDataView where Header == EmptyView {
         printTitle: String, onPrint: @escaping (MbDataViewState) -> Void
     ) {
         self.init(
-            state: state, rows: rows, total: total, emptyText: emptyText, views: views, searchLabel: searchLabel,
+            state: state, rows: rows, total: total, emptyText: emptyText, emptyAction: emptyAction, views: views, searchLabel: searchLabel,
             filters: filters, sorts: sorts, phase: phase, onRetry: onRetry, loadingMore: loadingMore,
             onLoadMore: onLoadMore, onOpen: onOpen, bulk: bulk, draftCount: draftCount,
             onDraftChange: onDraftChange, fields: fields, choiceList: choiceList, printTitle: printTitle, onPrint: onPrint, header: { EmptyView() }
@@ -658,13 +696,20 @@ struct MbViewTabs: View {
     @Environment(\.l10n) private var l10n
     @Environment(\.schoolDigits) private var digits
     @Environment(\.layoutDirection) private var direction
-    @State private var frame = CGRect.zero
-    @State private var content = CGRect.zero
+    /// The left and right edges only: a frame's height on screen changes with every step of the page's scroll, and
+    /// storing it laid the list out again without end.
+    @State private var frame = [CGFloat.zero, 0]
+    @State private var content = [CGFloat.zero, 0]
+
+    private nonisolated static func edges(_ geometry: GeometryProxy) -> [CGFloat] {
+        let frame = geometry.frame(in: .global)
+        return [frame.minX, frame.maxX]
+    }
 
     var body: some View {
         // Global frames are physical, so which side is the start depends on the direction.
-        let pastLeft = content.minX < frame.minX - 1
-        let pastRight = content.maxX > frame.maxX + 1
+        let pastLeft = content[0] < frame[0] - 1
+        let pastRight = content[1] > frame[1] + 1
         let rtl = direction == .rightToLeft
         ScrollViewReader { proxy in
             ScrollView(.horizontal, showsIndicators: false) {
@@ -672,9 +717,13 @@ struct MbViewTabs: View {
                     ForEach(views) { tab($0).id($0.key) }
                 }
                 .padding(.horizontal, Tokens.Space.s3)
-                .onGeometryChange(for: CGRect.self) { $0.frame(in: .global) } action: { content = $0 }
+                .onGeometryChange(for: [CGFloat].self) { Self.edges($0) } action: { content = $0 }
             }
-            .onGeometryChange(for: CGRect.self) { $0.frame(in: .global) } action: { frame = $0 }
+            .onGeometryChange(for: [CGFloat].self) { Self.edges($0) } action: { frame = $0 }
+            // A view chosen from another page may start off screen.
+            .onAppear { proxy.scrollTo(selected, anchor: .center) }
+            // The counts arrive later and widen the row, which would leave its start off screen.
+            .onChange(of: (content[1] - content[0]).rounded()) { proxy.scrollTo(selected, anchor: .center) }
             .overlay(alignment: .leading) {
                 if rtl ? pastRight : pastLeft {
                     more(start: true) { withAnimation { proxy.scrollTo(views.first?.key, anchor: .leading) } }
@@ -829,7 +878,7 @@ struct MbFilterFields: View {
         }
         if filter.date {
             MbDatePicker(label: filter.label, value: LocalDate(iso: value)) {
-                set(String(format: "%04d-%02d-%02d", $0.year, $0.month, $0.day))
+                set($0.iso)
             }
         } else {
             MbSelect(

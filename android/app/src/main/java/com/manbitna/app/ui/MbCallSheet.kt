@@ -106,7 +106,7 @@ fun MbCallSheetContent(
         }
         MbStatusChip(
             kind = MbStatusKind.Neutral,
-            label = stringResource(if (phoneVerified) R.string.verified_chip_verified else R.string.verified_chip_unverified),
+            label = stringResource(if (phoneVerified) R.string.number_verified else R.string.number_unverified),
         )
         MbButton(
             text = stringResource(R.string.call_action),

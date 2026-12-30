@@ -343,13 +343,15 @@ struct MbBandTitle: View {
 
 /// Focused task frame · مهمة مركّزة (FR-018): header band with back and title, no tab bar, a
 /// scrolling body and a sticky action bar kept in thumb reach.
-struct MbTaskScaffold<BandExtras: View, Content: View, ActionBar: View>: View {
+struct MbTaskScaffold<BandActions: View, BandExtras: View, Content: View, ActionBar: View>: View {
     let title: String
     /// Pushed pages leave the back to the navigation bar; only a page that is not pushed passes one.
     var backLabel: String = ""
     var overline: String?
     var bandBottomPadding: CGFloat = Tokens.Space.s5
     var onBack: (() -> Void)?
+    /// Icon buttons at the end of the title's row.
+    @ViewBuilder var bandActions: () -> BandActions
     @ViewBuilder var bandExtras: () -> BandExtras
     @ViewBuilder var content: () -> Content
     @ViewBuilder var actionBar: () -> ActionBar
@@ -368,6 +370,7 @@ struct MbTaskScaffold<BandExtras: View, Content: View, ActionBar: View>: View {
                                 MbBandTitle(text: title)
                             }
                             .frame(maxWidth: .infinity, alignment: .leading)
+                            bandActions()
                         }
                         .padding(.top, Tokens.Space.s1)
                         bandExtras()
@@ -382,6 +385,19 @@ struct MbTaskScaffold<BandExtras: View, Content: View, ActionBar: View>: View {
                 .background(colors.surface.shadow(.drop(color: colors.fg.opacity(0.12), radius: theme.elevation.raised, y: -1)))
         }
         .background(colors.bg)
+    }
+}
+
+extension MbTaskScaffold where BandActions == EmptyView {
+    init(
+        title: String, backLabel: String = "", overline: String? = nil, bandBottomPadding: CGFloat = Tokens.Space.s5,
+        onBack: (() -> Void)? = nil, @ViewBuilder bandExtras: @escaping () -> BandExtras,
+        @ViewBuilder content: @escaping () -> Content, @ViewBuilder actionBar: @escaping () -> ActionBar
+    ) {
+        self.init(
+            title: title, backLabel: backLabel, overline: overline, bandBottomPadding: bandBottomPadding, onBack: onBack,
+            bandActions: { EmptyView() }, bandExtras: bandExtras, content: content, actionBar: actionBar
+        )
     }
 }
 

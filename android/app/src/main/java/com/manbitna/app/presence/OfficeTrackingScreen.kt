@@ -1,5 +1,11 @@
 package com.manbitna.app.presence
 
+import androidx.compose.foundation.layout.padding
+import android.content.Context
+import com.manbitna.app.ui.LocalMbDigits
+import com.manbitna.app.ui.MbDigits
+import com.manbitna.app.ui.components.MbStatusChip
+import com.manbitna.app.ui.components.MbStatusKind
 import com.manbitna.app.home.LoadEffect
 import android.content.ActivityNotFoundException
 import android.content.Intent
@@ -24,7 +30,9 @@ import com.manbitna.app.ui.components.MbBanner
 import com.manbitna.app.ui.components.MbBannerKind
 import com.manbitna.app.ui.components.MbBottomSheet
 import com.manbitna.app.ui.components.MbButton
+import com.manbitna.app.ui.components.MbButtonRow
 import com.manbitna.app.ui.components.MbButtonVariant
+import com.manbitna.app.ui.components.MbDataAction
 import com.manbitna.app.ui.components.MbDetailRow
 import com.manbitna.app.ui.components.MbDetails
 import com.manbitna.app.ui.components.MbDialog
@@ -51,14 +59,30 @@ fun OfficeTrackingScreen(
     zone: ZoneId,
     onOpenGroup: (String) -> Unit,
     modifier: Modifier = Modifier,
+    /** FR-065: the pupil's family tab, and the pupil's call sheet about this request. */
+    onManageGuardians: (studentId: String) -> Unit = {},
+    onCallPupil: (studentId: String) -> Unit = {},
 ) {
     LoadEffect("presence-tracking", vm, vm.requestId) { if (!vm.load()) markFailed() }
     val detail = vm.detail
     if (detail == null) {
-        if (vm.problem != null) PresencePage(modifier) { PresenceProblem(vm.problem) } else MbSkeleton(modifier = modifier)
+        if (vm.justSent) {
+            val scope = rememberCoroutineScope()
+            PresencePage(modifier) {
+                MbBanner(MbBannerKind.Success, stringResource(R.string.presence_app_sent))
+                val problem = vm.problem
+                if (problem == null || vm.busy) MbSkeleton()
+                else MbBanner(
+                    MbBannerKind.Error, presenceProblemText(problem),
+                    actionLabel = stringResource(R.string.sync_retry), onAction = { scope.launch { vm.load() } },
+                )
+            }
+            return
+        }
+        vm.problem?.let { PresenceUnloaded(it, modifier) { vm.load() } } ?: MbSkeleton(modifier = modifier)
         return
     }
-    OfficeTrackingContent(vm, detail, zone, onOpenGroup, modifier)
+    OfficeTrackingContent(vm, detail, zone, onOpenGroup, modifier, onManageGuardians, onCallPupil)
 }
 
 @Composable
@@ -68,6 +92,8 @@ internal fun OfficeTrackingContent(
     zone: ZoneId,
     onOpenGroup: (String) -> Unit,
     modifier: Modifier = Modifier,
+    onManageGuardians: (studentId: String) -> Unit = {},
+    onCallPupil: (studentId: String) -> Unit = {},
 ) {
     val scope = rememberCoroutineScope()
     val dial = rememberDialler()
@@ -75,6 +101,7 @@ internal fun OfficeTrackingContent(
     var cancel by rememberSaveable(detail.id) { mutableStateOf(false) }
     var cancelReason by rememberSaveable(detail.id) { mutableStateOf("") }
     PresencePage(modifier) {
+        if (vm.justSent && detail.open) MbBanner(MbBannerKind.Success, stringResource(R.string.presence_app_sent))
         PresenceHeader(detail)
         MbDetails(
             listOfNotNull(
@@ -84,14 +111,21 @@ internal fun OfficeTrackingContent(
                 detail.subject?.let { MbDetailRow(stringResource(R.string.presence_app_subject), it) },
             ),
         )
-        detail.counts?.let { PresenceText(countsLine(it), quiet = true) }
         if (detail.state == "cancelled") MbBanner(MbBannerKind.Info, stringResource(R.string.presence_app_cancelled_reason, detail.cancelReason.orEmpty()))
-        detail.handover?.let { MbBanner(MbBannerKind.Success, stringResource(R.string.presence_app_collected, it.collector, presenceTime(it.at, zone))) }
+        detail.handover?.let { MbBanner(MbBannerKind.Success, stringResource(R.string.presence_app_collected, it.collector, presenceTime(it.at))) }
         detail.groupId?.let { group -> MbLink(stringResource(R.string.presence_app_tracking_title), { onOpenGroup(group) }) }
-        vm.reminded?.let { PresenceText(stringResource(R.string.presence_app_reminded, it), quiet = true) }
+        vm.reminded?.let { MbBanner(if (it.reminded == 0) MbBannerKind.Warning else MbBannerKind.Success, remindedText(LocalContext.current, it, LocalMbDigits.current)) }
         PresenceProblem(vm.problem)
         MbSectionHeader(stringResource(R.string.presence_app_recipients))
-        MbListCard {
+        if (detail.noGuardian) {
+            MbStatusChip(MbStatusKind.Absent, stringResource(R.string.presence_row_no_guardian))
+            MbButtonRow { button ->
+                MbButton(stringResource(R.string.presence_manage_guardians), { onManageGuardians(detail.studentId) }, button, MbButtonVariant.Secondary)
+                if (detail.canCall && detail.open) {
+                    MbButton(stringResource(R.string.presence_app_call), { onCallPupil(detail.studentId) }, button, MbButtonVariant.Secondary, icon = R.drawable.ic_phone)
+                }
+            }
+        } else MbListCard {
             detail.recipients.forEachIndexed { i, g ->
                 MbListRow(
                     primary = "${g.name} (${g.relationship})",
@@ -104,16 +138,20 @@ internal fun OfficeTrackingContent(
             }
         }
         if (detail.open) {
-            MbButton(stringResource(R.string.presence_app_remind), { scope.launch { vm.remind() } }, Modifier.fillMaxWidth(), MbButtonVariant.Secondary, loading = vm.busy)
-            if (detail.urgent) MbButton(stringResource(R.string.presence_app_handover), { handover = true }, Modifier.fillMaxWidth())
-            else MbButton(stringResource(R.string.presence_app_close), { scope.launch { vm.close() } }, Modifier.fillMaxWidth())
-            MbButton(stringResource(R.string.presence_app_cancel), { cancel = true }, Modifier.fillMaxWidth(), MbButtonVariant.Danger)
+            MbButtonRow(more = listOf(MbDataAction(stringResource(R.string.presence_app_cancel), R.drawable.ic_x, danger = true) { cancel = true })) { button ->
+                // FR-065: a reminder only while a guardian who received the request still has to answer.
+                if (detail.recipients.any { it.answer == null }) {
+                    MbButton(stringResource(R.string.presence_app_remind), { scope.launch { vm.remind() } }, button, MbButtonVariant.Secondary, loading = vm.busy)
+                }
+                if (detail.urgent) MbButton(stringResource(R.string.presence_app_handover), { handover = true }, button)
+                else MbButton(stringResource(R.string.presence_app_close), { scope.launch { vm.close() } }, button)
+            }
         }
         if (detail.history.isNotEmpty()) {
             MbSectionHeader(stringResource(R.string.presence_app_history))
             MbListCard {
                 detail.history.forEachIndexed { i, e ->
-                    MbListRow(primary = e.label, secondary = "${e.actor} · ${presenceTime(e.at, zone)}", showDivider = i < detail.history.lastIndex)
+                    MbListRow(primary = e.label, secondary = "${e.actor} · ${presenceTime(e.at)}", showDivider = i < detail.history.lastIndex)
                 }
             }
         }
@@ -143,8 +181,18 @@ internal fun countsLine(c: PresenceCounts): String = listOf(
     R.string.presence_app_count_call_me to c.callMe,
     R.string.presence_app_count_no_answer to c.noAnswer,
     R.string.presence_app_count_not_reached to c.notReached,
+    R.string.presence_app_count_no_guardian to c.noGuardian,
     R.string.presence_app_count_handed_over to c.handedOver,
-).map { (label, n) -> stringResource(label, n) }.joinToString(" · ")
+).filter { (_, n) -> n > 0 }.map { (label, n) -> stringResource(label, n) }.joinToString(" · ")
+
+/** What a reminder did (FR-065): how many guardians it reached, and how many the office must call. */
+internal fun remindedText(context: Context, done: PresenceReminder, digits: MbDigits): String = digits.format(
+    when {
+        done.reminded == 0 -> context.getString(R.string.presence_app_remind_nobody)
+        done.unreachable > 0 -> context.getString(R.string.presence_app_reminded_some, done.reminded.toString(), done.unreachable.toString())
+        else -> context.getString(R.string.presence_app_reminded, done.reminded.toString())
+    },
+)
 
 /** Opens the dialler with the call sheet's `tel:` URI; never places the call itself. */
 @Composable
@@ -169,7 +217,7 @@ internal fun rememberDialler(): (String) -> Unit {
 private fun CallOutcomeSheet(vm: OfficeTrackingViewModel) {
     val scope = rememberCoroutineScope()
     MbBottomSheet(onDismiss = vm::skipOutcome, title = stringResource(R.string.presence_app_outcome_title)) {
-        Column(verticalArrangement = Arrangement.spacedBy(LocalMbSpacing.current.s2)) {
+        Column(Modifier.padding(horizontal = LocalMbSpacing.current.s4), verticalArrangement = Arrangement.spacedBy(LocalMbSpacing.current.s2)) {
             CALL_OUTCOMES.forEach { (code, label) ->
                 MbButton(stringResource(label), { scope.launch { vm.outcome(code) } }, Modifier.fillMaxWidth(), MbButtonVariant.Secondary)
             }
@@ -179,9 +227,9 @@ private fun CallOutcomeSheet(vm: OfficeTrackingViewModel) {
 
 /** «سُلِّم» (FR-025): a guardian who was asked, the person named in «سيأتي شخص آخر», or someone the office names. */
 @Composable
-private fun HandoverSheet(vm: OfficeTrackingViewModel, detail: PresenceDetail, onDismiss: () -> Unit) {
+internal fun HandoverSheet(vm: OfficeTrackingViewModel, detail: PresenceDetail, onDismiss: () -> Unit) {
     val scope = rememberCoroutineScope()
-    var kind by rememberSaveable { mutableStateOf("guardian") }
+    var kind by rememberSaveable { mutableStateOf(if (detail.recipients.isEmpty()) "other" else "guardian") }
     var guardian by rememberSaveable { mutableStateOf(detail.recipients.firstOrNull()?.guardianId) }
     var name by rememberSaveable { mutableStateOf("") }
     var relationship by rememberSaveable { mutableStateOf("") }
@@ -202,10 +250,10 @@ private fun HandoverSheet(vm: OfficeTrackingViewModel, detail: PresenceDetail, o
             }, Modifier.fillMaxWidth(), loading = vm.busy)
         },
     ) {
-        Column(verticalArrangement = Arrangement.spacedBy(LocalMbSpacing.current.s3)) {
+        Column(Modifier.padding(horizontal = LocalMbSpacing.current.s4), verticalArrangement = Arrangement.spacedBy(LocalMbSpacing.current.s3)) {
             MbRadioGroup(
                 options = listOfNotNull(
-                    MbOption("guardian", stringResource(R.string.presence_app_collector_guardian)),
+                    MbOption("guardian", stringResource(R.string.presence_app_collector_guardian)).takeIf { detail.recipients.isNotEmpty() },
                     named?.let { MbOption("namedPerson", stringResource(R.string.presence_app_collector_named), detail = it.label) },
                     MbOption("other", stringResource(R.string.presence_app_collector_other)),
                 ),

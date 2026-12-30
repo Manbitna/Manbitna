@@ -25,7 +25,20 @@ use uuid::Uuid;
 use crate::calendar::{Errors, Refused, Result, reason};
 use crate::http::ProblemCode;
 use crate::page::{member, translator_for_actor};
+use crate::ui_forms::Choice;
 use crate::people::{PersonInput, create_person, validate_person};
+
+/// Staff as the options of a picker: teachers first, then the other employees under their own heading (003 FR-026).
+pub fn choices(rows: &[StaffRow], tr: i18n::Translator) -> Vec<Choice> {
+    let of = |teaching: bool| rows.iter().filter(move |s| s.teaching == teaching).map(|s| Choice::new(s.id.to_string(), s.name()));
+    let mut out: Vec<Choice> = of(true).collect();
+    let first_other = out.len();
+    out.extend(of(false));
+    if let Some(first) = out.get_mut(first_other) {
+        first.group = tr.t("staff-other-employees");
+    }
+    out
+}
 
 /// How many directory rows a page or an API page shows.
 pub const PAGE_SIZE: i64 = 50;
@@ -173,10 +186,6 @@ pub async fn create(req: &Request<'_>, now_ms: u64, id: Uuid, form: &StaffForm) 
     invalid(errors)?;
     let (Some(kind), Some(starts_on)) = (kind, starts_on) else { return Err(Refused::Internal("checked above".into())) };
 
-    // The date rules come first, so a new person is never created for a stint that is refused.
-    let today = staff::today(req).await?;
-    calendar_rules::check_effective_date(starts_on, today)
-        .map_err(|_| Refused::Code { code: ProblemCode::EffectiveDateInPast, field: Some("starts_on") })?;
     let person_id = match (person_id, new_person) {
         (Some(id), _) => id,
         (None, Some(person)) => create_person(req, &person, now_ms)
@@ -188,7 +197,7 @@ pub async fn create(req: &Request<'_>, now_ms: u64, id: Uuid, form: &StaffForm) 
         (None, None) => return Err(Refused::Internal("no person".into())),
     };
     let new = NewStint { id, person_id, kind, teaching: form.teaching, title, starts_on, ends_on, planned_reason: planned_reason(&req.actor) };
-    let row = staff::stints::create(req, today, &new).await.map_err(|r| Refused::staff(r, "starts_on"))?;
+    let row = staff::stints::create(req, &new).await.map_err(|r| Refused::staff(r, "starts_on"))?;
     if form_of_address.is_some() {
         crate::people::set_form_of_address(req, person_id, form_of_address).await.map_err(|e| Refused::Internal(e.to_string()))?;
     }
@@ -279,6 +288,8 @@ pub struct Detail {
     /// Only for a holder of `contact_visibility` and for the person themselves; `None` also when the
     /// person has no number.
     pub contact: Option<Contact>,
+    /// Under the same rule as `contact`.
+    pub email: Option<String>,
     /// Whether the actor may see numbers on this record at all (the block is shown, perhaps empty).
     pub contact_visible: bool,
 }
@@ -325,9 +336,10 @@ async fn detail_of(req: &Request<'_>, row: StaffRow) -> std::result::Result<Deta
     let contact_visible = may_on_record(&req.actor, Action::ViewStaffContact, row.person_id);
     // The database decides again: the number comes back only for the holder of the grant or the person.
     let contact = if contact_visible { staff::contact::read(&req.tx, row.person_id, today).await? } else { None };
+    let email = if contact_visible { staff::contact::email(&req.tx, row.person_id).await? } else { None };
     let assignments = staff::directory::assignments(&req.tx, row.id).await?;
     let availability = staff::availability::list(&req.tx, row.id).await?;
-    Ok(Detail { row, assignments, availability, contact, contact_visible })
+    Ok(Detail { row, assignments, availability, contact, email, contact_visible })
 }
 
 /// A page of the directory with the groups each person teaches today.

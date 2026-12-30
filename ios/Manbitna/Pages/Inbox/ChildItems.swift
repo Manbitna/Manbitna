@@ -26,7 +26,7 @@ struct LiveChildItemReader: ChildItemReading {
         try await API.run {
             try await api.inbox.listInboxChildItems(
                 path: .init(membershipId: membershipId),
-                query: .init(studentId: studentId, state: openOnly ? .open : .all)
+                query: .init(studentId: studentId, state: openOnly ? .open : .all, kinds: true)
             ).ok.body.json.items
         }
     }
@@ -66,18 +66,18 @@ final class ChildItemsModel {
 }
 
 enum ChildItemWords {
-    /// The small line under or above a title, as Android: «عاجل», then the child (Home card) or the sent date
-    /// (child's page), then «تم التذكير» while a reminder is outstanding.
+    /// The small line under or above a title, as Android: «عاجل», the kind of a behaviour note (040 FR-014), the
+    /// child (Home card), the sent date, then «تم التذكير» while a reminder is outstanding.
     @MainActor static func line(_ item: ChildItem, childName: String?, date: String?, l10n: L10n) -> String {
         [
-            item.urgent ? l10n.t("child-items-urgent") : nil, childName, date,
+            item.urgent ? l10n.t("child-items-urgent") : nil, item.kindLabel, childName, date,
             item.isOpen && item.lastRemindedAt != nil ? l10n.t("inbox-reminded") : nil,
         ]
         .compactMap { $0 }.filter { !$0.isEmpty }.joined(separator: " · ")
     }
 }
 
-/// The Home cards: one per open item, in the school's order, above the child's day. Hidden when empty.
+/// The Home cards: one per open item, in the school's order, under the child's day. Hidden when empty.
 struct ChildItemCards: View {
     let items: [ChildItem]
     /// A linked child's name from the app's own list; nil when the child is not in it.
@@ -86,15 +86,16 @@ struct ChildItemCards: View {
 
     @Environment(\.mbTheme) private var theme
     @Environment(\.l10n) private var l10n
+    @WrittenDates private var dates
 
     var body: some View {
         ForEach(items) { item in
             VStack(alignment: .leading, spacing: 0) {
                 HStack(spacing: Tokens.Space.s2) {
                     MbIconImage(name: item.urgent ? "triangle-alert" : "bell", size: 18, color: item.urgent ? theme.colors.late : theme.colors.mainText)
-                    let line = ChildItemWords.line(item, childName: childName(item.studentId), date: nil, l10n: l10n)
+                    let line = ChildItemWords.line(item, childName: childName(item.studentId), date: dates.moment(item.sentAt), l10n: l10n)
                     if !line.isEmpty {
-                        Text(verbatim: line).mbText(theme.type.small).foregroundStyle(theme.colors.fg2).mbLineLimit(1)
+                        Text(verbatim: line).mbText(theme.type.small).foregroundStyle(theme.colors.fg2).mbLineLimit(2)
                     }
                 }
                 Text(verbatim: item.title)
@@ -103,9 +104,10 @@ struct ChildItemCards: View {
                     .padding(.top, 2)
                 HStack {
                     Spacer(minLength: 0)
-                    // 040 behaviour notes: «قراءة الملاحظة» (the item carries no kind, so no praise wording here).
-                    let note = BehaviourFamily.isNote(item)
-                    MbButton(l10n.t(note ? "behaviour-family-read" : "child-items-open"), variant: .tinted) { open(childItemRoute(item)) }
+                    // 040 FR-014: «قراءة الملاحظة», or the calmer «قراءة الإشادة».
+                    let praise = item.praise == true
+                    let read = praise ? "behaviour-family-read-praise" : BehaviourFamily.isNote(item) ? "behaviour-family-read" : "child-items-open"
+                    MbButton(l10n.t(read), variant: praise ? .secondary : .tinted) { open(childItemRoute(item)) }
                 }
                 .padding(.top, 10)
             }

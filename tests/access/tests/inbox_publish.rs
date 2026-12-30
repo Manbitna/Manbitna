@@ -296,3 +296,66 @@ async fn the_audience_includes_a_verified_parent_before_that_parent_has_an_accou
     );
     req.commit().await.unwrap();
 }
+
+/// 005 FR-037: an audience of guardians with unverified links reaches nobody, the preview counts them, and
+/// publishing is refused until one link is verified. A named pupil left without a recipient keeps its
+/// own confirmation (FR-030).
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn a_notice_is_never_published_to_nobody_and_the_preview_counts_unverified_guardians() {
+    let Some(db) = TestDb::start().await else {
+        return;
+    };
+    let director = ids::MEMBERSHIP_SIDR_DIRECTOR;
+    db.owner.execute(
+        "UPDATE guardian_links SET verified_at = NULL, verified_by = NULL, verification_document = NULL WHERE school_id = $1",
+        &[&ids::SIDR],
+    ).await.unwrap();
+    let expected: i64 = db.owner.query_one(
+        "SELECT count(DISTINCT g.person_id) FROM guardian_links l JOIN guardians g ON g.id = l.guardian_id
+         JOIN students s ON s.id = l.student_id AND s.status = 'enrolled'
+         JOIN persons p ON p.id = g.person_id AND p.archived_at IS NULL
+         WHERE l.school_id = $1 AND daterange(l.starts_on, l.ends_on) @> current_date",
+        &[&ids::SIDR],
+    ).await.unwrap().get(0);
+    assert!(expected > 0);
+    let everyone = Content { title: None, body: "اجتماع الأولياء".into(), selection: Selection::AllGuardians, flags: Default::default() };
+    let mut conn = db.app().await;
+
+    let req = db.act_as(&mut conn, director).await;
+    let saved = inbox::create_draft(&req, new_id(), &everyone).await.unwrap();
+    let preview = inbox::preview(&req, saved.id).await.unwrap();
+    assert_eq!((preview.recipient_count, preview.excluded_unverified), (0, expected));
+    req.commit().await.unwrap();
+    let req = db.act_as(&mut conn, director).await;
+    assert!(matches!(
+        inbox::publish_confirmed(&req, saved.id, preview.draft_revision, &preview.audience_digest, new_id(), true).await,
+        Err(Refusal::NoRecipients)
+    ));
+    req.rollback().await.unwrap();
+
+    verify(&db, family::GUARDIAN_FATIMA).await;
+    let req = db.act_as(&mut conn, director).await;
+    let preview = inbox::preview(&req, saved.id).await.unwrap();
+    assert_eq!((preview.recipient_count, preview.excluded_unverified), (1, expected - 1));
+    inbox::publish(&req, saved.id, preview.draft_revision, &preview.audience_digest, new_id()).await.unwrap();
+    req.commit().await.unwrap();
+
+    // Named pupils: still possible with nobody, once confirmed.
+    db.owner.execute(
+        "UPDATE guardian_links SET verified_at = NULL, verified_by = NULL, verification_document = NULL WHERE school_id = $1",
+        &[&ids::SIDR],
+    ).await.unwrap();
+    let named = Content { selection: Selection::Pupils { ids: vec![family::STUDENT_AMINE], item: None }, ..everyone };
+    let req = db.act_as(&mut conn, director).await;
+    let saved = inbox::create_draft(&req, new_id(), &named).await.unwrap();
+    let preview = inbox::preview(&req, saved.id).await.unwrap();
+    assert!(preview.recipient_count == 0 && preview.excluded_unverified > 0);
+    inbox::publish_confirmed(&req, saved.id, preview.draft_revision, &preview.audience_digest, new_id(), true).await.unwrap();
+    req.commit().await.unwrap();
+
+    // A staff audience leaves no guardian out.
+    let staff = Content { title: None, body: "اجتماع الموظفين".into(), selection: Selection::AllStaff, flags: Default::default() };
+    let req = db.act_as(&mut conn, director).await;
+    let saved = inbox::create_draft(&req, new_id(), &staff).await.unwrap();
+    assert_eq!(inbox::preview(&req, saved.id).await.unwrap().excluded_unverified, 0);
+}

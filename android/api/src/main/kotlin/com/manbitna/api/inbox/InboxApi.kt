@@ -69,18 +69,19 @@ class InboxApi internal constructor(
 
         suspend fun notices(view: String, child: String?, cursor: String? = null): NoticePage =
             read("$path/notices", "view" to view, "childId" to child, "cursor" to cursor)
-        suspend fun notice(id: String): NoticeDetail = read("$path/notices/$id")
+        suspend fun notice(id: String): NoticeDetail = read("$path/notices/$id", "actions" to "1")
         /** Child-specific items for a guardian: [state] is `open` or `all`, [studentId] narrows to one child. */
         suspend fun childItems(studentId: String? = null, state: String = "all"): List<ChildItem> =
-            read<ChildItems>("$path/child-items", "studentId" to studentId, "state" to state).items
+            read<ChildItems>("$path/child-items", "studentId" to studentId, "state" to state, "kinds" to "true").items
         suspend fun opened(id: String, sequence: Int, key: String): Receipt =
             write(HttpMethod.Post, "$path/notices/$id/opened", key, Open(sequence))
         suspend fun acknowledge(id: String, sequence: Int, key: String): Receipt =
             write(HttpMethod.Post, "$path/notices/$id/acknowledgements", key, Open(sequence))
         suspend fun history(id: String, cursor: String? = null): History =
             read("$path/notices/$id/history", "cursor" to cursor)
-        suspend fun recipients(id: String, cursor: String? = null, view: String? = null): StatusPage =
-            read("$path/notices/$id/recipients", "cursor" to cursor, "view" to view)
+        /** [q] narrows to a recipient's name or a pupil's (FR-019). */
+        suspend fun recipients(id: String, cursor: String? = null, view: String? = null, q: String? = null): StatusPage =
+            read("$path/notices/$id/recipients", "cursor" to cursor, "view" to view, "q" to q?.ifBlank { null })
         /** 046: the PDF of a list, `notices/{id}/recipients`; [state] is the openapi `ListPrint` body. */
         suspend fun printList(list: String, state: String): ByteArray = request(HttpMethod.Post, "$path/$list/print", json = state)
         suspend fun remind(id: String, sequence: Int, key: String): ReminderResult =

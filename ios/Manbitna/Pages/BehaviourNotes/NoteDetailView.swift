@@ -13,6 +13,8 @@ final class NoteDetailModel {
     private(set) var failure: APIError?
     private(set) var actionFailure: APIError?
     private(set) var busy = false
+    /// The Fluent id of what the last action did, in its own words (FR-047).
+    private(set) var notice: String?
     let noteId: String
     let service: BehaviourService
 
@@ -37,13 +39,15 @@ final class NoteDetailModel {
     }
 
     /// One action; the school answers with the note as it now stands.
-    func run(_ action: @escaping @MainActor () async throws(APIError) -> BehaviourWire.NoteDetail) async -> Bool {
+    func run(_ done: String, _ action: @escaping @MainActor () async throws(APIError) -> BehaviourWire.NoteDetail) async -> Bool {
         guard !busy else { return false }
         busy = true
         actionFailure = nil
+        notice = nil
         defer { busy = false }
         do throws(APIError) {
             detail = try await action()
+            notice = done
             return true
         } catch {
             actionFailure = error
@@ -51,14 +55,22 @@ final class NoteDetailModel {
         }
     }
 
+    /// The outcome of a call was recorded on the note.
+    func callSaved(_ detail: BehaviourWire.NoteDetail) {
+        self.detail = detail
+        notice = "behaviour-notice-call-saved"
+    }
+
     func sendMessage(_ text: String, id: String) async -> Bool {
         guard !busy else { return false }
         busy = true
         actionFailure = nil
+        notice = nil
         defer { busy = false }
         do throws(APIError) {
             let sent = try await service.sendStaffMessage(noteId, messageId: id, text: text)
             if !messages.contains(where: { $0.id == sent.id }) { messages.append(sent) }
+            notice = "behaviour-notice-message-sent"
             return true
         } catch {
             actionFailure = error
@@ -78,6 +90,8 @@ struct NoteDetailView: View {
 
     @State private var model: NoteDetailModel
     @State private var sheet: Sheet?
+    @State private var cancellingFollowUp = false
+    @WrittenDates private var dates
     @State private var message = ""
     /// One id per message being written: a retry is the same message.
     @State private var messageId = UUIDv7.string()
@@ -103,7 +117,11 @@ struct NoteDetailView: View {
                 if let note = model.note {
                     card(note)
                     if let failure = model.actionFailure { MbBanner(kind: .error, text: BehaviourWords.failure(failure, l10n)) }
+                    if let notice = model.notice {
+                        MbBanner(kind: .success, text: l10n.t(notice)).accessibilityIdentifier("behaviour.detail.notice")
+                    }
                     actions(note)
+                    if director && !model.withdrawn, let day = note.followUpOn { followUp(day) }
                     history
                     staffThread
                 } else if model.failure == nil {
@@ -131,6 +149,12 @@ struct NoteDetailView: View {
             .mbSheetRoot()
             .presentationDetents([.large])
         }
+        .mbDialog(
+            isPresented: $cancellingFollowUp, title: l10n.t("behaviour-action-follow-up-clear"),
+            message: l10n.t("behaviour-follow-up-clear-warning"), confirmLabel: l10n.t("behaviour-action-follow-up-clear"),
+            cancelLabel: l10n.t("action-back"),
+            onConfirm: { Task { await closeFollowUp(done: false) } }
+        )
         .accessibilityIdentifier("behaviour.detail")
     }
 
@@ -163,7 +187,7 @@ struct NoteDetailView: View {
             Text(verbatim: [
                 note.authorName, BehaviourWords.audience(note.audience, l10n),
                 BehaviourWords.day(note.sentAt, zone: school.zone, monthNames: school.monthNames, l10n: l10n, digits: digits),
-                note.followUpOn.map { l10n.t("behaviour-state-follow-up", $0) },
+                director && !model.withdrawn ? nil : note.followUpOn.map { l10n.t("behaviour-state-follow-up", dates.day($0)) },
             ].compactMap { $0 }.joined(separator: " · "))
                 .mbText(theme.type.small).foregroundStyle(colors.fg2)
         }
@@ -174,35 +198,65 @@ struct NoteDetailView: View {
 
     // MARK: Actions
 
+    /// FR-047: two buttons whose places never change; the rest behind «⋮», withdraw last.
     @ViewBuilder private func actions(_ note: BehaviourWire.Note) -> some View {
         let canCorrect = model.detail?.value2.canCorrect == true
-        let canWithdraw = model.detail?.value2.canWithdraw == true
-        MbChipFlowLayout(spacing: Tokens.Space.s2, lineSpacing: Tokens.Space.s2) {
-            if director && !model.withdrawn {
-                if !happened(.directionAcknowledged) {
-                    MbButton(l10n.t("behaviour-action-acknowledge"), icon: "check", loading: model.busy) {
-                        Task { _ = await model.run { [model] () throws(APIError) in try await model.service.acknowledge(model.noteId) } }
-                    }
-                    .accessibilityIdentifier("behaviour.detail.acknowledge")
-                }
-                // Forward is for a note still with the direction only; the school refuses a second copy.
-                if note.audience == .direction && !happened(.forwarded) {
-                    MbButton(l10n.t("behaviour-action-forward"), variant: .secondary, icon: "send") { sheet = .forward }
-                        .accessibilityIdentifier("behaviour.detail.forward")
-                }
-                MbButton(l10n.t("behaviour-action-follow-up"), variant: .secondary, icon: "calendar") { sheet = .followUp }
+        let withdraw = model.detail?.value2.canWithdraw == true
+            ? MbDataAction(label: l10n.t("behaviour-action-withdraw"), icon: "trash-2", danger: true) { sheet = .withdraw } : nil
+        let correct = canCorrect ? MbDataAction(label: l10n.t("behaviour-action-correct"), icon: "pencil") { sheet = .correct } : nil
+        if director && !model.withdrawn {
+            let acknowledged = happened(.directionAcknowledged)
+            // Forward is for a note still with the direction only; the school refuses a second copy.
+            let forward = note.audience == .direction && !happened(.forwarded)
+                ? MbDataAction(label: l10n.t("behaviour-action-forward"), icon: "send") { sheet = .forward } : nil
+            let followUp = note.followUpOn == nil
+                ? MbDataAction(label: l10n.t("behaviour-action-follow-up"), icon: "calendar") { sheet = .followUp } : nil
+            MbButtonRow(more: [acknowledged ? nil : forward, followUp, correct, withdraw].compactMap { $0 }) {
                 if context.app.access?.contacts == true {
-                    MbButton(l10n.t("behaviour-action-call"), variant: .secondary, icon: "phone") { sheet = .call }
+                    MbButton(l10n.t("presence-app-call"), variant: .secondary, icon: "phone", size: .wide) { sheet = .call }
+                }
+                if acknowledged, let forward {
+                    MbButton(forward.label, icon: forward.icon, size: .wide, action: forward.action)
+                } else {
+                    MbButton(l10n.t("behaviour-action-acknowledge"), icon: "check", size: .wide, loading: model.busy, enabled: !acknowledged) {
+                        Task {
+                            _ = await model.run("behaviour-event-direction-acknowledged") { [model] () throws(APIError) in
+                                try await model.service.acknowledge(model.noteId)
+                            }
+                        }
+                    }
                 }
             }
-            if canCorrect {
-                MbButton(l10n.t("behaviour-action-correct"), variant: .secondary, icon: "pencil") { sheet = .correct }
-                    .accessibilityIdentifier("behaviour.detail.correct")
+        } else if let correct {
+            MbButtonRow(more: [withdraw].compactMap { $0 }) {
+                MbButton(correct.label, variant: .secondary, icon: correct.icon, size: .wide, action: correct.action)
             }
-            if canWithdraw {
-                MbButton(l10n.t("behaviour-action-withdraw"), variant: .quiet, icon: "trash-2") { sheet = .withdraw }
-                    .accessibilityIdentifier("behaviour.detail.withdraw")
+        } else if let withdraw {
+            MbButton(withdraw.label, variant: .danger, icon: withdraw.icon, size: .wide, action: withdraw.action)
+        }
+    }
+
+    /// The date set for the direction, closed as done or moved; cancelling it asks first (FR-045).
+    private func followUp(_ day: String) -> some View {
+        VStack(alignment: .leading, spacing: Tokens.Space.s2) {
+            Text(verbatim: l10n.t("behaviour-state-follow-up", dates.day(day))).mbText(theme.type.bodyStrong).foregroundStyle(theme.colors.fg)
+            Text(verbatim: l10n.t("behaviour-follow-up-hint")).mbText(theme.type.small).foregroundStyle(theme.colors.fg2)
+            MbButtonRow(more: [
+                MbDataAction(label: l10n.t("behaviour-action-follow-up-clear"), icon: "x") { cancellingFollowUp = true },
+            ]) {
+                MbButton(l10n.t("behaviour-action-follow-up-change"), variant: .secondary, size: .wide) { sheet = .followUp }
+                MbButton(l10n.t("behaviour-action-follow-up-done"), size: .wide, loading: model.busy) { Task { await closeFollowUp(done: true) } }
+                    .accessibilityIdentifier("behaviour.follow-up.done")
             }
+        }
+        .padding(Tokens.Space.s4)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .mbCard()
+    }
+
+    private func closeFollowUp(done: Bool) async {
+        _ = await model.run(done ? "behaviour-event-follow-up-done" : "behaviour-event-follow-up-cleared") { [model] () throws(APIError) in
+            try await model.service.followUp(model.noteId, on: nil, done: done)
         }
     }
 
@@ -276,7 +330,6 @@ struct NoteDetailView: View {
             if let note = model.note, let page = StudentPageContext(context) {
                 BehaviourCallSheet(page: page, model: model, studentId: note.studentId) {
                     sheet = nil
-                    Task { await model.load() }
                 }
             }
         case .correct:
@@ -301,19 +354,20 @@ private struct FollowUpSheet: View {
     @Environment(\.l10n) private var l10n
     @Environment(\.mbTheme) private var theme
 
+    private var saved: LocalDate? { model.note?.followUpOn.flatMap(LocalDate.init(iso:)) }
+
     var body: some View {
         VStack(alignment: .leading, spacing: Tokens.Space.s3) {
             Text(verbatim: l10n.t("behaviour-follow-up-hint")).mbText(theme.type.small).foregroundStyle(theme.colors.fg2)
-            MbDatePicker(label: l10n.t("behaviour-follow-up-title"), value: day ?? model.note?.followUpOn.flatMap(LocalDate.init(iso:))) { day = $0 }
+            MbDatePicker(label: l10n.t("behaviour-follow-up-title"), value: day ?? saved) { day = $0 }
             if let failure = model.actionFailure { MbBanner(kind: .error, text: BehaviourWords.failure(failure, l10n)) }
-            MbButton(l10n.t("behaviour-action-follow-up"), size: .wide, loading: model.busy, enabled: day != nil) {
+            MbButton(l10n.t("action-save"), size: .wide, loading: model.busy, enabled: day != nil && day != saved) {
                 guard let day else { return }
                 let iso = String(format: "%04d-%02d-%02d", day.year, day.month, day.day)
-                Task { if await model.run({ [model] () throws(APIError) in try await model.service.followUp(model.noteId, on: iso) }) { onDone() } }
-            }
-            if model.note?.followUpOn != nil {
-                MbButton(l10n.t("behaviour-action-follow-up-clear"), variant: .quiet, size: .wide) {
-                    Task { if await model.run({ [model] () throws(APIError) in try await model.service.followUp(model.noteId, on: nil) }) { onDone() } }
+                Task {
+                    if await model.run("behaviour-notice-follow-up-set", { [model] () throws(APIError) in
+                        try await model.service.followUp(model.noteId, on: iso)
+                    }) { onDone() }
                 }
             }
         }
@@ -378,7 +432,7 @@ private struct CorrectSheet: View {
                 let why = reason.trimmingCharacters(in: .whitespacesAndNewlines)
                 let version = latest.version
                 Task {
-                    let done = await model.run { [model] () throws(APIError) in
+                    let done = await model.run("behaviour-state-corrected") { [model] () throws(APIError) in
                         try await model.service.correct(
                             model.noteId, kind: kind, motives: motives, text: text.isEmpty ? nil : text, reason: why, expectedVersion: version
                         )
@@ -453,7 +507,7 @@ private struct WithdrawSheet: View {
                 tried = true
                 guard !invalid else { return }
                 let why = reason.trimmingCharacters(in: .whitespacesAndNewlines)
-                Task { if await model.run({ [model] () throws(APIError) in try await model.service.withdraw(model.noteId, reason: why) }) { onDone() } }
+                Task { if await model.run("behaviour-state-withdrawn", { [model] () throws(APIError) in try await model.service.withdraw(model.noteId, reason: why) }) { onDone() } }
             }
             .accessibilityIdentifier("behaviour.withdraw.save")
         }
@@ -507,15 +561,15 @@ private struct BehaviourCallSheet: View {
     }
 
     private func callModel(guardianId: String, e164: String) -> StudentCallModel {
-        let service = model.service
-        let noteId = model.noteId
+        let (model, service, noteId) = (model, model.service, model.noteId)
         // One id per call: the sheet's retries of the outcome carry it, so the school records the call once.
         let callId = UUIDv7.string()
         return StudentCallModel(
             start: { _ in (attemptId: callId, tel: "tel:\(e164)") },
             record: { callId, outcome throws(StudentFailure) in
                 do throws(APIError) {
-                    _ = try await service.contactOutcome(noteId, guardianId: guardianId, outcome: outcome, callId: callId)
+                    let detail = try await service.contactOutcome(noteId, guardianId: guardianId, outcome: outcome, callId: callId)
+                    await model.callSaved(detail)
                 } catch { throw StudentFailure(api: error) }
             }
         )

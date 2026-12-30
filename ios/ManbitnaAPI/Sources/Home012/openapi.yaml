@@ -111,7 +111,7 @@ components:
       properties:
         screen:
           type: string
-          enum: [cover_desk, outstanding_registers, students, guardians, notice, notice_recipients, staff_directory, office_today, absent_today, groups, group, enrol_student, inbox_drafts, tuition_follow_up, payer, student, guardian, staff_member]
+          enum: [cover_desk, outstanding_registers, students, guardians, notice, notice_recipients, staff_directory, office_today, absent_today, groups, group, enrol_student, inbox_drafts, tuition_follow_up, payer, student, guardian, staff_member, school_settings, academic_years, programmes, rooms, new_staff, timetables]
         id: {type: [string, 'null'], format: uuid}
         query: {type: object, additionalProperties: {type: string}}
         webPath: {type: string, description: 'Path on the school web host, for example /s/{slug}/director/cover'}
@@ -135,12 +135,32 @@ components:
         refreshSeconds: {type: integer, const: 300}
         quickActions: {type: array, items: {$ref: '#/components/schemas/QuickAction'}}
         decisions: {$ref: '#/components/schemas/Decisions'}
+        absentToContact:
+          type: integer
+          minimum: 1
+          description: >-
+            Pupils marked absent, late or excused today whose family is still to contact (FR-021), the figure of the
+            «اليوم» badge. Absent when there is none or the viewer may not see registers. Draw it as a row of the
+            decision block between `registers` and `enrolment`, waiting tone, title `home-decision-absent`, action
+            `home-decision-absent-action`, opening `attendance.absentTarget`. It is not a `Decision`: an installed
+            app that meets an unknown `Decision.id` could no longer read the summary.
         info: {type: array, items: {$ref: '#/components/schemas/InfoLine'}, description: 'Absent for a finance officer; at most one `notice` and one `contracts`'}
         attendance: {$ref: '#/components/schemas/AttendanceToday'}
+        announcedAbsences:
+          $ref: '#/components/schemas/AnnouncedAbsences'
+          description: Left out when no pupil is announced absent today. Shown as an information line under the decisions (059 FR-010)
         timeline: {$ref: '#/components/schemas/Timeline'}
         groups: {$ref: '#/components/schemas/GroupTiles'}
         lastNotice: {$ref: '#/components/schemas/LastNotice'}
         fees: {$ref: '#/components/schemas/Fees'}
+        # Added 2026-12-29 (008 FR-011).
+        setup:
+          type: array
+          items: {$ref: '#/components/schemas/SetupStep'}
+          description: >-
+            The setup checklist «إعداد المدرسة», first on the director's and administrators' Home, in order. Absent once
+            every required step is done, and always for a finance officer. Show «n من m» over the steps that are not
+            optional. While it is present, do not say that no fees are overdue.
         # Amended 2026-12-20 (027 FR-028 to FR-033, 033 FR-020). A plain optional `$ref`, as `first` above: the
         # server sends `null` when the viewer may see no card (teacher, guardian, finance officer) or there is none.
         attention:
@@ -148,6 +168,18 @@ components:
         uncoveredNone:
           type: boolean
           description: True when the viewer may use the cover desk and no session today is uncovered (the web header says so)
+    SetupStep:
+      type: object
+      required: [id, label, done, optional, webOnly]
+      properties:
+        id: {type: string, enum: [details, year, programme, rooms, teacher, group, students, timetable, fees]}
+        label: {type: string, description: "In the reader's language; an optional step says so"}
+        done: {type: boolean}
+        optional: {type: boolean}
+        webOnly: {type: boolean, description: The apps have no screen for it (`fees`). Say that it is done on the web}
+        target:
+          $ref: '#/components/schemas/Target'
+          description: The screen that completes the step. `null` when it is `webOnly` or the viewer may not complete it; the row is then shown without a link
     Attention:
       type: object
       description: >-
@@ -188,7 +220,7 @@ components:
           items: {$ref: '#/components/schemas/Decision'}
         calm:
           type: boolean
-          description: True when `items` is empty (the "nothing needs you now" state). Information lines never prevent it.
+          description: True when `items` is empty, `absentToContact` is absent and `attention` has no card (the "nothing needs you now" state). Information lines never prevent it.
     Decision:
       type: object
       required: [id, count, tone, primary, action]
@@ -242,6 +274,12 @@ components:
         firstEndsOn: {type: string, format: date}
         total: {type: integer, description: '`contracts`: contracts ending within `windowDays`'}
         windowDays: {type: integer, const: 120}
+    AnnouncedAbsences:
+      type: object
+      required: [count, target]
+      properties:
+        count: {type: integer, minimum: 1}
+        target: {$ref: '#/components/schemas/Target', description: '`absent_today` with query `view=announced`'}
     AttendanceToday:
       type: object
       description: Today's marks across the school (a fraction of the pupils expected so far).
@@ -321,19 +359,40 @@ components:
         overduePayers: {type: integer, description: Families in arrears}
         recentPayments:
           type: array
-          description: The last 5 payments, newest first
+          description: The last 5 payments and refunds, newest first. A reversal and the payment it cancels are left out (006 FR-010).
           items:
             type: object
             required: [payerId, payerName, kind, amount, receivedOn, target]
             properties:
               payerId: {type: string, format: uuid}
               payerName: {type: string}
-              kind: {type: string, description: 'Payment kind as in 006 (cash, transfer, ...)'}
+              kind: {type: string, description: 'payment or refund (006). amount is positive; show a refund with a minus.'}
               amount: {type: integer, format: int64}
               receivedOn: {type: string, format: date}
               target: {$ref: '#/components/schemas/Target'}
+        todayByMethod:
+          type: array
+          description: >-
+            Today's receipts per method, net of refunds and reversals, as the daily reconciliation (FR-025). Empty
+            when nothing was received today (`home-receipts-none`).
+          items:
+            type: object
+            required: [method, amount]
+            properties:
+              method: {type: string, description: '`cash` or `transfer` (string `tuition-method-<method>`)'}
+              amount: {type: integer, format: int64}
+        # A plain optional reference: `null` when the viewer may not record a payment, then no «تسجيل دفعة».
+        recordTarget:
+          $ref: '#/components/schemas/RecordTarget'
         target: {$ref: '#/components/schemas/Target'}
         overdueTarget: {$ref: '#/components/schemas/Target'}
+    RecordTarget:
+      type: object
+      description: Where «تسجيل دفعة» starts, the payer choice with its search. Its `screen` is always `payers`.
+      required: [screen, webPath]
+      properties:
+        screen: {type: string}
+        webPath: {type: string}
     SearchResults:
       type: object
       required: [q, minChars, groups]

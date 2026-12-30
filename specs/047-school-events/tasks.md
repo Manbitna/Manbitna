@@ -123,6 +123,12 @@ The `supervising` list view waits for the milestone that asks supervisors.
 - [ ] T063 Run [quickstart.md](quickstart.md) on web, Android and iPhone; check the CI script and CSS size budgets; record results and gates G1 to G5 in `specs/047-school-events/checklists/validation.md`
 - [x] T064 Update the 047 row in `specs/README.md`
 
+## Amendment 2026-12-29: answered invitations and answers from the list (FR-032, FR-033)
+
+- [x] T172-11 Web family page: the answer and «تغيير الردّ»
+- [x] T172-12 Web pupil list: «سجّل موافقة» and «سجّل رفضًا»; phone links on the answer sheet; «لا وليّ أمر موثّق»
+- [x] T172-13 [P] Android and iPhone: answered invitation, form errors and leaving, activity actions
+
 ## Dependencies
 
 - Phase 2 before everything. US1 before all other stories.

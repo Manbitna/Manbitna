@@ -1,15 +1,19 @@
 {% extends "layouts/app.html" %}
 {% import "components/navigation.html" as nav %}
 {% import "components/data-view.html" as dv %}
+{% import "components/feedback.html" as fb %}
 {% block page_head %}<script src="/js/data-view.js" defer></script>{% endblock %}
 {% block page %}
+<div class="of-page">
 {{ nav::page_header(title, no_actions, back, tr.t("action-back")) }}
+{% if let Some(text) = reminded %}{{ fb::banner("success", text) }}{% endif %}
 {% if let Some((command, revision)) = reminder %}
 <form method="post" action="{{ back }}/reminders" class="form-body">
   <input type="hidden" name="command" value="{{ command }}">
   <input type="hidden" name="revision" value="{{ revision }}">
-  <button class="btn" data-variant="secondary" type="submit">{{ tr.t("inbox-remind") }}</button>
+  <button class="btn" data-variant="secondary" type="submit">{{ remind_label }}</button>
 </form>
 {% endif %}
 {{ dv::data_view(list) }}
+</div>
 {% endblock %}

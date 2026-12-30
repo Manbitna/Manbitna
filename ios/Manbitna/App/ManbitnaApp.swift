@@ -39,7 +39,15 @@ struct RootView: View {
         content
             .inboxWiring(model: model)  // 017 US2: links, notification taps, alert registrations
             .frame(maxWidth: .infinity, maxHeight: .infinity)
+            // 017 US1: the unsent-registers question at sign-out, under the environment below so it has the school's
+            // words and dates. While it is shown, VoiceOver reads it and nothing behind it.
+            .accessibilityHidden(model.offline.signOutPrompt != nil)
+            .overlay { UnsentSignOutOverlay(offline: model.offline) }
             .environment(\.schoolDigits, SchoolDigits(digitSystem: model.context?.school.digitSystem))
+            .environment(\.schoolCalendar, SchoolCalendar(
+                monthNames: model.context?.school.monthNames, zone: model.context?.school.timezone
+            ))
+            .environment(\.schoolName, model.context.map { model.effectiveLanguage == .ar ? $0.school.name : $0.school.nameLatin ?? $0.school.name } ?? "")
             .environment(\.columnScope, model.context?.membershipId ?? "")
             .environment(\.insuranceMarker, model.context.map { .live(model.api.directories, membershipId: $0.membershipId) } ?? InsuranceMarker())
             .mbTheme(paletteId: model.themePaletteId, styleId: model.themeStyleId, appearance: model.appearance)
@@ -49,10 +57,7 @@ struct RootView: View {
                 if phase == .active { Task { await model.appBecameActive() } }
                 model.offline.scenePhaseChanged(phase)
             }
-            // 017 US1: the unsent-registers question at sign-out, and the prefetch once a school is open.
-            // While the question is shown, VoiceOver reads it and nothing behind it.
-            .accessibilityHidden(model.offline.signOutPrompt != nil)
-            .overlay { UnsentSignOutOverlay(offline: model.offline) }
+            // 017 US1: the prefetch once a school is open.
             .task(id: model.context?.membershipId) { if model.context != nil { await model.offline.contextOpened() } }
     }
 

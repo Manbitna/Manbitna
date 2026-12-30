@@ -78,6 +78,8 @@ pub struct GuardianState {
     /// The link is still current (re-checked now).
     pub live: bool,
     pub app_active: bool,
+    /// An alert about this request can reach the guardian: an active device, or email alerts (FR-065).
+    pub reachable: bool,
     pub opened_at: Option<DateTime<Utc>>,
     pub answer: Option<AnswerRow>,
 }
@@ -86,6 +88,8 @@ pub struct GuardianState {
 #[derive(Clone, Copy, Debug, Eq, PartialEq, Ord, PartialOrd)]
 pub enum RowState {
     CallMe,
+    /// No verified guardian received the request: nobody was told, and somebody must call (FR-065).
+    NoGuardian,
     NotReached,
     NoAnswer,
     Coming,
@@ -100,7 +104,8 @@ impl RowState {
     pub fn json(self) -> &'static str {
         match self {
             Self::CallMe => "callMe",
-            Self::NotReached => "notReached",
+            // Installed iPhone apps refuse an enum value they do not know (R18): `noGuardian` beside it tells them apart.
+            Self::NoGuardian | Self::NotReached => "notReached",
             Self::NoAnswer => "noAnswer",
             Self::Coming => "coming",
             Self::SomeoneElse => "someoneElse",
@@ -124,7 +129,7 @@ impl GuardianState {
                 AnswerKind::SomeoneElse => RowState::SomeoneElse,
                 AnswerKind::Slot | AnswerKind::Propose => RowState::Answered,
             },
-            (_, None) if !self.live || !self.app_active => RowState::NotReached,
+            (_, None) if !self.live || !self.reachable => RowState::NotReached,
             (_, None) => RowState::NoAnswer,
         }
     }
@@ -139,6 +144,9 @@ pub fn pupil_state(state: State, guardians: &[GuardianState]) -> RowState {
         State::Cancelled => return RowState::Cancelled,
         State::Closed => return RowState::Closed,
         State::Open => {}
+    }
+    if guardians.is_empty() {
+        return RowState::NoGuardian;
     }
     for wanted in [RowState::CallMe, RowState::Coming, RowState::SomeoneElse, RowState::Answered] {
         if states.contains(&wanted) {
@@ -290,13 +298,15 @@ async fn guardians(req: &Request<'_>, ids: &[Uuid]) -> Result<Vec<(Uuid, Guardia
     let rows = req
         .tx
         .query_typed(
-            "SELECT DISTINCT ON (rc.notice_id, l.guardian_id) rc.notice_id, l.guardian_id, g.person_id,
+            &format!("SELECT DISTINCT ON (rc.notice_id, l.guardian_id) rc.notice_id, l.guardian_id, g.person_id,
                     coalesce(gp.name_ar, gp.name_latin) AS name, l.relationship::text AS relationship,
                     gp.form_of_address AS form,
                     EXISTS (SELECT FROM inbox_live_paths lp WHERE lp.recipient_id = rc.id) AS live,
                     EXISTS (SELECT FROM memberships m JOIN inbox_devices d ON d.school_id = m.school_id AND d.membership_id = m.id
                               WHERE m.school_id = g.school_id AND m.person_id = g.person_id AND m.role = 'guardian'
                                 AND m.status = 'active' AND d.revoked_at IS NULL AND d.expires_at > now()) AS app_active,
+                    app.guardian_gets_email(g.person_id, (SELECT {category} FROM presence_requests r
+                        WHERE r.school_id = rc.school_id AND r.id = rc.notice_id)) AS by_email,
                     (SELECT min(rr.recorded_at) FROM inbox_recipient_receipts rr WHERE rr.school_id = rc.school_id
                        AND rr.recipient_id = rc.id AND rr.event_kind = 'opened') AS opened_at,
                     a.kind AS a_kind, a.eta_min AS a_eta_min, a.other_name AS a_other_name,
@@ -311,7 +321,7 @@ async fn guardians(req: &Request<'_>, ids: &[Uuid]) -> Result<Vec<(Uuid, Guardia
                                   AND x.request_id = rc.notice_id AND x.guardian_id = l.guardian_id
                                 ORDER BY x.created_at DESC, x.id DESC LIMIT 1) a ON true
              WHERE rc.school_id = app.current_school_id() AND rc.notice_id = ANY ($1) AND rc.addressed_role = 'guardian'
-             ORDER BY rc.notice_id, l.guardian_id, l.priority",
+             ORDER BY rc.notice_id, l.guardian_id, l.priority", category = super::ALERT_CATEGORY),
             &[(&ids, Type::UUID_ARRAY)],
         )
         .await?;
@@ -327,6 +337,7 @@ async fn guardians(req: &Request<'_>, ids: &[Uuid]) -> Result<Vec<(Uuid, Guardia
                 form: r.get("form"),
                 live: r.get("live"),
                 app_active: r.get("app_active"),
+                reachable: r.get::<_, bool>("app_active") || r.get::<_, bool>("by_email"),
                 opened_at: r.get("opened_at"),
                 answer: answer_of(r, "a_")?,
             },
@@ -594,6 +605,7 @@ mod tests {
             form: None,
             live,
             app_active: app,
+            reachable: app,
             opened_at: None,
             answer: answer.map(|kind| AnswerRow {
                 kind,
@@ -613,8 +625,9 @@ mod tests {
         assert_eq!(pupil_state(State::Open, &[g(None, true, true), g(Some(AnswerKind::Coming), true, true)]), RowState::Coming);
         assert_eq!(pupil_state(State::Open, &[g(None, true, false), g(None, false, true)]), RowState::NotReached);
         assert_eq!(pupil_state(State::Open, &[g(None, true, false), g(None, true, true)]), RowState::NoAnswer);
-        assert_eq!(pupil_state(State::Open, &[]), RowState::NotReached);
+        assert_eq!(pupil_state(State::Open, &[]), RowState::NoGuardian);
         assert_eq!(pupil_state(State::HandedOver, &[g(None, true, true)]), RowState::HandedOver);
+        assert_eq!(pupil_state(State::HandedOver, &[]), RowState::HandedOver);
         assert!(RowState::CallMe < RowState::NotReached && RowState::NoAnswer < RowState::Coming);
     }
 }

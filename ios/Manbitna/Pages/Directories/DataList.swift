@@ -75,6 +75,7 @@ struct MbDataListView<Item: Sendable>: View {
     @Bindable var list: MbDataList<Item>
     let rows: [MbDataRow]
     let emptyText: String
+    var emptyAction: MbDataAction?
     var views: [MbViewTab] = []
     var searchLabel: String?
     var filters: [MbDataFilter] = []
@@ -93,7 +94,7 @@ struct MbDataListView<Item: Sendable>: View {
 
     var body: some View {
         MbDataView(
-            state: $list.state, rows: rows, total: list.page.total, emptyText: emptyText, views: views,
+            state: $list.state, rows: rows, total: list.page.total, emptyText: emptyText, emptyAction: emptyAction, views: views,
             searchLabel: searchLabel, filters: filters, phase: list.phase, onRetry: { Task { await list.load() } },
             loadingMore: list.loadingMore, onLoadMore: { Task { await list.more() } }, onOpen: onOpen, bulk: bulk,
             draftCount: draftCount, onDraftChange: { draft = $0 },

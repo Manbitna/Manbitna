@@ -26,6 +26,12 @@ async fn name_of(site: &AttendanceSite, student: Uuid) -> String {
         .get(0)
 }
 
+/// A day as Sidr writes it.
+fn written(day: chrono::NaiveDate) -> String {
+    let tr = i18n::Translator::new(i18n::Lang::Ar, arabic::DigitSystem::Latn);
+    app::render::SchoolFormat::of(tr, "maghreb", "gregorian", "Africa/Algiers").date(day)
+}
+
 /// The rows of a list page.
 fn table(body: &str) -> &str {
     body.split("<tbody").nth(1).and_then(|t| t.split("</tbody>").next()).unwrap_or("")
@@ -114,12 +120,14 @@ async fn a_teacher_lists_counts_and_prints_only_their_reach() {
 
     let print = "/s/sidr/teacher/students/print";
     let born: chrono::NaiveDate = site.db.owner.query_one("SELECT date_of_birth FROM students WHERE id = $1", &[&sids::STUDENT_AMINE]).await.unwrap().get(0);
+    // As the school writes it (009 FR-036).
+    let written = written(born);
     for form in ["", "all=1", &format!("id={}", sids::STUDENT_AMINE)] {
         let own = post(&site, Who::Busy, print, form).await;
         assert_eq!(own.status, StatusCode::OK, "{}", own.body);
         assert!(printed(&own.body).contains(&amine) && !printed(&own.body).contains(&leila), "{form}");
         // The screen has no birth date, so neither has the paper.
-        assert!(!own.body.contains(&born.to_string()), "{form}");
+        assert!(!own.body.contains(&born.to_string()) && !own.body.contains(&written), "{form}");
     }
     for id in [sids::STUDENT_LEILA.to_string(), sids::STUDENT_NOUR_FIRST.to_string(), new_id().to_string(), "x".to_string()] {
         let forged = post(&site, Who::Busy, print, &format!("id={id}")).await;
@@ -127,7 +135,7 @@ async fn a_teacher_lists_counts_and_prints_only_their_reach() {
         assert!(!printed(&forged.body).contains(&amine) && !printed(&forged.body).contains(&leila), "{id}");
     }
     let office = post(&site, Who::Director, &format!("{SIDR}/print"), &format!("id={}", sids::STUDENT_AMINE)).await;
-    assert!(printed(&office.body).contains(&born.to_string()), "the office keeps the 045 columns");
+    assert!(printed(&office.body).contains(&written), "the office keeps the 045 columns");
     // Cards, and the print address of 018, stay the office's.
     let cards = post(&site, Who::Busy, "/s/sidr/teacher/students/print-cards", "all=1").await;
     assert_eq!(cards.status, StatusCode::FORBIDDEN, "{}", cards.body);
@@ -186,7 +194,7 @@ async fn a_finance_officer_prints_what_their_screen_shows_without_birth_date_or_
     assert_eq!(own.status, StatusCode::OK, "{}", own.body);
     let rows = printed(&own.body);
     assert!(rows.contains(&amine), "{rows}");
-    assert!(!own.body.contains(&born.to_string()), "no birth date");
+    assert!(!own.body.contains(&born.to_string()) && !own.body.contains(&written(born)), "no birth date");
     assert!(guardians.iter().all(|g| !own.body.contains(g.as_str())), "no guardian");
     let forged = post(&site, Who::Busy, "/s/sidr/finance_officer/students/print", &format!("id={}", sids::STUDENT_NOUR_FIRST)).await;
     assert!(!printed(&forged.body).contains(&name_of(&site, sids::STUDENT_NOUR_FIRST).await));

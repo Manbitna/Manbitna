@@ -1,3 +1,4 @@
+import QuickLook
 import SwiftUI
 import UniformTypeIdentifiers
 
@@ -11,6 +12,8 @@ struct ImportWizardPage: View {
     @State private var model: ImportWizardModel
     @State private var choosing = false
     @State private var confirming = false
+    /// The rows left out, shown with the system's share and save.
+    @State private var leftOut: URL?
     @State private var cancelling = false
     @Environment(\.l10n) private var l10n
     @Environment(\.mbTheme) private var theme
@@ -62,6 +65,9 @@ struct ImportWizardPage: View {
             isPresented: $cancelling, title: l10n.t("import-cancel-title"), message: l10n.t("import-cancel-body"),
             confirmLabel: l10n.t("import-cancel-yes"), cancelLabel: l10n.t("action-back"), destructive: true
         ) { Task { await model.cancel() } }
+        .quickLookPreview($leftOut)
+        // The file names pupils and parents: it does not outlive its preview.
+        .onChange(of: leftOut) { shown, now in if now == nil, let shown { try? FileManager.default.removeItem(at: shown) } }
         .onChange(of: model.error) { _, error in
             if case .failure(let failure) = error { page.report(failure) }
         }
@@ -197,9 +203,15 @@ struct ImportWizardPage: View {
                 shown: model.rows.count, total: rowViews(batch).first { $0.key == model.rowFilter }?.count ?? 0,
                 more: model.nextRowsCursor != nil, loadingMore: model.busy
             ) { Task { await model.loadMoreRows() } }
-            MbChipFlowLayout {
-                MbButton(l10n.t("import-confirm-open")) { confirming = true }
-                MbButton(l10n.t("import-cancel-open"), variant: .danger) { cancelling = true }
+            if (batch.rowsError ?? 0) + (batch.rowsNeedsReview ?? 0) > 0 {
+                MbButton(l10n.t("import-left-out-download"), variant: .secondary, icon: "download", size: .wide) {
+                    Task { leftOut = await model.leftOut() }
+                }
+                MbFieldMessage(text: l10n.t("import-left-out-note"))
+            }
+            MbButtonRow {
+                MbButton(l10n.t("import-cancel-open"), variant: .danger, size: .wide) { cancelling = true }
+                MbButton(l10n.t("import-confirm-open"), size: .wide) { confirming = true }
             }
         }
     }
@@ -258,6 +270,27 @@ struct ImportWizardPage: View {
                 MbDetailRow(label: l10n.t("import-count-skipped"), value: format.number(batch.rowsSkipped ?? 0), ltrValue: true),
                 MbDetailRow(label: l10n.t("import-count-failed"), value: format.number(batch.rowsFailed ?? 0), ltrValue: true),
             ])
+            if (batch.studentsCreated ?? 0) > 0 {
+                MbButton(l10n.t("import-view-created"), icon: "users", size: .wide) { page.open(.Students, prefill: ["import": batch.batchId]) }
+            }
+            if (batch.guardiansCreated ?? 0) > 0 {
+                MbBanner(
+                    kind: .info, text: l10n.t("import-guardians-note"), actionLabel: l10n.t("import-guardians-verify"),
+                    onAction: { page.open(.Guardians, prefill: ["view": "identity"]) }
+                )
+            }
+            VStack(spacing: 0) {
+                ForEach(model.rows, id: \.rowNo) { row in
+                    let notes = row.issues.map(\.message).joined(separator: " · ")
+                    MbListRow(
+                        primary: "#\(format.number(row.rowNo)) \(row.studentName ?? "")", secondary: notes.isEmpty ? nil : notes,
+                        onTap: row.studentId.map { id in { page.open(.StudentRecord, id: id) } }
+                    )
+                }
+            }
+            MbDataFooter(
+                shown: model.rows.count, total: batch.rowsReceived, more: model.nextRowsCursor != nil, loadingMore: model.busy
+            ) { Task { await model.loadMoreRows() } }
         }
     }
 }

@@ -233,6 +233,13 @@ session's own teacher; families told once.
 - [X] T094 [US7] Web tests: each entry point present for who may cancel and absent for others; script and CSS budgets hold with no new script
 - [ ] T095 Run the quickstart section on web and both phones, count taps (SC-009), and record results and the Arabic review of new strings (G1) in `checklists/implementation.md`
 
+## Amendment 2026-12-29: calls, hand-overs and unreachable guardians (FR-065)
+
+- [x] T172-3 `noGuardian` state, its label, the family tab link and the confirmation count, in `crates/db/src/presence/` and `crates/app/src/{presence,web/presence}/`; tests `presence.rs`, `presence_web.rs`
+- [x] T172-4 Call and hand-over on the web group rows, returning to the group; the status text wraps
+- [x] T172-5 Reminder counts on the web, API and MCP
+- [x] T172-6 [P] Android and iPhone: the new state, the row actions, the reminder words and «أُرسل الطلب.» after a send
+
 ## Dependencies
 
 - Phase 10: T075 and T076 → T077 → T078 → T079 → T080 to T085. T086 needs T077 and T078, and blocks T087 to

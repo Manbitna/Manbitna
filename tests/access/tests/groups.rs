@@ -589,3 +589,48 @@ async fn nothing_of_another_school_is_reachable_through_the_repository() {
     let err = groups::assign(&request, today, &NewAssignment { id: new_id(), group_id: gid::NOUR_FIRST, staff_id: staff_ids::STAFF_SIDR_AMINA, starts_on: today - DAY }).await.unwrap_err();
     assert!(matches!(err, Refusal::UnknownReference(_)), "{err:?}");
 }
+
+/// 003 FR-010a: several pupils in one action, all or nothing over the capacity, nobody twice.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn several_students_join_in_one_action_and_the_reason_is_stored_only_for_those_over_the_capacity() {
+    let Some(db) = TestDb::start().await else { return };
+    let students = free_students(&db, &[], 4).await;
+    let mut app = db.app().await;
+    let request = db.act_as(&mut app, ids::MEMBERSHIP_SIDR_DIRECTOR).await;
+    let today = today_of(&request).await;
+    let group = new_group(cal::SIDR_FULL_TIME, cal::SIDR_TERM_1, "إضافة جماعية", Some(3));
+    groups::create(&request, today, &group).await.unwrap();
+    let rows = |list: &[Uuid]| list.iter().map(|s| (new_id(), *s)).collect::<Vec<_>>();
+
+    // Two at once, one of them named twice.
+    let placed = groups::add_many(&request, today, group.id, &rows(&[students[0], students[1], students[0]]), today, None).await.unwrap();
+    assert_eq!(placed.added, [students[0], students[1]]);
+    // One place left for two: refused as a whole, with the counts, and nothing written.
+    let full = groups::add_many(&request, today, group.id, &rows(&students[1..]), today, None).await;
+    let Err(Refusal::CapacityExceeded(c)) = full else { panic!("{full:?}") };
+    assert_eq!((c.capacity, c.count), (3, 2));
+    assert_eq!(groups::roster_count(&request.tx, group.id, today).await.unwrap(), 2);
+    // With a reason both join; it is kept for the one over the capacity only. Who was there is counted.
+    let placed = groups::add_many(&request, today, group.id, &rows(&students[1..]), today, Some("مكان إضافي")).await.unwrap();
+    assert_eq!((placed.added.as_slice(), placed.already.as_slice()), (&students[2..], &students[1..2]));
+    let reasons: Vec<Option<String>> = groups::enrolments_of_group(&request.tx, group.id, false, today).await.unwrap().iter().map(|e| e.capacity_override_reason.clone()).collect();
+    assert_eq!(reasons.iter().flatten().collect::<Vec<_>>(), ["مكان إضافي"]);
+    let trail = trail(&request).await;
+    assert_eq!(trail.iter().filter(|(a, _)| a == actions::ENROLMENT_CREATED).count(), 4);
+    assert_eq!(trail.iter().filter(|(a, r)| a == actions::CAPACITY_OVERRIDDEN && r.as_deref() == Some("مكان إضافي")).count(), 1);
+
+    // A past date, a pupil who left and an archived group refuse the whole action.
+    let past = groups::add_many(&request, today, group.id, &rows(&students[..1]), today - DAY, None).await;
+    assert!(matches!(past, Err(Refusal::EffectiveDateInPast)), "{past:?}");
+    let left = groups::add_many(&request, today, gid::SIDR_QURAN_CIRCLE, &rows(&[students[0], sids::STUDENT_HUDA]), today, Some("سبب كافٍ")).await;
+    assert!(matches!(left, Err(Refusal::StudentNotActive)), "{left:?}");
+    groups::archive(&request, group.id, today, "انتهت").await.unwrap();
+    let archived = groups::add_many(&request, today, group.id, &rows(&students[..1]), today, None).await;
+    assert!(matches!(archived, Err(Refusal::GroupArchived)), "{archived:?}");
+
+    // Neither another school's group nor another school's pupil.
+    let theirs = groups::add_many(&request, today, gid::NOUR_FIRST, &rows(&students[..1]), today, None).await;
+    assert!(matches!(theirs, Err(Refusal::NotFound)), "{theirs:?}");
+    let pupil = groups::add_many(&request, today, gid::SIDR_QURAN_CIRCLE, &rows(&[sids::STUDENT_NOUR_FIRST]), today, None).await;
+    assert!(matches!(pupil, Err(Refusal::UnknownReference("student_ids"))), "{pupil:?}");
+}

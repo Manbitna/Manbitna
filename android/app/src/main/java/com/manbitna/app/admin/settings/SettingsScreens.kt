@@ -24,6 +24,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
@@ -46,6 +47,10 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.input.pointer.PointerEventPass
+import androidx.compose.ui.input.pointer.PointerInputScope
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
@@ -79,23 +84,24 @@ fun SchoolSettingsScreen(
     LoadEffect("settings", viewModel) { viewModel.load() }
 
     val settings = state.settings
-    // Drafts survive a rotation (015 FR-034); a saved or reloaded school starts them afresh.
-    var nameAr by rememberSaveable(settings) { mutableStateOf(settings?.nameAr.orEmpty()) }
-    var nameLatin by rememberSaveable(settings) { mutableStateOf(settings?.nameLatin.orEmpty()) }
-    var paletteId by rememberSaveable(settings) { mutableStateOf(settings?.palette?.id.orEmpty()) }
-    var timezone by rememberSaveable(settings) { mutableStateOf(settings?.timezone.orEmpty()) }
-    var currency by rememberSaveable(settings) { mutableStateOf(settings?.currency.orEmpty()) }
-    var digitSystem by rememberSaveable(settings) { mutableStateOf(settings?.digitSystem ?: "latn") }
-    var monthNames by rememberSaveable(settings) { mutableStateOf(settings?.monthNames ?: "maghreb") }
-    var calendarDisplay by rememberSaveable(settings) { mutableStateOf(settings?.calendarDisplay ?: "gregorian") }
-    var attendanceMode by rememberSaveable(settings) { mutableStateOf(settings?.attendanceMode ?: "daily") }
-    var defaultLanguage by rememberSaveable(settings) { mutableStateOf(settings?.defaultLanguage ?: "ar") }
-    var enabledLanguages by rememberSaveable(settings) { mutableStateOf(settings?.enabledLanguages?.toSet() ?: setOf("ar")) }
-    var weekendDays by rememberSaveable(settings) { mutableStateOf(settings?.weekendDays?.toSet() ?: setOf(5, 6)) }
-    var phoneRegion by rememberSaveable(settings) { mutableStateOf(settings?.phoneRegion ?: "DZ") }
-    var contactPhone by rememberSaveable(settings) { mutableStateOf(settings?.contactPhone.orEmpty()) }
-    var contactEmail by rememberSaveable(settings) { mutableStateOf(settings?.contactEmail.orEmpty()) }
-    var contactAddress by rememberSaveable(settings) { mutableStateOf(settings?.contactAddress.orEmpty()) }
+    // Drafts survive a rotation (015 FR-034); a saved or reloaded school starts them afresh, a new logo does not (FR-042).
+    val saved = settings?.copy(logoUrl = null)
+    var nameAr by rememberSaveable(saved) { mutableStateOf(settings?.nameAr.orEmpty()) }
+    var nameLatin by rememberSaveable(saved) { mutableStateOf(settings?.nameLatin.orEmpty()) }
+    var paletteId by rememberSaveable(saved) { mutableStateOf(settings?.palette?.id.orEmpty()) }
+    var timezone by rememberSaveable(saved) { mutableStateOf(settings?.timezone.orEmpty()) }
+    var currency by rememberSaveable(saved) { mutableStateOf(settings?.currency.orEmpty()) }
+    var digitSystem by rememberSaveable(saved) { mutableStateOf(settings?.digitSystem ?: "latn") }
+    var monthNames by rememberSaveable(saved) { mutableStateOf(settings?.monthNames ?: "maghreb") }
+    var calendarDisplay by rememberSaveable(saved) { mutableStateOf(settings?.calendarDisplay ?: "gregorian") }
+    var attendanceMode by rememberSaveable(saved) { mutableStateOf(settings?.attendanceMode ?: "daily") }
+    var defaultLanguage by rememberSaveable(saved) { mutableStateOf(settings?.defaultLanguage ?: "ar") }
+    var enabledLanguages by rememberSaveable(saved) { mutableStateOf(settings?.enabledLanguages?.toSet() ?: setOf("ar")) }
+    var weekendDays by rememberSaveable(saved) { mutableStateOf(settings?.weekendDays?.toSet() ?: setOf(5, 6)) }
+    var phoneRegion by rememberSaveable(saved) { mutableStateOf(settings?.phoneRegion ?: "DZ") }
+    var contactPhone by rememberSaveable(saved) { mutableStateOf(settings?.contactPhone.orEmpty()) }
+    var contactEmail by rememberSaveable(saved) { mutableStateOf(settings?.contactEmail.orEmpty()) }
+    var contactAddress by rememberSaveable(saved) { mutableStateOf(settings?.contactAddress.orEmpty()) }
     // Which action the outcome on screen belongs to, so it is shown beside that action (015 FR-041).
     var lastAction by rememberSaveable { mutableStateOf("save") }
     val language = uiLanguage()
@@ -116,10 +122,13 @@ fun SchoolSettingsScreen(
         }
     }
 
+    val focus = LocalFocusManager.current
     LazyColumn(
         modifier = modifier
             .fillMaxSize()
-            .padding(MbTokens.Space.s4),
+            // The saved answer fills the form again: nothing is typed while it is on its way (015 FR-042).
+            .then(if (state.loading && lastAction == "save") Modifier.pointerInput(Unit) { awaitTouchesAndDropThem() } else Modifier),
+        contentPadding = PaddingValues(MbTokens.Space.s4),
         verticalArrangement = Arrangement.spacedBy(MbTokens.Space.s3),
     ) {
         if (settings == null) {
@@ -354,6 +363,7 @@ fun SchoolSettingsScreen(
                 if (lastAction == "save") SettingsOutcome(state, ignoreFields = SETTINGS_FIELDS_SHOWN_IN_PLACE)
                 Button(
                     onClick = {
+                        focus.clearFocus()
                         lastAction = "save"
                         viewModel.saveSettings(
                             SettingsUpdate(
@@ -384,6 +394,10 @@ fun SchoolSettingsScreen(
             }
         }
     }
+}
+
+private suspend fun PointerInputScope.awaitTouchesAndDropThem() = awaitPointerEventScope {
+    while (true) awaitPointerEvent(PointerEventPass.Initial).changes.forEach { it.consume() }
 }
 
 /** The fields that show their own refusal beside the control, so the outcome above Save does not repeat them. */
@@ -474,8 +488,7 @@ internal fun CampusesScreen(
                     )
                     Button(
                         onClick = {
-                            viewModel.addCampus(newName)
-                            newName = ""
+                            viewModel.addCampus(newName) { newName = "" }
                         },
                         enabled = newName.isNotBlank() && !state.loading,
                     ) {

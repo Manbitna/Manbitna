@@ -1,0 +1,13 @@
+{# The status change as a sheet over the applicants' list (002 FR-029): the list's «قبول» and «رفض» read
+   it into `#invite-slot`, which static/js/invite.js shows as a modal. Without the script the same links
+   open the page `status_op.html`. Variables: `tr`, `d` (StatusDialog), `back_href`. #}
+{% import "components/feedback.html" as fb %}
+{% call fb::sheet("invite-sheet", d.title, tr.t("action-close"), "default", true, back_href) %}
+<form method="post" action="{{ d.action }}" class="stack form-body" novalidate data-testid="status-sheet">
+  {% include "students/_status_fields.html" %}
+  <div class="sheet-actions">
+    <button type="submit" class="btn" data-variant="{% if d.danger %}danger{% else %}primary{% endif %}">{{ d.confirm }}</button>
+    <a class="btn" data-variant="secondary" href="{{ back_href }}" data-sheet-close>{{ tr.t("action-cancel") }}</a>
+  </div>
+</form>
+{% endcall %}

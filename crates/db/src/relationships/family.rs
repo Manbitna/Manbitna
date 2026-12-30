@@ -86,6 +86,17 @@ impl<C: GenericClient> RelationshipProvider for Family<'_, C> {
         self.linked(person_id, student_id, on, "AND l.receives_attendance").await
     }
 
+    async fn is_verified_guardian(&self, person_id: Uuid, student_id: Uuid, on: NaiveDate) -> bool {
+        self.linked(
+            person_id,
+            student_id,
+            on,
+            "AND l.verified_at IS NOT NULL AND EXISTS (SELECT FROM public.students s \
+               WHERE s.school_id = l.school_id AND s.id = l.student_id AND s.status = 'enrolled')",
+        )
+        .await
+    }
+
     async fn student_owns_record(&self, person_id: Uuid, student_id: Uuid) -> bool {
         let rows = self
             .tx

@@ -9,6 +9,7 @@
 import AxeBuilder from '@axe-core/playwright';
 import { test, expect, type Cookie, type Page } from '@playwright/test';
 import { needsDatabase, sessionCookies } from '../auth/support';
+import { portOf, withLock } from '../locks';
 
 needsDatabase(test.skip);
 
@@ -70,17 +71,20 @@ test('the form in Sidr: Arabic and RTL, matches while typing, digits of the scho
   // live data (today's date, generated numbers), so this spec asserts structure and behaviour.
 });
 
-test('the form in Nour: Arabic-Indic digits, and no number field without contact_visibility', async ({ page }, info) => {
-  await page.context().addCookies(nourCookies);
-  await page.goto(NOUR_NEW);
-  await expect(page.locator('html')).toHaveAttribute('dir', 'rtl');
-  await expect(page.getByText('وليّ الأمر ١')).toBeVisible();
-  await expect(page.locator('#g0_name_ar')).toBeVisible();
-  await expect(page.locator('#g0_phone')).toHaveCount(0);
-  await expect(page.locator('body')).not.toContainText('رقم الهاتف');
-  await noHorizontalScroll(page);
-  // Pixel baselines cover only the static /design reference (009 research R8): app pages show
-  // live data (today's date, generated numbers), so this spec asserts structure and behaviour.
+test('the form in Nour: Arabic-Indic digits, and no number field without contact_visibility', async ({ page, baseURL }, info) => {
+  // The settings suites change Nour's digits for a moment.
+  await withLock(portOf(baseURL), 'nour-settings', async () => {
+    await page.context().addCookies(nourCookies);
+    await page.goto(NOUR_NEW);
+    await expect(page.locator('html')).toHaveAttribute('dir', 'rtl');
+    await expect(page.getByText('وليّ الأمر ١')).toBeVisible();
+    await expect(page.locator('#g0_name_ar')).toBeVisible();
+    await expect(page.locator('#g0_phone')).toHaveCount(0);
+    await expect(page.locator('body')).not.toContainText('رقم الهاتف');
+    await noHorizontalScroll(page);
+    // Pixel baselines cover only the static /design reference (009 research R8): app pages show
+    // live data (today's date, generated numbers), so this spec asserts structure and behaviour.
+  });
 });
 
 test('V1 and V2: a name with diacritics survives the round trip and the record shows the guardians in order', async ({ page }, info) => {
@@ -89,13 +93,15 @@ test('V1 and V2: a name with diacritics survives the round trip and the record s
   const phone = info.project.name === 'phone';
   // A later failure retries the entire serial group against the already populated database.
   const attempt = info.retry ? ` إعادة ${info.retry}` : '';
-  const name = `مُحَمَّد أَمِينٌ ${phone ? 'الهَاتِف' : 'السَّطْح'}${attempt}`;
+  // Not «أمين»: the suites that search for the seeded one would find this pupil first.
+  const name = `مُحَمَّد نَبِيلٌ ${phone ? 'الهَاتِف' : 'السَّطْح'}${attempt}`;
   const suffix = 1 + Number(!phone) + info.retry * 2;
   const guardianPhone = `0555 90 00 ${String(suffix).padStart(2, '0')}`.replace(/\d/g, digit => '٠١٢٣٤٥٦٧٨٩'[Number(digit)]);
   await fillStudent(page, name, phone ? '2014-04-04' : '2013-03-03');
   await page.fill('#g0_name_ar', 'هُدَى الجَزَائِرِي');
   await page.locator('#g0_relationship').selectOption('mother');
   await page.fill('#g0_phone', guardianPhone);
+  await page.getByTestId('guardian-1').locator('summary').click();
   await page.fill('#g1_name_ar', 'عُمَر الجَزَائِرِي');
   await page.locator('#g1_relationship').selectOption('father');
   await page.getByLabel('الدافع').nth(1).check();

@@ -22,6 +22,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
@@ -147,6 +148,7 @@ fun MbNotice(
     modifier: Modifier = Modifier,
     onAcknowledge: (() -> Unit)? = null,
     onPrivateReply: (() -> Unit)? = null,
+    contentPadding: androidx.compose.ui.unit.Dp = LocalMbSpacing.current.s4,
 ) {
     val colors = LocalMbColors.current
     val type = LocalMbType.current
@@ -155,8 +157,7 @@ fun MbNotice(
     Column(
         modifier = modifier
             .fillMaxWidth()
-            .background(colors.bg)
-            .padding(space.s4),
+            .padding(contentPadding),
         verticalArrangement = Arrangement.spacedBy(space.s3),
     ) {
         Row(
@@ -166,7 +167,8 @@ fun MbNotice(
             BasicText(text = notice.sender, style = type.small.copy(color = colors.fg2))
             BasicText(text = notice.time, style = type.caption.copy(color = colors.fg2, fontFeatureSettings = "tnum"))
         }
-        BasicText(
+        // A notice without a title has only its text.
+        if (notice.title.isNotBlank()) BasicText(
             text = notice.title,
             style = type.title.copy(color = colors.fg),
             modifier = Modifier.semantics { heading() },
@@ -222,14 +224,14 @@ fun MbNotice(
                     ) {
                         if (onAcknowledge != null) {
                             MbButton(
-                                text = "تأكيد الاطّلاع",
+                                text = stringResource(R.string.inbox_acknowledge),
                                 onClick = onAcknowledge,
                                 variant = MbButtonVariant.Primary,
                             )
                         }
                         if (onPrivateReply != null) {
                             MbButton(
-                                text = "ردّ خاص",
+                                text = stringResource(R.string.inbox_private_reply),
                                 onClick = onPrivateReply,
                                 variant = MbButtonVariant.Secondary,
                             )
@@ -282,7 +284,7 @@ fun MbThread(
                     horizontalArrangement = Arrangement.SpaceBetween,
                 ) {
                     BasicText(
-                        text = "${msg.author} · ${msg.role}",
+                        text = listOf(msg.author, msg.role).filter { it.isNotBlank() }.joinToString(" · "),
                         style = type.caption.copy(color = colors.fg2),
                     )
                     BasicText(

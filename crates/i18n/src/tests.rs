@@ -140,6 +140,12 @@ fn every_message_without_arguments_or_with_standard_ones_formats() {
         .str("purpose", "مساعدة")
         .str("metric", "الرسائل")
         .str("percent", "70")
+        // Tuition reminders and the approval limit (006 FR-004, FR-014).
+        .str("months", "نوفمبر 2026")
+        .str("student", "ريان")
+        .str("amount", "8 000.00 د.ج")
+        .str("kind", "تخفيض")
+        .str("charge", "رسوم نوفمبر")
         // The student directory and the call sheet (feature 002 US2).
         .str("relationship", "الأم")
         .str("q", "أمين")
@@ -293,6 +299,11 @@ fn every_message_without_arguments_or_with_standard_ones_formats() {
         .str("email", "3")
         .str("category", "3")
         .str("status", "3")
+        // 004 a mark the school kept
+        .str("absent", "3")
+        .str("phone", "3")
+        // 038 reminder counts
+        .str("unreachable", "3")
         // 054 direct messages
         .str("actor", "3")
         // 059 paper sheets

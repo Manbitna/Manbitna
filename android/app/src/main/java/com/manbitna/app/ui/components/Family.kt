@@ -134,13 +134,16 @@ fun MbWeekStrip(days: List<MbWeekDay>, modifier: Modifier = Modifier) {
     val colors = LocalMbColors.current
     val type = LocalMbType.current
     val space = LocalMbSpacing.current
-    Row(modifier = modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-        days.forEach { day ->
+    val minCell = maxOf(
+        widestText(days.map { it.label }, type.caption.copy(fontWeight = FontWeight(600))),
+        widestText(days.map { it.word }, type.small.copy(fontWeight = FontWeight(600))) + space.s1 * 2,
+    )
+    MbDayStrip(days.size, days.indexOfFirst { it.isToday }.coerceAtLeast(0), 6.dp, minCell, modifier) { index, cell ->
+            val day = days[index]
             val shape = RoundedCornerShape(12.dp)
             val tint = colors.markColor(day.mark)
             Column(
-                modifier = Modifier
-                    .weight(1f)
+                modifier = cell
                     .clip(shape)
                     .background(if (day.isToday) colors.raised else colors.neutrals.sunken)
                     .then(if (day.isToday) Modifier.border(1.5.dp, colors.main, shape) else Modifier)
@@ -175,6 +178,5 @@ fun MbWeekStrip(days: List<MbWeekDay>, modifier: Modifier = Modifier) {
                     modifier = Modifier.padding(horizontal = space.s1),
                 )
             }
-        }
     }
 }

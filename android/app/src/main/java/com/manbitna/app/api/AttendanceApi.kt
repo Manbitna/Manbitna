@@ -36,7 +36,8 @@ interface AttendanceApi : com.manbitna.app.followup.QueueSource {
     suspend fun getCoverHistory(sessionId: String): List<CoverDecisionDto>
 
     // US3: Registers & offline sync
-    suspend fun listMyRegisters(from: String, to: String): List<MyRegisterItemDto>
+    /** Without a range the school picks it: from the oldest register still writable to the coming days (004 FR-028). */
+    suspend fun listMyRegisters(from: String? = null, to: String? = null): List<MyRegisterItemDto>
     suspend fun getRegister(sessionId: String): RegisterViewDto
     suspend fun checkIn(scanId: String, sessionId: String, code: String): CheckInResultDto
     suspend fun entranceCheckIn(scanId: String, code: String, sessionId: String? = null): CheckInResultDto
@@ -74,6 +75,7 @@ interface AttendanceApi : com.manbitna.app.followup.QueueSource {
         attendanceMarkId: String? = null,
         outcome: String? = null,
         note: String? = null,
+        presenceRequestId: String? = null,
     ): ContactAttemptStartedDto
     suspend fun recordContactOutcome(attemptId: String, outcome: String, note: String? = null): ContactAttemptDto
 }
@@ -260,6 +262,7 @@ class HttpAttendanceApi(
         markedAt = optStr(o, "marked_at"),
         source = optStr(o, "source"),
         activity = o.optBoolean("activity"),
+        announced = o.optBoolean("announced"),
     )
 
     private fun parseRegisterSummary(o: JSONObject): RegisterSummaryDto = RegisterSummaryDto(
@@ -293,7 +296,8 @@ class HttpAttendanceApi(
         val body = JSONObject().apply {
             if (startsAt != null) put("starts_at", startsAt)
             if (endsAt != null) put("ends_at", endsAt)
-            if (reason != null) put("reason", reason)
+            // Blank removes it.
+            if (reason != null) put("reason", reason.ifBlank { JSONObject.NULL })
         }
         return parseAbsence(request("PATCH", "/absences/$absenceId", body)!!)
     }
@@ -376,6 +380,7 @@ class HttpAttendanceApi(
         name = o.getString("name"),
         kind = o.getString("kind"),
         hasAccount = o.getBoolean("has_account"),
+        teaching = o.optBoolean("teaching", true),
         overrideFlags = o.optJSONArray("override_flags")?.let { a -> List(a.length()) { a.getString(it) } } ?: emptyList(),
         blockedReasons = o.optJSONArray("blocked_reasons")?.let { a -> List(a.length()) { a.getString(it) } } ?: emptyList(),
     )
@@ -383,7 +388,12 @@ class HttpAttendanceApi(
     override suspend fun getCoverOptions(sessionId: String): CoverOptionsDto {
         val o = request("GET", "/sessions/$sessionId/cover-options")!!
         val arr = { k: String -> o.getJSONArray(k).let { a -> List(a.length()) { parseCandidate(a.getJSONObject(it)) } } }
-        return CoverOptionsDto(parseSessionRef(o.getJSONObject("session")), arr("free"), arr("override"), arr("blocked"))
+        return CoverOptionsDto(
+            parseSessionRef(o.getJSONObject("session")), arr("free"), arr("override"), arr("blocked"),
+            absenceStatus = o.optJSONObject("absence")?.getString("status"),
+            changeReasonRequired = o.optBoolean("change_reason_required"),
+            canCancel = o.optBoolean("can_cancel"),
+        )
     }
 
     override suspend fun decideCover(sessionId: String, request: CoverDecisionRequestDto): CoverDecisionDto {
@@ -397,7 +407,6 @@ class HttpAttendanceApi(
             request.changeReason?.let { put("change_reason", it) }
             request.inviteEmail?.let { put("invite_email", it) }
             if (request.allowAnnouncements) put("allow_announcements", true)
-            request.presence?.let { (ask, place) -> put("presence", JSONObject().put("ask_guardians", ask).put("waiting_place", place ?: JSONObject.NULL)) }
         }
         return parseDecision(request("PUT", "/sessions/$sessionId/cover", body)!!)
     }
@@ -407,7 +416,7 @@ class HttpAttendanceApi(
         return List(arr.length()) { parseDecision(arr.getJSONObject(it)) }
     }
 
-    override suspend fun listMyRegisters(from: String, to: String): List<MyRegisterItemDto> {
+    override suspend fun listMyRegisters(from: String?, to: String?): List<MyRegisterItemDto> {
         val o = request("GET", "/registers/mine${q("from" to from, "to" to to)}")!!
         val arr = o.getJSONArray("items")
         return List(arr.length()) {
@@ -420,6 +429,7 @@ class HttpAttendanceApi(
                 cover = item.getBoolean("cover"),
                 rosterSize = item.getInt("roster_size"),
                 canWrite = item.getBoolean("can_write"),
+                view = optStr(item, "view"),
             )
         }
     }
@@ -494,7 +504,7 @@ class HttpAttendanceApi(
             submittedAt = optStr(o, "submitted_at"),
             releasedAt = optStr(o, "released_at"),
             correctionWindowEndsAt = o.getString("correction_window_ends_at"),
-            can = RegisterCanDto(can.getBoolean("write"), can.getBoolean("submit"), can.getBoolean("correct"), can.getBoolean("release"), can.getBoolean("submit_late")),
+            can = RegisterCanDto(can.getBoolean("write"), can.getBoolean("submit"), can.getBoolean("correct"), can.getBoolean("release"), can.getBoolean("submit_late"), can.optBoolean("excuse")),
             serverTime = o.getString("server_time"),
             canScanCards = o.optBoolean("can_scan_cards"),
             arrivalAlertUntil = optStr(o, "arrival_alert_until"),
@@ -504,7 +514,7 @@ class HttpAttendanceApi(
     override suspend fun syncRegister(sessionId: String, request: SyncRequestDto): SyncResultDto {
         val ops = JSONArray().apply {
             request.ops.forEach { op ->
-                put(JSONObject().put("op_id", op.opId).put("student_id", op.studentId).put("mark", op.mark ?: JSONObject.NULL).put("marked_at", op.markedAt))
+                put(JSONObject().put("op_id", op.opId).put("student_id", op.studentId).put("mark", op.mark ?: JSONObject.NULL).put("marked_at", op.markedAt).put("from_mark", op.fromMark ?: JSONObject.NULL))
             }
         }
         val body = JSONObject().put("batch_id", request.batchId).put("ops", ops).apply {
@@ -668,11 +678,12 @@ class HttpAttendanceApi(
         return ContactOptionsDto(gs, atts)
     }
 
-    override suspend fun startContactAttempt(studentId: String, clientId: String, guardianId: String, purpose: String, attendanceMarkId: String?, outcome: String?, note: String?): ContactAttemptStartedDto {
+    override suspend fun startContactAttempt(studentId: String, clientId: String, guardianId: String, purpose: String, attendanceMarkId: String?, outcome: String?, note: String?, presenceRequestId: String?): ContactAttemptStartedDto {
         val body = JSONObject().put("client_id", clientId).put("guardian_id", guardianId).put("purpose", purpose).apply {
             attendanceMarkId?.let { put("attendance_mark_id", it) }
             outcome?.let { put("outcome", it) }
             note?.let { put("note", it) }
+            presenceRequestId?.let { put("presence_request_id", it) }
         }
         val o = request("POST", "/students/$studentId/contact-attempts", body)!!
         return ContactAttemptStartedDto(parseContactAttempt(o.getJSONObject("attempt")), optStr(o, "tel"))

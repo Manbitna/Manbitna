@@ -26,6 +26,7 @@ use domain::Action;
 use i18n::Translator;
 use uuid::Uuid;
 
+use super::follow_up::{Contacts, reminder};
 use super::{Frame, Money, base, frame, guard, month_value, parse_month};
 use crate::Config;
 use crate::auth::Auth;
@@ -81,6 +82,9 @@ struct NewPage {
     kinds: Vec<Choice>,
     v: HashMap<String, String>,
     lines: Vec<usize>,
+    /// The instalments and the source reference are closed until they hold something to see.
+    split: bool,
+    sourced: bool,
     errors: HashMap<&'static str, String>,
 }
 
@@ -124,6 +128,8 @@ async fn respond_new(req: &Request<'_>, auth: &Auth, q: &str, student: Option<Uu
         student_name,
         payers,
         kinds: KINDS.iter().map(|k| Choice::new(*k, tr.t(&format!("tuition-kind-{}", k.replace('_', "-"))))).collect(),
+        split: errors.0.contains_key("instalments") || v.iter().any(|(k, x)| k.starts_with("inst_") && !x.is_empty()),
+        sourced: errors.0.contains_key("source_reference") || v.get("kind").is_some_and(|k| k == "opening_balance") || v.get("source_reference").is_some_and(|x| !x.is_empty()),
         v,
         lines: (1..=INSTALMENT_LINES).collect(),
         errors: errors_text(tr, &errors),
@@ -255,6 +261,10 @@ struct ChargePage {
     v: HashMap<String, String>,
     errors: HashMap<&'static str, String>,
     open: bool,
+    /// Write to the payer or call them (FR-014).
+    contact: Vec<crate::data_view::Action>,
+    /// The conversation with the director, with a draft; set when the approval limit refused.
+    director_href: Option<String>,
 }
 
 const DETAIL: ListDef<'static> = ListDef { views: &[], filters: &[], aliases: &[] };
@@ -410,7 +420,28 @@ async fn respond_charge(req: &Request<'_>, auth: &Auth, id: Uuid, state: &ListSt
     }
     let limit = reads::approval_limit(&req.tx).await.map_err(|e| auth.internal(e))?;
     let can_adjust = may(&req.actor, Action::AdjustCharges);
+    let contacts = Contacts::load(req, &[balance.payer_guardian_id]).await.map_err(|e| auth.internal(e))?;
+    let mut errors_shown = errors_text(tr, &errors);
+    // Above the limit only the director decides: say which limit, and offer to ask them (FR-004).
+    let mut director_href = None;
+    if errors.0.get("amount") == Some(&crate::http::ProblemCode::AboveApprovalLimit.title_key()) {
+        errors_shown.insert("amount", tr.t_args("tuition-above-limit", &i18n::Args::new().str("limit", money.show(limit))));
+        let text = |k: &str| v.get(k).cloned().unwrap_or_default();
+        let amount = domain::money::parse(text("amount").trim_start_matches('-'), money.minor_units).unwrap_or(0);
+        let draft = tr.t_args(
+            "tuition-limit-draft",
+            &i18n::Args::new()
+                .str("kind", tr.t(&format!("tuition-adjustment-{}", text("kind"))))
+                .str("amount", money.show(amount))
+                .str("charge", balance.description.clone())
+                .str("student", name(balance.student_id))
+                .str("reason", text("reason")),
+        );
+        director_href = contacts.director(req, &draft).await.map_err(|e| auth.internal(e))?;
+    }
     let page = ChargePage {
+        contact: contacts.actions(tr, balance.payer_guardian_id, &reminder(tr, &money, balance.overdue_amount, vec![balance.period_month.map_or_else(|| balance.description.clone(), |m| super::month_text(&fmt, m))])),
+        director_href,
         layout,
         tr,
         shell,
@@ -424,7 +455,7 @@ async fn respond_charge(req: &Request<'_>, auth: &Auth, id: Uuid, state: &ListSt
         adjustment_kinds: ADJUSTMENTS.iter().map(|k| Choice::new(*k, tr.t(&format!("tuition-adjustment-{k}")))).collect(),
         limit_text: tr.t_args("tuition-approval-limit-note", &i18n::Args::new().str("limit", money.show(limit))),
         open: !errors.is_empty(),
-        errors: errors_text(tr, &errors),
+        errors: errors_shown,
         v,
         f,
     };

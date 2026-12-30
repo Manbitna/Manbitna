@@ -121,6 +121,32 @@ paths:
                   items: {type: array, items: {$ref: '#/components/schemas/Item'}}
         '403': {$ref: '#/components/responses/Problem'}
         '422': {$ref: '#/components/responses/Problem'}
+  /m/{membershipId}/inventory/bulk:
+    post:
+      tags: [inventory]
+      operationId: changeInventoryItems
+      summary: Move, set the condition of, or retire the selected items, all or none (FR-013)
+      description: >-
+        The selection is `ids`, or `all` with the list's `view`, `q` and `filters` for every result. Retired items and
+        items the change does not alter are left as they are. An id that is not an item of the school is 404 and changes
+        nothing. Each changed item gets its own history entry.
+      parameters: [{$ref: '#/components/parameters/membershipId'}]
+      requestBody:
+        required: true
+        content: {application/json: {schema: {$ref: '#/components/schemas/InventoryBulk'}}}
+      responses:
+        '200':
+          description: Changed
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [changed]
+                properties:
+                  changed: {type: integer, description: How many items changed; 0 when none had to}
+        '403': {$ref: '#/components/responses/Problem'}
+        '404': {$ref: '#/components/responses/Problem'}
+        '422': {$ref: '#/components/responses/Problem'}
   /m/{membershipId}/inventory/options:
     get:
       tags: [inventory]
@@ -303,6 +329,19 @@ components:
       required: [reason]
       properties:
         reason: {type: string, minLength: 3, maxLength: 200}
+    InventoryBulk:
+      type: object
+      required: [change]
+      properties:
+        change: {type: string, enum: [move, condition, retire]}
+        roomId: {type: [string, 'null'], format: uuid, description: 'For `move`; null or absent takes the items out of their room'}
+        condition: {type: string, enum: [good, repair], description: Required for `condition`}
+        reason: {type: string, minLength: 3, maxLength: 200, description: 'Required for `retire`, one for all'}
+        ids: {type: array, maxItems: 1000, items: {type: string, format: uuid}}
+        all: {type: boolean, description: Every result of the list's state below}
+        view: {type: string, enum: [service, good, repair, retired]}
+        q: {type: string, description: The number searched for}
+        filters: {type: object, additionalProperties: {type: string}, description: '`room` (an id, or `none`) and `type`'}
     HistoryEntry:
       type: object
       required: [at, action, changes]

@@ -27,6 +27,29 @@ async function open(page: Page, path = LIST) {
 test.describe('desktop', () => {
   test.skip(({ isMobile }) => isMobile, 'the mouse areas of the wide layout');
 
+  test('every heading fits its column and every row keeps its height (009 FR-040)', async ({ page }) => {
+    await page.context().addCookies(director);
+    for (const path of ['office/extra-sessions', 'office/groups', 'office/timetables/versions', 'office/today', 'students', 'admin/audit']) {
+      await page.goto(`/s/sidr/director/${path}`);
+      // A heading that does not fit its cell would run over the next one, or be cut.
+      const cut = await page.locator('.dv thead th').evaluateAll((all) => all.filter((th) => th.clientWidth > 0 && th.scrollWidth > th.clientWidth + 1).map((th) => th.textContent!.trim()));
+      expect(cut, path).toEqual([]);
+      const heights = await page.locator('.dv tbody tr.dv-r').evaluateAll((all) => [...new Set(all.map((r) => Math.round(r.getBoundingClientRect().height)))]);
+      expect(heights.length, `${path}: ${heights}`).toBeLessThanOrEqual(1);
+    }
+  });
+
+  test('a portrait that fails to load leaves the initial', async ({ page }) => {
+    await page.context().addCookies(director);
+    await page.goto(LIST);
+    // The same element the pages draw, with an address that answers 404.
+    await page.evaluate(() => {
+      document.body.insertAdjacentHTML('beforeend', '<span class="avatar profile-avatar" id="probe">س<img src="/missing-photo" alt=""></span>');
+    });
+    await expect(page.locator('#probe img')).toHaveCount(0);
+    await expect(page.locator('#probe')).toHaveText('س');
+  });
+
   test('each part of a row does one thing', async ({ page }) => {
     // The content security policy refuses inline styles, so a `style` attribute would be silently lost.
     const refused: string[] = [];
@@ -179,7 +202,9 @@ for (const width of [1280, 768, 390]) {
     await open(page);
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth)).toBe(true);
     const heights = await rows(page).evaluateAll((all) => [...new Set(all.map((r) => Math.round(r.getBoundingClientRect().height)))]);
-    expect(heights).toHaveLength(1);
+    // A wide table has one row height; a phone row is 72 px and grows for a second line of details (046 FR-005).
+    if (width >= 1024) expect(heights).toHaveLength(1);
+    else expect(Math.min(...heights)).toBeGreaterThanOrEqual(72);
     const results = await new AxeBuilder({ page }).include('main').analyze();
     expect(results.violations.map((v) => `${v.id}: ${v.help} (${v.nodes[0]?.target})`)).toEqual([]);
   });
@@ -234,4 +259,13 @@ test('section tabs stay on one line, with the rest under «المزيد»', asyn
   await expect(nav.locator('.tab-more .tab').first()).toBeVisible();
   expect(await page.evaluate(() => (window as any).loops)).toBeUndefined();
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth)).toBe(true);
+});
+
+test('a phone row wraps its details to a second line instead of cutting them (009 FR-040)', async ({ page }) => {
+  await page.setViewportSize({ width: 375, height: 800 });
+  await page.context().addCookies(director);
+  await page.goto('/s/sidr/director/office/today');
+  const details = page.locator('.dv-r .dv-second');
+  await expect(details.first()).toBeVisible();
+  expect(await details.evaluateAll((all) => all.filter((el) => el.scrollHeight > el.clientHeight + 1 || getComputedStyle(el).whiteSpace === 'nowrap').length)).toBe(0);
 });

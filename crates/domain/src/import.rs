@@ -158,6 +158,12 @@ pub enum IssueCode {
     NoGuardian,
     // Warnings the Worker finds.
     DobImplausible,
+    /// The label of the group column is no active group's, or more than one's (FR-024).
+    GroupUnknown,
+    GroupAmbiguous,
+    // Found when the row is applied: the pupil is created without the group.
+    GroupFull,
+    GroupArchived,
     // Found by the analysis in SQL.
     SchoolNumberTaken,
     SchoolNumberInFile,
@@ -169,7 +175,7 @@ pub enum IssueCode {
 }
 
 impl IssueCode {
-    pub const ALL: [IssueCode; 18] = [
+    pub const ALL: [IssueCode; 22] = [
         IssueCode::NameMissing,
         IssueCode::DobInvalid,
         IssueCode::DobAmbiguous,
@@ -181,6 +187,10 @@ impl IssueCode {
         IssueCode::SchoolNumberInvalid,
         IssueCode::NoGuardian,
         IssueCode::DobImplausible,
+        IssueCode::GroupUnknown,
+        IssueCode::GroupAmbiguous,
+        IssueCode::GroupFull,
+        IssueCode::GroupArchived,
         IssueCode::SchoolNumberTaken,
         IssueCode::SchoolNumberInFile,
         IssueCode::PossibleDuplicate,
@@ -203,6 +213,10 @@ impl IssueCode {
             IssueCode::SchoolNumberInvalid => "school_number_invalid",
             IssueCode::NoGuardian => "no_guardian",
             IssueCode::DobImplausible => "dob_implausible",
+            IssueCode::GroupUnknown => "group_unknown",
+            IssueCode::GroupAmbiguous => "group_ambiguous",
+            IssueCode::GroupFull => "group_full",
+            IssueCode::GroupArchived => "group_archived",
             IssueCode::SchoolNumberTaken => "school_number_taken",
             IssueCode::SchoolNumberInFile => "school_number_in_file",
             IssueCode::PossibleDuplicate => "possible_duplicate",
@@ -220,6 +234,10 @@ impl IssueCode {
     pub fn severity(self) -> Severity {
         match self {
             IssueCode::DobImplausible
+            | IssueCode::GroupUnknown
+            | IssueCode::GroupAmbiguous
+            | IssueCode::GroupFull
+            | IssueCode::GroupArchived
             | IssueCode::PossibleDuplicate
             | IssueCode::DuplicateInFile
             | IssueCode::PhoneShared
@@ -354,6 +372,25 @@ pub fn normalise_email(input: &str) -> Option<String> {
         && !domain.starts_with('.')
         && !domain.ends_with('.');
     ok.then_some(email)
+}
+
+// ---------------------------------------------------------------------------------------------
+// The group column (FR-024)
+
+/// The group a label of the file names, among `(id, label)` of the active groups, compared after
+/// Arabic normalisation. An empty cell is no group. Never guessed: an unknown or repeated label is an
+/// issue, and the pupil is created without a group.
+pub fn match_group(typed: &str, groups: &[(uuid::Uuid, String)]) -> Result<Option<uuid::Uuid>, IssueCode> {
+    let key = arabic::normalise(typed);
+    if key.is_empty() {
+        return Ok(None);
+    }
+    let mut found = groups.iter().filter(|(_, label)| arabic::normalise(label) == key).map(|(id, _)| *id);
+    match (found.next(), found.next()) {
+        (Some(id), None) => Ok(Some(id)),
+        (Some(_), Some(_)) => Err(IssueCode::GroupAmbiguous),
+        (None, _) => Err(IssueCode::GroupUnknown),
+    }
 }
 
 // ---------------------------------------------------------------------------------------------
@@ -644,6 +681,18 @@ mod tests {
         }
         assert_eq!(parse_date("20140512", DateFormat::Auto), DateParse::Date(d(2014, 5, 12)));
         assert_eq!(parse_date("20140512", DateFormat::Dmy), DateParse::Invalid);
+    }
+
+    #[test]
+    fn a_group_label_is_matched_after_normalisation_and_never_guessed() {
+        let id = uuid::Uuid::from_u128;
+        let groups = [(id(1), "الصف الأوّل".to_string()), (id(2), "Groupe B".to_string()), (id(3), "حلقة الفجر".to_string()), (id(4), "حَلقة الفجر".to_string())];
+        assert_eq!(match_group(" الصف الاول ", &groups), Ok(Some(id(1))));
+        assert_eq!(match_group("groupe b", &groups), Ok(Some(id(2))));
+        assert_eq!(match_group("", &groups), Ok(None));
+        assert_eq!(match_group("الصف", &groups), Err(IssueCode::GroupUnknown));
+        assert_eq!(match_group("حلقة الفجر", &groups), Err(IssueCode::GroupAmbiguous));
+        assert_eq!(IssueCode::GroupUnknown.severity(), Severity::Warning);
     }
 
     #[test]

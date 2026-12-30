@@ -18,7 +18,8 @@ struct SchoolHubView: View {
     var body: some View {
         let listed = SchoolSections.schoolList(access)
         ScrollView {
-            LazyVStack(alignment: .leading, spacing: Tokens.Space.s3) {
+            // Not lazy: near its end a lazy stack kept swapping its measured height for an estimate, for ever, and froze.
+            VStack(alignment: .leading, spacing: Tokens.Space.s3) {
                 if access.allows(.Search) {
                     MbListCard {
                         MbListRow(

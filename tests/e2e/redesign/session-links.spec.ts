@@ -3,7 +3,7 @@
 import { expect, test } from '@playwright/test';
 import { DIRECTOR, needsDatabase, sessionCookies } from '../auth/support';
 import { withOneOffRegister } from '../attendance-support';
-import { SIDR_WEEKEND, toNextWeek } from '../week';
+import { toNextWeek } from '../week';
 import type { Page } from '@playwright/test';
 
 const ROOT = '/s/sidr/director';
@@ -26,8 +26,8 @@ test.describe('027: session links from the office pages', () => {
 
     await page.goto(`${ROOT}/office/timetables`);
     await collect('overview', '[data-testid=overview-lesson]');
-    // The overview shows the current week only: nothing is simultaneous in it on a weekend.
-    if (!SIDR_WEEKEND) {
+    // Only a cell of four lessons or more opens the list (027 FR-006); the others name theirs.
+    if (await page.getByTestId('overview-many').count()) {
       await page.getByTestId('overview-many').first().click();
       await collect('overview pick', '[data-testid=overview-pick-row] a.of-link');
     }
@@ -96,7 +96,7 @@ test.describe('027: no internal link or form action on the office pages is dead'
       await crawl(page, label);
     }
     await page.goto(`${ROOT}/office/timetables`);
-    if (!SIDR_WEEKEND) {
+    if (await page.getByTestId('overview-many').count()) {
       await page.getByTestId('overview-many').first().click();
       await crawl(page, 'overview pick');
     }

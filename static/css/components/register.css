@@ -182,6 +182,7 @@
 }
 
 .reg-band {
+  flex-wrap: nowrap;
   align-items: flex-start;
   padding-block-end: var(--mb-space-10);
 }
@@ -245,13 +246,36 @@
 }
 
 .reg-foot-info {
-  display: grid;
   flex: 1;
-  min-inline-size: 0;
+  white-space: nowrap;
 }
 
-.reg-foot-info small {
-  color: var(--mb-fg2);
+/* The receipt sentence has a line of its own, so it never squeezes the count. */
+.task-foot .att-sync-indicator {
+  flex-basis: 100%;
+  order: -1;
+}
+
+/* The count and the one button share a line, so the marks keep the screen. */
+.att-sticky-bar > .btn {
+  flex: 3;
+  inline-size: auto;
+}
+
+.att-sync-indicator:empty,
+.att-chip[hidden] {
+  display: none;
+}
+
+.reg-more {
+  border: 0;
+  margin-inline-start: auto;
+}
+
+.reg-why > p {
+  max-inline-size: 18rem;
+  padding: var(--mb-space-2) var(--mb-space-3);
+  white-space: normal;
 }
 
 .register-feedback .banner-text,

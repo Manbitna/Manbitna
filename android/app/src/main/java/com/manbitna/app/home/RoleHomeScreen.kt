@@ -43,6 +43,7 @@ import com.manbitna.app.ui.isolate
 import com.manbitna.app.ui.theme.LocalMbColors
 import com.manbitna.app.ui.theme.LocalMbType
 import com.manbitna.app.ui.theme.MbTokens
+import com.manbitna.app.ui.timeRange
 import com.manbitna.app.ui.uiLanguage
 import java.time.LocalDate
 import kotlinx.coroutines.CancellationException
@@ -259,7 +260,7 @@ internal fun HomeSectionCard(section: HomeSection, monthNames: String?) {
                             val when_ = buildList {
                                 item.date?.let { runCatching { LocalDate.parse(it) }.getOrNull() }
                                     ?.let { add(formatDayDate(it, language, monthNames, digits)) }
-                                add(isolate(digits.format("${item.start}–${item.end}")))
+                                add(timeRange(item.start, item.end, digits))
                             }.joinToString(" · ")
                             val where = listOfNotNull(item.room, item.teacher).joinToString(" · ")
                             Column(Modifier.fillMaxWidth().padding(vertical = MbTokens.Space.s1)) {

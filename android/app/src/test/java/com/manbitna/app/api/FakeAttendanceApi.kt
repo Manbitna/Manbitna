@@ -129,7 +129,7 @@ open class FakeAttendanceApi : AttendanceApi {
         return d
     }
     override suspend fun getCoverHistory(sessionId: String): List<CoverDecisionDto> { maybeThrow(); return coverHistory.toList() }
-    override suspend fun listMyRegisters(from: String, to: String): List<MyRegisterItemDto> { maybeThrow(); return myRegisters.toList() }
+    override suspend fun listMyRegisters(from: String?, to: String?): List<MyRegisterItemDto> { maybeThrow(); return myRegisters.toList() }
     var checkInResult = CheckInResultDto("accepted", "عمر")
     override suspend fun getMyAttendanceCard() = AttendanceCardDto("مدرسة السدر", "عمر", emptyList())
     val scans = mutableListOf<Triple<String, String, String>>()
@@ -184,7 +184,7 @@ open class FakeAttendanceApi : AttendanceApi {
     override suspend fun getMyAttendance(from: String?, to: String?): FamilyAttendanceDto { maybeThrow(); return familyAttendance!! }
     override suspend fun listAbsentPupils(date: String?, groupId: String?): List<AbsentPupilItemDto> { maybeThrow(); return absentPupils.toList() }
     override suspend fun listContactAttempts(studentId: String): ContactOptionsDto { maybeThrow(); return contactOptions }
-    override suspend fun startContactAttempt(studentId: String, clientId: String, guardianId: String, purpose: String, attendanceMarkId: String?, outcome: String?, note: String?): ContactAttemptStartedDto {
+    override suspend fun startContactAttempt(studentId: String, clientId: String, guardianId: String, purpose: String, attendanceMarkId: String?, outcome: String?, note: String?, presenceRequestId: String?): ContactAttemptStartedDto {
         maybeThrow()
         val att = ContactAttemptDto(clientId, studentId, guardianId, attendanceMarkId, purpose, "الإدارة", "2026-11-01T09:30:00Z", outcome, outcome?.let { "2026-11-01T09:30:00Z" }, note)
         startedAttempts.add(att)

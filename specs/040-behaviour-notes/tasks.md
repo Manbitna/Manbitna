@@ -127,6 +127,13 @@ Tests are required by the constitution for school data. Each task names its laye
 - [X] T076 Write `specs/040-behaviour-notes/checklists/rollout.md` with the gates that cannot be checked locally: Arabic copy review by a school user, SC-001 on a physical low-end Android phone and the oldest iPhone, real FCM and APNs lock-screen text, CPU against the Workers limit on staging, the Law 18-07 retention period (FR-034), the school's agreement on who receives exported files and how long they are kept (FR-031a)
 - [ ] T077 Run every step of `specs/040-behaviour-notes/quickstart.md` on the demo school and record the result in `specs/040-behaviour-notes/checklists/rollout.md`
 
+## Amendment 2026-12-29: finished follow-ups, signatures and actions (FR-045 to FR-047)
+
+- [x] T172-7 `follow_up_done`: migrations, `crates/db/src/behaviour/`, API, MCP tool, web page and demo event; tests `behaviour_notes.rs`, `behaviour_notes_api.rs`, `mcp.rs`
+- [x] T172-8 Role of the author and of the person who withdrew in the family copy, preview and JSON; school name in the lock-screen line
+- [x] T172-9 Web note page: two actions and the menu; one confirmation per action; «اختر النوع.»
+- [x] T172-10 [P] Android and iPhone: the same follow-up sheet, signatures, action row, confirmations and notice page
+
 ## Dependencies
 
 - Foundation (F-005, F-037, F-027) → T001 → Phase 2 (040 core) → stories.
@@ -150,3 +157,7 @@ Tests are required by the constitution for school data. Each task names its laye
 3. US2 and US3 (both P1) in parallel lanes.
 4. US4, US5, then US6.
 5. Phase 9, then the rollout checklist.
+
+## Home cards (FR-014, issue 168)
+
+- [x] T090 `kindLabel` and `praise` in the child items (005 openapi), never the text or a motive

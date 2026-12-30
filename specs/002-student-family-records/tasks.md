@@ -464,3 +464,16 @@ US3 (import) and US4 (relationships over time) next, in either order, then US5 (
 - [x] T242 [US1] Connect desktop and responsive web directory actions, inline search, and invitation controls (FR-021–FR-023).
 - [x] T244 [US1] Connect matching Android and iPhone directory actions and forms to the contract (FR-021–FR-023).
 - [x] T246 [US1] Verify tenant, privilege, retry and delivery behavior, then run native parity and web/mobile form checks (FR-021–FR-023).
+
+## Amendment · Groups where the office works, one record per parent (2026-12-29)
+
+- [x] T250 Compare Arabic and Latin spellings apart at enrolment, in the review list and in the import (FR-027): `migrations/0127`, `crates/db/src/students.rs`; `students_duplicates.rs`, `students_import.rs`
+- [x] T251 Group at enrolment, approval, re-enrolment, from the record and for a selection; filter «بلا مجموعة» (FR-024, 003 FR-010a): server and web
+- [x] T252 Group column of the import; names of created pupils, list of an import, rows left out as CSV (FR-024, FR-031): `migrations/0128`
+- [x] T253 Offer the existing guardian with their children in suggestions and number matches (FR-025)
+- [x] T254 Merge a duplicate guardian (FR-026)
+- [x] T255 New payer or explicit "nobody" when the only payer leaves (FR-028)
+- [x] T256 Approve and decline from the applicants' list; Home opens it (FR-029)
+- [x] T257 Overview with the first guardian; wording of the two verifications; unverified guardians on the presence page (FR-030)
+- [x] T258 Queue of unverified guardians (FR-032)
+- [x] T259 Android and iPhone screens for T251 to T258

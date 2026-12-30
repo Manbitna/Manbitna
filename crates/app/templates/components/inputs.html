@@ -63,14 +63,14 @@
    `label` is visible; `aria_label` (optional) is the longer accessible name. `error` marks every
    box; `locked` disables the field and shows `locked_message`. `resend_href` with `resend_label`
    renders the resend link (the countdown, if any, belongs in the label text). #}
-{% macro code_input(name, label, aria_label="", error="", locked=false, locked_message="", help="", resend_label="", resend_href="", autosubmit=true) %}
+{% macro code_input(name, label, aria_label="", error="", locked=false, locked_message="", help="", resend_label="", resend_href="", autosubmit=true, autofocus=false) %}
 <div class="field code" data-kind="code"{% if !error.is_empty() %} data-invalid="true"{% endif %}{% if locked %} data-locked="true"{% endif %}>
   <label class="field-label" for="{{ name }}">{{ label }}</label>
   <span class="code-boxes" dir="ltr">
     <input class="code-input" id="{{ name }}" name="{{ name }}" type="text" inputmode="numeric" autocomplete="one-time-code" maxlength="6" pattern="[0-9\u0660-\u0669\u06F0-\u06F9]{6}" autocapitalize="off" autocorrect="off" spellcheck="false" data-code="true"
       {%- if autosubmit %} data-autosubmit="true"{% endif -%}
       {%- if !aria_label.is_empty() %} aria-label="{{ aria_label }}"{% endif -%}
-      {%- if locked %} disabled{% endif -%}
+      {%- if locked %} disabled{% else if autofocus %} autofocus{% endif -%}
       {%- if !error.is_empty() %} aria-invalid="true"{% endif -%}
       {%- if !error.is_empty() || !help.is_empty() || (locked && !locked_message.is_empty()) %} aria-describedby="{{ name }}-msg"{% endif %}>
     <span class="code-box" aria-hidden="true"></span><span class="code-box" aria-hidden="true"></span><span class="code-box" aria-hidden="true"></span><span class="code-box" aria-hidden="true"></span><span class="code-box" aria-hidden="true"></span><span class="code-box" aria-hidden="true"></span>
@@ -98,7 +98,7 @@
 {% endmacro %}
 
 {# #8 Select. A native <select> with the chevron drawn by CSS. `options` is a list of
-   `ui_forms::Choice` (value, label, hint, disabled). On phones the platform opens its own sheet. #}
+   `ui_forms::Choice` (value, label, hint, disabled, group: the heading of this option and of those after it). On phones the platform opens its own sheet. #}
 {% macro select(name, label, options, value="", help="", error="", required=false, disabled=false, uid="") %}
 <div class="field" data-kind="select"{% if !error.is_empty() %} data-invalid="true"{% endif %}>
   <label class="field-label" for="{{ uid }}{{ name }}">{{ label }}{% if required %}<span class="req" aria-hidden="true"></span>{% endif %}</label>
@@ -108,7 +108,7 @@
       {%- if disabled %} disabled{% endif -%}
       {%- if !error.is_empty() %} aria-invalid="true"{% endif -%}
       {%- if !help.is_empty() || !error.is_empty() %} aria-describedby="{% if !help.is_empty() %}{{ name }}-help{% endif %}{% if !help.is_empty() && !error.is_empty() %} {% endif %}{% if !error.is_empty() %}{{ name }}-error{% endif %}"{% endif %}>
-      {%- for o in options %}<option value="{{ o.value }}"{% if o.value == value %} selected{% endif %}{% if o.disabled %} disabled{% endif %}>{{ o.label }}</option>{% endfor -%}
+      {%- for o in options %}{% if !o.group.is_empty() %}<optgroup label="{{ o.group }}">{% endif %}<option value="{{ o.value }}"{% if o.value == value %} selected{% endif %}{% if o.disabled %} disabled{% endif %}>{{ o.label }}</option>{% endfor -%}
     </select>
     <span class="select-chevron" aria-hidden="true">{% call ui::sym("chevron-down", "md") %}{% endcall %}</span>
   </span>

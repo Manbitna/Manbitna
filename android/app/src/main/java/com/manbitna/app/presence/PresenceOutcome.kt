@@ -40,7 +40,7 @@ internal fun rememberPresenceOutcome(api: PresenceApi, item: ChildItem, zone: Zo
 
 @Composable
 internal fun presenceOutcome(detail: PresenceDetail, zone: ZoneId): String? = when {
-    detail.handover != null -> stringResource(R.string.presence_app_collected, detail.handover.collector, presenceTime(detail.handover.at, zone))
+    detail.handover != null -> stringResource(R.string.presence_app_collected, detail.handover.collector, presenceTime(detail.handover.at))
     detail.state == "cancelled" -> detail.stateLabel.ifBlank { null }
     else -> detail.myAnswer?.label
 }

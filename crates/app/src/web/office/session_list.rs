@@ -79,6 +79,11 @@ pub(crate) struct Links<'a> {
     pub here: &'a str,
 }
 
+/// The register of this session is late and somebody can be reminded.
+fn remindable(view: &SessionView, register: Option<RegisterInfo>) -> bool {
+    register.is_some_and(|i| i.overdue) && view.status != "cancelled" && view.teacher_id.is_some()
+}
+
 /// One session as a list item. `replies` is the group request of a cancelled session (038 FR-022).
 pub(crate) fn item(
     view: &SessionView,
@@ -119,18 +124,26 @@ pub(crate) fn item(
     } else {
         Cell::chip(r.chip_kind, r.chip_label.clone())
     };
-    let status = if late {
-        Cell::chip("absent", tr.t("outstanding-overdue"))
-    } else if r.register_label.is_empty() {
-        Cell::default()
-    } else {
-        Cell::chip(r.register_kind, r.register_label.clone())
+    let started = view.date.and_time(view.start) <= now_local;
+    let status = match schedule::register_cell(register.filter(|_| !cancelled), started, tr) {
+        (_, label) if label.is_empty() => Cell::default(),
+        (kind, label) => Cell::chip(kind, label),
     };
     let mut items = vec![Action::link(
         "calendar-days",
         tr.t("sessions-action-group-week"),
         r.group_href.clone(),
     )];
+    // 027 FR-008: a late register can be asked for from its row; the answer is a toast.
+    if let Some(info) = register.filter(|_| remindable(view, register)) {
+        items.push(Action {
+            label: tr.t("home-remind"),
+            icon: "bell".into(),
+            post: format!("{root}/sessions/{}/register/remind", info.session_id),
+            hx: true,
+            ..Action::default()
+        });
+    }
     if r.editable && !r.change_href.is_empty() {
         items.push(Action::link(
             "pencil",
@@ -193,20 +206,13 @@ pub(crate) fn item(
                 change,
                 status,
             ],
-            second: [r.time.as_str(), teacher.as_str(), r.room.as_str()]
+            second: [teacher.as_str(), r.time.as_str(), r.room.as_str()]
                 .into_iter()
                 .filter(|s| !s.is_empty())
                 .collect::<Vec<_>>()
                 .join(" · "),
             day: Some((
-                format!(
-                    "{} {}",
-                    tr.t(&format!(
-                        "weekday-{}",
-                        chrono::Datelike::weekday(&view.date).number_from_monday()
-                    )),
-                    fmt.date(view.date)
-                ),
+                fmt.session_day(view.date),
                 String::new(),
             )),
             actions: RowActions {
@@ -223,7 +229,7 @@ pub(crate) fn item(
 
 /// One row of the API's list: the session as every other schedule answer has it, plus the words the row
 /// shows and what may be done with it.
-pub(crate) fn json(item: &Item, view: &SessionView, tr: Translator) -> serde_json::Value {
+pub(crate) fn json(item: &Item, view: &SessionView, tr: Translator, register: Option<RegisterInfo>) -> serde_json::Value {
     let chip = |at: usize| {
         item.row
             .cells
@@ -242,5 +248,8 @@ pub(crate) fn json(item: &Item, view: &SessionView, tr: Translator) -> serde_jso
         "change_kind": change_kind,
         "change_label": change_label,
         "cancellable": view.editable && view.status != "cancelled",
+        "remindable": remindable(view, register),
+        // The session to remind for: in daily mode the register belongs to the group's first lesson.
+        "register_session_id": register.map(|i| i.session_id),
     })
 }

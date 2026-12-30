@@ -156,8 +156,16 @@ components:
         id: {type: string, format: uuid}
         kind:
           type: string
-          enum: [presence_escalation, cover_work, behaviour_note, suggestion_submitted, extra_session, activity_reply]
+          enum: [presence_escalation, cover_work, behaviour_note, suggestion_submitted, extra_session, activity_reply, pupil_absence]
         title: {type: string}
+        subject:
+          type: string
+          nullable: true
+          description: >-
+            Who and what the alert is about, already formatted for the reader (FR-006): the pupil; the teacher and
+            the absence's date; the group, date and time of a cover decision; the group, date and teacher of an extra
+            session; the activity; the operator's address. Null for a suggestion and for a source that is gone. Show
+            it after the title, separated by « · ». `/lists/notifications` already carries both in the row's name.
         detail:
           type: string
           description: Optional authorized summary. Omit for suggestions.
@@ -174,9 +182,13 @@ components:
     Target:
       type: object
       required: [screen]
-      description: Internal feature route. A record ID is required for presence, cover assignment, behaviour, extra session and activity. List destinations omit record IDs.
+      description: Internal feature route. A record ID is required for presence, cover assignment, behaviour, extra session, activity and pupil absences (the pupil, 059). List destinations omit record IDs.
       properties:
         screen:
           type: string
-          enum: [presence_request, cover_desk, cover_assignment, behaviour_note, suggestion_review, extra_session, activity]
+          enum: [presence_request, cover_desk, cover_assignment, behaviour_note, suggestion_review, extra_session, activity, pupil_absences]
         recordId: {type: string, format: uuid}
+        date:
+          type: string
+          format: date
+          description: For `cover_desk`, the first day of the absence. Open the desk on it; without it, on today.

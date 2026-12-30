@@ -261,6 +261,10 @@ struct Unitrow {
     title: String,
     range: String,
     detail: String,
+    /// The unit in positions, to record it.
+    passage: String,
+    /// What the apps practise against, on the repetition map.
+    assignments: Vec<Assignment>,
     mark: Mark,
     selected: bool,
     /// Done and assigned repetitions, for the bar; only on an assigned unit of the repetition map.
@@ -286,6 +290,7 @@ struct Segment {
 struct Passage {
     href: String,
     at: u32,
+    passage: String,
     title: String,
     label: String,
 }
@@ -360,6 +365,8 @@ pub(super) struct MapPage {
     /// Kept by the forms that come back to this map.
     period_kind: &'static str,
     period_on: String,
+    group: String,
+    can_record: bool,
     unit_label: String,
     preview: Option<Preview>,
     picker: Picker,
@@ -558,6 +565,26 @@ pub(super) async fn build(req: &Request<'_>, auth: &Auth, subject: Subject, map:
             tr.t_args("progress-hizb-repeated", &Args::new().str("value", repeated(totals_of(&es))))
         }
     };
+    // The assignments whose passage begins in a unit, one by one.
+    let begun = |u: Interval| -> Vec<Assignment> {
+        if map == Map::Memorization {
+            return Vec::new();
+        }
+        assignments
+            .get(&u.from)
+            .into_iter()
+            .flatten()
+            .enumerate()
+            .map(|(i, e)| Assignment {
+                line: format!("{} · {} · {}", fmt.date(e.lesson.taught_on), tr.t(&format!("progress-kind-{}", e.lesson.kind.as_str())), passage_text(tr, &fmt, e.lesson.passage)),
+                done: tr.t_args("progress-repeat-value", &Args::new().str("done", digits(e.done)).str("target", digits(e.lesson.target))),
+                meter: (e.done, e.lesson.target),
+                id: e.root_id,
+                remaining: can_record && e.done < e.lesson.target,
+                prefix: format!("a{i}-"),
+            })
+            .collect()
+    };
     let units = listed
         .iter()
         .map(|u| {
@@ -590,6 +617,8 @@ pub(super) async fn build(req: &Request<'_>, auth: &Auth, subject: Subject, map:
             let range = if shown.unit == Unit::Verses { String::new() } else { super::verses_text(tr, &fmt, *u) };
             Unitrow {
                 at: u.from,
+                passage: super::positions(*u),
+                assignments: begun(*u),
                 href: address.to(map, hizb, Some(u.from)),
                 badge,
                 division,
@@ -605,6 +634,7 @@ pub(super) async fn build(req: &Request<'_>, auth: &Auth, subject: Subject, map:
 
     let link = |u: Interval, label: String| Passage {
         at: u.from,
+        passage: super::positions(u),
         href: address.to(map, rules::hizb_of(u.from), Some(u.from)),
         title: passage_text(tr, &fmt, u),
         label,
@@ -648,30 +678,18 @@ pub(super) async fn build(req: &Request<'_>, auth: &Auth, subject: Subject, map:
                 facts.push(tr.t_args("progress-mark-value", &Args::new().str("mark", digits(mark)).str("max", digits(rules::MAX_MARK))));
             }
         }
-        let assignments = match map {
-            Map::Memorization => Vec::new(),
-            Map::Repetition => assignments
-                .get(&u.from)
-                .into_iter()
-                .flatten()
-                .enumerate()
-                .map(|(i, e)| Assignment {
-                    line: format!("{} · {} · {}", fmt.date(e.lesson.taught_on), tr.t(&format!("progress-kind-{}", e.lesson.kind.as_str())), passage_text(tr, &fmt, e.lesson.passage)),
-                    done: tr.t_args("progress-repeat-value", &Args::new().str("done", digits(e.done)).str("target", digits(e.lesson.target))),
-                    meter: (e.done, e.lesson.target),
-                    id: e.root_id,
-                    remaining: can_record && e.done < e.lesson.target,
-                    prefix: format!("a{i}-"),
-                })
-                .collect(),
-        };
+        let assignments = begun(u);
         Sheet {
             title: unit_title(tr, &fmt, shown.unit, u),
             range: passage_text(tr, &fmt, u),
             mark: mark_of(u),
             facts,
             assignments,
-            record_href: if can_record { format!("{base}?passage={}-{}", u.from, u.to) } else { String::new() },
+            record_href: match periods.query() {
+                _ if !can_record => String::new(),
+                q if q.is_empty() => format!("{base}?passage={}", super::positions(u)),
+                q => format!("{base}?passage={}&{q}", super::positions(u)),
+            },
             other_href: address.to(other.0, hizb, asked.at),
             other_label: tr.t(other.1),
             close_href: address.to(map, hizb, None),
@@ -797,7 +815,9 @@ pub(super) async fn build(req: &Request<'_>, auth: &Auth, subject: Subject, map:
         shell,
         title: subject.name.clone(),
         actions: Vec::new(),
-        back_href: home_path(&actor.school.slug, actor.role),
+        back_href: super::back(actor, periods.group),
+        group: periods.group.map(|g| g.to_string()).unwrap_or_default(),
+        can_record,
         notice: query.get("notice").and_then(|n| match n.as_str() {
             "unit" => Some(tr.t("progress-notice-unit")),
             "practised" => Some(tr.t("progress-notice-practised")),
@@ -965,9 +985,10 @@ async fn sources(auth: Auth, Extension(db): Extension<Db>) -> Result<Response, P
 pub(super) fn json(page: &MapPage) -> serde_json::Value {
     use serde_json::json;
     let mark = |m: &Mark| json!({ "state": m.state, "glyph": m.glyph, "label": m.label });
-    let passage = |p: &Passage| json!({ "title": p.title, "label": p.label, "hizb": rules::hizb_of(p.at), "at": p.at });
+    let passage = |p: &Passage| json!({ "title": p.title, "label": p.label, "hizb": rules::hizb_of(p.at), "at": p.at, "passage": p.passage });
     let first_of_juz = (page.hizb - 1) / 2 * 2 + 1;
     json!({
+        "canRecord": page.can_record,
         "map": if page.repetition { "repetition" } else { "memorization" },
         "period": page.period_json,
         "unit": page.unit_label,
@@ -998,6 +1019,8 @@ pub(super) fn json(page: &MapPage) -> serde_json::Value {
             "detail": u.detail,
             "mark": mark(&u.mark),
             "meter": u.meter.map(|(done, target)| json!({ "done": done, "target": target })),
+            "passage": u.passage,
+            "assignments": u.assignments.iter().map(|a| json!({ "lessonId": a.id, "line": a.line, "label": a.done, "done": a.meter.0, "target": a.meter.1 })).collect::<Vec<_>>(),
         })).collect::<Vec<_>>(),
         "next": page.next.as_ref().map(passage),
         "revise": page.revise.iter().map(passage).collect::<Vec<_>>(),

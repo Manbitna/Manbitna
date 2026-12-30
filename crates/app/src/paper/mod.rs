@@ -256,6 +256,7 @@ pub async fn send(req: &Request<'_>, standing: &Standing, column: &Column, now: 
             op_id: Uuid::from_u128(column.batch_id.as_u128().wrapping_add((i as u128 + 1) << 32)),
             student_id: e.student_id,
             mark: Some(marked.get(&e.student_id).copied().unwrap_or(Mark::Present)),
+            from_mark: None,
             marked_at: now,
         })
         .collect();

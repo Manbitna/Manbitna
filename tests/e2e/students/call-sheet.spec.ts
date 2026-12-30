@@ -56,7 +56,7 @@ test('two taps from the record: the guardian row, then the call link; the name c
   await expect(who).toHaveText('الأم — فاطمة بن علي');
   await expect(number).toHaveText('0555 11 22 33');
   await expect(number).toHaveAttribute('dir', 'ltr');
-  await expect(sheet.locator('.verified-chip')).toHaveText('غير موثّق');
+  await expect(sheet.locator('.verified-chip')).toHaveText('رقم غير موثّق');
   await expect(sheet.locator('.verified-chip')).toHaveAttribute('data-verified', 'false');
   const a = (await who.boundingBox())!;
   const b = (await number.boundingBox())!;
@@ -99,7 +99,7 @@ test('without JavaScript the row links to the sheet and the :target rule shows i
   await expect(sheet.locator('.call-sheet-who')).toHaveText('الأم — فاطمة بن علي');
   await expect(sheet.locator('.call-sheet-number bdi')).toHaveText('0555 11 22 33');
   await expect(sheet.getByRole('link', { name: 'اتصال' })).toHaveAttribute('href', 'tel:+213555112233');
-  await expect(sheet.locator('.verified-chip')).toHaveText('غير موثّق');
+  await expect(sheet.locator('.verified-chip')).toHaveText('رقم غير موثّق');
 
   // The close link goes back to the guardian's row; the sheet is hidden again.
   await sheet.getByRole('link', { name: 'إغلاق' }).click();
@@ -118,7 +118,7 @@ test('the guardians are listed in priority order with the word of their desk che
   await expect(rows.nth(1)).toContainText('كريم بن علي');
   await expect(rows.nth(1)).toContainText('الأب');
   // Both fixture numbers are unverified: the row shows the word, never colour alone.
-  await expect(rows.nth(0).locator('.verified-chip')).toHaveText('غير موثّق');
+  await expect(rows.nth(0).locator('.verified-chip')).toHaveText('صلة غير موثّقة');
 });
 
 test('an administrator without contact_visibility gets no number, no email and no markup for the action', async ({ page, baseURL }) => {

@@ -28,7 +28,7 @@ use axum::routing::{get, post};
 use axum::{Extension, Router};
 use chrono::NaiveDate;
 use db::extra_sessions::check::Input;
-use db::extra_sessions::list;
+use db::extra_sessions::list::{self, Filter};
 use db::extra_sessions::{Refusal, add, edit, seen, types};
 use domain::Action;
 use domain::extra_sessions::Channel;
@@ -120,9 +120,18 @@ const SORTS: [&str; 2] = ["date", "group"];
 pub(crate) const DEF: ListDef<'static> = ListDef {
     views: &["upcoming", "unseen", "past"],
     filters: &["date", "group", "filter", "period", "week"],
-    // 039's chip for the sessions not yet seen.
+    // 039's chip for the sessions not yet seen; [`state_of`] then forgets the chip.
     aliases: &[("filter", "unseen", "view", "unseen")],
 };
+
+/// The list's state. An old address asks for the unseen sessions with a filter no row carries: only its view is kept.
+fn state_of<'p>(pairs: impl IntoIterator<Item = (&'p str, &'p str)>) -> ListState {
+    let mut state = ListState::parse(DEF, pairs);
+    if state.filter("filter") == Filter::Unseen.as_str() {
+        state.drop_filter("filter");
+    }
+    state
+}
 
 pub(crate) fn spec(tr: Translator, base: String) -> Spec {
     Spec {
@@ -140,12 +149,12 @@ pub(crate) fn spec(tr: Translator, base: String) -> Spec {
             ("filter", tr.t("extra-filter-by")),
         ],
         columns: vec![
-            ("date", tr.t("extra-col-when"), 16),
-            ("time", tr.t("ui-col-time"), 14),
-            ("group", tr.t("extra-col-group"), 0),
-            ("teacher", tr.t("extra-col-teacher"), 18),
-            ("type", tr.t("extra-col-type"), 16),
-            ("status", tr.t("extra-col-state"), 14),
+            ("date", tr.t("extra-col-when"), 14),
+            ("time", tr.t("ui-col-time"), 12),
+            ("group", tr.t("extra-col-group"), 12),
+            ("teacher", tr.t("extra-col-teacher"), 14),
+            ("type", tr.t("extra-col-type"), 12),
+            ("status", tr.t("extra-col-state"), 12),
         ],
         search_label: None,
         empty: tr.t("extra-empty"),
@@ -203,14 +212,7 @@ pub(crate) async fn items(
         .map(|i| {
             let r = &i.row;
             let id = r.session_id;
-            let day = format!(
-                "{} {}",
-                tr.t(&format!(
-                    "weekday-{}",
-                    chrono::Datelike::weekday(&r.date).number_from_monday()
-                )),
-                fmt.day_month(r.date)
-            );
+            let day = fmt.session_day(r.date);
             let teacher = r
                 .teacher_name
                 .clone()
@@ -247,7 +249,7 @@ pub(crate) async fn items(
                 views.push("unseen");
             }
             let mut filters = vec![
-                ("date", r.date.to_string(), r.date.to_string()),
+                ("date", r.date.to_string(), day.clone()),
                 ("group", r.group_id.to_string(), r.group_label.clone()),
             ];
             filters.extend(
@@ -353,7 +355,7 @@ async fn list_page(
     let actor = &req.actor;
     let tr = translator_for_actor(actor);
     let fmt = SchoolFormat::new(&actor.school, tr);
-    let state = ListState::parse(DEF, query.iter().map(|(k, v)| (k.as_str(), v.as_str())));
+    let state = state_of(query.iter().map(|(k, v)| (k.as_str(), v.as_str())));
     let (items, _) = items(&req, tr, &state)
         .await
         .map_err(|e| auth.internal(e))?;
@@ -422,7 +424,7 @@ pub(crate) async fn print_list(
 ) -> Result<Response, Problem> {
     begin!(auth, db, conn, req, Action::ViewSchedule);
     let tr = translator_for_actor(&req.actor);
-    let state = ListState::parse(DEF, form.pairs());
+    let state = state_of(form.pairs());
     let (items, _) = items(&req, tr, &state)
         .await
         .map_err(|e| auth.internal(e))?;

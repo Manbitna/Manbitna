@@ -59,11 +59,11 @@ pub async fn lock_submission(req: &Request<'_>, id: Uuid) -> crate::Result<bool>
     Ok(!rows.is_empty())
 }
 
-/// Adds a stint (`staff.created`). The start is today or later; occasional and external stints
+/// Adds a stint (`staff.created`). The start may be past, for a person who already works
+/// here (003 FR-008d); occasional and external stints
 /// need an end date; the person must be one of this school's and must not already be on staff in
 /// the same period.
-pub async fn create(req: &Request<'_>, today: NaiveDate, new: &NewStint) -> Outcome<StaffRow> {
-    check_effective_date(new.starts_on, today).map_err(|_| Refusal::EffectiveDateInPast)?;
+pub async fn create(req: &Request<'_>, new: &NewStint) -> Outcome<StaffRow> {
     check_stint(new.kind, new.starts_on, new.ends_on).map_err(Refusal::Stint)?;
     let kind = new.kind.as_str();
     let reason = new.ends_on.map(|_| new.planned_reason.as_str());
@@ -233,6 +233,17 @@ async fn end_stint(tx: &impl GenericClient, id: Uuid, ends_on: NaiveDate, reason
     Ok(i64::from(rows[0].try_get::<_, i32>(0)?))
 }
 
+/// The sessions from `from` on that still carry the name of a teacher who has left (FR-027).
+pub async fn left_sessions(tx: &impl GenericClient, id: Uuid, from: NaiveDate) -> crate::Result<i64> {
+    let rows = tx
+        .query_typed(
+            "SELECT count(*) FROM sessions WHERE teacher_id = $1 AND session_date >= $2 AND status IN ('scheduled', 'changed')",
+            &[(&id, Type::UUID), (&from, Type::DATE)],
+        )
+        .await?;
+    Ok(rows[0].try_get(0)?)
+}
+
 /// Ends a stint from `ends_on` (exclusive: the stint does not cover that day) with a reason
 /// (`staff.ended`), today or later (`effective_date_in_past` otherwise), not before the stint
 /// starts and not later than a planned end. The person's open assignments end the same day, in the
@@ -247,14 +258,7 @@ pub async fn end(req: &Request<'_>, id: Uuid, today: NaiveDate, ends_on: NaiveDa
         return Err(Refusal::EndLaterThanCurrent);
     }
     let assignments_ended = end_stint(&req.tx, id, ends_on, reason).await?;
-    let future = req
-        .tx
-        .query_typed(
-            "SELECT count(*) FROM sessions WHERE teacher_id = $1 AND session_date >= $2 AND status IN ('scheduled', 'changed')",
-            &[(&id, Type::UUID), (&ends_on, Type::DATE)],
-        )
-        .await?;
-    let future_sessions_needing_teacher: i64 = future[0].try_get(0)?;
+    let future_sessions_needing_teacher = left_sessions(&req.tx, id, ends_on).await?;
     let event = AuditEvent::new(actions::STAFF_ENDED, "staff", id)
         .reason(reason)
         .change("ends_on", date_json(old.ends_on), json!(ends_on.to_string()))

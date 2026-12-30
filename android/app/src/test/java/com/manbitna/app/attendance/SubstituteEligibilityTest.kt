@@ -74,7 +74,7 @@ class SubstituteEligibilityTest {
         val engine = engine()
         prefetchRegisters(engine, api, "2026-11-01", "2026-11-02", clock)
         assertEquals(listOf("s-regular"), fetched)
-        assertEquals(listOf("s-regular"), engine.cachedList("2026-11-01", "2026-11-02").map { it.session.id })
+        assertEquals(listOf("s-regular"), engine.cachedList().map { it.session.id })
     }
 
     @Test

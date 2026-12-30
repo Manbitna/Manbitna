@@ -51,6 +51,7 @@ pub mod forms;
 pub mod grants;
 pub mod groups;
 pub mod homes;
+pub mod setup;
 pub mod http;
 pub mod imports;
 mod invalid_log;
@@ -97,6 +98,7 @@ pub mod web;
 pub mod extra_sessions;
 // 038 guardian presence request
 pub mod presence;
+pub mod pupil_absences;
 pub mod session_cancel;
 // 040 behaviour notes
 pub mod behaviour;

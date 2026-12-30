@@ -6,7 +6,6 @@
 //! `manage_roles`; the same rows reach the Android app through `crate::api::admin::audit`. The
 //! trail is only read here: nothing on this page can change it (the table is append-only).
 
-use arabic::digits::localise_digits;
 use askama::Template;
 use axum::body::Bytes;
 use axum::extract::Query;
@@ -14,14 +13,14 @@ use axum::http::{HeaderMap, StatusCode};
 use axum::response::Response;
 use axum::routing::{get, post};
 use axum::{Extension, Router};
-use db::audit_trail::{AuditQuery, AuditRow, KNOWN_ACTIONS, count, list};
+use db::audit_trail::{AuditQuery, AuditRow, KNOWN_ACTIONS, count, list, names};
 use db::context::Request;
 use db::persons::{PeopleQuery, list_people};
-use domain::{Action, Role};
-use i18n::{Args, Translator};
-use serde_json::Value;
+use domain::Action;
+use i18n::Translator;
 use uuid::Uuid;
 
+use super::audit_words::{self, Reader};
 use crate::Config;
 use crate::auth::Auth;
 use crate::data_view::{DataView, Filter, ListDef, ListState, Row};
@@ -53,11 +52,14 @@ struct AuditPage {
 }
 
 /// The label of an action: `membership.ended` is `audit-action-membership-ended`; an action the
-/// catalog does not know (a later feature's) is shown as written.
+/// catalog does not know (one removed since) reads as «another action», never as its code.
 pub(crate) fn action_text(tr: Translator, action: &str) -> String {
-    let key = format!("audit-action-{}", action.replace(['.', '_'], "-"));
-    let text = tr.t(&key);
-    if text == key { action.to_string() } else { text }
+    audit_words::action(tr, action).unwrap_or_else(|| tr.t("audit-action-other"))
+}
+
+/// One line per changed field, for a history whose entries name nothing by id (021).
+pub(crate) fn change_lines(actor: &db::context::Actor, tr: Translator, fmt: &SchoolFormat, action: &str, changes: &serde_json::Value) -> Vec<String> {
+    Reader::new(actor, tr, fmt, &std::collections::HashMap::new()).changes(action, changes)
 }
 
 fn actor_text(tr: Translator, row: &AuditRow) -> String {
@@ -72,61 +74,17 @@ fn actor_text(tr: Translator, row: &AuditRow) -> String {
     }
 }
 
-/// A changed value as a person reads it: a role by its name, a status by its word, a date in the
-/// school's digits, anything else as written.
-fn value_text(tr: Translator, field: &str, value: &Value) -> String {
-    match value {
-        Value::Null => tr.t("status-none"),
-        Value::String(s) => match field {
-            "role" => Role::parse(s).map_or_else(|| s.clone(), |r| tr.t(r.message_key())),
-            "status" => {
-                let key = format!("status-{s}");
-                let text = tr.t(&key);
-                if text == key { s.clone() } else { text }
-            }
-            _ => localise_digits(s, tr.digits),
-        },
-        Value::Number(n) => localise_digits(&n.to_string(), tr.digits),
-        Value::Bool(b) => tr.t(if *b { "audit-value-yes" } else { "audit-value-no" }),
-        other => other.to_string(),
-    }
-}
-
-/// One line per changed field: "field: from X to Y", or "field: Y" when it appears or disappears.
-pub(crate) fn change_lines(tr: Translator, changes: &Value) -> Vec<String> {
-    let Some(map) = changes.as_object() else { return Vec::new() };
-    map.iter()
-        .map(|(field, pair)| {
-            let (old, new) = match pair.as_array().map(Vec::as_slice) {
-                Some([old, new]) => (old, new),
-                _ => return format!("{field}: {pair}"),
-            };
-            let key = format!("audit-field-{}", field.replace(['.', '_'], "-"));
-            let label = tr.t(&key);
-            let label = if label == key { field.clone() } else { label };
-            // A value that appears or disappears is one fact ("role: teacher"), not a change from
-            // something to nothing.
-            let (key, from, to) = match (old.is_null(), new.is_null()) {
-                (true, _) => ("audit-change-set", String::new(), value_text(tr, field, new)),
-                (false, true) => ("audit-change-set", String::new(), value_text(tr, field, old)),
-                (false, false) => ("audit-change-from-to", value_text(tr, field, old), value_text(tr, field, new)),
-            };
-            tr.t_args(key, &Args::new().str("name", label).str("from", from).str("to", to))
-        })
-        .collect()
-}
-
-fn row_view(tr: Translator, row: &AuditRow) -> Row {
-    let subject = display_name(row.subject_name_ar.as_deref(), row.subject_name_latin.as_deref());
-    let details = std::iter::once(subject).filter(|s| !s.is_empty()).chain(change_lines(tr, &row.changes)).collect::<Vec<_>>().join(" · ");
-    let when = localise_digits(&row.occurred_local.format("%Y-%m-%d %H:%M").to_string(), tr.digits);
+fn row_view(reader: &Reader<'_>, row: &AuditRow) -> Row {
+    let (tr, fmt) = (reader.tr, reader.fmt);
+    let details = reader.details(row).join(" · ");
+    let when = fmt.moment(row.occurred_local);
     let who = actor_text(tr, row);
     let name = action_text(tr, &row.action);
     Row {
         id: row.id.to_string(),
         name: name.clone(),
-        second: format!("\u{2066}{when}\u{2069} · {who}"),
-        cells: vec![Cell::plain(name), Cell::ltr_text(when), Cell::plain(who), Cell::plain(listing::dash(details)), Cell::plain(listing::dash(row.reason.clone().unwrap_or_default()))],
+        second: [who.as_str(), when.as_str(), details.as_str()].into_iter().filter(|s| !s.is_empty()).collect::<Vec<_>>().join(" · "),
+        cells: vec![Cell::plain(name), Cell::plain(when), Cell::plain(who), Cell::plain(listing::dash(details)), Cell::plain(listing::dash(reader.reason(row).unwrap_or_default()))],
         ..Row::default()
     }
 }
@@ -148,6 +106,7 @@ fn query_of(state: &ListState, limit: i64, ids: Option<Vec<Uuid>>) -> AuditQuery
 /// The list of a state: its events, or a selection of them, with the choices of its filters.
 async fn listing(req: &Request<'_>, tr: Translator, state: &ListState, limit: i64, ids: Option<Vec<Uuid>>) -> db::Result<DataView> {
     let actor = &req.actor;
+    let fmt = SchoolFormat::new(&actor.school, tr);
     let base = school_path(&actor.school.slug, format_args!("/{}/admin/audit", actor.role.as_str()));
     // A chosen heading sorts the whole list, not one page of the query.
     let sorting = !state.sort.is_empty() && ids.is_none() && limit == listing::PAGE as i64;
@@ -157,6 +116,8 @@ async fn listing(req: &Request<'_>, tr: Translator, state: &ListState, limit: i6
     }
     let events = list(&req.tx, &actor.school.timezone, &query).await?;
     let total = count(&req.tx, &actor.school.timezone, &query).await?;
+    let names = names(&req.tx, &audit_words::ids(&events)).await?;
+    let reader = Reader::new(actor, tr, &fmt, &names);
     let people = list_people(&req.tx, &PeopleQuery { limit: 500, ..PeopleQuery::default() }).await?;
     let filter = |name: &str, label: &str, choices: Vec<(String, String)>| Filter {
         name: name.into(),
@@ -174,10 +135,10 @@ async fn listing(req: &Request<'_>, tr: Translator, state: &ListState, limit: i6
         filter("from", "audit-filter-from", Vec::new()),
         filter("to", "audit-filter-to", Vec::new()),
     ];
-    view.columns = [("action", "audit-col-action", 22), ("when", "audit-col-when", 16), ("who", "audit-col-who", 16), ("details", "audit-col-details", 0), ("reason", "audit-col-reason", 18)]
+    view.columns = [("action", "audit-col-action", 19), ("when", "audit-col-when", 26), ("who", "audit-col-who", 14), ("details", "audit-col-details", 0), ("reason", "audit-col-reason", 15)]
         .map(|(key, label, width)| listing::column(tr, key, label, width))
         .into();
-    view.rows = events.iter().map(|e| row_view(tr, e)).collect();
+    view.rows = events.iter().map(|e| row_view(&reader, e)).collect();
     view.total = total;
     let end = state.offset() + events.len() as i64;
     view.next_href = (end < total).then(|| state.with_cursor(&base, &format!("o:{end}")));
@@ -236,19 +197,99 @@ pub(crate) async fn print_events(req: Request<'_>, auth: &Auth, services: &Servi
 
 #[cfg(test)]
 mod tests {
+    use super::audit_words::{field_label, reason_codes};
     use super::*;
     use arabic::DigitSystem;
     use i18n::Lang;
-    use serde_json::json;
+    use std::collections::BTreeSet;
+    use std::path::Path;
 
+    /// The string that follows each `marker` in `source`, when it is a literal.
+    fn literals(source: &str, marker: &str, quote: char) -> Vec<String> {
+        source
+            .split(marker)
+            .skip(1)
+            .filter_map(|rest| rest.trim_start().strip_prefix(quote)?.split_once(quote))
+            .map(|(text, _)| text.to_string())
+            .collect()
+    }
+
+    /// Every dotted lower-case name in quotes, such as `membership.ended`.
+    fn dotted(source: &str, quote: char) -> Vec<String> {
+        source
+            .split(quote)
+            .filter(|t| t.contains('.') && t.split('.').all(|p| !p.is_empty() && p.chars().all(|c| c.is_ascii_lowercase() || c == '_')))
+            .map(str::to_string)
+            .collect()
+    }
+
+    fn sources(dir: &Path, extension: &str, into: &mut Vec<String>) {
+        for entry in std::fs::read_dir(dir).unwrap() {
+            let path = entry.unwrap().path();
+            if path.is_dir() {
+                sources(&path, extension, into);
+            } else if path.extension().is_some_and(|e| e == extension) && !path.ends_with("admin/audit.rs") && !path.ends_with("audit_trail.rs") {
+                into.push(std::fs::read_to_string(path).unwrap());
+            }
+        }
+    }
+
+    /// 001 FR-020a: every action and field that is written, by Rust or by SQL, has words in the three
+    /// languages, and every action can be filtered by.
     #[test]
-    fn actions_and_changes_read_in_words() {
-        let tr = Translator::new(Lang::Ar, DigitSystem::Latn);
-        assert_eq!(action_text(tr, "membership.ended"), tr.t("audit-action-membership-ended"));
-        assert_eq!(action_text(tr, "future.thing"), "future.thing", "an unknown action is shown as written");
-        let lines = change_lines(tr, &json!({"status": ["active", "ended"], "role": ["teacher", null]}));
-        assert_eq!(lines.len(), 2);
-        assert!(lines.iter().any(|l| l.contains(&tr.t("status-ended")) && l.contains(&tr.t("status-active"))), "{lines:?}");
-        assert!(lines.iter().any(|l| l.contains(&tr.t("role-teacher"))), "{lines:?}");
+    fn every_written_action_and_field_reads_in_words() {
+        let root = Path::new(concat!(env!("CARGO_MANIFEST_DIR"), "/../.."));
+        let (mut rust, mut sql) = (Vec::new(), Vec::new());
+        sources(&root.join("crates/db/src"), "rs", &mut rust);
+        sources(&root.join("crates/app/src"), "rs", &mut rust);
+        sources(&root.join("migrations"), "sql", &mut sql);
+
+        let mut fields: BTreeSet<String> = BTreeSet::new();
+        let mut actions: BTreeSet<String> = BTreeSet::new();
+        for source in rust.iter().filter(|s| s.contains("AuditEvent") || s.contains("mod actions")) {
+            for marker in [".change(", "field!(", "out.push((", "after_fields.insert("] {
+                fields.extend(literals(source, marker, '"'));
+            }
+            for object in source.split("event.changes = json!({").skip(1) {
+                fields.extend(object.split("});").next().unwrap().split(',').filter_map(|p| p.trim().strip_prefix('"')?.split_once("\": ")).map(|(f, _)| f.to_string()));
+            }
+            actions.extend(literals(source, "AuditEvent::new(", '"'));
+            for block in source.split("mod actions {").skip(1) {
+                actions.extend(dotted(block.split("\n}").next().unwrap(), '"'));
+            }
+        }
+        for source in sql.iter().filter(|s| s.contains("audit_events") || s.contains("operator_audit(")) {
+            for object in source.split("jsonb_build_object(").skip(1) {
+                let mut pairs: Vec<&str> = object.split(';').next().unwrap().split("jsonb_build_array(").collect();
+                pairs.pop();
+                fields.extend(pairs.into_iter().filter_map(|p| p.trim_end().strip_suffix(',')?.trim_end().strip_suffix('\'')?.rsplit_once('\'')).map(|(_, f)| f.to_string()));
+            }
+        }
+        // What writes an action through a variable is found by the first half of its name.
+        let heads: BTreeSet<String> = actions.iter().map(String::as_str).chain(KNOWN_ACTIONS.iter().copied()).map(|a| a.split('.').next().unwrap().to_string()).collect();
+        let named = |s: &String| dotted(s, '"').into_iter().chain(dotted(s, '\'')).collect::<Vec<_>>();
+        for source in rust.iter().filter(|s| s.contains("AuditEvent")).chain(sql.iter().filter(|s| s.contains("audit_events") || s.contains("operator_audit("))) {
+            actions.extend(named(source).into_iter().filter(|a| heads.contains(a.split('.').next().unwrap()) && !fields.contains(a) && field_label(a).is_none()));
+        }
+        // Not audit actions: an outbox event, and the receipt of an inbox write.
+        actions.retain(|a| (!a.starts_with("inbox.") || a == "inbox.settings_updated") && !["register.reminder", "attendance.visible", "attendance.arrived"].contains(&a.as_str()));
+        assert!(actions.len() > 120 && fields.len() > 120, "the scan finds what is written: {} and {}", actions.len(), fields.len());
+
+        let mut missing = Vec::new();
+        for lang in [Lang::Ar, Lang::Fr, Lang::En] {
+            let tr = Translator::new(lang, DigitSystem::Latn);
+            missing.extend(actions.iter().map(String::as_str).chain(KNOWN_ACTIONS.iter().copied()).filter(|a| audit_words::action(tr, a).is_none()).map(|a| format!("{lang:?} words for the action {a}")));
+            for field in &fields {
+                match field_label(field) {
+                    None => missing.push(format!("the field {field} in audit_words::FIELDS")),
+                    Some(label) if !label.is_empty() && tr.t(label) == label => missing.push(format!("{lang:?} {label}")),
+                    _ => {}
+                }
+            }
+            missing.extend(reason_codes().iter().map(|c| format!("audit-reason-{}", c.replace([' ', '_'], "-"))).filter(|k| tr.t(k) == *k).map(|k| format!("{lang:?} {k}")));
+        }
+        missing.extend(actions.iter().filter(|a| !KNOWN_ACTIONS.contains(&a.as_str())).map(|a| format!("{a} in KNOWN_ACTIONS")));
+        assert!(missing.is_empty(), "missing: {missing:#?}");
+        assert_eq!(action_text(Translator::new(Lang::Ar, DigitSystem::Latn), "future.thing"), Translator::new(Lang::Ar, DigitSystem::Latn).t("audit-action-other"));
     }
 }

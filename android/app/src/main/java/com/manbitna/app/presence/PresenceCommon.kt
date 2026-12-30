@@ -10,6 +10,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.BasicText
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import com.manbitna.app.R
@@ -17,12 +18,11 @@ import com.manbitna.app.api.ApiProblem
 import com.manbitna.app.ui.components.MbBanner
 import com.manbitna.app.ui.components.MbBannerKind
 import com.manbitna.app.ui.problemText
+import com.manbitna.app.ui.schoolDates
 import com.manbitna.app.ui.theme.LocalMbColors
 import com.manbitna.app.ui.theme.LocalMbSpacing
 import com.manbitna.app.ui.theme.LocalMbType
-import java.time.OffsetDateTime
-import java.time.ZoneId
-import java.time.format.DateTimeFormatter
+import kotlinx.coroutines.launch
 
 internal fun reasonLabel(reason: String): Int = when (reason) {
     "teacherAbsent" -> R.string.presence_reason_teacher_absent
@@ -71,13 +71,21 @@ internal fun PresenceProblem(problem: ApiProblem?, modifier: Modifier = Modifier
     MbBanner(kind = MbBannerKind.Error, text = presenceProblemText(problem), modifier = modifier)
 }
 
-/** A school-local short date and time of an ISO instant; the raw text when it does not parse. */
-internal fun presenceTime(iso: String?, zone: ZoneId): String {
-    if (iso.isNullOrBlank()) return ""
-    return runCatching {
-        OffsetDateTime.parse(iso).atZoneSameInstant(zone).format(DateTimeFormatter.ofPattern("d/M HH:mm"))
-    }.getOrDefault(iso)
+/** The first load of a page failed: why, and a way to ask again (028 FR-039). */
+@Composable
+internal fun PresenceUnloaded(problem: ApiProblem, modifier: Modifier = Modifier, load: suspend () -> Unit) {
+    val scope = rememberCoroutineScope()
+    PresencePage(modifier) {
+        MbBanner(
+            kind = MbBannerKind.Error, text = presenceProblemText(problem),
+            actionLabel = stringResource(R.string.sync_retry), onAction = { scope.launch { load() } },
+        )
+    }
 }
+
+/** The school's written day and time of an ISO instant. */
+@Composable
+internal fun presenceTime(iso: String?): String = iso?.takeIf { it.isNotBlank() }?.let { schoolDates().moment(it) }.orEmpty()
 
 /** A scrolling page body with the screens' spacing. */
 @Composable

@@ -5,6 +5,7 @@ use std::collections::HashMap;
 use chrono::{DateTime, Utc};
 use db::context::Request;
 use db::presence::{self, Refusal, RowState, Summary};
+use domain::Permission;
 use domain::presence::State;
 use i18n::Translator;
 use uuid::Uuid;
@@ -27,7 +28,7 @@ fn spec(tr: Translator, id: &'static str, base: String, title_key: &'static str,
         title_key,
         views,
         filters,
-        columns: vec![("name", tr.t("ui-col-name"), 0), ("recipients", tr.t("presence-app-recipients"), 24), ("status", tr.t("ui-col-status"), 18), ("since", tr.t("ui-col-since"), 14)],
+        columns: vec![("name", tr.t("ui-col-name"), 0), ("recipients", tr.t("presence-app-recipients"), 20), ("status", tr.t("ui-col-status"), 26), ("since", tr.t("ui-col-since"), 14)],
         search_label: Some(tr.t("presence-search")),
         empty: tr.t("presence-web-empty"),
     }
@@ -43,13 +44,36 @@ pub(crate) fn group_spec(tr: Translator, base: String) -> Spec {
     spec(tr, "presence-group", base, "presence-ios-group-title", views, Vec::new())
 }
 
-/// The row of one pupil's request; the views are the caller's.
-fn item(req: &Request<'_>, tr: Translator, fmt: &SchoolFormat, s: &Summary, now: DateTime<Utc>, views: Vec<&'static str>) -> Item {
+/// The row of one pupil's request; the views are the caller's. `back` is the group list to return to after an
+/// action of the row (FR-065), as `group_address` reads it; `None` on the list of every request.
+fn item(req: &Request<'_>, tr: Translator, fmt: &SchoolFormat, s: &Summary, now: DateTime<Utc>, views: Vec<&'static str>, back: Option<&str>) -> Item {
     let v = words::row_json(tr, fmt, s, now);
     let text = |k: &str| v[k].as_str().unwrap_or_default().to_string();
     let label = v["answerLabel"].as_str().map_or_else(|| words::row_state_label(tr, s.state), str::to_string);
     let href = format!("{}/presence/{}", root(&req.actor), s.request.id);
-    let remindable = s.request.state == State::Open && !s.answered() && s.state != RowState::NotReached;
+    let remindable = s.request.state == State::Open && !s.answered() && s.state == RowState::NoAnswer;
+    let anchor = format!("pupil-{}", s.request.student_id);
+    let to = |path: String| match back {
+        Some(back) => format!("{path}{}back={}", if path.contains('?') { '&' } else { '?' }, crate::forms::url_encode(back)),
+        None => path,
+    };
+    let remind = remindable.then(|| Action { label: tr.t("presence-remind"), icon: "bell".into(), post: to(format!("{href}/remind")), ..Action::default() });
+    let mut actions = Vec::new();
+    if back.is_some() && s.request.state == State::Open {
+        let call = req.actor.has_permission(Permission::ContactVisibility).then(|| {
+            Action::link("phone", tr.t("presence-app-call"), to(super::call_href(&req.actor, &s.request)))
+        });
+        let handover = s.request.urgent.then(|| Action::link("circle-check", tr.t("presence-app-handover"), to(format!("{href}/handover"))));
+        // Whoever is on the way is handed over next; the others are called.
+        let coming = matches!(s.state, RowState::Coming | RowState::SomeoneElse);
+        actions.extend(if coming { [handover, call] } else { [call, handover] }.into_iter().flatten());
+    }
+    actions.extend(remind);
+    let button = (!actions.is_empty()).then(|| actions.remove(0));
+    if s.state == RowState::NoGuardian {
+        actions.push(Action::link("users", tr.t("presence-manage-guardians"), super::family_tab(&req.actor, s.request.student_id)));
+    }
+    actions.push(Action::link("user", tr.t("presence-open"), href.clone()));
     let date = s.request.sent_at.with_timezone(&super::tz(&req.actor)).date_naive();
     let (name, guardian, since) = (s.request.student_name.clone(), text("firstGuardian"), text("sinceLabel"));
     Item {
@@ -62,12 +86,13 @@ fn item(req: &Request<'_>, tr: Translator, fmt: &SchoolFormat, s: &Summary, now:
         amount: 0,
         row: Row {
             name: name.clone(),
-            href: href.clone(),
+            href,
+            anchor,
             cells: vec![Cell::plain(name), Cell::plain(guardian.clone()), Cell::chip(chip_kind(s.state), label), Cell::plain(since.clone())],
             second: if guardian.is_empty() { since } else { format!("{since} · {guardian}") },
             actions: RowActions {
-                button: remindable.then(|| Action { label: tr.t("presence-remind"), icon: "bell".into(), post: format!("{href}/remind"), ..Action::default() }),
-                items: vec![Action::link("user", tr.t("presence-open"), href)],
+                button,
+                items: actions,
             },
             ..Row::default()
         },
@@ -92,7 +117,7 @@ pub(crate) async fn list_load(req: &Request<'_>, tr: Translator, now: DateTime<U
                 (true, true) => "answered",
                 (true, false) => "noanswer",
             };
-            let mut item = item(req, tr, &fmt, s, now, vec![view]);
+            let mut item = item(req, tr, &fmt, s, now, vec![view], None);
             // A request for one pupil belongs to no class list: any class filter leaves it out.
             let (class, label) = s.request.group_id.and_then(|g| classes.get(&g).cloned()).map_or_else(Default::default, |(id, label)| (id.to_string(), label));
             item.filters.push(("group", class, label));
@@ -104,8 +129,8 @@ pub(crate) async fn list_load(req: &Request<'_>, tr: Translator, now: DateTime<U
     Ok((items, rows))
 }
 
-/// The pupils of one group request.
-pub(crate) fn group_items(req: &Request<'_>, tr: Translator, rows: &[Summary], now: DateTime<Utc>) -> Vec<Item> {
+/// The pupils of one group request. `back` as in [`item`].
+pub(crate) fn group_items(req: &Request<'_>, tr: Translator, rows: &[Summary], now: DateTime<Utc>, back: Option<&str>) -> Vec<Item> {
     let fmt = SchoolFormat::new(&req.actor.school, tr);
     rows.iter()
         .map(|s| {
@@ -116,7 +141,7 @@ pub(crate) fn group_items(req: &Request<'_>, tr: Translator, rows: &[Summary], n
             if matches!(s.state, RowState::Coming | RowState::SomeoneElse) {
                 views.push("coming");
             }
-            item(req, tr, &fmt, s, now, views)
+            item(req, tr, &fmt, s, now, views, back)
         })
         .collect()
 }

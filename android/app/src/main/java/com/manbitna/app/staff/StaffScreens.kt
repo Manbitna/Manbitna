@@ -1,7 +1,9 @@
 package com.manbitna.app.staff
 
 import androidx.compose.ui.unit.dp
+import com.manbitna.app.ui.LocalMbDateSettings
 import com.manbitna.app.ui.components.BidiTimeText
+import com.manbitna.app.ui.components.MbDateField
 import com.manbitna.app.ui.components.mbCard
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.semantics.semantics
@@ -66,9 +68,14 @@ import com.manbitna.app.ui.components.MbTextField
 import com.manbitna.app.ui.components.MbTextArea
 import com.manbitna.app.ui.components.MbTopBar
 import com.manbitna.app.ui.components.weekdayStringRes
+import com.manbitna.app.ui.schoolDates
 import com.manbitna.app.ui.theme.LocalMbColors
 import com.manbitna.app.ui.theme.LocalMbSpacing
 import com.manbitna.app.api.StaffDirectory
+import com.manbitna.app.api.StaffSummary
+import com.manbitna.app.ui.components.MbDataAction
+import com.manbitna.app.ui.components.MbDataRow
+import com.manbitna.app.ui.components.MbRowMenu
 import kotlinx.coroutines.launch
 import java.time.LocalDate
 import com.manbitna.app.ui.components.MbRecordPage
@@ -91,10 +98,12 @@ fun StaffDirectoryScreen(
     selectionOnly: Boolean = false,
     print: suspend (path: String, body: org.json.JSONObject) -> ByteArray = { _, _ -> ByteArray(0) },
     onOpenWeek: ((String) -> Unit)? = null,
+    /** Opens on the add form (the setup checklist, 008 FR-011). */
+    adding: Boolean = false,
 ) {
     val colors = LocalMbColors.current
     val space = LocalMbSpacing.current
-    var showAdd by rememberSaveable { mutableStateOf(false) }
+    var showAdd by rememberSaveable { mutableStateOf(adding && vm.canCreate) }
     var searchText by rememberSaveable(vm) { mutableStateOf(vm.query) }
 
     val title = stringResource(when (vm.directoryFilter) {
@@ -171,10 +180,10 @@ fun StaffDirectoryScreen(
 
                 if (searchText != vm.query || vm.loading) {
                     // The visible results must belong to the current query.
-                } else if (vm.directory.isEmpty()) {
+                } else if (vm.directory.isEmpty() && vm.others.isEmpty()) {
                     MbEmptyState(text = title)
                 } else {
-                    vm.directory.forEach { member ->
+                    val row: @Composable (StaffSummary) -> Unit = { member ->
                         val kindLabel = stringResource(staffKindRes(member.kind))
                         MbListRow(
                             primary = member.name,
@@ -185,6 +194,11 @@ fun StaffDirectoryScreen(
                             } else null,
                             onClick = { onOpenStaff(member.id) },
                         )
+                    }
+                    vm.directory.forEach { row(it) }
+                    if (vm.others.isNotEmpty()) {
+                        MbSectionHeader(stringResource(R.string.staff_other_employees))
+                        vm.others.forEach { row(it) }
                     }
                 }
             }
@@ -200,7 +214,8 @@ private fun AddStaffForm(vm: StaffViewModel, onCreated: (String) -> Unit) {
     var nameAr by rememberScreenDraft("staff-add-name") { mutableStateOf("") }
     var kind by rememberSaveable { mutableStateOf("regular") }
     var title by rememberScreenDraft("staff-add-title") { mutableStateOf("") }
-    var startsOn by rememberSaveable { mutableStateOf("") }
+    val schoolToday = LocalDate.now(LocalMbDateSettings.current.zoneId).toString()
+    var startsOn by rememberSaveable { mutableStateOf(schoolToday) }
     var endsOn by rememberSaveable { mutableStateOf("") }
     val teaching = vm.directoryFilter == StaffDirectory.Teachers
     val submissionId = rememberSaveable { java.util.UUID.randomUUID().toString() }
@@ -290,8 +305,8 @@ private fun AddStaffForm(vm: StaffViewModel, onCreated: (String) -> Unit) {
             onSelect = { kind = it },
         )
         MbTextField(title, { title = it }, label = stringResource(R.string.staff_title_label))
-        MbTextField(startsOn, { startsOn = it }, label = stringResource(R.string.staff_starts_label), kind = MbFieldKind.Ltr, error = errors["starts_on"])
-        MbTextField(endsOn, { endsOn = it }, label = stringResource(R.string.staff_ends_label), kind = MbFieldKind.Ltr, error = errors["ends_on"])
+        MbDateField(startsOn, { startsOn = it }, label = stringResource(R.string.staff_starts_label), error = errors["starts_on"])
+        MbDateField(endsOn, { endsOn = it }, label = stringResource(R.string.staff_ends_label), error = errors["ends_on"], optional = true)
         MbButton(
             text = stringResource(R.string.action_save),
             onClick = {
@@ -326,6 +341,10 @@ fun StaffDetailScreen(
     onOpenWeek: (() -> Unit)? = null,
     /** 059: how a teacher works, for the office. */
     paper: com.manbitna.app.api.PaperApi? = null,
+    /** «تسجيل غياب» of a teacher at work (004 FR-041). */
+    onRecordAbsence: (() -> Unit)? = null,
+    /** The lessons a departed teacher leaves, from a day on (003 FR-027). */
+    onOpenLeftSessions: ((from: LocalDate) -> Unit)? = null,
 ) {
     val colors = LocalMbColors.current
     val space = LocalMbSpacing.current
@@ -334,6 +353,7 @@ fun StaffDetailScreen(
     LaunchedEffect(paper, staffId) {
         onPaper = runCatching { paper?.list()?.teachers?.firstOrNull { it.staffId == staffId }?.onPaper }.getOrNull()
     }
+    var menuOpen by rememberSaveable { mutableStateOf(false) }
     var editOpen by rememberSaveable { mutableStateOf(false) }
     var endDialogOpen by rememberSaveable { mutableStateOf(false) }
     var endDate by rememberSaveable { mutableStateOf<String?>(null) }
@@ -365,6 +385,9 @@ fun StaffDetailScreen(
         actions = {
             onOpenWeek?.let { MbBandButton(R.drawable.ic_calendar, weekLabel, it) }
             if (!selfView && detail != null) MbBandButton(R.drawable.ic_pencil, editLabel, { editOpen = true })
+            if (!selfView && detail != null && detail.endedReason == null) {
+                MbBandButton(R.drawable.ic_ellipsis_vertical, stringResource(R.string.nav_more), { menuOpen = true })
+            }
         },
         portrait = detail?.let { person ->
             {
@@ -395,6 +418,21 @@ fun StaffDetailScreen(
                 modifier = Modifier.padding(horizontal = space.s4, vertical = space.s2),
             )
         }
+        // How many of this person's lessons still need a teacher, and where they are listed.
+        vm.lastEndResult?.takeIf { detail != null && it.staff.id == detail.id && it.futureSessionsNeedingTeacher > 0 }?.let { ended ->
+            val from = ended.staff.endsOn?.let(LocalDate::parse)?.coerceAtLeast(today) ?: today
+            val dates = schoolDates()
+            MbBanner(
+                kind = MbBannerKind.Warning,
+                text = stringResource(
+                    R.string.staff_left_sessions, ended.futureSessionsNeedingTeacher,
+                    dates.date(from.toString()), dates.date(from.plusDays(LEFT_SESSIONS_DAYS - 1).toString()),
+                ),
+                actionLabel = stringResource(R.string.staff_left_sessions_show).takeIf { onOpenLeftSessions != null },
+                onAction = onOpenLeftSessions?.let { open -> { open(from) } },
+                modifier = Modifier.padding(horizontal = space.s4, vertical = space.s2),
+            )
+        }
         if (detail != null) {
             Column(Modifier.padding(start = space.s4, top = space.s4, end = space.s4, bottom = space.s6), verticalArrangement = Arrangement.spacedBy(space.s3)) {
                 // Type and phone side by side in one card and, once the work has ended, its dates under them (048 FR-002).
@@ -402,7 +440,8 @@ fun StaffDetailScreen(
                 val kindLabel = stringResource(R.string.staff_detail_kind)
                 val phoneLabel = stringResource(R.string.staff_contact_field)
                 val datesLabel = stringResource(R.string.staff_detail_dates)
-                val dates = detail.endsOn?.let { stringResource(R.string.staff_dates_range, detail.startsOn, it) }
+                val written = schoolDates()
+                val dates = detail.endsOn?.let { stringResource(R.string.staff_dates_range, written.date(detail.startsOn), written.date(it)) }
                 val digits = LocalMbDigits.current
                 Column(Modifier.fillMaxWidth().mbCard()) {
                     Row(Modifier.fillMaxWidth().height(IntrinsicSize.Min)) {
@@ -421,6 +460,10 @@ fun StaffDetailScreen(
                 write[detail.id]?.let { com.manbitna.app.conversations.WriteButton(it, Modifier.fillMaxWidth()) }
                 if (!selfView && detail.endedReason == null) {
                     com.manbitna.app.ui.InviteRecordAction(detail.personId, detail.name, detail.invite, null, Modifier.fillMaxWidth())
+                    // The office without the right to invite learns who has it (057 FR-018: no invitation state).
+                    if (detail.invite == null && !detail.hasAccount) {
+                        BasicText(stringResource(R.string.guardians_invitation_ask), style = LocalMbType.current.small.copy(color = colors.fg2))
+                    }
                 }
                 detail.insured?.takeIf { !selfView }?.let { insured ->
                     com.manbitna.app.home.InsuranceRow(insured, { mark(com.manbitna.app.home.oneForInsurance(detail.id), it) })
@@ -455,8 +498,18 @@ fun StaffDetailScreen(
             detail = detail,
             today = today,
             onDismiss = { editOpen = false; vm.clearProblem() },
-            onEnd = { editOpen = false; endDialogOpen = true },
         )
+    }
+
+    if (menuOpen && detail != null) {
+        val teaches = "teacher" in detail.roles || detail.assignments.isNotEmpty()
+        val items = listOfNotNull(
+            onRecordAbsence?.takeIf { teaches }?.let { MbDataAction(stringResource(R.string.absence_record), R.drawable.ic_calendar, onClick = it) },
+            MbDataAction(stringResource(R.string.staff_end), R.drawable.ic_x, danger = true) { endDialogOpen = true },
+        )
+        MbBottomSheet(onDismiss = { menuOpen = false }, title = stringResource(R.string.nav_more)) {
+            MbRowMenu(MbDataRow(id = detail.id, title = "", menu = items)) { menuOpen = false }
+        }
     }
 
     if (endDialogOpen && detail != null && !selfView) {
@@ -502,6 +555,9 @@ fun StaffDetailScreen(
     }
 }
 
+/** The list of lessons left without a teacher covers this many days (the API answers 31 at a time). */
+internal const val LEFT_SESSIONS_DAYS = 31L
+
 /** One fact of the record's card: its label over its value, centred. */
 @Composable
 private fun StaffFact(label: String, value: String, modifier: Modifier, number: Boolean = false) {
@@ -519,9 +575,9 @@ private fun StaffFact(label: String, value: String, modifier: Modifier, number: 
     }
 }
 
-/** Type, title, start date while ahead, phone with its reason, and the way to end the work (048 FR-006–FR-008). */
+/** Type, title, start date while ahead, and phone with its reason (048 FR-006, FR-007). */
 @Composable
-private fun StaffEditSheet(vm: StaffViewModel, detail: StaffDetail, today: LocalDate, onDismiss: () -> Unit, onEnd: () -> Unit) {
+private fun StaffEditSheet(vm: StaffViewModel, detail: StaffDetail, today: LocalDate, onDismiss: () -> Unit) {
     val space = LocalMbSpacing.current
     val scope = rememberCoroutineScope()
     val number = detail.contact?.phoneDisplay.orEmpty()
@@ -552,7 +608,7 @@ private fun StaffEditSheet(vm: StaffViewModel, detail: StaffDetail, today: Local
             if (ahead) {
                 MbDatePicker(label = stringResource(R.string.staff_starts_label), value = LocalDate.parse(startsOn), onChange = { startsOn = it.toString() }, today = today)
             } else {
-                MbListRow(primary = stringResource(R.string.staff_starts_label), secondary = detail.startsOn, icon = R.drawable.ic_lock, showDivider = false)
+                MbListRow(primary = stringResource(R.string.staff_starts_label), secondary = schoolDates().date(detail.startsOn), icon = R.drawable.ic_lock, showDivider = false)
             }
             vm.problem?.let { MbBanner(kind = MbBannerKind.Error, text = it.title.ifBlank { stringResource(R.string.server_error_title) }) }
             MbButton(
@@ -567,7 +623,6 @@ private fun StaffEditSheet(vm: StaffViewModel, detail: StaffDetail, today: Local
                     }
                 },
             )
-            MbButton(stringResource(R.string.staff_end), onEnd, variant = MbButtonVariant.Danger)
         }
     }
 }

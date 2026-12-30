@@ -21,7 +21,8 @@ internal class MembershipHttp(
 ) {
     private val root = schoolApiRoot(baseUrl)
 
-    suspend fun request(method: String, path: String, body: JSONObject? = null, pdf: Boolean = false): String =
+    /** [body] is a JSONObject or a JSONArray. */
+    suspend fun request(method: String, path: String, body: Any? = null, pdf: Boolean = false): String =
         withContext(Dispatchers.IO) {
             translatingTransport {
                 val conn = (URL("$root/api/v1/m/$membershipId$path").openConnection() as HttpURLConnection).apply {

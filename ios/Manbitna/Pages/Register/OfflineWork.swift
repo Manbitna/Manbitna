@@ -30,6 +30,8 @@ final class OfflineWork {
 
     /// Bumped when marks left this phone or came back from the school: open register screens read their state again.
     private(set) var stateRevision = 0
+    /// Bumped when the school answered for marks of this phone, whatever sent them: Home and the list read again.
+    private(set) var deliveredRevision = 0
     /// Bumped when the school's register changed under an open screen (a correction): they load it again.
     private(set) var contentRevision = 0
     private(set) var signOutPrompt: SignOutPrompt?
@@ -71,7 +73,10 @@ final class OfflineWork {
         app.afterVerified = { [weak self] accountKey, membershipIds in
             self?.verified(accountKey: accountKey, membershipIds: membershipIds)
         }
-        Task { [engine] in await engine.startPathMonitoring() }
+        Task { [engine] in
+            await engine.whenAnswered { [weak self] in Task { @MainActor in self?.delivered() } }
+            await engine.startPathMonitoring()
+        }
     }
 
     // MARK: Triggers
@@ -206,6 +211,11 @@ final class OfflineWork {
     func discardEndedRole(_ membershipId: String) async {
         guard let key = app?.accountKey else { return }
         await store.deleteMembership(key, membershipId: membershipId)
+        stateRevision += 1
+    }
+
+    private func delivered() {
+        deliveredRevision += 1
         stateRevision += 1
     }
 

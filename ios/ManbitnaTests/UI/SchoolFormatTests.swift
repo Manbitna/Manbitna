@@ -48,9 +48,9 @@ struct SchoolFormatTests {
     }
 
     @Test func aServerTimestampBecomesTheSchoolsLocalDayAndTimeNeverRawText() {
-        let moment = formatMoment("2026-12-03T13:30:00Z", zone: "Africa/Algiers", language: "fr", monthNames: nil)
+        let moment = formatMoment("2026-12-03T13:30:00Z", zone: "Africa/Algiers", language: "fr", monthNames: nil, today: thursday)
 
-        #expect(moment.hasPrefix("jeudi 3 décembre"))
+        #expect(moment.hasPrefix("jeudi 3 décembre \u{2068}"))
         #expect(moment.contains("14:30"), "14:30 in Algiers")
         #expect(moment.hasSuffix("\u{2068}14:30\u{2069}"), "the time is bidi-isolated")
         #expect(!moment.contains("T13:30"))
@@ -79,6 +79,26 @@ struct SchoolFormatTests {
         let december = YearMonth(year: 2026, month: 12)!
         #expect(formatMonthYear(december, language: "fr", monthNames: nil) == "décembre 2026")
         #expect(formatMonthYear(december, language: "ar", monthNames: "egyptian", digits: SchoolDigits(arabicIndic: true)) == "ديسمبر ٢٠٢٦")
+    }
+
+    /// 009 FR-036: three written forms, by use.
+    @Test func aRecordDateHasItsYearAndASessionDayNamesOnlyAnotherYear() {
+        let (thisYear, nextYear) = (LocalDate(year: 2026, month: 1, day: 1)!, LocalDate(year: 2027, month: 1, day: 1)!)
+        #expect(formatRecordDate(thursday, language: "ar", monthNames: "maghreb") == "3 ديسمبر 2026")
+        #expect(formatRecordDate(thursday, language: "ar", monthNames: "mashreq") == "3 كانون الأول 2026")
+        #expect(formatSessionDay(thursday, language: "ar", monthNames: "maghreb", today: thisYear) == "الخميس 3 ديسمبر")
+        #expect(formatSessionDay(thursday, language: "ar", monthNames: "maghreb", today: nextYear) == "الخميس 3 ديسمبر 2026")
+        #expect(formatMoment("2026-12-03T13:30:00Z", zone: "Africa/Algiers", language: "ar", monthNames: "maghreb", today: nextYear)
+            == "الخميس 3 ديسمبر 2026 \u{2068}14:30\u{2069}")
+        let dates = SchoolDates(language: "ar", calendar: SchoolCalendar(monthNames: "maghreb", zone: "Africa/Algiers"), digits: SchoolDigits())
+        #expect(dates.date("2026-12-03") == "3 ديسمبر 2026")
+        #expect(dates.date("not a date") == "not a date")
+    }
+
+    /// 009 FR-037: isolated left to right, with marks that hold for Arabic-Indic digits too.
+    @Test func aTimeRangeReadsStartFirstInBothDigitStyles() {
+        #expect(timeRange("08:00:00", "09:00:00") == "\u{2066}08:00\u{200E}–\u{2060}\u{200E}09:00\u{2069}")
+        #expect(timeRange("08:00", "09:00", SchoolDigits(arabicIndic: true)) == "\u{2066}٠٨:٠٠\u{200E}–\u{2060}\u{200E}٠٩:٠٠\u{2069}")
     }
 
     @Test func isolateWrapsInFirstStrongIsolateAndPop() {

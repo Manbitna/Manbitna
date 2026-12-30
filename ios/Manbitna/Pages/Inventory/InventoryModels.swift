@@ -15,6 +15,30 @@ protocol InventoryService: Sendable {
     func save(_ id: String, _ fields: InvWire.ItemFields) async throws(APIError) -> InvWire.Item
     func retire(_ id: String, reason: String) async throws(APIError) -> InvWire.Item
     func restore(_ id: String, reason: String) async throws(APIError) -> InvWire.Item
+    /// 021 FR-013: changes the items `state` selects, all or none; returns how many changed.
+    func change(_ change: InventoryChange, _ state: MbDataViewState) async throws(APIError) -> Int
+}
+
+/// What a selection of items goes through.
+enum InventoryChange: Equatable, Sendable {
+    /// `roomId` nil takes the items out of their room.
+    case move(roomId: String?)
+    case condition(repair: Bool)
+    case retire(reason: String)
+
+    /// The body of `POST /inventory/bulk`: the ids, or every result of the list's state.
+    func body(_ state: MbDataViewState) -> InvWire.InventoryBulk {
+        var body = InvWire.InventoryBulk(
+            change: .move, ids: state.all ? nil : Array(state.ids), all: state.all, view: state.view.flatMap { .init(rawValue: $0) },
+            q: state.q.isEmpty ? nil : state.q, filters: .init(additionalProperties: state.filters)
+        )
+        switch self {
+        case .move(let roomId): body.roomId = roomId
+        case .condition(let repair): (body.change, body.condition) = (.condition, repair ? .repair : .good)
+        case .retire(let reason): (body.change, body.reason) = (.retire, reason)
+        }
+        return body
+    }
 }
 
 struct LiveInventoryService: InventoryService {
@@ -81,6 +105,13 @@ struct LiveInventoryService: InventoryService {
     func restore(_ itemId: String, reason: String) async throws(APIError) -> InvWire.Item {
         let (client, id) = (client, membershipId)
         return try await API.run { try await client.restoreInventoryItem(path: .init(membershipId: id, itemId: itemId), body: .json(.init(reason: reason))).ok.body.json }
+    }
+}
+
+extension LiveInventoryService {
+    func change(_ change: InventoryChange, _ state: MbDataViewState) async throws(APIError) -> Int {
+        let (client, id) = (client, membershipId)
+        return try await API.run { try await client.changeInventoryItems(path: .init(membershipId: id), body: .json(change.body(state))).ok.body.json.changed }
     }
 }
 

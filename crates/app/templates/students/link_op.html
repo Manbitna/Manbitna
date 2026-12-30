@@ -6,7 +6,7 @@
 {% import "components/actions.html" as actions %}
 {% import "components/feedback.html" as fb %}
 {% import "components/navigation.html" as nav %}
-{% block page_head %}<script src="/js/date-picker.js" defer></script>{% endblock %}
+{% block page_head %}<script src="/js/date-picker.js" defer></script><script src="/js/payer.js" defer></script>{% endblock %}
 {% block page %}
 {{ nav::page_header(title, no_actions, back_href, tr.t("action-back")) }}
 {% if let Some(text) = problem %}{{ fb::banner("error", text) }}{% endif %}

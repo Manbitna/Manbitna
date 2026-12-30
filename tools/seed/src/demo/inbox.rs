@@ -192,6 +192,12 @@ pub async fn write(tx: &Transaction<'_>, r: &Rows) -> crate::Result<()> {
          VALUES ($1, $2, $3, 'تذكير بموعد الاجتماع القادم', 'all_guardians', '{}', '{}', false, false)",
         &[&ids.draft, &SCHOOL, &r.administrator],
     ).await?;
+    // The written notice keeps the draft it came from: «المرسل» lists only notices a person wrote (005 FR-041).
+    tx.execute(
+        "INSERT INTO inbox_drafts (id, school_id, owner_id, title, body, mode, group_ids, staff_ids, important, request_acknowledgement, published_notice_id)
+         VALUES (app.uuid_v7(), $1, $2, 'بدء حصص الأربعاء', $3, 'all_guardians', '{}', '{}', false, true, $4)",
+        &[&SCHOOL, &r.administrator, &body, &ids.notice],
+    ).await?;
     // The director's own unsent notice, for the drafts list (046).
     tx.execute(
         "INSERT INTO inbox_drafts (id, school_id, owner_id, body, mode, group_ids, staff_ids, important, request_acknowledgement)
@@ -271,6 +277,11 @@ pub async fn write(tx: &Transaction<'_>, r: &Rows) -> crate::Result<()> {
         &[&ids.message, &SCHOOL, &ids.thread, &membership, &when],
     )
     .await?;
+    // The guardian has seen their own thread; the administrator in charge still has the question to read.
+    tx.execute(
+        "INSERT INTO inbox_thread_reads (school_id, thread_id, membership_id, read_at) VALUES ($1, $2, $3, $4::text::timestamptz)",
+        &[&SCHOOL, &ids.thread, &membership, &when],
+    ).await?;
     tx.execute(
         "INSERT INTO inbox_settings (id, school_id, office_primary_id, office_backup_id, urgent_primary_id,
             urgent_backup_id, student_question_ages)

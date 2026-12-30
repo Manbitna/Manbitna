@@ -1,5 +1,6 @@
 package com.manbitna.app.extrasessions
 
+import com.manbitna.app.api.FreeTeacher
 import com.manbitna.app.api.ApiProblem
 import com.manbitna.app.api.CheckFinding
 import com.manbitna.app.api.CheckResult
@@ -145,5 +146,33 @@ class ExtraSessionFormStateTest {
         val form = filled().apply { check = blocked }
         assertEquals(1, form.findings("room").size)
         assertTrue(form.findings("time").isEmpty())
+    }
+
+    /** 039 FR-014: the group's teacher is proposed until the person chooses, and again for another group. */
+    @Test fun theGroupsTeacherIsProposedUntilOneIsChosen() {
+        fun answer(id: String) = CheckResult(emptyList(), emptyList(), listOf(FreeTeacher("t9", "رشيد", true, null), FreeTeacher(id, "أمينة", true, null, groupTeacher = true)))
+        val form = filled(office = true)
+        form.answered(answer("t1"))
+        assertEquals("t1", form.teacherId)
+        form.answered(answer("t2"))
+        assertEquals("another group, another teacher", "t2", form.teacherId)
+        form.pickTeacher("t9")
+        form.answered(answer("t1"))
+        assertEquals("t9", form.teacherId)
+        val hers = filled().apply { answered(answer("t1")) }
+        assertNull("a teacher never names herself", hers.teacherId)
+    }
+
+    @Test fun aStartProposesAnEndOneHourLaterUntilTheEndIsPicked() {
+        val form = ExtraSessionFormState(false, lockedGroupId = "g1", date = "2026-12-16")
+        form.pickStart("14:00")
+        form.pickStart("14:30")
+        assertEquals("15:30", form.end)
+        form.pickEnd("15:00")
+        form.pickStart("15:15")
+        assertEquals("15:00", form.end)
+        assertTrue("the form says why it waits", form.timeReversed)
+        assertFalse(form.canLeaveWhen)
+        assertEquals("no end past midnight", "", ExtraSessionFormState(false).apply { pickStart("23:30") }.end)
     }
 }

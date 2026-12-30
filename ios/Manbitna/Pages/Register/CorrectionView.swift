@@ -64,8 +64,11 @@ struct CorrectionPage: View {
     private func form(model: RegisterModel, register: RegisterSnapshot, entry: RosterPupil) -> some View {
         let words = registerWords(register.labels, l10n)
         let from = model.marks[studentId] ?? entry.mark
-        let choices = RegisterMark.allCases.filter { $0 != from }
-        let selected = chosen.flatMap { choices.contains($0) ? $0 : nil }
+        // Only who may excuse an absence is offered it (FR-029).
+        let choices = RegisterMark.allCases.filter { $0 != from && !($0 == .excused && from == .absent && register.can.excuse != true) }
+        // A mark this phone could not send is chosen already (FR-030); the reason is still asked for.
+        let proposed = model.proposedCorrections.first { $0.studentId == studentId }?.proposedMark
+        let selected = (chosen ?? proposed).flatMap { choices.contains($0) ? $0 : nil }
         let reasonOK = reason.trimmingCharacters(in: .whitespacesAndNewlines).count >= MbDialog.minimumReasonLength
         return VStack(alignment: .leading, spacing: Tokens.Space.s3) {
             // Who and what is being corrected: the pupil's whole name and the mark on record.
@@ -122,6 +125,7 @@ struct CorrectionPage: View {
             guard let current = problem.errors?["current_mark"], let mark = MbAttendanceMark(code: current) else { return base }
             return "\(base) \(l10n.t("register-correct-current")): \(words.label(of: mark))"
         }
+        if problem.code == "excuse_not_permitted" { return l10n.t("register-excuse-refused", words.absent, words.excused) }
         if problem.code == "correction_window_closed" || problem.status == 423 { return l10n.t("problem-correction-window-closed") }
         if problem.code == "register_not_submitted" { return l10n.t("problem-register-not-submitted") }
         if problem.code == "reason_required" && problem.title.isEmpty { return l10n.t("android-correction-reason-required") }

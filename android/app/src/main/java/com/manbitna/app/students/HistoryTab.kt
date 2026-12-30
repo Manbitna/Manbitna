@@ -26,6 +26,7 @@ import com.manbitna.app.ui.components.MbButtonSize
 import com.manbitna.app.ui.components.MbButtonVariant
 import com.manbitna.app.ui.components.MbEmptyState
 import com.manbitna.app.ui.components.MbListRow
+import com.manbitna.app.ui.schoolDates
 import com.manbitna.app.ui.theme.LocalMbSpacing
 import kotlinx.coroutines.launch
 
@@ -62,13 +63,14 @@ fun HistoryTab(
             MbEmptyState(text = stringResource(R.string.history_empty))
             return
         }
+        val dates = schoolDates()
         events.forEach { e ->
             val meta = buildList {
-                e.effectiveOn?.let { add(it) }
+                e.effectiveOn?.let { add(dates.date(it)) }
                 e.actorName?.let { add(it) }
                 e.reason?.let { add("${stringResource(R.string.history_reason)}: $it") }
             }.joinToString(" · ")
-            MbListRow(primary = e.summary, secondary = meta.ifEmpty { e.occurredAt })
+            MbListRow(primary = e.summary, secondary = meta.ifEmpty { dates.moment(e.occurredAt) })
         }
         if (nextCursor != null) {
             MbButton(

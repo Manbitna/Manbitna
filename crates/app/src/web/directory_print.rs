@@ -133,6 +133,8 @@ pub(crate) struct Table {
     /// Whether these are the selected rows only.
     pub selected: bool,
     pub truncated: bool,
+    /// Handed to a family: the footer says who printed it, not that it is internal (045 FR-002).
+    pub for_family: bool,
 }
 
 /// The heading a print asks for (056 FR-019): trimmed, at most 120 characters. Never audited.
@@ -177,7 +179,7 @@ pub(crate) fn operator_head(mut head: Head) -> Head {
 pub(crate) fn product_document(tr: i18n::Translator, fmt: &SchoolFormat, table: Table) -> askama::Result<String> {
     let rtl = tr.lang.dir() == "rtl";
     let palette = &design::PALETTES[0];
-    let footer = tr.t_args("pdf-footer", &i18n::Args::new().str("name", "Manbitna").str("at", fmt.digits(&chrono::Utc::now().format("%Y-%m-%d %H:%M UTC").to_string())));
+    let footer = tr.t_args("pdf-footer", &i18n::Args::new().str("name", "Manbitna").str("at", fmt.datetime(chrono::Utc::now())));
     let head = operator_head(Head {
         lang: tr.lang.code(),
         dir: tr.lang.dir(),
@@ -225,7 +227,11 @@ pub(crate) async fn table(req: Request<'_>, auth: &Auth, services: &Services, mu
     let tr = translator_for_actor(&req.actor);
     let fmt = crate::render::SchoolFormat::new(&req.actor.school, tr);
     let printed = Printed { kind: table.kind, filters: std::mem::take(&mut table.filters), selected: table.selected, rows: table.rows.len() + table.more.iter().map(|p| p.rows.len()).sum::<usize>() };
-    let html = document(pdf::head(&req, services).await, tr, |n| fmt.digits(n), table).map_err(|e| auth.internal(e))?;
+    let mut head = pdf::head(&req, services).await;
+    if table.for_family {
+        head.footer = pdf::footer(&req.actor, tr, "pdf-footer-family");
+    }
+    let html = document(head, tr, |n| fmt.digits(n), table).map_err(|e| auth.internal(e))?;
     let file = printed.kind;
     finish(req, auth, services, html, printed, file).await
 }

@@ -23,16 +23,13 @@ struct SuggestionsView: View {
 
     var body: some View {
         VStack(spacing: 0) {
-            // The Messages segment names the box, so a reviewer's list starts with the settings (028 FR-033).
-            if model.access?.canReview == true {
-                MessagesFilterBar(chips: [], selectedId: nil, onSelect: { _ in }) {
-                    Button { settingsOpen = true } label: { MessagesSettingsIcon() }
-                        .buttonStyle(.plain)
-                        .accessibilityLabel(l10n.t("suggestions-who"))
+            MessagesBar {
+                if model.access?.canReview == true {
+                    MbIconButton(icon: "settings", label: l10n.t("suggestions-who")) { settingsOpen = true }
                         .accessibilityIdentifier("suggestions.settings")
                 }
-                MbHairline()
             }
+            MbHairline()
             // Which view the list opens on depends on who asks, so it waits for the school's answer.
             if let access = model.access {
                 list(access)

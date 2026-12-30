@@ -1,11 +1,15 @@
 package com.manbitna.app.home
 
 import androidx.activity.ComponentActivity
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
+import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.performClick
+import com.manbitna.app.R
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Rule
@@ -101,6 +105,42 @@ class SchoolBackWalkTest {
         assertEquals(listOf(top), removed)
         back()
         assertEquals(SchoolPage.Home, current!!.current.route.page)
+    }
+
+    /** 009 FR-031: back, a tab and the bottom bar ask before they drop what a form holds; nothing typed, nothing asked. */
+    @Test
+    fun leavingAFormWithSomethingTypedAsksFirst() {
+        host("director")
+        val word = { id: Int -> rule.activity.getString(id) }
+        rule.runOnUiThread { navigator.open(route(SchoolPage.Enrol)) }
+        rule.waitForIdle()
+        for (leave in listOf<() -> Unit>({ navigator.back() }, { navigator.top(SchoolRoute(SchoolPage.Students)) }, { navigator.within(SchoolRoute(SchoolPage.Groups)) })) {
+            rule.runOnUiThread { navigator.guard.unsaved = { true }; leave() }
+            rule.onNodeWithText(word(R.string.activities_leave_keep)).performClick()
+            rule.waitForIdle()
+            assertEquals(SchoolPage.Enrol, current!!.current.route.page)
+            assertTrue(removed.isEmpty())
+        }
+        rule.runOnUiThread { navigator.top(SchoolRoute(SchoolPage.Students)) }
+        rule.onNodeWithText(word(R.string.activities_leave_discard)).performClick()
+        rule.waitForIdle()
+        assertEquals(SchoolPage.Students, current!!.current.route.page)
+    }
+
+    @Test
+    fun aFormSaysWhetherItHoldsSomething() {
+        val guard = LeaveGuard()
+        var typed by mutableStateOf(false)
+        var shown by mutableStateOf(true)
+        rule.setContent { CompositionLocalProvider(LocalLeaveGuard provides guard) { if (shown) AskBeforeLeaving { typed } } }
+        rule.waitForIdle()
+        assertEquals(false, guard.unsaved())
+        rule.runOnUiThread { typed = true }
+        rule.waitForIdle()
+        assertTrue(guard.unsaved())
+        rule.runOnUiThread { shown = false }
+        rule.waitForIdle()
+        assertEquals("a form that is gone holds nothing", false, guard.unsaved())
     }
 
     @Test

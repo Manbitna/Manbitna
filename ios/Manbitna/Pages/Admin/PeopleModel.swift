@@ -25,8 +25,6 @@ enum PeopleNotice: Equatable {
 enum AdminChoices {
     static let roles = ["director", "administrator", "teacher", "finance_officer", "guardian", "student"]
     static let invitationGrants = ["manage_roles", "tuition", "salary_visibility", "contact_visibility", "cover_announcements"]
-    /// The permissions the grants page can give (Android `SENSITIVE_PERMISSIONS`).
-    static let grantPermissions = ["tuition", "salary_visibility", "contact_visibility", "cover_announcements", "manage_roles"]
 }
 
 /// Whether an optional end day falls before an optional start day, the one order mistake the forms flag.

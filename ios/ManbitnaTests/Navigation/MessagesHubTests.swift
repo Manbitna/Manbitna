@@ -1,3 +1,4 @@
+import Foundation
 import Testing
 @testable import Manbitna
 
@@ -7,6 +8,14 @@ import Testing
     @Test func theTabCountAddsUnreadAnnouncementsAndUnreadUnmutedRooms() {
         #expect(MessagesSummary.roomUnread([(false, 2), (false, 3), (false, 0), (true, 40)]) == 2)
         #expect(MessagesSummary(inboxUnread: 2, roomUnread: 5).total == 7)
+    }
+
+    /// 054 FR-020: a reply in an older private thread is counted, and is gone once its reader opened it.
+    @Test func anUnreadPrivateThreadIsPartOfTheCountUntilItIsRead() {
+        func thread(_ unread: Int64) -> ConvRow {
+            .thread(.init(id: "t", label: "Office", unreadCount: unread, state: .open, updatedAt: Date(), canReply: true, canAssign: false, canResolve: false))
+        }
+        #expect(MessagesSummary.roomUnread([thread(2).reading, thread(0).reading]) == 1)
     }
 
     @Test func theCountWaitsForTheInboxRatherThanShowingAWrongNumber() {

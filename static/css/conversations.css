@@ -169,7 +169,7 @@ body:has(.conv-frame) {
 
 .conv-tabs {
   display: flex;
-  overflow: auto hidden;
+  flex-wrap: wrap;
   gap: var(--mb-space-1);
   padding: 3px;
   background: var(--mb-sunken);

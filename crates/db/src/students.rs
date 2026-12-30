@@ -57,25 +57,54 @@ pub struct StudentMatch {
     pub basis: &'static str,
 }
 
-/// The students of the school with `date_of_birth` and a name equal or similar to `key`
-/// (`domain::students::duplicate_name_key`). The date of birth narrows the set to a handful, so no
+/// SQL: whether two people have the same name, and whether they may (an equal or similar name). Each
+/// side is `(Arabic, Latin, whole key)`. The spellings are compared apart, so one that is missing in
+/// one record lowers nothing, and an empty one matches nothing (FR-027).
+fn same_name(a: &[String; 3], b: &[String; 3]) -> (String, String) {
+    let [a_ar, a_latin, a_key] = a;
+    let [b_ar, b_latin, b_key] = b;
+    let exact = format!("(({a_ar} <> '' AND {a_ar} = {b_ar}) OR ({a_latin} <> '' AND {a_latin} = {b_latin}))");
+    let maybe = format!(
+        "({exact} OR similarity({a_ar}, {b_ar}) >= 0.6 OR similarity({a_latin}, {b_latin}) >= 0.6 OR similarity({a_key}, {b_key}) >= 0.6)"
+    );
+    (exact, maybe)
+}
+
+/// The three texts of a stored person for [`same_name`]: the Arabic part is what `name_search` holds
+/// before the Latin spelling.
+fn stored_name(p: &str) -> [String; 3] {
+    [
+        format!("btrim(left({p}.name_search, length({p}.name_search) - length(lower(coalesce({p}.name_latin, '')))))"),
+        format!("lower(btrim(coalesce({p}.name_latin, '')))"),
+        format!("{p}.name_search"),
+    ]
+}
+
+/// The three texts of a typed name for [`same_name`], from two text parameters.
+fn typed_name(ar: &str, latin: &str) -> [String; 3] {
+    [format!("{ar}::text"), format!("{latin}::text"), format!("btrim({ar}::text || ' ' || {latin}::text)")]
+}
+
+/// The students of the school with `date_of_birth` and a name equal or similar to the one given
+/// (`domain::students::duplicate_names`). The date of birth narrows the set to a handful, so no
 /// index on the name is needed. Pairs already reviewed with `except` are left out.
-pub async fn find_duplicates(tx: &impl GenericClient, key: &str, date_of_birth: NaiveDate, except: Option<Uuid>) -> Result<Vec<StudentMatch>> {
+pub async fn find_duplicates(tx: &impl GenericClient, names: &(String, String), date_of_birth: NaiveDate, except: Option<Uuid>) -> Result<Vec<StudentMatch>> {
+    let (exact, maybe) = same_name(&stored_name("p"), &typed_name("$1", "$4"));
     let rows = tx
         .query_typed(
-            "SELECT s.id, s.school_number, p.name_ar, p.name_latin, s.status::text, s.date_of_birth, p.name_search = $1, s.person_id \
+            &format!("SELECT s.id, s.school_number, p.name_ar, p.name_latin, s.status::text, s.date_of_birth, {exact}, s.person_id \
                FROM public.students s \
                JOIN public.persons p ON p.school_id = s.school_id AND p.id = s.person_id \
               WHERE s.school_id = (SELECT app.current_school_id()) AND s.date_of_birth = $2 \
                 AND ($3::uuid IS NULL OR s.id <> $3) \
-                AND (p.name_search = $1 OR similarity(p.name_search, $1) >= 0.6) \
+                AND {maybe} \
                 AND ($3::uuid IS NULL OR NOT EXISTS ( \
                         SELECT 1 FROM public.duplicate_candidates d \
                          WHERE d.school_id = s.school_id \
                            AND d.student_a_id = least(s.id, $3) AND d.student_b_id = greatest(s.id, $3))) \
-              ORDER BY (p.name_search = $1) DESC, s.school_number, s.id \
-              LIMIT 20",
-            &[(&key, Type::TEXT), (&date_of_birth, Type::DATE), (&except, Type::UUID)],
+              ORDER BY {exact} DESC, s.school_number, s.id \
+              LIMIT 20"),
+            &[(&names.0, Type::TEXT), (&date_of_birth, Type::DATE), (&except, Type::UUID), (&names.1, Type::TEXT)],
         )
         .await?;
     rows.iter()
@@ -329,7 +358,9 @@ pub async fn enrol_with_id(
 
     // Collect every lookup input so school ID, duplicates, existing guardians/persons, emails and
     // shared phones are checked in one precheck statement (plan.md Performance Goals: enrol = 6).
-    let key = students::duplicate_name_key(student.name_ar, student.name_latin);
+    let (name_ar, name_latin) = students::duplicate_names(student.name_ar, student.name_latin);
+    let (exact, maybe) = same_name(&stored_name("p"), &typed_name("$2", "$9"));
+    let children = crate::guardians::children_names("g", "$10");
     let mut existing_guardian_ids: Vec<Uuid> = Vec::new();
     let mut existing_person_ids: Vec<Uuid> = Vec::new();
     let mut new_emails: Vec<String> = Vec::new();
@@ -356,22 +387,22 @@ pub async fn enrol_with_id(
 
     let pre = tx
         .query_typed(
-            "SELECT \
+            &format!("SELECT \
                 ($1::text IS NOT NULL AND EXISTS ( \
                     SELECT 1 FROM public.students WHERE school_id = (SELECT app.current_school_id()) AND school_number = $1)), \
                 coalesce(( \
                     SELECT jsonb_agg(jsonb_build_object( \
                         'student_id', s.id, 'person_id', s.person_id, 'school_number', s.school_number, \
                         'name_ar', p.name_ar, 'name_latin', p.name_latin, 'status', s.status::text, \
-                        'date_of_birth', s.date_of_birth, 'exact', (p.name_search = $2) \
-                    ) ORDER BY (p.name_search = $2) DESC, s.school_number, s.id) \
+                        'date_of_birth', s.date_of_birth, 'exact', s.exact \
+                    ) ORDER BY s.exact DESC, s.school_number, s.id) \
                     FROM ( \
-                        SELECT s.id, s.person_id, s.school_number, p.name_ar, p.name_latin, s.status, s.date_of_birth, p.name_search \
+                        SELECT s.id, s.person_id, s.school_number, p.name_ar, p.name_latin, s.status, s.date_of_birth, {exact} AS exact \
                           FROM public.students s \
                           JOIN public.persons p ON p.school_id = s.school_id AND p.id = s.person_id \
                          WHERE s.school_id = (SELECT app.current_school_id()) AND s.date_of_birth = $3 \
-                           AND (p.name_search = $2 OR similarity(p.name_search, $2) >= 0.6) \
-                         ORDER BY (p.name_search = $2) DESC, s.school_number, s.id \
+                           AND {maybe} \
+                         ORDER BY {exact} DESC, s.school_number, s.id \
                          LIMIT 20 \
                     ) s JOIN public.persons p ON p.id = s.person_id \
                 ), '[]'::jsonb), \
@@ -382,7 +413,7 @@ pub async fn enrol_with_id(
                     )) \
                     FROM public.guardians g \
                     JOIN public.persons p ON p.school_id = g.school_id AND p.id = g.person_id \
-                    WHERE g.school_id = (SELECT app.current_school_id()) AND g.id = ANY($4::uuid[]) \
+                    WHERE g.school_id = (SELECT app.current_school_id()) AND g.id = ANY($4::uuid[]) AND g.merged_into IS NULL \
                 ), '[]'::jsonb), \
                 coalesce(( \
                     SELECT jsonb_agg(jsonb_build_object( \
@@ -394,7 +425,7 @@ pub async fn enrol_with_id(
                     )) \
                     FROM public.persons p \
                     LEFT JOIN public.guardians g ON g.school_id = p.school_id AND g.person_id = p.id \
-                    WHERE p.school_id = (SELECT app.current_school_id()) AND p.id = ANY($5::uuid[]) AND p.archived_at IS NULL \
+                    WHERE p.school_id = (SELECT app.current_school_id()) AND p.id = ANY($5::uuid[]) AND p.archived_at IS NULL AND g.merged_into IS NULL \
                 ), '[]'::jsonb), \
                 coalesce(( \
                     SELECT array_agg(lower(p.email::text)) \
@@ -404,22 +435,25 @@ pub async fn enrol_with_id(
                 CASE WHEN $8 THEN '[]'::jsonb ELSE coalesce(( \
                     SELECT jsonb_agg(jsonb_build_object( \
                         'number_e164', n.number_e164, 'guardian_id', g.id, 'person_id', g.person_id, \
-                        'name_ar', p.name_ar, 'name_latin', p.name_latin, 'identity_verified', (g.identity_verified_at IS NOT NULL) \
+                        'name_ar', p.name_ar, 'name_latin', p.name_latin, 'identity_verified', (g.identity_verified_at IS NOT NULL), \
+                        'children', to_jsonb({children}) \
                     ) ORDER BY p.name_search, g.id) \
                     FROM public.contact_numbers n \
                     JOIN public.guardians g ON g.school_id = n.school_id AND g.person_id = n.person_id \
                     JOIN public.persons p ON p.school_id = g.school_id AND p.id = g.person_id \
-                    WHERE n.school_id = (SELECT app.current_school_id()) AND n.number_e164 = ANY($7::text[]) AND n.ends_on IS NULL \
-                ), '[]'::jsonb) END",
+                    WHERE n.school_id = (SELECT app.current_school_id()) AND n.number_e164 = ANY($7::text[]) AND n.ends_on IS NULL AND g.merged_into IS NULL \
+                ), '[]'::jsonb) END"),
             &[
                 (&student.school_number, Type::TEXT),
-                (&key, Type::TEXT),
+                (&name_ar, Type::TEXT),
                 (&student.date_of_birth, Type::DATE),
                 (&existing_guardian_ids, Type::UUID_ARRAY),
                 (&existing_person_ids, Type::UUID_ARRAY),
                 (&new_emails, Type::TEXT_ARRAY),
                 (&candidate_phones, Type::TEXT_ARRAY),
                 (&confirmations.shared_phone, Type::BOOL),
+                (&name_latin, Type::TEXT),
+                (&actor.school.today, Type::DATE),
             ],
         )
         .await?;
@@ -539,7 +573,7 @@ pub async fn enrol_with_id(
     findings.duplicates.retain(|m| !confirmations.is_distinct(m.student_id));
 
     let mut numbers: Vec<(Uuid, Uuid, String, Option<String>)> = Vec::new(); // id, person, number, document
-    for ((slot, r), has_current) in guardians.iter().zip(&resolved).zip(person_has_number) {
+    for (section, ((slot, r), has_current)) in guardians.iter().zip(&resolved).zip(person_has_number).enumerate() {
         let Some(number) = r.phone_e164.as_deref() else { continue };
         if !r.new_person && has_current {
             if !warnings.contains(&"phone_unchanged") {
@@ -563,6 +597,8 @@ pub async fn enrol_with_id(
                     identity_verified: item.get("identity_verified").and_then(Value::as_bool).unwrap_or(false),
                     name_ar: opt_str(item, "name_ar"),
                     name_latin: opt_str(item, "name_latin"),
+                    children: item.get("children").and_then(Value::as_array).map(|c| c.iter().filter_map(Value::as_str).map(str::to_string).collect()).unwrap_or_default(),
+                    section,
                 });
             }
         }
@@ -579,7 +615,7 @@ pub async fn enrol_with_id(
     let mut p_ids = vec![student_person];
     let mut p_ar = vec![student.name_ar.map(str::to_string)];
     let mut p_latin = vec![student.name_latin.map(str::to_string)];
-    let mut p_search = vec![key.clone()];
+    let mut p_search = vec![students::duplicate_name_key(student.name_ar, student.name_latin)];
     let mut p_email: Vec<Option<String>> = vec![None];
     // Guardians: the new guardian rows.
     let mut g_ids: Vec<Uuid> = Vec::new();
@@ -1693,20 +1729,21 @@ pub async fn duplicate_pairs(tx: &impl GenericClient, after: Option<(Uuid, Uuid)
         Some((a, b)) => (Some(a), Some(b)),
         None => (None, None),
     };
+    let (exact, maybe) = same_name(&stored_name("pa"), &stored_name("pb"));
     let rows = tx
         .query_typed(
-            "SELECT a.id, b.id, pa.name_search = pb.name_search \
+            &format!("SELECT a.id, b.id, {exact} \
                FROM public.students a \
                JOIN public.students b ON b.school_id = a.school_id AND b.id > a.id AND b.date_of_birth = a.date_of_birth \
                JOIN public.persons pa ON pa.school_id = a.school_id AND pa.id = a.person_id \
                JOIN public.persons pb ON pb.school_id = b.school_id AND pb.id = b.person_id \
               WHERE a.school_id = (SELECT app.current_school_id()) \
-                AND (pa.name_search = pb.name_search OR similarity(pa.name_search, pb.name_search) >= 0.6) \
+                AND {maybe} \
                 AND (a.status IN ('applicant', 'enrolled') OR b.status IN ('applicant', 'enrolled')) \
                 AND NOT EXISTS (SELECT 1 FROM public.duplicate_candidates d \
                                  WHERE d.school_id = a.school_id AND d.student_a_id = a.id AND d.student_b_id = b.id) \
                 AND ($1::uuid IS NULL OR (a.id, b.id) > ($1, $2)) \
-              ORDER BY a.id, b.id LIMIT $3",
+              ORDER BY a.id, b.id LIMIT $3"),
             &[(&after_a, Type::UUID), (&after_b, Type::UUID), (&(limit + 1), Type::INT8)],
         )
         .await?;
@@ -1848,15 +1885,16 @@ pub async fn resolve_pair(
     {
         return Err(DuplicateError::NotAPair);
     }
+    let (exact, _) = same_name(&stored_name("pa"), &stored_name("pb"));
     let rows = tx
         .query_typed(
-            "SELECT s.id, s.status::text, pa.name_search = pb.name_search, \
+            &format!("SELECT s.id, s.status::text, {exact}, \
                     EXISTS (SELECT 1 FROM public.duplicate_candidates d WHERE d.school_id = s.school_id AND d.student_a_id = $1 AND d.student_b_id = $2) \
                FROM public.students s \
                JOIN public.persons pa ON pa.school_id = s.school_id AND pa.id = (SELECT person_id FROM public.students WHERE id = $1) \
                JOIN public.persons pb ON pb.school_id = s.school_id AND pb.id = (SELECT person_id FROM public.students WHERE id = $2) \
               WHERE s.school_id = (SELECT app.current_school_id()) AND s.id IN ($1, $2) \
-              FOR UPDATE OF s",
+              FOR UPDATE OF s"),
             &[(&a, Type::UUID), (&b, Type::UUID)],
         )
         .await?;
@@ -1934,7 +1972,7 @@ mod tests {
         let mut f = Findings::default();
         assert!(f.is_empty());
         assert!(f.needs().is_empty());
-        f.phones.push(PhoneMatch { guardian_id: Uuid::nil(), person_id: Uuid::nil(), identity_verified: false, name_ar: None, name_latin: None });
+        f.phones.push(PhoneMatch { guardian_id: Uuid::nil(), person_id: Uuid::nil(), identity_verified: false, name_ar: None, name_latin: None, children: Vec::new(), section: 0 });
         assert_eq!(f.needs(), ["shared_phone"]);
         f.duplicates.push(StudentMatch {
             student_id: Uuid::nil(),

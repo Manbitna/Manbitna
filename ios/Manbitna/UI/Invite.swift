@@ -26,6 +26,11 @@ struct InviteTarget: Equatable, Sendable {
     var role: String?
 }
 
+struct InviteSeveral: Equatable, Sendable {
+    let pupil: String
+    let guardians: [InviteTarget]
+}
+
 /// What a row, a header or a record draws for one person: nothing for someone who may not invite.
 struct InviteParts {
     var chip: MbDataChip?
@@ -55,8 +60,24 @@ final class Inviter {
     var failure: APIError?
     private(set) var loading = false
     let toast = MbToastState()
+    /// 057 FR-010: many at once, over the whole app like the form.
+    var bulk: BulkInvite?
+    /// 057 FR-023: the guardians of one pupil when several can be invited: each one, or all.
+    var several: InviteSeveral?
 
     init(service: any AdminService) { self.service = service }
+
+    func inviteMany(_ whom: @escaping @MainActor () async throws -> InviteMany) { bulk = BulkInvite(service: service, whom: whom) }
+
+    func closeBulk() {
+        if bulk?.started == true { revision += 1 }
+        bulk = nil
+    }
+
+    /// One guardian to invite: one tap. Several: a short list.
+    func inviteGuardians(of pupil: String, _ guardians: [InviteTarget], _ l10n: L10n) {
+        if guardians.count == 1 { tap(guardians[0], l10n) } else { several = InviteSeveral(pupil: pupil, guardians: guardians) }
+    }
 
     /// One tap: the role's default permissions, no dates. Without a role or an email, the form asks.
     func tap(_ target: InviteTarget, _ l10n: L10n) {
@@ -202,6 +223,46 @@ struct InviteHost: ViewModifier {
             ) {
                 if let inviter, let target = inviter.form { InviteSheet(inviter: inviter, target: target, setting: setting) }
             }
+            .mbBottomSheet(
+                isPresented: Binding(get: { inviter?.several != nil }, set: { if !$0 { inviter?.several = nil } }),
+                title: l10n.t("invite-guardians-of", inviter?.several?.pupil ?? "")
+            ) {
+                if let inviter, let several = inviter.several { InviteSeveralList(inviter: inviter, several: several) }
+            }
+            .mbBottomSheetForm(isPresented: Binding(get: { inviter?.bulk != nil }, set: { if !$0 { inviter?.closeBulk() } }), title: nil) {
+                if let inviter, let bulk = inviter.bulk { BulkInviteSheet(bulk: bulk) { inviter.closeBulk() } }
+            }
+    }
+}
+
+private struct InviteSeveralList: View {
+    let inviter: Inviter
+    let several: InviteSeveral
+    @Environment(\.l10n) private var l10n
+
+    var body: some View {
+        VStack(spacing: 0) {
+            ForEach(several.guardians, id: \.personId) { guardian in
+                MbListRow(
+                    primary: guardian.name, secondary: guardian.account.state == "no_email" ? l10n.t("invite-state-no-email") : nil,
+                    onTap: { close { inviter.tap(guardian, l10n) } }
+                )
+            }
+            MbListRow(primary: l10n.t("invite-guardians-all"), showDivider: false, onTap: {
+                let ids = several.guardians.map(\.personId)
+                close { inviter.inviteMany { .persons(ids) } }
+            })
+        }
+        .padding(.bottom, Tokens.Space.s4)
+    }
+
+    /// The next sheet waits for this one to leave: two at once are refused by the system.
+    private func close(then next: @escaping @MainActor () -> Void) {
+        inviter.several = nil
+        Task {
+            try? await Task.sleep(for: .milliseconds(450))
+            next()
+        }
     }
 }
 

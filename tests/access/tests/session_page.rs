@@ -65,3 +65,18 @@ async fn session_page_states_and_management_are_scoped_to_the_office_of_the_scho
     let other = site.web_with(Who::NourDirector, Method::POST, &format!("/s/sidr/director/office/sessions/{future}/apply"), &[("sec-fetch-site", "same-origin")], Some("kind=cancel&reason=abc&seen=older")).await;
     assert_ne!(other.status, StatusCode::SEE_OTHER);
 }
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn today_and_the_timetable_pages_open_complete() {
+    let Some(site) = AttendanceSite::start().await else { return };
+    let today = site.web(Who::Director, Method::GET, "/s/sidr/director/office/today", None).await;
+    assert_eq!(today.status, StatusCode::OK);
+    // The entrances panel has its title and its empty line before any refresh.
+    assert!(today.body.contains("id=\"scan-recent-h\"") && today.body.contains("data-testid=\"scan-recent-empty\""));
+    // The title bar of every page (009): full width on a phone.
+    for path in ["office/timetables", "office/timetables/versions"] {
+        let page = site.web(Who::Director, Method::GET, &format!("/s/sidr/director/{path}"), None).await;
+        assert!(page.body.contains("<header class=\"page-header band lattice\">"), "{path}");
+        assert_eq!(page.body.contains("href=\"#prepare-sheet\""), path.ends_with("versions"), "{path}");
+    }
+}

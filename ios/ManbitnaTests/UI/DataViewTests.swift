@@ -98,4 +98,28 @@ struct DataViewGalleryTests {
         }
         try await draw(filter, name: "filter-sheet", size: .large)
     }
+
+    /// 009 FR-038, FR-040: the time picker open, a row whose chip and button sit under the name, one row of buttons.
+    @Test func thePickersTheCrowdedRowAndTheButtonRowDraw() async throws {
+        let row = MbDataRow(
+            id: "1", title: "إبراهيم بن عبد الرحمن المزغراني", second: "الأولى أ · \(timeRange("08:00", "09:00")) · أمينة بوزيد",
+            chip: MbDataChip(kind: .absent, label: "لم يُتّصل"), button: MbDataAction(label: "اتصال", icon: "phone"),
+            menu: [MbDataAction(label: "فتح", icon: "calendar-days")]
+        )
+        let view = ScrollView {
+            VStack(spacing: 16) {
+                MbDateField(label: "تاريخ الميلاد", iso: .constant("2016-05-12"), optional: true)
+                MbTimePicker(label: "البداية", time: .constant("08:10"), expandedInitially: true)
+                MbDataView(state: .constant(MbDataViewState()), rows: [row], total: 1, emptyText: "", printTitle: "", onPrint: { _ in })
+                    .frame(height: 260)
+                MbButtonRow(more: [MbDataAction(label: "إلغاء", icon: "x", danger: true)]) {
+                    MbButton("تذكير من لم يردّ", variant: .secondary, size: .wide) {}
+                    MbButton("سُلِّم", size: .wide) {}
+                }
+            }
+            .padding()
+        }
+        try await draw(view, name: "pickers", size: .large)
+        try await draw(view, name: "pickers-largest", size: .accessibility5)
+    }
 }

@@ -22,6 +22,9 @@ struct StaffDirectoryView: View {
     @State private var text = ""
     @State private var showAdd = false
     var onOpenWeek: ((String) -> Void)?
+    /// Opens the add form once (the setup checklist, 008 FR-011).
+    var adding = false
+    @State private var addOpened = false
     var onFailure: (Error) -> Void = { _ in }
     @Environment(\.l10n) private var l10n
     @Environment(\.mbTheme) private var theme
@@ -62,6 +65,11 @@ struct StaffDirectoryView: View {
         .toolbar { if model.canCreate { ToolbarItem(placement: .topBarTrailing) { MbIconButton(icon: "plus", label: l10n.t(model.directoryFilter == .teachers ? "teachers-directory-add" : "staff-add")) { showAdd = true } } } }
         // A page of its own, with the bar's back; the form used to replace the list in place.
         .navigationDestination(isPresented: $showAdd) { addPage }
+        .task {
+            guard adding, !addOpened, model.canCreate else { return }
+            addOpened = true
+            showAdd = true
+        }
     }
 
     private var addPage: some View {
@@ -300,7 +308,7 @@ private struct AddStaffForm: View {
                     selectedId: kind
                 ) { kind = $0 }
                 MbTextField(label: l10n.t("staff-title-label"), text: $title)
-                SchedDateField(label: l10n.t("staff-starts-label"), value: $startsOn, format: format, error: errors["starts_on"])
+                SchedDateField(label: l10n.t("staff-starts-label"), value: $startsOn, format: format, error: errors["starts_on"], startsToday: true)
                 SchedDateField(
                     label: l10n.t("staff-ends-label"), value: $endsOn, format: format, error: errors["ends_on"], optional: true
                 )
@@ -352,27 +360,39 @@ struct StaffDetailView: View {
     /// 059: how a teacher works, for the office.
     var paper: (any QueueSource)?
     @State private var onPaper: Bool?
+    /// «تسجيل غياب» of a teacher at work (004 FR-041).
+    var onRecordAbsence: (() -> Void)?
+    /// The lessons a departed teacher leaves, from a day on (003 FR-027).
+    var onOpenLeftSessions: ((_ from: String) -> Void)?
+
+    /// The list of lessons left without a teacher covers this many days (the API answers 31 at a time).
+    static let leftSessionsDays = 31
 
     @State private var endOpen = false
     @State private var editOpen = false
-    /// The end sheet waits for the edit sheet to leave the screen: two sheets cannot swap in one step.
-    @State private var endAfterEdit = false
+    @State private var menuOpen = false
+    /// The end sheet waits for the menu to leave the screen: two sheets cannot swap in one step.
+    @State private var endAfterMenu = false
     @Environment(\.inviter) private var inviter
     @Environment(\.l10n) private var l10n
     @Environment(\.mbTheme) private var theme
     @Environment(\.schoolDigits) private var digits
     @Environment(\.insuranceMarker) private var marker
+    @Environment(\.schoolCalendar) private var calendar
     @Environment(\.dismiss) private var dismiss
     @Environment(\.isPresented) private var isPushed
 
     init(model: StaffModel, staffId: String?, selfView: Bool, monthNames: String?, onOpenWeek: (() -> Void)? = nil,
-         onSavePhoto: ((String, String?) async throws(APIError) -> Void)? = nil) {
+         onSavePhoto: ((String, String?) async throws(APIError) -> Void)? = nil, onRecordAbsence: (() -> Void)? = nil,
+         onOpenLeftSessions: ((_ from: String) -> Void)? = nil) {
         _model = State(initialValue: model)
         self.staffId = staffId
         self.selfView = selfView
         self.monthNames = monthNames
         self.onOpenWeek = onOpenWeek
         self.onSavePhoto = onSavePhoto
+        self.onRecordAbsence = onRecordAbsence
+        self.onOpenLeftSessions = onOpenLeftSessions
     }
 
     private func paperState() async throws -> Bool? {
@@ -395,6 +415,10 @@ struct StaffDetailView: View {
                 if !selfView && model.detail != nil {
                     MbBandButton(icon: "pencil", label: l10n.t("staff-change")) { editOpen = true }
                         .accessibilityIdentifier("staff.edit")
+                    if model.detail?.endsOn == nil {
+                        MbBandButton(icon: "ellipsis-vertical", label: l10n.t("nav-more")) { menuOpen = true }
+                            .accessibilityIdentifier("staff.more")
+                    }
                 }
             } portrait: {
                 if let detail = model.detail { portrait(detail) }
@@ -408,6 +432,7 @@ struct StaffDetailView: View {
                         model.failure = nil
                     }
                     NoticeBanner(text: noticeText(format), onClose: model.clearNotice)
+                    if case .ended(let count) = model.notice, count > 0 { leftSessions(count, format) }
                     if let detail = model.detail {
                         if let insured = detail.insured, !selfView {
                             InsuranceRow(insured: insured) { value in Task { await mark(detail.id, value) } }
@@ -415,6 +440,8 @@ struct StaffDetailView: View {
                         if !selfView { WriteButton(id: detail.id, audience: .staff) }
                         if !selfView && detail.endsOn == nil {
                             InviteRecordAction(personId: detail.personId, name: detail.name, account: detail.account)
+                            // The office without the right to invite learns who has it (057 FR-018: no invitation state).
+                            if detail.account == nil && !detail.hasAccount { MbFieldMessage(text: l10n.t("guardians-invitation-ask")) }
                         }
                         facts(format)
                         availability(format)
@@ -435,17 +462,16 @@ struct StaffDetailView: View {
             }
             .mbBottomSheet(isPresented: $editOpen, title: l10n.t("staff-change")) {
                 if let detail = model.detail {
-                    StaffEditSheet(model: model, detail: detail, format: format, onDone: { editOpen = false }) {
-                        endAfterEdit = true
-                        editOpen = false
-                    }
+                    StaffEditSheet(model: model, detail: detail, format: format) { editOpen = false }
                 }
             }
-            .onChange(of: editOpen) {
-                guard !editOpen else { return }
-                model.failure = nil
-                guard endAfterEdit else { return }
-                endAfterEdit = false
+            .onChange(of: editOpen) { if !editOpen { model.failure = nil } }
+            .mbBottomSheet(isPresented: $menuOpen, title: l10n.t("nav-more")) {
+                MbRowMenu(row: MbDataRow(id: "staff", title: "", menu: menu)) { menuOpen = false }
+            }
+            .onChange(of: menuOpen) {
+                guard !menuOpen, endAfterMenu else { return }
+                endAfterMenu = false
                 Task {
                     try? await Task.sleep(for: .milliseconds(450))
                     endOpen = true
@@ -455,6 +481,23 @@ struct StaffDetailView: View {
                 EndStaffSheet(model: model, format: format) { endOpen = false }
             }
         }
+    }
+
+    private var menu: [MbDataAction] {
+        let record = model.detail?.teaches == true ? onRecordAbsence : nil
+        return (record.map { [MbDataAction(label: l10n.t("absence-record"), icon: "calendar", action: $0)] } ?? [])
+            + [MbDataAction(label: l10n.t("staff-end"), icon: "log-out", danger: true) { endAfterMenu = true }]
+    }
+
+    /// How many of this person's lessons still need a teacher, and where they are listed.
+    private func leftSessions(_ count: Int, _ format: PageFormat) -> some View {
+        let today = SchedDates.iso(calendar.today)
+        let from = max(model.detail?.endsOn ?? today, today)
+        let last = SchedDates.addingDays(Self.leftSessionsDays - 1, to: from) ?? from
+        return MbBanner(
+            kind: .warning, text: format.t("staff-left-sessions", count, format.date(from), format.date(last)),
+            actionLabel: onOpenLeftSessions == nil ? nil : l10n.t("staff-left-sessions-show"), onAction: onOpenLeftSessions.map { open in { open(from) } }
+        )
     }
 
     private func mark(_ id: String, _ insured: Bool) async {
@@ -473,7 +516,6 @@ struct StaffDetailView: View {
     private func noticeText(_ format: PageFormat) -> String? {
         switch model.notice {
         case .availabilitySaved: l10n.t("staff-notice-availability")
-        case .ended(let count): format.t("staff-notice-ended", count)
         default: nil
         }
     }
@@ -575,13 +617,12 @@ struct StaffDetailView: View {
     }
 }
 
-/// Type, title, start date while ahead, phone with its reason, and the way to end the work (048 FR-006–FR-008).
+/// Type, title, start date while ahead, and phone with its reason (048 FR-006, FR-007).
 private struct StaffEditSheet: View {
     let model: StaffModel
     let detail: Sched.StaffRecord
     let format: PageFormat
     let onDone: () -> Void
-    let onEnd: () -> Void
 
     @State private var kind: String
     @State private var title: String
@@ -590,12 +631,11 @@ private struct StaffEditSheet: View {
     @State private var reason = ""
     @Environment(\.l10n) private var l10n
 
-    init(model: StaffModel, detail: Sched.StaffRecord, format: PageFormat, onDone: @escaping () -> Void, onEnd: @escaping () -> Void) {
+    init(model: StaffModel, detail: Sched.StaffRecord, format: PageFormat, onDone: @escaping () -> Void) {
         self.model = model
         self.detail = detail
         self.format = format
         self.onDone = onDone
-        self.onEnd = onEnd
         _kind = State(initialValue: detail.kind)
         _title = State(initialValue: detail.title ?? "")
         _startsOn = State(initialValue: LocalDate(iso: detail.startsOn))
@@ -622,7 +662,7 @@ private struct StaffEditSheet: View {
             if ahead {
                 SchedDateField(label: l10n.t("staff-starts-label"), value: $startsOn, format: format)
             } else {
-                MbDetails(rows: [MbDetailRow(label: l10n.t("staff-starts-label"), value: detail.startsOn, ltrValue: true)])
+                MbDetails(rows: [MbDetailRow(label: l10n.t("staff-starts-label"), value: format.date(detail.startsOn))])
             }
             FailureBanner(failure: model.failure) { model.failure = nil }
             MbButton(
@@ -640,8 +680,6 @@ private struct StaffEditSheet: View {
                 }
             }
             .accessibilityIdentifier("staff.edit.save")
-            MbButton(l10n.t("staff-end"), variant: .danger, size: .wide, action: onEnd)
-                .accessibilityIdentifier("staff.end")
         }
         .padding(Tokens.Space.s4)
     }

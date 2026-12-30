@@ -46,7 +46,7 @@
      data-status="{{ status }}" data-scope="{{ scope }}" data-queue-scope="{{ queue_scope }}" data-auth-session="{{ auth_session }}"
      data-row-prefix="pupil" data-digits="{{ digits }}"
      data-t-rest="{{ progress.rest_template }}" data-t-done="{{ progress.done_text }}"
-     data-t-sub-local="{{ tr.t("sync-submitted-local") }}" data-t-conflict="{{ tr.t("register-conflict-banner") }}"
+     data-t-sub-local="{{ tr.t("sync-submitted-local") }}" data-rendered-at="{{ rendered_at }}" data-t-conflict-names="{{ conflict_names }}" data-t-matching="{{ tr.t("register-already-matching") }}"
      data-t-sub-elsewhere="{{ tr.t("register-submitted-elsewhere-banner") }}" data-t-not-roster="{{ tr.t("register-sync-not-on-roster") }}"
      data-t-proposed="{{ tr.t("register-proposed-mark") }}" data-t-no-proposals="{{ tr.t("register-proposed-ask-office") }}"
      data-label-present="{{ words.present }}" data-label-absent="{{ words.absent }}" data-label-late="{{ words.late }}"
@@ -107,12 +107,12 @@
     {% if !scan_note.is_empty() %}<p class="of-foot" id="scan-note" data-testid="scan-closed-note">{{ scan_note }}</p>{% endif %}
     {% if !scan_late.is_empty() %}<p class="of-foot" data-testid="scan-late-note">{{ scan_late }}</p>{% endif %}
     <div class="of-reg-list">
-      {% for p in roster %}{% if p.student_id == suggested.student_id %}{{ att::register_row(p.student_id, p.name, p.mark, words, p.origin, p.note_href, p.note_label, p.note_sent, suggested.mark) }}{% else %}{{ att::register_row(p.student_id, p.name, p.mark, words, p.origin, p.note_href, p.note_label, p.note_sent) }}{% endif %}{% endfor %}
+      {% for p in roster %}{% if p.student_id == suggested.student_id %}{{ att::register_row(p.student_id, p.name, p.mark, words, p.origin, p.note_href, p.note_label, p.note_sent, suggested.mark, announced=p.announced) }}{% else %}{{ att::register_row(p.student_id, p.name, p.mark, words, p.origin, p.note_href, p.note_label, p.note_sent, announced=p.announced) }}{% endif %}{% endfor %}
       {% if roster.is_empty() %}<p class="of-pad" data-testid="register-roster-empty">{{ tr.t("records-no-pupils") }}</p>{% endif %}
     </div>
   </section>
   <div class="task-foot att-sticky-bar">
-    <span class="reg-foot-info"><b data-prog-rest>{{ progress.rest }}</b><small>{{ progress.foot_info }}</small></span>
+    <b class="reg-foot-info" data-prog-rest>{{ progress.rest }}</b>
     <button class="btn" data-variant="primary" data-size="wide" type="submit" name="review" value="1" data-review data-review-href="{{ review_url }}" data-testid="btn-review"><svg class="icon icon-md" aria-hidden="true"><use href="#i-clipboard-check"/></svg><span class="btn-label">{{ tr.t("register-review-open") }}</span></button>
   </div>
 </form>
@@ -142,7 +142,7 @@
 {% for p in roster %}
 {% let sheet_id = format!("correct-{}", p.student_id) %}
 {% let row_id = format!("pupil-{}", p.student_id) %}
-{{ correct::sheet(sheet_id, row_id, p, words, corr_url, correction, tr) }}
+{{ correct::sheet(sheet_id, row_id, p, words, corr_url, correction, tr, can_excuse) }}
 {% endfor %}
 {% endif %}
 {% endif %}

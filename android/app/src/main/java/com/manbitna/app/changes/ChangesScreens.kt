@@ -21,10 +21,16 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import com.manbitna.app.R
+import com.manbitna.app.ui.components.MbDataAction
+import com.manbitna.app.timetable.SlotChoices
+import com.manbitna.app.ui.problemText
+import com.manbitna.app.ui.components.MbButtonRow
+import com.manbitna.app.ui.components.MbFieldMessage
 import com.manbitna.app.api.GroupRef
-import com.manbitna.app.api.NamedRef
 import com.manbitna.app.api.SessionView
 import com.manbitna.app.home.rememberScreenDraft
+import com.manbitna.app.ui.LocalMbDateSettings
+import com.manbitna.app.ui.components.MbDateField
 import com.manbitna.app.ui.components.MbIconButton
 import com.manbitna.app.ui.components.BidiTimeText
 import com.manbitna.app.ui.components.MbBanner
@@ -33,17 +39,19 @@ import com.manbitna.app.ui.components.MbBottomSheet
 import com.manbitna.app.ui.components.MbButton
 import com.manbitna.app.ui.components.MbButtonVariant
 import com.manbitna.app.ui.components.MbCheckbox
-import com.manbitna.app.ui.components.MbFieldKind
 import com.manbitna.app.ui.components.MbListRow
 import com.manbitna.app.ui.components.MbOption
 import com.manbitna.app.ui.components.MbSectionHeader
 import com.manbitna.app.ui.components.MbSelect
 import com.manbitna.app.ui.components.MbTextArea
-import com.manbitna.app.ui.components.MbTextField
+import com.manbitna.app.ui.components.MbTimePicker
 import com.manbitna.app.ui.components.MbTopBar
+import com.manbitna.app.ui.schoolDates
 import com.manbitna.app.ui.theme.LocalMbColors
 import com.manbitna.app.ui.theme.LocalMbSpacing
+import com.manbitna.app.ui.timeRange
 import kotlinx.coroutines.launch
+import java.time.LocalDate
 
 /** US5 One-off changes & holidays screen: sessions list, change sheet, drafts queue, preview & publish. */
 @Composable
@@ -52,12 +60,13 @@ fun ChangesScreen(
     from: String,
     to: String,
     groups: List<GroupRef> = emptyList(),
-    teachers: List<NamedRef> = emptyList(),
-    rooms: List<NamedRef> = emptyList(),
+    staff: SlotChoices = SlotChoices(),
     onBack: (() -> Unit)? = null,
     modifier: Modifier = Modifier,
     initialSessionId: String? = null,
     onCancelSession: ((String) -> Unit)? = null,
+    /** Only this teacher's lessons: those a departed teacher left (003 FR-027). */
+    teacherId: String? = null,
 ) {
     val colors = LocalMbColors.current
     val space = LocalMbSpacing.current
@@ -93,6 +102,14 @@ fun ChangesScreen(
             }
         }
 
+        if (vm.lastPublished != null) {
+            MbBanner(
+                kind = MbBannerKind.Success,
+                text = stringResource(R.string.changes_notice_published),
+                modifier = Modifier.padding(horizontal = space.s4, vertical = space.s2),
+            )
+        }
+
         Column(
             modifier = Modifier
                 .weight(1f)
@@ -100,22 +117,10 @@ fun ChangesScreen(
                 .padding(top = space.s3, bottom = space.s6),
             verticalArrangement = Arrangement.spacedBy(space.s3),
         ) {
-            // Sessions in window: tap any session to open the change sheet.
-            MbSectionHeader(text = stringResource(R.string.changes_section_sessions))
-            vm.sessions.forEach { s ->
-                MbListRow(
-                    primary = s.group.label,
-                    secondary = listOfNotNull(s.sessionDate, s.room?.name, s.teacher?.name).joinToString(" · "),
-                    trailing = { BidiTimeText("${s.startTime}–${s.endTime}") },
-                    onClick = {
-                        sessionId = s.id
-                        sheetOpen = true
-                    },
-                )
-            }
-
-            // Drafts ready to publish (one-off changes + calendar exceptions).
-            MbSectionHeader(text = stringResource(R.string.changes_drafts_waiting, vm.draftChanges.size))
+            val dates = schoolDates()
+            // The drafts come first: the week under them is long.
+            val drafts = vm.draftChanges.size + vm.draftExceptions.size
+            if (drafts > 0) MbSectionHeader(text = stringResource(R.string.changes_drafts_waiting, drafts))
             vm.draftChanges.forEach { ch ->
                 Row(
                     modifier = Modifier.fillMaxWidth().padding(horizontal = space.s4),
@@ -138,25 +143,29 @@ fun ChangesScreen(
                 MbCheckbox(
                     checked = ex.id in vm.selectedExceptionIds,
                     onCheckedChange = { vm.toggleExceptionSelection(ex.id) },
-                    label = "${ex.label} (${ex.startsOn}–${ex.endsOn})",
+                    label = "${ex.label} (${dates.date(ex.startsOn)} – ${dates.date(ex.endsOn)})",
                     modifier = Modifier.padding(horizontal = space.s4),
                 )
             }
 
             if (vm.selectedChangeIds.isNotEmpty() || vm.selectedExceptionIds.isNotEmpty()) {
-                Row(
-                    modifier = Modifier.padding(horizontal = space.s4),
-                    horizontalArrangement = Arrangement.spacedBy(space.s2),
-                ) {
+                MbCheckbox(
+                    vm.notifyFamilies, { vm.notifyFamilies = it }, stringResource(R.string.changes_notify_families),
+                    Modifier.padding(horizontal = space.s4),
+                )
+                MbFieldMessage(stringResource(R.string.changes_notify_help), Modifier.padding(horizontal = space.s4))
+                MbButtonRow(Modifier.padding(horizontal = space.s4)) { button ->
                     MbButton(
-                        text = stringResource(R.string.changes_preview_action),
+                        text = stringResource(R.string.changes_preview_title),
                         onClick = { scope.launch { vm.previewPublish() } },
+                        modifier = button,
                         variant = MbButtonVariant.Secondary,
                         loading = vm.loading,
                     )
                     MbButton(
                         text = stringResource(R.string.changes_publish_action),
                         onClick = { scope.launch { vm.publishSelected() } },
+                        modifier = button,
                         loading = vm.loading,
                     )
                 }
@@ -173,6 +182,20 @@ fun ChangesScreen(
                     trailing = { BidiTimeText(p.guardianCount.toString()) },
                 )
             }
+
+            // Sessions in window: tap any session to open the change sheet.
+            MbSectionHeader(text = stringResource(R.string.changes_section_sessions))
+            vm.sessions.filter { teacherId == null || it.teacher?.id == teacherId && it.needsTeacher == "teacher_ended" }.forEach { s ->
+                MbListRow(
+                    primary = s.group.label,
+                    secondary = listOfNotNull(dates.day(s.sessionDate), s.room?.name, s.teacher?.name).joinToString(" · "),
+                    trailing = { BidiTimeText(timeRange(s.startTime, s.endTime)) },
+                    onClick = {
+                        sessionId = s.id
+                        sheetOpen = true
+                    },
+                )
+            }
         }
     }
 
@@ -181,8 +204,7 @@ fun ChangesScreen(
             vm = vm,
             session = sheetSession,
             groups = groups,
-            teachers = teachers,
-            rooms = rooms,
+            staff = staff,
             onCancelSession = onCancelSession,
             onDismiss = { sheetOpen = false },
         )
@@ -194,23 +216,21 @@ private fun ChangeDraftSheet(
     vm: ChangesViewModel,
     session: SessionView?,
     groups: List<GroupRef>,
-    teachers: List<NamedRef>,
-    rooms: List<NamedRef>,
+    staff: SlotChoices,
     onCancelSession: ((String) -> Unit)?,
     onDismiss: () -> Unit,
 ) {
     val space = LocalMbSpacing.current
     val scope = rememberCoroutineScope()
-    var kind by rememberSaveable(session?.id) { mutableStateOf(if (session == null) "add" else "room") }
+    var nothing by remember(session?.id) { mutableStateOf(false) }
     var reason by rememberScreenDraft("session-change-reason/${session?.id.orEmpty()}") { mutableStateOf("") }
     var roomId by rememberSaveable(session?.id) { mutableStateOf(session?.room?.id.orEmpty()) }
     var teacherId by rememberSaveable(session?.id) { mutableStateOf(session?.teacher?.id.orEmpty()) }
-    var startTime by rememberSaveable(session?.id) { mutableStateOf(session?.startTime ?: "08:00") }
-    var endTime by rememberSaveable(session?.id) { mutableStateOf(session?.endTime ?: "09:00") }
+    var startTime by rememberSaveable(session?.id) { mutableStateOf(session?.startTime?.take(5) ?: "08:00") }
+    var endTime by rememberSaveable(session?.id) { mutableStateOf(session?.endTime?.take(5) ?: "09:00") }
     var groupId by rememberSaveable(session?.id) { mutableStateOf(session?.group?.id ?: groups.firstOrNull()?.id.orEmpty()) }
-    var sessionDate by rememberSaveable(session?.id) { mutableStateOf(session?.sessionDate.orEmpty()) }
-
-    val availableKinds = if (session == null) listOf("add") else listOf("room", "time", "teacher")
+    val schoolToday = LocalDate.now(LocalMbDateSettings.current.zoneId).toString()
+    var sessionDate by rememberSaveable(session?.id) { mutableStateOf(session?.sessionDate ?: schoolToday) }
 
     MbBottomSheet(
         onDismiss = onDismiss,
@@ -220,33 +240,15 @@ private fun ChangeDraftSheet(
             modifier = Modifier.padding(horizontal = space.s4, vertical = space.s2),
             verticalArrangement = Arrangement.spacedBy(space.s3),
         ) {
-            MbSelect(
-                options = availableKinds.map { MbOption(it, stringResource(changeKindRes(it))) },
-                selectedId = kind,
-                onSelect = { kind = it },
-                label = stringResource(R.string.changes_field_kind),
-            )
-            if (kind == "room" || kind == "add") {
-                MbSelect(
-                    options = listOf(MbOption("", stringResource(R.string.changes_no_room))) + rooms.map { MbOption(it.id, it.name) },
-                    selectedId = roomId,
-                    onSelect = { roomId = it },
-                    label = stringResource(R.string.changes_field_room),
+            if (session != null) {
+                val dates = schoolDates()
+                MbListRow(
+                    primary = session.group.label, secondary = "${dates.day(session.sessionDate)} · ${timeRange(session.startTime, session.endTime, dates.digits)}",
+                    showDivider = false,
                 )
+                MbFieldMessage(stringResource(R.string.changes_help_fields))
             }
-            if (kind == "teacher" || kind == "add") {
-                MbSelect(
-                    options = listOf(MbOption("", stringResource(R.string.changes_no_teacher))) + teachers.map { MbOption(it.id, it.name) },
-                    selectedId = teacherId,
-                    onSelect = { teacherId = it },
-                    label = stringResource(R.string.changes_field_teacher),
-                )
-            }
-            if (kind == "time" || kind == "add") {
-                MbTextField(startTime, { startTime = it }, label = stringResource(R.string.changes_field_start), kind = MbFieldKind.Time)
-                MbTextField(endTime, { endTime = it }, label = stringResource(R.string.changes_field_end), kind = MbFieldKind.Time)
-            }
-            if (kind == "add") {
+            if (session == null) {
                 if (groups.isNotEmpty()) {
                     MbSelect(
                         options = groups.map { MbOption(it.id, it.label) },
@@ -255,38 +257,56 @@ private fun ChangeDraftSheet(
                         label = stringResource(R.string.changes_field_group),
                     )
                 }
-                MbTextField(sessionDate, { sessionDate = it }, label = stringResource(R.string.changes_field_date), kind = MbFieldKind.Ltr)
+                MbDateField(sessionDate, { sessionDate = it }, label = stringResource(R.string.changes_field_date))
             }
+            MbSelect(
+                options = listOf(MbOption("", stringResource(R.string.changes_no_room))) + staff.rooms(session?.room),
+                selectedId = roomId,
+                onSelect = { roomId = it; nothing = false },
+                label = stringResource(R.string.changes_field_room),
+            )
+            MbTimePicker(stringResource(R.string.changes_field_start), startTime, { startTime = it; nothing = false })
+            MbTimePicker(stringResource(R.string.changes_field_end), endTime, { endTime = it; nothing = false })
+            MbSelect(
+                options = listOf(MbOption("", stringResource(R.string.changes_no_teacher))) + staff.teachers(session?.teacher),
+                selectedId = teacherId,
+                onSelect = { teacherId = it; nothing = false },
+                label = stringResource(R.string.changes_field_teacher),
+            )
             MbTextArea(
                 value = reason,
                 onValueChange = { reason = it },
                 label = stringResource(R.string.changes_form_title),
                 required = true,
             )
-            MbButton(
-                text = stringResource(R.string.changes_draft_action),
-                onClick = {
-                    scope.launch {
-                        val ok = vm.draftChange(
-                            kind = kind,
-                            sessionId = session?.id,
-                            reason = reason,
-                            roomId = if (kind == "room" || kind == "add") roomId else null,
-                            startTime = if (kind == "time" || kind == "add") startTime else null,
-                            endTime = if (kind == "time" || kind == "add") endTime else null,
-                            teacherId = if (kind == "teacher" || kind == "add") teacherId else null,
-                            groupId = if (kind == "add") groupId else null,
-                            sessionDate = if (kind == "add") sessionDate else null,
-                        )
-                        if (ok) onDismiss()
-                    }
-                },
-                enabled = vm.isReasonValid(reason),
-                loading = vm.loading,
-            )
+            // What became of the save is said beside the button that caused it.
+            vm.problem?.let { MbBanner(MbBannerKind.Error, it.errors["kind"] ?: problemText(it)) }
+            if (nothing) MbBanner(MbBannerKind.Warning, stringResource(R.string.changes_error_nothing))
             // 038 FR-047: cancelling has its own confirmation, applied at once.
-            if (session != null && onCancelSession != null) {
-                MbButton(stringResource(R.string.session_cancel_action), { onDismiss(); onCancelSession(session.id) }, variant = MbButtonVariant.Danger)
+            val cancel = onCancelSession?.takeIf { session != null }?.let { open ->
+                MbDataAction(stringResource(R.string.session_cancel_action), R.drawable.ic_x, danger = true) { onDismiss(); open(session!!.id) }
+            }
+            MbButtonRow(more = listOfNotNull(cancel)) { button ->
+                MbButton(
+                    modifier = button,
+                    text = stringResource(R.string.changes_draft_action),
+                    onClick = {
+                        if (session != null && ChangesViewModel.changedKinds(session, roomId, teacherId, startTime, endTime).isEmpty()) {
+                            nothing = true
+                            return@MbButton
+                        }
+                        scope.launch {
+                            val ok = if (session != null) vm.changeSession(session, reason, roomId, teacherId, startTime, endTime)
+                            else vm.draftChange(
+                                kind = "add", sessionId = null, reason = reason, roomId = roomId, startTime = startTime, endTime = endTime,
+                                teacherId = teacherId, groupId = groupId, sessionDate = sessionDate,
+                            )
+                            if (ok) onDismiss()
+                        }
+                    },
+                    enabled = vm.isReasonValid(reason),
+                    loading = vm.loading,
+                )
             }
         }
     }

@@ -161,6 +161,7 @@ async fn attendance_budget_hot_paths_stay_within_worker_limits() {
             op_id: new_id(),
             student_id: e.student_id,
             mark: Some(if i < 2 { Mark::Absent } else if i == 2 { Mark::Late } else { Mark::Present }),
+            from_mark: None,
             marked_at: now,
         })
         .collect();
@@ -195,7 +196,7 @@ async fn attendance_budget_hot_paths_stay_within_worker_limits() {
         let req = act_as(&db, &mut wire.client, Who::Amina).await;
         absences::report(
             &req,
-            &NewAbsence { id: abs_id, outbox_id: new_id(), staff_id: staff::STAFF_SIDR_AMINA, starts_at: starts, ends_at: ends, reason: None, on_behalf: false, late_reason: None, reported_at: now },
+            &NewAbsence { id: abs_id, outbox_id: new_id(), staff_id: staff::STAFF_SIDR_AMINA, starts_at: starts, ends_at: ends, reason: None, on_behalf: false, late_reason: None, reported_at: now, confirm: None },
         ).await.unwrap();
         req.commit().await.unwrap();
         let req = act_as(&db, &mut wire.client, Who::Coordinator).await;

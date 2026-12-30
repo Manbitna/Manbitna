@@ -4,6 +4,9 @@ import android.content.Context
 import android.content.res.Configuration
 import androidx.test.core.app.ApplicationProvider
 import com.manbitna.app.R
+import com.manbitna.app.ui.MbDateSettings
+import com.manbitna.app.ui.MbDigits
+import com.manbitna.app.ui.SchoolDates
 import java.util.Locale
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -26,11 +29,13 @@ class NamedPeriodTest {
         val app = ApplicationProvider.getApplicationContext<Context>()
         for (lang in listOf("ar", "fr", "en")) {
             val res = app.createConfigurationContext(Configuration(app.resources.configuration).apply { setLocale(Locale(lang)) }).resources
+            val dates = SchoolDates(lang, MbDateSettings("maghreb", "Africa/Algiers"), MbDigits())
+            val (from, to) = dates.date("2026-09-01") to dates.date("2026-12-01")
             for ((open, range) in pairs) {
-                val since = namedPeriod(res, "سارة", "2026-09-01", null, open, range)
-                assertTrue("$lang: $since", "سارة" in since && "2026-09-01" in since)
-                val both = namedPeriod(res, "سارة", "2026-09-01", "2026-12-01", open, range)
-                assertTrue("$lang: $both", "سارة" in both && "2026-09-01" in both && "2026-12-01" in both)
+                val since = namedPeriod(res, dates, "سارة", "2026-09-01", null, open, range)
+                assertTrue("$lang: $since", "سارة" in since && from in since && "2026-09-01" !in since)
+                val both = namedPeriod(res, dates, "سارة", "2026-09-01", "2026-12-01", open, range)
+                assertTrue("$lang: $both", "سارة" in both && from in both && to in both)
             }
         }
     }

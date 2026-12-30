@@ -10,13 +10,22 @@ struct HomeAction: Equatable, Sendable {
     var route: SchoolRoute?
     var webPath: String
 
+    private static func view(_ target: HomeWire.Target) -> [String: String] {
+        let query = target.query?.additionalProperties ?? [:]
+        return (query["view"] ?? query["status"]).map { ["view": $0] } ?? [:]
+    }
+
+    /// The staff page with its add form open.
+    static let newStaff = "new"
+
     init(_ target: HomeWire.Target) {
         webPath = target.webPath
         let id = target.id
         route = switch target.screen {
         case .coverDesk: SchoolRoute(.CoverDesk)
         case .outstandingRegisters: SchoolRoute(.Outstanding)
-        case .students: SchoolRoute(.Students)
+        // The home names the status, a link the view: both open that view of the list (002 FR-029).
+        case .students: SchoolRoute(.Students, prefill: Self.view(target))
         case .guardians: SchoolRoute(.Guardians)
         // The inbox opens its own notice, its read-tracking list (who has not opened it) and its drafts.
         case .notice: SchoolRoute(.Inbox, id: id)
@@ -24,7 +33,7 @@ struct HomeAction: Equatable, Sendable {
         case .inboxDrafts: SchoolRoute(.Inbox, relatedId: "drafts")
         case .staffDirectory: SchoolRoute(.Staff)
         case .officeToday: SchoolRoute(.Today)
-        case .absentToday: SchoolRoute(.AbsentPupils)
+        case .absentToday: SchoolRoute(.AbsentPupils, prefill: (target.query?.additionalProperties ?? [:]).filter { $0.key == "view" })
         case .groups: SchoolRoute(.Groups)
         case .group: id.map { SchoolRoute(.GroupDetail, id: $0) }
         case .enrolStudent: SchoolRoute(.Enrol)
@@ -32,6 +41,13 @@ struct HomeAction: Equatable, Sendable {
         case .payer: id.map { SchoolRoute(.TuitionPayer, id: $0) }
         case .student: id.map { SchoolRoute(.StudentRecord, id: $0) }
         case .guardian: id.map { SchoolRoute(.GuardianRecord, id: $0) }
+        // 008 FR-011: the steps of the setup checklist.
+        case .schoolSettings: SchoolRoute(.Settings)
+        case .academicYears: SchoolRoute(.Calendar, relatedId: "years")
+        case .programmes: SchoolRoute(.Calendar, relatedId: "programmes")
+        case .rooms: SchoolRoute(.Calendar, relatedId: "rooms")
+        case .newStaff: SchoolRoute(.Staff, relatedId: Self.newStaff)
+        case .timetables: SchoolRoute(.Timetables)
         case .staffMember: id.map { SchoolRoute(.StaffDetail, id: $0) }
         }
     }
@@ -75,7 +91,10 @@ struct AttentionRoutes: Sendable {
 
     private static let extraSessionRoutes: [String: @Sendable (String?) -> SchoolRoute?] = [
         // 039 R13: both card kinds open the list; the decision card's id opens that session's sheet.
-        "extra_sessions": { SchoolRoute(.ExtraSessions, id: $0) },
+        // Without a session, the card counts the ones nobody reviewed: the list opens on them (039 FR-045).
+        "extra_sessions": { SchoolRoute(.ExtraSessions, id: $0, relatedId: $0 == nil ? "unseen" : nil) },
+        // 059: the id is the pupil.
+        "pupil_absence": { id in id.map { SchoolRoute(.PupilAbsences, id: $0) } },
     ]
 
     static let production = AttentionRoutes(registered: extraSessionRoutes
@@ -99,8 +118,8 @@ protocol OfficeHomeService: Sendable {
     func today() async throws(APIError) -> OfficeToday
     func registers() async throws(APIError) -> RegisterProgress
     func absentPupils() async throws(APIError) -> [AbsentPupil]
-    /// The registers not yet sent, the same read as the missing-registers page.
-    func outstanding() async throws(APIError) -> [OutstandingRegister]
+    /// The registers not yet sent on `day` and the six days before, as the summary's row and the menu count them.
+    func outstanding(until day: String) async throws(APIError) -> [OutstandingRegister]
 }
 
 struct LiveOfficeHomeService: OfficeHomeService {
@@ -129,7 +148,9 @@ struct LiveOfficeHomeService: OfficeHomeService {
 
     func absentPupils() async throws(APIError) -> [AbsentPupil] { try await office.absentPupils() }
 
-    func outstanding() async throws(APIError) -> [OutstandingRegister] { try await office.outstanding() }
+    func outstanding(until day: String) async throws(APIError) -> [OutstandingRegister] {
+        try await office.outstanding(from: SchedDates.addingDays(-6, to: day), to: SchedDates.addingDays(1, to: day))
+    }
 }
 
 /// The office home's state: the last answer stays on screen while the next one loads (a failed refresh never
@@ -182,7 +203,7 @@ final class OfficeHomeModel {
             if summary.timeline != nil { today = try await service.today() }
             if summary.attendance != nil {
                 registers = try await service.registers()
-                outstanding = try? await service.outstanding()
+                outstanding = try? await service.outstanding(until: summary.date)
             }
             failure = nil
             if !Task.isCancelled { fresh = started }
@@ -219,5 +240,15 @@ final class OfficeHomeModel {
         guard let fresh, failure == nil, fresh.revision == revision else { return nil }
         let left = Duration.seconds(refreshSeconds) - fresh.at.duration(to: now)
         return left > .zero ? left : nil
+    }
+}
+
+extension [OutstandingRegister] {
+    /// When the last of these late registers' sessions ended; nil while one still runs (a daily register is late after
+    /// the school's cutoff, not after its session) or when one is of another day.
+    func endedAt(today: String?, now: String?) -> String? {
+        guard let today, let now = now?.prefix(5), let last = map({ $0.endTime.prefix(5) }).max(), last <= now,
+              allSatisfy({ $0.sessionDate == today }) else { return nil }
+        return String(last)
     }
 }

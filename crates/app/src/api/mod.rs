@@ -56,6 +56,8 @@ pub mod presence;
 pub mod session_cancel;
 // 040 behaviour notes
 pub mod behaviour;
+// 059 announced absence
+pub mod pupil_absences;
 // 053 operator access
 pub mod operator;
 
@@ -98,6 +100,8 @@ pub fn routes() -> Router<Config> {
         .merge(session_cancel::routes())
         // 040 behaviour notes
         .merge(behaviour::routes())
+        // 059 announced absence
+        .merge(pupil_absences::routes())
 }
 
 /// A JSON answer.

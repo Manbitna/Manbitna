@@ -22,7 +22,8 @@ PostgreSQL 17, UUIDv7 keys, tenant tables with `school_id`, `ENABLE` + `FORCE RO
   default `[)`). Screens ask for and show the last covered day ("حتى"); the form handlers and the
   Android date-range field send `ends_on = last day + 1` (`domain::calendar::exclusive_end`), so a
   range ending on 14 March is stored with `ends_on = 15 March`.
-- **Effective dates** are today or later, with the late teaching assignment exception in R6.
+- **Effective dates** are today or later, with the exceptions of R6: a late teaching assignment (FR-008c) and the start of a new
+  staff stint (FR-008d).
   Ending "from E" stores `ends_on = E`.
 - **Types** (migration `NNNN_calendar_types.sql`): `CREATE TYPE timerange AS RANGE (subtype = time)`.
   The `btree_gist` extension is created by 001's first migration; 003 relies on it and does not

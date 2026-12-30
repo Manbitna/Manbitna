@@ -41,6 +41,7 @@ struct TuitionTests {
         #expect(yen.number(500) == "500")
         #expect(arabic.number(125_050) == "١\u{202F}٢٥٠٫٥٠")
         #expect(dinar.number(Int64.min).hasPrefix("-"))
+        #expect(dinar.text(-100, symbol: "د.ج") == "\u{2068}\u{2066}-1.00\u{2069}\u{A0}د.ج\u{2069}", "the minus stays at the left of its digits")
     }
 
     @Test func aTextRoundTripsThroughTheFieldText() {
@@ -136,10 +137,11 @@ struct TuitionTests {
         let service = ScriptedTuition(account: account(), recordResult: .failure(.transport(.timeout)))
         let form = model(service)
         await form.load()
-        form.amountText = "10"
-        form.spread()
+        form.type(amount: "10")
+        let before = TuitionChanges.shared.count
         await form.save()
         #expect(form.phase == .uncertain)
+        #expect(TuitionChanges.shared.count > before, "the account below the form is read again")
         await form.save()
         #expect(service.recorded.count == 1, "a second tap sends nothing")
         // The payment did reach the school: the account shows it, so the form is done, not free to send again.
@@ -153,7 +155,7 @@ struct TuitionTests {
         let service = ScriptedTuition(account: account(), recordResult: .failure(.transport(.offline)))
         let form = model(service)
         await form.load()
-        form.amountText = "10"
+        form.type(amount: "10")
         await form.save()
         #expect(form.phase == .uncertain)
         await form.checkAccount()
@@ -161,6 +163,7 @@ struct TuitionTests {
         service.recordResult = .success(payment(id: "new", amount: 1_000, on: "2026-12-12"))
         await form.save()
         #expect(service.recorded.count == 2)
+        #expect(service.recorded[0] == service.recorded[1], "the same request id: the school records one payment (FR-018)")
         #expect(form.phase == .saved(payment(id: "new", amount: 1_000, on: "2026-12-12")))
     }
 
@@ -205,6 +208,102 @@ struct TuitionTests {
         #expect(form.draft()?.replacesId == "old")
     }
 
+    // MARK: Issue 166
+
+    /// 006 FR-007: the amount fills the lines, oldest due first; a line changed by hand stays until the amount changes.
+    @Test @MainActor func typingAnAmountFillsTheLines() async {
+        let service = ScriptedTuition(account: account(), recordResult: .failure(.transport(.timeout)))
+        let form = model(service)
+        await form.load()
+        #expect(form.openTotal == 1_000)
+        form.type(amount: "4")
+        #expect(form.lineTexts == ["c1": "4.00"] && form.credit == 0)
+        form.lineTexts["c1"] = "1"
+        form.type(amount: "4")
+        #expect(form.lineTexts == ["c1": "1"], "the same amount keeps what the person changed")
+        form.type(amount: "x")
+        #expect(form.lineTexts.isEmpty && form.amountInvalid)
+        form.payAll()
+        #expect(form.amount == 1_000 && form.lineTexts == ["c1": "10.00"])
+    }
+
+    /// 006 FR-007: money left as credit over an open charge is confirmed first; paying more than is owed is not.
+    @Test @MainActor func aRemainderOverAnOpenChargeAsksFirst() async {
+        let saved = payment(id: "new", amount: 1_000, on: "2026-12-12")
+        let service = ScriptedTuition(account: account(), recordResult: .success(saved))
+        let form = model(service)
+        await form.load()
+        form.type(amount: "10")
+        form.lineTexts["c1"] = "4"
+        await form.save()
+        #expect(form.askingCredit && service.recorded.isEmpty)
+        await form.save(keepCredit: true)
+        #expect(service.recorded.count == 1 && form.phase == .saved(saved))
+
+        let over = model(service)
+        await over.load()
+        over.type(amount: "15")
+        await over.save()
+        #expect(!over.askingCredit && service.recorded.count == 2, "the family pays more than it owes")
+        #expect(service.recorded[0].requestId != service.recorded[1].requestId, "a fresh form is another payment")
+    }
+
+    /// 006 FR-018: the school refuses the id of a lost try that did arrive when the content differs.
+    @Test @MainActor func aRefusedRetrySaysThePaymentIsAlreadyThere() async {
+        let service = ScriptedTuition(account: account(), recordResult: .failure(.transport(.timeout)))
+        let form = model(service)
+        await form.load()
+        form.type(amount: "10")
+        await form.save()
+        await form.checkAccount()
+        service.recordResult = .failure(.problem(APIProblem(status: 422, code: "validation_failed", title: "x")))
+        form.type(amount: "9")
+        await form.save()
+        #expect(form.repeated && form.phase == .idle)
+    }
+
+    @Test func refundsAndReversalsCarryTheirSign() {
+        var all = [payment(id: "p1", amount: 100, on: "2026-12-01"), payment(id: "r1", amount: 100, on: "2026-12-02"),
+                   payment(id: "f1", amount: 40, on: "2026-12-03"), payment(id: "r2", amount: 40, on: "2026-12-04")]
+        all[1].kind = "reversal"
+        all[1].reversesId = "p1"
+        all[2].kind = "refund"
+        all[3].kind = "reversal"
+        all[3].reversesId = "f1"
+        #expect(all.map { $0.signed(in: all) } == [100, -100, -40, 40])
+    }
+
+    @Test @MainActor func theReversalNamesThePayment() async {
+        let original = payment(id: "old", amount: 1_000, on: "2026-12-01")
+        let service = ScriptedTuition(account: account(payments: [original]), recordResult: .success(original))
+        let model = ReversePaymentModel(service: service, payerId: "p", paymentId: "old")
+        await model.load()
+        #expect(model.payment == original && model.payerName == "ولي")
+    }
+
+    @Test @MainActor func creditIsAllocatedToTheOpenCharges() async {
+        var paid = payment(id: "old", amount: 1_500, on: "2026-12-01")
+        paid.unapplied = 1_500
+        var start = account(payments: [paid])
+        start.credit = 1_200
+        let service = ScriptedTuition(account: start, recordResult: .success(paid))
+        let model = TuitionAccountModel(service: service, source: .payer("p"))
+        await model.load()
+        #expect(await model.allocateCredit())
+        #expect(service.allocated == [[TuitionAllocation(chargeId: "c1", amount: 1_000)]])
+        start.credit = 300
+        #expect(PaymentAllocation.credit(of: start).flatMap(\.lines) == [TuitionAllocation(chargeId: "c1", amount: 300)], "never above the credit left")
+    }
+
+    /// 006 FR-014: a paid row shows what was paid; contact fields the school left out stay absent.
+    @Test func followUpRowsShowTheirOwnAmount() throws {
+        func item(_ json: String) throws -> TuitionFollowUpList.Item { try JSONDecoder().decode(TuitionFollowUpList.Item.self, from: Data(json.utf8)) }
+        let paid = try item(#"{"id":"c","studentName":"n","payerId":"p","outstanding":0,"paidAmount":800,"overdueAmount":0,"status":"paid"}"#)
+        #expect(paid.amount(in: "all") == 800 && !paid.isFamily && paid.payerPhone == nil && paid.reminder == nil)
+        let family = try item(#"{"id":"p","studentName":"a، b","payerId":"p","outstanding":900,"paidAmount":0,"overdueAmount":700,"months":["2026-11-01"],"status":"overdue"}"#)
+        #expect(family.isFamily && family.amount(in: nil) == 700 && family.amount(in: "all") == 900)
+    }
+
     @Test @MainActor func aGuardianWhoPaysNothingHasNoStatement() async {
         let service = ScriptedTuition(account: nil, recordResult: .failure(.transport(.timeout)))
         let model = TuitionAccountModel(service: service, source: .statement)
@@ -220,6 +319,8 @@ final class ScriptedTuition: TuitionService, @unchecked Sendable {
     private var _account: TuitionAccount?
     private var _result: Result<TuitionPayment, APIError>
     private var _recorded: [NewTuitionPayment] = []
+    private var _allocated: [[TuitionAllocation]] = []
+    private var _accountReads: [[String]] = []
 
     init(account: TuitionAccount?, recordResult: Result<TuitionPayment, APIError>) {
         _account = account
@@ -234,6 +335,9 @@ final class ScriptedTuition: TuitionService, @unchecked Sendable {
         get { lock.withLock { _result } }
         set { lock.withLock { _result = newValue } }
     }
+    var allocated: [[TuitionAllocation]] { lock.withLock { _allocated } }
+    /// The payments each read of the account answered.
+    var accountReads: [[String]] { lock.withLock { _accountReads } }
     var recorded: [NewTuitionPayment] { lock.withLock { _recorded } }
 
     func summary() async throws(APIError) -> TuitionSummary {
@@ -245,6 +349,7 @@ final class ScriptedTuition: TuitionService, @unchecked Sendable {
     func charge(id: String) async throws(APIError) -> TuitionCharge { throw .transport(.offline) }
     func account(payerId: String) async throws(APIError) -> TuitionAccount {
         guard let account else { throw .transport(.offline) }
+        lock.withLock { _accountReads.append(account.payments.map(\.id)) }
         return account
     }
     func recordPayment(_ payment: NewTuitionPayment) async throws(APIError) -> TuitionPayment {
@@ -252,6 +357,13 @@ final class ScriptedTuition: TuitionService, @unchecked Sendable {
         return try recordResult.get()
     }
     func reverse(paymentId: String, reason: String) async throws(APIError) -> TuitionPayment { try recordResult.get() }
+    func allocate(paymentId: String, allocations: [TuitionAllocation]) async throws(APIError) -> TuitionPayment {
+        lock.withLock { _allocated.append(allocations) }
+        return try recordResult.get()
+    }
+    func studentBalance(studentId: String) async throws(APIError) -> TuitionStudentBalance {
+        TuitionStudentBalance(outstanding: 0, overdue: 0, payers: [])
+    }
     func statement() async throws(APIError) -> TuitionAccount? { account }
     func childCharges(studentId: String) async throws(APIError) -> [TuitionCharge] { [] }
     func printList(_ list: TuitionList, state: MbDataViewState) async throws(APIError) -> Data { Data() }

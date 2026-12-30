@@ -33,9 +33,26 @@ enum Presence {
         return digits.format(String(format: "%02d:%02d", c.hour ?? 0, c.minute ?? 0))
     }
 
+    /// The pupil's family tab, where the office adds or verifies a guardian (048 FR-016).
+    static func familyTab(studentId: String) -> SchoolRoute { SchoolRoute(.StudentRecord, id: studentId, relatedId: "guardians") }
+
     /// The page that shows a request: the guardian's detail, or the office's tracking (the page picks by role).
     static func route(requestId: String, access: SchoolAccess) -> SchoolRoute {
         SchoolRoute(.PresenceRequest, id: requestId)
+    }
+}
+
+/// 038 FR-065: guardians a reminder reaches, and those to call instead; none reached means nothing was recorded.
+struct PresenceReminder: Equatable, Sendable {
+    var reminded: Int
+    var unreachable: Int
+
+    @MainActor func text(_ l10n: L10n, _ digits: SchoolDigits) -> String {
+        digits.format(
+            reminded == 0 ? l10n.t("presence-app-remind-nobody")
+                : unreachable > 0 ? l10n.t("presence-app-reminded-some", String(reminded), String(unreachable))
+                : l10n.t("presence-app-reminded", String(reminded))
+        )
     }
 }
 
@@ -44,12 +61,11 @@ protocol PresenceService: Sendable {
     func answer(_ requestId: String, _ input: PresenceWire.AnswerInput) async throws(APIError) -> PresenceWire.PresenceRequestDetail
     func recipients(studentId: String, urgency: PresenceWire.Urgency) async throws(APIError) -> PresenceWire.RecipientPreviewPage
     func send(studentId: String, _ input: PresenceWire.PresenceRequestInput) async throws(APIError) -> PresenceWire.PresenceRequestDetail
-    func remind(_ requestId: String) async throws(APIError) -> Int
+    func remind(_ requestId: String) async throws(APIError) -> PresenceReminder
     func handOver(_ requestId: String, _ input: PresenceWire.HandoverInput) async throws(APIError) -> PresenceWire.PresenceRequestDetail
     func cancel(_ requestId: String, reason: String) async throws(APIError) -> PresenceWire.PresenceRequestDetail
     func close(_ requestId: String) async throws(APIError) -> PresenceWire.PresenceRequestDetail
     func group(_ groupId: String) async throws(APIError) -> PresenceWire.GroupTracking
-    func groupPreview(sessionId: String) async throws(APIError) -> PresenceWire.GroupPreview
     /// Starts a 004 contact attempt linked to the request (FR-024); returns the attempt and its `tel:` link.
     func startCall(requestId: String, studentId: String, guardianId: String, clientId: String) async throws(APIError) -> (attemptId: String, tel: String?)
     /// The 004 outcome of that attempt (`reached`, `no_answer`, `wrong_number`, `left_message`).
@@ -92,10 +108,11 @@ struct LivePresenceService: PresenceService {
         }
     }
 
-    func remind(_ requestId: String) async throws(APIError) -> Int {
+    func remind(_ requestId: String) async throws(APIError) -> PresenceReminder {
         let (client, m) = (client, membershipId)
         return try await API.run {
-            try await client.remindPresenceRequest(path: .init(membershipId: m, requestId: requestId)).accepted.body.json.reminded
+            let told = try await client.remindPresenceRequest(path: .init(membershipId: m, requestId: requestId)).accepted.body.json
+            return PresenceReminder(reminded: told.reminded, unreachable: told.unreachable ?? 0)
         }
     }
 
@@ -126,13 +143,6 @@ struct LivePresenceService: PresenceService {
         let (client, m) = (client, membershipId)
         return try await API.run {
             try await client.getPresenceGroup(path: .init(membershipId: m, groupId: groupId)).ok.body.json
-        }
-    }
-
-    func groupPreview(sessionId: String) async throws(APIError) -> PresenceWire.GroupPreview {
-        let (client, m) = (client, membershipId)
-        return try await API.run {
-            try await client.presenceGroupPreview(path: .init(membershipId: m, sessionId: sessionId)).ok.body.json
         }
     }
 

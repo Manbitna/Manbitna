@@ -19,11 +19,13 @@ struct TimetablesView: View {
     let monthNames: String?
     let onOpen: (String) -> Void
 
-    @State private var showCreate = false
+    @State private var showCreate: Bool
     @Environment(\.l10n) private var l10n
 
-    init(model: TimetableEditorModel, source: any QueueSource, monthNames: String?, onOpen: @escaping (String) -> Void) {
+    /// `creating` opens on the form of a new draft.
+    init(model: TimetableEditorModel, source: any QueueSource, monthNames: String?, creating: Bool = false, onOpen: @escaping (String) -> Void) {
         self.source = source
+        _showCreate = State(initialValue: creating)
         _model = State(initialValue: model)
         self.monthNames = monthNames
         self.onOpen = onOpen
@@ -92,7 +94,7 @@ private struct CreateTimetableForm: View {
                 selectedId: kind
             ) { kind = $0 }
             MbTextField(label: l10n.t("timetable-field-label"), text: $label, error: errors["label"])
-            SchedDateField(label: l10n.t("timetable-field-from"), value: $from, format: format, error: errors["effective_from"])
+            SchedDateField(label: l10n.t("timetable-field-from"), value: $from, format: format, error: errors["effective_from"], startsToday: true)
             MbFieldMessage(text: l10n.t("timetable-field-from-help"))
             if kind == "special" {
                 SchedDateField(label: l10n.t("timetable-field-to"), value: $to, format: format, error: errors["effective_to"])
@@ -128,11 +130,18 @@ struct TimetableEditorView: View {
     let timetableId: String
     let monthNames: String?
 
+    var onAddGroup: () -> Void
+
     @State private var confirmOrphans = false
+    /// Until its sheet has opened once.
+    @State private var newForGroup: String?
     @Environment(\.l10n) private var l10n
     @Environment(\.schoolDigits) private var digits
 
-    init(model: TimetableEditorModel, timetableId: String, monthNames: String?) {
+    /// `newForGroup` opens on a new lesson of that group (from its empty week).
+    init(model: TimetableEditorModel, timetableId: String, monthNames: String?, newForGroup: String? = nil, onAddGroup: @escaping () -> Void = {}) {
+        _newForGroup = State(initialValue: newForGroup)
+        self.onAddGroup = onAddGroup
         _model = State(initialValue: model)
         self.timetableId = timetableId
         self.monthNames = monthNames
@@ -160,7 +169,11 @@ struct TimetableEditorView: View {
                 isPresented: Binding(get: { model.slotSheetOpen }, set: { if !$0 { model.closeSlotSheet() } }),
                 title: l10n.t(model.editingSlot == nil ? "timetable-slot-add" : "timetable-slot-change")
             ) {
-                SlotEditorSheet(model: model, format: format).id(model.editingSlot?.id ?? "new")
+                if model.choicesLoaded, model.groups.isEmpty {
+                    MbMissing(needs: .group) { model.closeSlotSheet(); onAddGroup() }
+                } else {
+                    SlotEditorSheet(model: model, format: format).id(model.editingSlot?.id ?? "new")
+                }
             }
         }
     }
@@ -168,6 +181,25 @@ struct TimetableEditorView: View {
     private func reload() async {
         await model.loadChoices()
         await model.open(id: timetableId)
+        if let group = newForGroup, model.isDraft {
+            newForGroup = nil
+            model.openNewSlotSheet(group: group)
+        }
+    }
+
+    /// The lessons a warning is about (003 FR-028); a draft's open from here.
+    private func lessons(of warning: Sched.Warning, _ format: PageFormat) -> some View {
+        VStack(spacing: 0) {
+            ForEach((model.detail?.slots ?? []).filter { warning.slotIds.contains($0.id) }) { slot in
+                MbListRow(
+                    primary: slot.groupLabel,
+                    secondary: [format.weekday(slot.weekday), format.time(slot.startTime, slot.endTime), slot.teacherName]
+                        .compactMap { $0 }.joined(separator: " · "),
+                    onTap: model.isDraft ? { model.selectWeekday(slot.weekday); model.openEditSlotSheet(slot) } : nil
+                )
+            }
+        }
+        .padding(.horizontal, -Tokens.Space.s4)
     }
 
     // MARK: Header and publication
@@ -227,21 +259,21 @@ struct TimetableEditorView: View {
         }
         let slots = model.slotsForSelectedDay
         if slots.isEmpty {
-            MbEmptyState(text: l10n.t("timetable-none"))
+            MbEmptyState(text: l10n.t("wg-day-empty"))
         } else {
             VStack(spacing: 0) {
                 ForEach(Array(slots.enumerated()), id: \.element.id) { index, slot in
                     if index > 0, slots[index - 1].endTime < slot.startTime {
                         MbListRow(
                             primary: format.time(slots[index - 1].endTime, slot.startTime),
-                            secondary: l10n.t("timetable-none"), enabled: false
+                            secondary: l10n.t("wg-day-empty"), enabled: false
                         )
                     }
                     MbListRow(
                         primary: slot.groupLabel,
                         secondary: [slot.teacherName, slot.roomName].compactMap { $0 }.joined(separator: " · "),
                         onTap: { model.openEditSlotSheet(slot) },
-                        trailing: { BidiTimeText(text: "\(slot.startTime)–\(slot.endTime)") }
+                        trailing: { BidiTimeText(text: timeRange(slot.startTime, slot.endTime)) }
                     )
                 }
             }
@@ -265,6 +297,7 @@ struct TimetableEditorView: View {
                 MbFieldMessage(text: l10n.t("timetable-warnings-help"))
                 ForEach(Array(check.warnings.enumerated()), id: \.offset) { _, warning in
                     MbBanner(kind: .warning, text: warning.message)
+                    lessons(of: warning, format)
                 }
             }
         }
@@ -293,6 +326,7 @@ struct TimetableEditorView: View {
             }
             ForEach(Array(preview.warnings.enumerated()), id: \.offset) { _, warning in
                 MbBanner(kind: .warning, text: warning.message)
+                lessons(of: warning, format)
             }
             if preview.orphanedOneOffs > 0 {
                 MbCheckbox(label: l10n.t("timetable-preview-confirm-one-offs"), isOn: $confirmOrphans)
@@ -323,7 +357,7 @@ private struct SlotEditorSheet: View {
         self.model = model
         self.format = format
         let slot = model.editingSlot
-        _groupId = State(initialValue: slot?.groupId ?? model.groups.first?.id ?? "")
+        _groupId = State(initialValue: slot?.groupId ?? model.presetGroup ?? model.groups.first?.id ?? "")
         _teacherId = State(initialValue: slot?.teacherId ?? "")
         _roomId = State(initialValue: slot?.roomId ?? "")
         _start = State(initialValue: slot?.startTime ?? "08:00")
@@ -348,19 +382,22 @@ private struct SlotEditorSheet: View {
                     selectedId: groupId.isEmpty ? nil : groupId, error: errors["group_id"]
                 ) { groupId = $0 }
             }
-            stepper(l10n.t("timetable-field-start"), $start, error: errors["start_time"])
-            stepper(l10n.t("timetable-field-end"), $end, error: errors["end_time"])
-            if !model.teachers.isEmpty {
+            MbTimePicker(label: l10n.t("timetable-field-start"), time: $start, error: errors["start_time"])
+            MbTimePicker(label: l10n.t("timetable-field-end"), time: $end, error: errors["end_time"])
+            let slot = model.editingSlot
+            let teachers = model.choices.teacherOptions(currentId: slot?.teacherId, currentName: slot?.teacherName, l10n)
+            let rooms = model.choices.roomOptions(currentId: slot?.roomId, currentName: slot?.roomName, l10n)
+            if !teachers.isEmpty {
                 MbSelect(
                     label: l10n.t("timetable-field-teacher"),
-                    options: [MbOption(id: "", label: l10n.t("timetable-none"))] + model.teachers.map { MbOption(id: $0.id, label: $0.name) },
+                    options: [MbOption(id: "", label: l10n.t("timetable-none"))] + teachers,
                     selectedId: teacherId, error: errors["teacher_id"]
                 ) { teacherId = $0 }
             }
-            if !model.rooms.isEmpty {
+            if !rooms.isEmpty {
                 MbSelect(
                     label: l10n.t("timetable-field-room"),
-                    options: [MbOption(id: "", label: l10n.t("timetable-none"))] + model.rooms.map { MbOption(id: $0.id, label: $0.name) },
+                    options: [MbOption(id: "", label: l10n.t("timetable-none"))] + rooms,
                     selectedId: roomId, error: errors["room_id"]
                 ) { roomId = $0 }
             }
@@ -381,15 +418,5 @@ private struct SlotEditorSheet: View {
             }
         }
         .padding(Tokens.Space.s4)
-    }
-
-    private func stepper(_ label: String, _ value: Binding<String>, error: String?) -> some View {
-        HStack(alignment: .top, spacing: Tokens.Space.s2) {
-            MbTextField(label: label, text: value, kind: .time, error: error)
-            VStack(spacing: Tokens.Space.s1) {
-                MbButton("−5", variant: .secondary) { value.wrappedValue = TimetableEditorModel.stepFiveMinutes(value.wrappedValue, by: -5) }
-                MbButton("+5", variant: .secondary) { value.wrappedValue = TimetableEditorModel.stepFiveMinutes(value.wrappedValue, by: 5) }
-            }
-        }
     }
 }

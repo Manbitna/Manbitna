@@ -118,6 +118,7 @@ object ImportMapper {
         "s.date_of_birth" to "الميلاد ميلاد birth birthdate dob naissance ne nee birthday",
         "s.sex" to "الجنس جنس sex sexe gender genre",
         "s.enrolled_on" to "التسجيل تسجيل الالتحاق enrolment enrollment inscription enrolled",
+        "s.group" to "المجموعه مجموعه الفوج فوج القسم قسم الصف صف الحلقه حلقه group groupe class classe",
         "*.name" to "اسم الاسم name nom prenom الطالب التلميذ student eleve",
     ).map { (k, w) -> k to w.split(' ').toSet() }
 
@@ -187,6 +188,7 @@ object ImportMapper {
             var schoolNumber: String? = null
             var enrolledOn: String? = null
             var adultLearner: String? = null
+            var group: String? = null
             val slots = sortedMapOf<String, MutableMap<String, String>>()
 
             for ((col, key) in mapping) {
@@ -205,6 +207,7 @@ object ImportMapper {
                         "school_number" -> schoolNumber = value
                         "enrolled_on" -> enrolledOn = value
                         "adult_learner" -> adultLearner = value
+                        "group" -> group = value
                     }
                 } else {
                     slots.getOrPut(who) { mutableMapOf() }[field] = value
@@ -234,6 +237,7 @@ object ImportMapper {
                     schoolNumber = schoolNumber,
                     enrolledOn = enrolledOn,
                     adultLearner = adultLearner,
+                    group = group,
                 ),
                 guardians = guardians,
             )

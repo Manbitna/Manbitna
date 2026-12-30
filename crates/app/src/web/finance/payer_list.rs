@@ -43,15 +43,16 @@ async fn build(req: &Request<'_>, auth: &Auth, state: &ListState, ids: Option<&[
     let fmt = SchoolFormat::new(&req.actor.school, tr);
     let b = base(&req.actor);
     let path = format!("{b}/payers");
-    let name = Some(arabic::normalise(&state.q.chars().take(80).collect::<String>())).filter(|n| !n.is_empty());
-    let mut rows = reads::payer_rows(&req.tx, req.actor.school.today, name.as_deref(), LIMIT).await.map_err(|e| auth.internal(e))?;
+    let contact = req.actor.has_permission(domain::Permission::ContactVisibility);
+    let q: String = state.q.chars().take(80).collect();
+    let mut rows = reads::payer_rows(&req.tx, req.actor.school.today, &q, LIMIT).await.map_err(|e| auth.internal(e))?;
     let with_balance = rows.iter().filter(|r| owes(r.outstanding)).count();
     let all = rows.len();
     rows.retain(|r| (state.view == "all" || owes(r.outstanding)) && listing::chosen(ids, r.id));
     let total: i64 = rows.iter().map(|r| r.outstanding).sum();
 
     let mut list = listing::empty_list(tr, "payers", tr.t("tuition-pick-payer"), path.clone(), state, tr.t("tuition-payers-empty"));
-    list.search = Some((tr.t("tuition-filter-search"), state.q.clone()));
+    list.search = Some((tr.t(if contact { "tuition-payer-search-contact" } else { "tuition-payer-search" }), state.q.clone()));
     list.views = listing::views(state, &path, &fmt, &[("balance", tr.t("dv-view-with-balance"), with_balance), ("all", tr.t("dv-all"), all)]);
     list.columns = vec![
         listing::column(tr, "name", "ui-col-name", 34),
@@ -59,6 +60,10 @@ async fn build(req: &Request<'_>, auth: &Auth, state: &ListState, ids: Option<&[
         listing::numeric(listing::column(tr, "outstanding", "tuition-outstanding", 22)),
     ];
     list.columns[2].trail = true;
+    if contact {
+        list.columns[1].width = 28;
+        list.columns.insert(2, listing::column(tr, "phone", "guardians-col-number", 14));
+    }
     let record = may(&req.actor, Action::RecordTuition);
     list.rows = rows
         .into_iter()
@@ -70,11 +75,21 @@ async fn build(req: &Request<'_>, auth: &Auth, state: &ListState, ids: Option<&[
             }
             items.push(RowAction::link("file-text", tr.t("tuition-open-account"), href.clone()));
             let owed = money.show(r.outstanding);
+            let mut cells = vec![Cell::plain(r.name.clone()), Cell::plain(r.children.clone()), Cell::ltr_text(owed)];
+            let mut second = r.children;
+            if contact {
+                let phone = r.phone.as_deref().map(|n| arabic::digits::localise_digits(&domain::phone::display(n, &req.actor.school.phone_region), tr.digits));
+                if let (Some(shown), Some(number)) = (&phone, &r.phone) {
+                    second = format!("\u{2066}{shown}\u{2069} · {second}");
+                    items.push(RowAction::link("phone", tr.t("call-action"), format!("tel:{number}")));
+                }
+                cells.insert(2, phone.map_or_else(|| Cell::plain("–"), Cell::ltr_text));
+            }
             Row {
                 id: r.id.to_string(),
                 name: r.name.clone(),
-                cells: vec![Cell::plain(r.name), Cell::plain(r.children.clone()), Cell::ltr_text(owed)],
-                second: r.children,
+                cells,
+                second,
                 href,
                 actions: RowActions { button: None, items },
                 ..Row::default()
@@ -82,7 +97,11 @@ async fn build(req: &Request<'_>, auth: &Auth, state: &ListState, ids: Option<&[
         })
         .collect();
     list.totals = vec![(tr.t("tuition-outstanding"), money.show(total))];
-    Ok((list, vec![tr.t("dv-total"), String::new(), money.show(total)]))
+    let mut line = vec![tr.t("dv-total"), String::new(), money.show(total)];
+    if contact {
+        line.insert(2, String::new());
+    }
+    Ok((list, line))
 }
 
 async fn index(auth: Auth, headers: HeaderMap, Extension(db): Extension<Db>, Query(query): Query<Vec<(String, String)>>) -> Result<Response, Problem> {

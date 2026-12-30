@@ -1,5 +1,6 @@
 package com.manbitna.app.admin.support
 
+import com.manbitna.app.ui.schoolDates
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.padding
@@ -70,11 +71,12 @@ internal fun SupportGrantsScreen(
     val read = stringResource(R.string.support_level_read)
     val act = stringResource(R.string.support_level_act)
     val impersonated = stringResource(R.string.support_col_impersonated)
+    val written = schoolDates()
     LocalRows(
         source, "/admin/support-grants/print", stringResource(R.string.support_title), stringResource(R.string.support_empty),
         rows = accesses.map { a ->
             // Already on the school's clock.
-            val times = listOfNotNull(a.openedAt, a.endedAt).joinToString(" – ") { isolate(it.replace('T', ' ').take(16)) }
+            val times = listOfNotNull(a.openedAt, a.endedAt).joinToString(" – ") { "${written.day(it.take(10))} ${isolate(written.digits.format(it.drop(11).take(5)))}" }
             val detail = listOfNotNull(
                 if (a.level == "read") read else act,
                 times,

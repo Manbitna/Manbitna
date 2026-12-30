@@ -7,7 +7,7 @@ info:
 
     - Same conventions as feature 001: bearer sign-in token (001 `auth_sessions`), context in the path (`/m/{membershipId}/…`), RFC 9457 problems with a stable `code` and a localised `title`.
     - Dates are school-local `YYYY-MM-DD` and times are school-local `HH:MM`; the school timezone and weekend days come from the 001 `Context`. Nothing here is a UTC timestamp except `published_at` and `created_at` stamps.
-    - Effective dates are today or later (`effective_date_in_past`), except for the start of a new teaching assignment (FR-008c).
+    - Effective dates are today or later (`effective_date_in_past`), except for the start of a new teaching assignment (FR-008c) and of a new staff stint (FR-008d).
     - **Date ranges are half-open**, `[starts_on, ends_on)` (and `[effective_from, effective_to)`, `[affected_from, affected_to)`): an end date is the first day **not** covered. Ending "from E" stores `ends_on = E`. Screens ask for the last covered day and send that day plus one.
     - `sessions` are the dated class meetings (001's sign-in table is `auth_sessions`). `Problem.code` is an open string; the codes this contract defines are listed in the `Problem` schema.
     - Drafts (timetables, one-off changes, calendar exceptions) are visible only to the office; teachers, students and guardians read published sessions only.
@@ -522,6 +522,7 @@ paths:
       tags:
       - calendar
       summary: Rooms (FR-003)
+      description: In a school with active campuses a room needs `campus_id` when it is added or changed (422 on `campus_id`, FR-027).
       parameters:
       - $ref: '#/components/parameters/MembershipId'
       - name: campus_id
@@ -1499,6 +1500,38 @@ paths:
           $ref: '#/components/responses/Problem'
         '422':
           $ref: '#/components/responses/Problem'
+  /m/{membershipId}/students/groups:
+    post:
+      operationId: addStudentsToGroup
+      tags:
+      - groups
+      summary: Add one or more students to a group from one date (FR-010a, 002 FR-024)
+      description: Office only. All or nothing. Students already in the group are skipped and counted. More students than
+        places answers 409 `capacity_exceeded` with `can_override`; repeat it with `capacity_override_reason`, which is
+        kept for those over the capacity. `GET /groups` gives `student_count` and `capacity` for the places left.
+      parameters:
+      - $ref: '#/components/parameters/MembershipId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/GroupPlacementCreate'
+      responses:
+        '401':
+          $ref: '#/components/responses/Problem'
+        '201':
+          description: Added.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/GroupPlacement'
+        '403':
+          $ref: '#/components/responses/Problem'
+        '409':
+          $ref: '#/components/responses/Problem'
+        '422':
+          $ref: '#/components/responses/Problem'
   /m/{membershipId}/group-enrolments/{enrolmentId}/end:
     post:
       operationId: endGroupEnrolment
@@ -2248,7 +2281,8 @@ paths:
       summary: Publish chosen drafts on their own
       description: Any mix of session changes and calendar exceptions, in one transaction, as one publication. A
         change that no longer applies makes the whole call fail with 409 `session_not_editable` or `slot_clash`;
-        nothing is half-published.
+        nothing is half-published. The teachers concerned are alerted; the guardians of the affected groups get a
+        notice unless `notify_families` is false (FR-025).
       parameters:
       - $ref: '#/components/parameters/MembershipId'
       requestBody:
@@ -2493,7 +2527,7 @@ paths:
       - schedule
       summary: The days of one subject's week (019 research R3)
       description: Rest days, teaching days and the holidays and closures of the programmes the subject meets in. Access is
-        the subject's own (office for a teacher or a room; office or a teacher's reach for a group or a student; a guardian
+        the subject's own (office for a teacher or a room, and a teacher for their own staff record; office or a teacher's reach for a group or a student; a guardian
         or a student for their own student), decided before the calendar is read. Refused and unknown both answer 403.
       parameters:
       - $ref: '#/components/parameters/MembershipId'
@@ -3074,6 +3108,10 @@ components:
           format: uuid
         archived:
           type: boolean
+        future_sessions:
+          type: integer
+          description: In `GET /rooms` only. Sessions still to come that use the room; say it before archiving, and link to the
+            session search with the `room` filter (FR-027). They keep the room until they are changed.
     CalendarExceptionInput:
       type: object
       required:
@@ -3604,6 +3642,45 @@ components:
           type: string
           minLength: 3
           maxLength: 500
+    GroupPlacementCreate:
+      type: object
+      required:
+      - group_id
+      - student_ids
+      properties:
+        group_id:
+          type: string
+          format: uuid
+        student_ids:
+          type: array
+          minItems: 1
+          maxItems: 1000
+          items:
+            type: string
+            format: uuid
+        starts_on:
+          $ref: '#/components/schemas/Date'
+        capacity_override_reason:
+          type: string
+          minLength: 3
+          maxLength: 500
+    GroupPlacement:
+      type: object
+      required:
+      - added
+      - already
+      - already_student_ids
+      properties:
+        added:
+          type: integer
+        already:
+          type: integer
+          description: How many were in the group already.
+        already_student_ids:
+          type: array
+          items:
+            type: string
+            format: uuid
     TransferCreate:
       type: object
       required:
@@ -4217,7 +4294,7 @@ components:
       description: 'Fields by kind. `room`: session_id, room_id (null clears the room). `time`: session_id, start_time,
         end_time. `teacher`: session_id, teacher_id (null leaves it without a teacher). `cancel` and `restore`:
         session_id. `add`: group_id, session_date, start_time, end_time, optional teacher_id and room_id (an extra
-        one-off session).'
+        one-off session). A change equal to what the session has is refused: 422 with a message on `kind` (FR-024).'
       properties:
         kind:
           $ref: '#/components/schemas/ChangeKind'
@@ -4311,6 +4388,11 @@ components:
           items:
             type: string
             format: uuid
+        notify_families:
+          type: boolean
+          default: true
+          description: Publish only. Tells the guardians of the affected groups (FR-025); left out, they are told. The
+            teachers concerned always are.
       description: At least one id.
     CalendarDay:
       type: object

@@ -28,7 +28,10 @@ import com.manbitna.app.home.DataPage
 import com.manbitna.app.home.ChargeView
 import com.manbitna.app.home.InventoryForm
 import com.manbitna.app.home.InventoryItemBody
-import com.manbitna.app.home.ReversePaymentScreen
+import com.manbitna.app.home.ReversePaymentForm
+import com.manbitna.app.home.StudentBalanceCard
+import com.manbitna.app.api.PayerBalance
+import com.manbitna.app.api.StudentBalance
 import com.manbitna.app.home.PaymentForm
 import com.manbitna.app.ui.theme.LocalMbColors
 import com.manbitna.app.ui.theme.MbAppearance
@@ -66,7 +69,10 @@ class FinanceInventoryScreensTest {
             charge("c2", "سعاد عمراني", "2026-11", 800_000, 0, "overdue", overdue = 800_000),
             charge("c3", "إلياس عمراني", "2026-12", 800_000, 0, "open"),
         ),
-        payments = listOf(TuitionPayment("m1", "payment", "2026-11-03", "cash", null, 1_600_000, 0, false)),
+        payments = listOf(
+            TuitionPayment("r1", "reversal", "2026-11-04", "cash", null, 1_600_000, 0, false, reversesId = "m1"),
+            TuitionPayment("m1", "payment", "2026-11-03", "cash", null, 1_600_000, 0, true),
+        ),
     )
 
     private val options = InventoryOptions(
@@ -84,6 +90,13 @@ class FinanceInventoryScreensTest {
 
     @Test fun accountLight() = snap("tuition_account_sidr_waha_light", MbAppearance.Light) { AccountView(account, "DZD", {}, {}, {}) }
     @Test fun accountDark() = snap("tuition_account_sidr_waha_dark", MbAppearance.Dark) { AccountView(account, "DZD", {}, {}, {}) }
+    @Test fun statementLight() = snap("tuition_statement_sidr_waha_light", MbAppearance.Light) { AccountView(account, "DZD", null, null, null, statement = true) }
+    @Test fun studentBalanceLight() = snap("tuition_student_balance_sidr_waha_light", MbAppearance.Light) {
+        StudentBalanceCard(StudentBalance(1_600_000, 800_000, listOf(PayerBalance("p1", "ليلى عمراني", 1_600_000, 800_000))), "DZD", {}, {})
+    }
+    @Test fun paymentFormFilledLight() = snap("tuition_payment_form_filled_sidr_waha_light", MbAppearance.Light) {
+        PaymentForm(noApi, account, "DZD", LocalDate.of(2026, 12, 12), {}, Modifier, "10000")
+    }
     @Test fun paymentFormLight() = snap("tuition_payment_form_sidr_waha_light", MbAppearance.Light) {
         PaymentForm(noApi, account, "DZD", LocalDate.of(2026, 12, 12), {}, Modifier)
     }
@@ -120,6 +133,6 @@ class FinanceInventoryScreensTest {
     }
     @Test fun chargeLight() = snap("tuition_charge_sidr_waha_light", MbAppearance.Light) { ChargeView(chargeDetail, "DZD") }
     @Test fun chargeDark() = snap("tuition_charge_sidr_waha_dark", MbAppearance.Dark) { ChargeView(chargeDetail, "DZD") }
-    @Test fun reversalLight() = snap("tuition_reversal_sidr_waha_light", MbAppearance.Light) { ReversePaymentScreen(noApi, "m1", {}) }
-    @Test fun reversalDark() = snap("tuition_reversal_sidr_waha_dark", MbAppearance.Dark) { ReversePaymentScreen(noApi, "m1", {}) }
+    @Test fun reversalLight() = snap("tuition_reversal_sidr_waha_light", MbAppearance.Light) { ReversePaymentForm(noApi, "ليلى عمراني", account.payments.first(), "DZD", {}) }
+    @Test fun reversalDark() = snap("tuition_reversal_sidr_waha_dark", MbAppearance.Dark) { ReversePaymentForm(noApi, "ليلى عمراني", account.payments.first(), "DZD", {}) }
 }

@@ -12,6 +12,7 @@ use crate::jobs::{JobError, job_id};
 use crate::mail::{Email, Mailer, render_operator_access};
 use crate::school_host::WebOrigin;
 use crate::services::Services;
+use crate::render::SchoolFormat;
 
 fn email(n: &Notice, to: &str, origin: &WebOrigin) -> askama::Result<Email> {
     let tr = Translator::new(Lang::parse(&n.language).unwrap_or(Lang::DEFAULT), arabic::DigitSystem::Latn);
@@ -30,7 +31,7 @@ fn email(n: &Notice, to: &str, origin: &WebOrigin) -> askama::Result<Email> {
         (tr.t("email-operator-who"), n.operator_email.clone()),
         (tr.t("email-operator-level"), level),
         (tr.t("email-operator-reason"), n.reason.clone()),
-        (tr.t("email-operator-when"), n.happened_at.format("%Y-%m-%d %H:%M").to_string()),
+        (tr.t("email-operator-when"), SchoolFormat::of(tr, &n.month_names, &n.calendar_display, "").moment(n.happened_at)),
     ];
     if let Some(name) = &n.subject_name {
         details.insert(0, (tr.t("email-operator-person"), name.clone()));

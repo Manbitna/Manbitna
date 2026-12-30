@@ -97,16 +97,17 @@ pub fn window(actor: &db::context::Actor, tr: Translator, today: chrono::NaiveDa
     }
 }
 
-async fn week(auth: Auth, State(config): State<Config>, Path(params): Path<HashMap<String, String>>, Extension(db): Extension<Db>, Query(query): Query<HashMap<String, String>>) -> Result<Response, Problem> {
+async fn week(auth: Auth, State(config): State<Config>, Path(params): Path<HashMap<String, String>>, Extension(db): Extension<Db>, Query(query): Query<HashMap<String, String>>, headers: HeaderMap) -> Result<Response, Problem> {
     match params.get("role").and_then(|r| Role::parse(r)) {
         Some(Role::Teacher) => teacher_week(auth, db, query, &config).await,
         Some(Role::Student) => crate::web::family::schedule::student_week(auth, db, query, &config).await,
-        Some(Role::Guardian) => crate::web::family::schedule::guardian_first(auth, db, query).await,
+        Some(Role::Guardian) => crate::web::family::schedule::guardian_first(auth, db, &headers, query).await,
         _ => Err(auth.problem(ProblemCode::NotFound)),
     }
 }
 
-async fn teacher_week(auth: Auth, db: Db, query: HashMap<String, String>, config: &Config) -> Result<Response, Problem> {
+async fn teacher_week(auth: Auth, db: Db, mut query: HashMap<String, String>, config: &Config) -> Result<Response, Problem> {
+    dated(&mut query);
     let mut conn = db.lease().await.map_err(|e| auth.internal(e))?;
     let req = auth.begin(&mut conn).await?;
     allow(&auth, &req.actor, Action::ViewOwnSchedule)?;

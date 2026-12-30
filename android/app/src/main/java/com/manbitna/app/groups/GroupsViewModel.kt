@@ -1,5 +1,6 @@
 package com.manbitna.app.groups
 
+import com.manbitna.app.api.GroupPlacement
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
@@ -12,6 +13,7 @@ import com.manbitna.app.api.SchedulingApi
 import com.manbitna.app.api.TeachingAssignment
 import com.manbitna.app.home.DataList
 import com.manbitna.app.api.NamedRef
+import com.manbitna.app.ui.components.Needs
 import kotlinx.coroutines.CancellationException
 
 /**
@@ -31,16 +33,28 @@ class GroupsViewModel(internal val api: SchedulingApi) {
 
     /** The filter choices; a role that may not read the calendar simply has no filter. */
     suspend fun loadFilters() {
-        programmes = quiet { api.listProgrammes(includeDisabled = false).map { NamedRef(it.id, it.name) } }
-        years = quiet { api.listAcademicYears().map { NamedRef(it.id, it.label) } }
+        val foundProgrammes = quiet { api.listProgrammes(includeDisabled = false).map { NamedRef(it.id, it.name) } }
+        val foundYears = quiet { api.listAcademicYears().map { NamedRef(it.id, it.label) } }
+        programmes = foundProgrammes.orEmpty()
+        years = foundYears.orEmpty()
+        needs = when {
+            foundProgrammes == null || foundYears == null -> null
+            foundYears.isEmpty() -> Needs.Year
+            foundProgrammes.isEmpty() -> Needs.Programme
+            else -> Needs.Group
+        }
     }
 
-    private suspend fun quiet(read: suspend () -> List<NamedRef>): List<NamedRef> = try {
+    /** What a school without groups lacks first (008 FR-012); null while it is not known. */
+    var needs by mutableStateOf<Needs?>(null)
+        private set
+
+    private suspend fun quiet(read: suspend () -> List<NamedRef>): List<NamedRef>? = try {
         read()
     } catch (cancelled: CancellationException) {
         throw cancelled
     } catch (_: Exception) {
-        emptyList()
+        null
     }
 
     var currentGroup by mutableStateOf<GroupSummary?>(null)
@@ -101,30 +115,26 @@ class GroupsViewModel(internal val api: SchedulingApi) {
     }
 
     /**
-     * Adds a student to [groupId]. If the server refuses with `capacity_exceeded` + `canOverride`,
+     * Adds students to [groupId] in one action (FR-010a). If the server refuses with `capacity_exceeded` + `canOverride`,
      * [capacityWarning] is set so the UI shows the warning and asks for an override reason.
      */
-    suspend fun addStudent(
-        groupId: String,
-        studentId: String,
-        startsOn: String,
-        capacityOverrideReason: String? = null,
-    ): Boolean {
+    suspend fun addStudents(groupId: String, studentIds: List<String>, startsOn: String, capacityOverrideReason: String? = null): GroupPlacement? {
         loading = true
         problem = null
         capacityWarning = null
         return try {
-            api.addStudentToGroup(groupId, studentId, startsOn, capacityOverrideReason)
+            val placed = api.addStudentsToGroup(groupId, studentIds, startsOn, capacityOverrideReason)
+            currentGroup = api.getGroup(groupId)
             enrolments = api.listGroupEnrolments(groupId, includeEnded = true)
             roster = api.getGroupRoster(groupId, on = rosterDate)
-            true
+            placed
         } catch (e: ProblemException) {
             if (e.problem.code == "capacity_exceeded" && e.problem.canOverride) {
                 capacityWarning = e.problem
             } else {
                 problem = e.problem
             }
-            false
+            null
         } finally {
             loading = false
         }

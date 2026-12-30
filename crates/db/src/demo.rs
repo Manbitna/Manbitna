@@ -234,6 +234,24 @@ pub async fn store_message(
     Ok(rows[0].try_get(0)?)
 }
 
+/// [`store_message`] for many messages of one kind, in one statement.
+pub async fn store_messages(client: &impl GenericClient, kind: &str, messages: &[(String, String, String)]) -> crate::Result<()> {
+    let column = |pick: fn(&(String, String, String)) -> &String| messages.iter().map(pick).collect::<Vec<_>>();
+    client
+        .query_typed(
+            "SELECT app.demo_store_message($1, m.recipient, m.subject, m.body) \
+               FROM unnest($2::text[], $3::text[], $4::text[]) AS m(recipient, subject, body)",
+            &[
+                (&kind, Type::TEXT),
+                (&column(|m| &m.0), Type::TEXT_ARRAY),
+                (&column(|m| &m.1), Type::TEXT_ARRAY),
+                (&column(|m| &m.2), Type::TEXT_ARRAY),
+            ],
+        )
+        .await?;
+    Ok(())
+}
+
 /// Stores a school-scoped demo dispatch exactly once.
 pub async fn store_inbox_message(
     client: &impl GenericClient, dispatch: Uuid, kind: &str, recipient: &str, subject: &str, body: &str,

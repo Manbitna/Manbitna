@@ -144,8 +144,8 @@ fun MbRegisterRow(
         modifier = modifier
             .fillMaxWidth()
             .semantics { contentDescription = groupDesc }
-            .padding(top = space.s3),
-        verticalArrangement = Arrangement.spacedBy(space.s2),
+            .padding(top = if (onNote == null) space.s3 else space.s1), // the note button brings its own room
+        verticalArrangement = Arrangement.spacedBy(if (onNote == null) space.s2 else 0.dp),
     ) {
         if (onNote == null) {
             BasicText(
@@ -155,26 +155,18 @@ fun MbRegisterRow(
                 overflow = TextOverflow.Ellipsis,
             )
         } else {
-            // 040 behaviour notes: the button wraps under a long name instead of cutting it (spec edge case, 200 % text).
-            FlowRow(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalArrangement = Arrangement.spacedBy(space.s1),
-            ) {
+            // 040 FR-002: an icon beside the name, with the count once this lesson has notes.
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(space.s2)) {
                 BasicText(
                     text = studentName,
-                    modifier = Modifier.align(Alignment.CenterVertically),
+                    modifier = Modifier.weight(1f),
                     style = type.bodyStrong.copy(color = if (enabled) colors.fg else colors.stone),
-                    maxLines = 3, // the button takes its own line, so a long name keeps a third one at 200 % text
+                    maxLines = 3,
                     overflow = TextOverflow.Ellipsis,
                 )
-                MbButton(
-                    text = if (noteCount > 0) com.manbitna.app.ui.LocalMbDigits.current.format(stringResource(R.string.behaviour_note_button_count, noteCount))
-                    else stringResource(R.string.behaviour_note_button),
-                    onClick = onNote,
-                    variant = MbButtonVariant.Tinted,
-                    icon = R.drawable.ic_pencil,
-                )
+                val digits = com.manbitna.app.ui.LocalMbDigits.current
+                val label = if (noteCount > 0) digits.format(stringResource(R.string.behaviour_note_button_count, noteCount)) else stringResource(R.string.behaviour_note_button)
+                MbIconButton(R.drawable.ic_pencil, label, onNote, badgeCount = noteCount.takeIf { it > 0 })
             }
         }
         // At large text the four marks sit two by two, so no word is cut to a few letters (015 FR-034).
@@ -297,9 +289,13 @@ fun MbRegisterProgress(
         modifier = modifier.fillMaxWidth().mbCard().padding(horizontal = space.s4, vertical = 14.dp),
         verticalArrangement = Arrangement.spacedBy(space.s3),
     ) {
-        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-            BasicText(markedOfTotal, modifier = Modifier.weight(1f), style = type.heading.copy(color = colors.fg))
-            remaining?.let { BasicText(it, style = type.small.copy(color = colors.fg2)) }
+        // The counts follow the title, so the first tap does not push the rows down; many counts wrap below it.
+        FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            BasicText(markedOfTotal, modifier = Modifier.align(Alignment.CenterVertically), style = type.heading.copy(color = colors.fg))
+            remaining?.let { BasicText(it, Modifier.align(Alignment.CenterVertically), style = type.small.copy(color = colors.fg2)) }
+            MbAttendanceMark.entries.filter { counts.of(it) > 0 }.forEach { m ->
+                MbStatusChip(kind = m.statusKind(), label = "${words.labelOf(m)} ${counts.of(m)}", modifier = Modifier.align(Alignment.CenterVertically))
+            }
         }
         val cells = buildList {
             listOf(MbAttendanceMark.Present, MbAttendanceMark.Absent, MbAttendanceMark.Late, MbAttendanceMark.Excused, null)
@@ -314,11 +310,6 @@ fun MbRegisterProgress(
                         .clip(RoundedCornerShape(4.dp))
                         .background(if (m == null) colors.line else colors.markColor(m)),
                 )
-            }
-        }
-        FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-            MbAttendanceMark.entries.filter { counts.of(it) > 0 }.forEach { m ->
-                MbStatusChip(kind = m.statusKind(), label = "${words.labelOf(m)} ${counts.of(m)}")
             }
         }
     }

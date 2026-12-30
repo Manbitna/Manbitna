@@ -462,3 +462,25 @@ US1 → US2 → US3 → US4 (MVP) → US6 (visibility, the first moment teachers
 - [x] T243 [US2] Connect desktop and responsive web directory actions, inline search, and invitation controls (FR-022–FR-023).
 - [x] T245 [US2] Connect matching Android and iPhone directory actions and forms to the contract (FR-022–FR-023).
 - [x] T247 [US2] Verify tenant, privilege, retry and delivery behavior, then run native parity and web/mobile form checks (FR-022–FR-023).
+
+## Amendment 2026-12-29 (issue 169)
+
+- [x] T248 [US5] Apply every changed value, refuse a change that changes nothing (FR-024)
+- [x] T249 [US4] Keep an archived room or a departed teacher that was not touched (FR-024)
+- [x] T250 [US5] Tell teachers and, unless unticked, families about a published change or holiday (FR-025)
+- [x] T251 [US2] Teachers first in every picker; assign a group from the teacher's page (FR-026)
+- [x] T252 [US2] Ended employment and archived rooms link to the sessions they leave (FR-027)
+- [x] T253 [US4] Warnings name their sessions; overview cells name groups and teachers (FR-028, 027 FR-006)
+- [ ] T254 [P] Android and iPhone: the same (FR-024 to FR-028)
+## Amendment · Several pupils in one action (2026-12-29)
+
+- [x] T250 [US3] `db::groups::add_many`, `POST /students/groups` with `student_ids`, checkbox results in the group's add sheet, places left in every group choice (FR-010a)
+- [x] T251 [US3] The same on Android and iPhone (FR-010a)
+## Amendment 2026-12-29: staff who already work here (FR-008d)
+
+- [x] T249 [US2] Accept a past start for a new stint in `crates/app/src/staff.rs` and `crates/db/src/staff/stints.rs`; keep the rules of changes and ends; access and page tests
+- [x] T254 [P] Android and iPhone: the same (FR-024 to FR-028)
+- [ ] T251 [US3] The same on Android and iPhone (FR-010a)
+## Amendment 2026-12-29: staff who already work here (FR-008d)
+
+- [x] T249 [US2] Accept a past start for a new stint in `crates/app/src/staff.rs` and `crates/db/src/staff/stints.rs`; keep the rules of changes and ends; access and page tests

@@ -1,0 +1,24 @@
+{% extends "layouts/task.html" %}
+{# Add one or more pupils to a group (002 FR-024, 003 FR-010a): from the groups tab of a record and from
+   the selection bar of the list. The group, with the places left, the first day in it, and the reason a
+   full group needs. Pupils already in the group are skipped and counted. #}
+{% import "components/actions.html" as actions %}
+{% import "components/date.html" as dates %}
+{% import "components/feedback.html" as fb %}
+{% import "components/navigation.html" as nav %}
+{% block page_head %}<script src="/js/date-picker.js" defer></script>{% endblock %}
+{% block page %}
+{{ nav::page_header(title, no_actions, back_href, tr.t("action-back"), who) }}
+{% if let Some(text) = problem %}{{ fb::banner("error", text) }}{% endif %}
+{% if ids.is_empty() %}
+{{ fb::empty(tr.t("groups-error-nobody-chosen"), "", tr.t("action-back"), back_href, "users") }}
+{% else %}
+<form method="post" action="{{ action }}" class="stack student-form form-body" novalidate data-testid="add-to-group">
+  {% for id in ids %}<input type="hidden" name="student_ids" value="{{ id }}">{% endfor %}
+  <input type="hidden" name="record" value="{{ record }}">
+  {% include "students/_group_field.html" %}
+  {% call dates::date("starts_on", tr.t("groups-add-from"), date_cfg, starts_on, false, "", tr.t("groups-add-from-help"), errors.get("starts_on"), true) %}{% endcall %}
+  <div class="task-foot">{% call actions::button(tr.t("students-add-to-group"), "primary", "submit") %}{% endcall %}</div>
+</form>
+{% endif %}
+{% endblock %}

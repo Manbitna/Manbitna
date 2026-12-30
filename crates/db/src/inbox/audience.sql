@@ -14,14 +14,17 @@ students_in_selected AS MATERIALIZED (
     JOIN context ctx ON ctx.school_id = e.school_id AND daterange(e.starts_on, e.ends_on) @> ctx.school_day
     JOIN students s ON s.school_id = e.school_id AND s.id = e.student_id AND s.status = 'enrolled'
 ),
-current_family_links AS (
-    SELECT gl.id, gl.student_id, ga.person_id, gl.guardian_id, gl.relationship, gl.receives_attendance,
+family_links AS (
+    SELECT gl.verified_at IS NOT NULL AS verified, gl.id, gl.student_id, ga.person_id, gl.guardian_id, gl.relationship, gl.receives_attendance,
            coalesce(p.name_ar, p.name_latin) AS label
     FROM context ctx
     JOIN guardian_links gl ON gl.school_id = ctx.school_id
     JOIN guardians ga ON ga.school_id = gl.school_id AND ga.id = gl.guardian_id
     JOIN persons p ON p.school_id = ga.school_id AND p.id = ga.person_id AND p.archived_at IS NULL
-    WHERE gl.verified_at IS NOT NULL AND daterange(gl.starts_on, gl.ends_on) @> ctx.school_day
+    WHERE daterange(gl.starts_on, gl.ends_on) @> ctx.school_day
+),
+current_family_links AS (
+    SELECT * FROM family_links WHERE verified
 ),
 selected_pupils AS MATERIALIZED (
     SELECT s.id, coalesce(p.name_ar, p.name_latin) AS label
@@ -86,6 +89,15 @@ matches AS MATERIALIZED (
 ),
 resolved AS (
     SELECT d.id, d.revision,
+           -- FR-037: guardians of the selection who receive nothing because no link of theirs is verified.
+           (SELECT count(DISTINCT l.person_id) FROM family_links l
+            JOIN students s ON s.school_id = d.school_id AND s.id = l.student_id AND s.status = 'enrolled'
+            WHERE NOT l.verified AND NOT EXISTS (SELECT FROM matches m WHERE m.person_id = l.person_id AND m.addressed_role = 'guardian')
+              AND CASE d.mode
+                    WHEN 'all_guardians' THEN true
+                    WHEN 'groups' THEN d.group_recipients IN ('guardians', 'both') AND l.student_id IN (SELECT id FROM students_in_selected)
+                    WHEN 'pupils' THEN l.student_id IN (SELECT id FROM selected_pupils)
+                    ELSE false END) AS excluded_unverified,
            CASE WHEN d.mode = 'pupils'
                THEN coalesce((SELECT array_agg(DISTINCT label ORDER BY label) FROM pupil_labels), '{}')
                ELSE coalesce((SELECT array_agg(label ORDER BY id) FROM selected_groups), '{}') END AS labels,

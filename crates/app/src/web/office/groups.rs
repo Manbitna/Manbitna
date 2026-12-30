@@ -50,7 +50,7 @@ use crate::render::SchoolFormat;
 use crate::ui::{Cell, Detail as Fact, HeaderAction};
 use crate::ui_forms::{Choice, DateCfg};
 use crate::web::office::staff::{FormView, Typed};
-use crate::web::students::common::{allow, chrome, date_cfg, day, record_path};
+use crate::web::students::common::{GroupField, allow, chrome, date_cfg, record_path};
 use crate::web::students::directory;
 use crate::web::{no_store, render, see_other};
 
@@ -173,6 +173,7 @@ struct ListPage {
     create: FormView,
     create_years: Vec<Choice>,
     create_programmes: Vec<Choice>,
+    missing: Option<crate::setup::Missing>,
     create_open: bool,
     /// 027 FR-006: reached from the rail's "group week" without a group, so it asks which one.
     pick_week: Option<String>,
@@ -275,11 +276,11 @@ async fn listing(req: &Request<'_>, auth: &Auth, tr: Translator, state: &ListSta
         listing::filter("programme", tr.t("groups-filter-programme"), pairs(programme_choices(req, auth, tr, false).await?)),
         listing::filter("year", tr.t("groups-field-year"), years.iter().map(|y| (y.id.to_string(), y.label.clone())).collect()),
     ];
-    let mut programme = listing::column(tr, "programme", "ui-col-programme", 18);
+    let mut programme = listing::column(tr, "programme", "ui-col-programme", 12);
     programme.optional = true;
-    let mut year = listing::column(tr, "year", "groups-field-year", 14);
+    let mut year = listing::column(tr, "year", "groups-field-year", 18);
     year.optional = true;
-    let mut size = listing::column(tr, "capacity", "ui-col-capacity", 10);
+    let mut size = listing::column(tr, "capacity", "ui-col-capacity", 14);
     size.column.numeric = true;
     let mut status = listing::column(tr, "status", "ui-col-status", 12);
     status.trail = true;
@@ -290,7 +291,7 @@ async fn listing(req: &Request<'_>, auth: &Auth, tr: Translator, state: &ListSta
         search: Some(tr.t("groups-search-label")),
         views,
         filters,
-        columns: vec![listing::column(tr, "name", "ui-col-group", 22), programme, year, listing::column(tr, "teacher", "ui-col-teacher", 20), size, status],
+        columns: vec![listing::column(tr, "name", "ui-col-group", 0), programme, year, listing::column(tr, "teacher", "ui-col-teacher", 14), size, status],
         rows,
         paged: None,
         empty: tr.t("sched-empty-groups"),
@@ -342,12 +343,30 @@ fn notice_text(tr: Translator, query: &HashMap<String, String>) -> Option<String
         "archived" => "groups-notice-archived",
         "assigned" => "groups-notice-assigned",
         "assignment-ended" => "groups-notice-assignment-ended",
-        "added" => "groups-notice-added",
+        "added" => return Some(added_text(tr, query)),
         "enrolment-ended" => "groups-notice-enrolment-ended",
         "transferred" => "groups-notice-transferred",
         _ => return None,
     };
     Some(tr.t(key))
+}
+
+/// «أُضيف 5 إلى المجموعة»، with how many were in it already.
+fn added_text(tr: Translator, query: &HashMap<String, String>) -> String {
+    let count = |name: &str| query.get(name).and_then(|n| n.parse::<i64>().ok()).unwrap_or(0);
+    placed_text(tr, count("added"), count("already"), None)
+}
+
+/// What a bulk add did, for the notice of the page it returns to.
+pub(crate) fn placed_text(tr: Translator, added: i64, already: i64, group: Option<&str>) -> String {
+    let mut text = match group {
+        Some(group) => tr.t_args("students-grouped-count", &Args::new().num("count", added).str("group", group.to_string())),
+        None => tr.t_args("groups-notice-added-count", &Args::new().num("count", added)),
+    };
+    if already > 0 {
+        text = format!("{text} {}", tr.t_args("groups-notice-already", &Args::new().num("count", already)));
+    }
+    text
 }
 
 async fn build_list(req: &Request<'_>, auth: &Auth, query: &HashMap<String, String>, view: &View) -> Result<ListPage, Problem> {
@@ -367,6 +386,13 @@ async fn build_list(req: &Request<'_>, auth: &Auth, query: &HashMap<String, Stri
         &[("programme_id", String::new()), ("academic_year_id", default_year), ("active_from", String::new()), ("active_until", String::new()), ("label", String::new()), ("capacity", String::new())],
     )
     .overlay(view.typed.as_ref());
+    let programmes = programme_choices(req, auth, tr, false).await?;
+    // 008 FR-012: in the order they are created.
+    let missing = if academic_years.is_empty() {
+        Some(crate::setup::missing(actor, tr, crate::setup::Needs::Year))
+    } else {
+        programmes.is_empty().then(|| crate::setup::missing(actor, tr, crate::setup::Needs::Programme))
+    };
     let create_open = view.typed.as_ref().is_some_and(|t| t.key == "create");
     let fmt = crate::render::SchoolFormat::new(&actor.school, tr);
     let c = db::summaries::groups(&req.tx, actor.school.today).await.map_err(|e| auth.internal(e))?;
@@ -387,7 +413,8 @@ async fn build_list(req: &Request<'_>, auth: &Auth, query: &HashMap<String, Stri
         manage,
         create,
         create_years: with_prompt(tr, year_options().collect()),
-        create_programmes: with_prompt(tr, programme_choices(req, auth, tr, false).await?),
+        create_programmes: with_prompt(tr, programmes),
+        missing,
         create_open,
         pick_week: query.get("pick").filter(|p| *p == "week").map(|_| tr.t("groups-pick-week")),
     })
@@ -490,9 +517,21 @@ struct GroupPage {
     add: FormView,
     picker_action: String,
     pq: String,
-    student_choices: Vec<Choice>,
+    /// The pupils ticked so far, then the results of the search.
+    student_choices: Vec<PupilChoice>,
     more_note: String,
+    /// The places left, and the reason field from the start when there is none.
+    places: String,
+    full: bool,
     over: Option<String>,
+}
+
+/// One checkbox of the add sheet. A pupil already in the group cannot be ticked.
+pub struct PupilChoice {
+    pub id: Uuid,
+    pub label: String,
+    pub checked: bool,
+    pub member: bool,
 }
 
 // The roster on the data view (046): who is in on the chosen day, who joins later and who has left.
@@ -536,7 +575,7 @@ async fn roster_listing(req: &Request<'_>, tr: Translator, fmt: &SchoolFormat, d
         let mut second = Vec::new();
         if let Some(hit) = hits.get(&student) {
             let pupil = directory::row_of(hit, tr, actor, false);
-            let born = day(hit.date_of_birth, tr);
+            let born = fmt.date(hit.date_of_birth);
             let (mut guardian, guardian_id) = directory::guardian_cell(tr, hit);
             second.push(born.clone());
             if guardian_id.is_some() {
@@ -681,7 +720,7 @@ async fn build_group(req: &Request<'_>, auth: &Auth, id: Uuid, pq: &str, state: 
     .await
     .map_err(db_problem(auth))?;
     let mut staff_choices = vec![Choice::new("", tr.t("groups-choose"))];
-    staff_choices.extend(staff.iter().map(|s| Choice::new(s.id.to_string(), s.name())));
+    staff_choices.extend(crate::staff::choices(&staff, tr));
 
     let manage_enrolments = may(actor, Action::ManageEnrolments);
     let end = typed.and_then(|t| t.key.strip_prefix("mend-")).and_then(|k| Uuid::parse_str(k).ok()).or(end);
@@ -697,7 +736,7 @@ async fn build_group(req: &Request<'_>, auth: &Auth, id: Uuid, pq: &str, state: 
     let add = FormView::new(
         "add",
         format!("{me}/enrolments"),
-        &[("student_id", String::new()), ("starts_on", today_text), ("capacity_override_reason", String::new())],
+        &[("starts_on", today_text), ("capacity_override_reason", String::new())],
     )
     .overlay(typed);
     let found = if manage_enrolments && !g.archived && !pq.trim().is_empty() {
@@ -721,18 +760,18 @@ async fn build_group(req: &Request<'_>, auth: &Auth, id: Uuid, pq: &str, state: 
         Vec::new()
     };
     let more = found.len() > 30;
-    let mut student_choices = vec![Choice::new("", tr.t("groups-choose"))];
-    student_choices.extend(found.iter().take(30).map(|s| {
-        Choice::new(s.student_id.to_string(), format!("{} · {}", crate::page::display_name(s.name_ar.as_deref(), s.name_latin.as_deref()), fmt.digits(&s.school_number)))
-    }));
-    // A student chosen before a refusal stays an option, so the retry keeps them.
-    if let Some(chosen) = typed.filter(|t| t.key == "add").map(|t| t.form.text("student_id")).filter(|s| !s.is_empty())
-        && !student_choices.iter().any(|c| c.value == chosen)
-        && let Ok(chosen_id) = Uuid::parse_str(&chosen)
-        && let Ok(Some(rec)) = db::students::get(&req.tx, chosen_id).await
-    {
-        student_choices.push(Choice::new(chosen, crate::page::display_name(rec.name_ar.as_deref(), rec.name_latin.as_deref())));
-    }
+    // The pupils ticked before a new search or a refusal stay ticked, whatever the search finds.
+    let ticked: Vec<Uuid> = view.typed.as_ref().filter(|t| t.key == "add").map(|t| posted_pupils(&t.form)).unwrap_or_default();
+    let member = |id: Uuid| d.history.iter().any(|e| e.student_id == id && e.ends_on.is_none_or(|end| end > d.today));
+    let hits = directory::hits_of(req, &ticked).await.map_err(db_problem(auth))?;
+    let choice = |s: &db::search::StudentHit, checked: bool| PupilChoice {
+        id: s.student_id,
+        label: format!("{} · {}", crate::page::display_name(s.name_ar.as_deref(), s.name_latin.as_deref()), fmt.digits(&s.school_number)),
+        checked,
+        member: member(s.student_id),
+    };
+    let mut student_choices: Vec<PupilChoice> = ticked.iter().filter_map(|id| hits.get(id)).map(|s| choice(s, true)).collect();
+    student_choices.extend(found.iter().take(30).filter(|s| !ticked.contains(&s.student_id)).map(|s| choice(s, false)));
     let over = view.over.map(|c| {
         tr.t_args("groups-capacity-warning", &Args::new().num("count", c.count).num("capacity", i64::from(c.capacity)))
     });
@@ -753,6 +792,9 @@ async fn build_group(req: &Request<'_>, auth: &Auth, id: Uuid, pq: &str, state: 
         title: g.label.clone(),
         no_actions: {
             let mut a = vec![HeaderAction { href: groups_path(actor), icon: "users".into(), label: tr.t("groups-choose-other") }];
+            if crate::web::inbox::composer(actor) && !g.archived {
+                a.push(crate::web::inbox::class_notice(actor, tr, g.id));
+            }
             if manage_enrolments && !g.archived {
                 a.push(HeaderAction { href: "#add-pupil".into(), icon: "plus".into(), label: tr.t("groups-add-student-title") });
             }
@@ -784,6 +826,8 @@ async fn build_group(req: &Request<'_>, auth: &Auth, id: Uuid, pq: &str, state: 
         pq: pq.to_string(),
         student_choices,
         more_note: if more { tr.t("person-pick-more") } else { String::new() },
+        places: count_text(tr, g.student_count, g.capacity),
+        full: groups::is_full(g),
         over,
     })
 }
@@ -814,11 +858,20 @@ fn history_view(tr: Translator, fmt: &SchoolFormat, actor: &Actor, e: &Enrolment
     }
 }
 
+/// The pupils ticked in the add sheet; `student_id` is the field of the earlier single select.
+fn posted_pupils(form: &Form) -> Vec<Uuid> {
+    let mut ids: Vec<Uuid> = form.all("student_ids").into_iter().chain(form.all("student_id")).filter_map(|id| Uuid::parse_str(id).ok()).collect();
+    let mut seen = std::collections::HashSet::new();
+    ids.retain(|id| seen.insert(*id));
+    ids
+}
+
 async fn detail(
     auth: Auth,
     Path(params): Path<HashMap<String, String>>,
     Extension(db): Extension<Db>,
     headers: HeaderMap,
+    uri: axum::http::Uri,
     Query(query): Query<HashMap<String, String>>,
 ) -> Result<Response, Problem> {
     let id = id_of(&params, "id", &auth)?;
@@ -835,7 +888,8 @@ async fn detail(
     }
     let view = View {
         picker_open: query.contains_key("pq"),
-        typed: query.contains_key("add_starts_on").then(|| Typed { key: "add".into(), form: Form::parse(query.iter().map(|(k, v)| format!("{}={}", crate::forms::url_encode(k), crate::forms::url_encode(v))).collect::<Vec<_>>().join("&").as_bytes()).scoped("add_"), errors: BTreeMap::new() }),
+        // The search of the add sheet carries what was ticked and typed so far.
+        typed: query.keys().any(|k| k.starts_with("add_")).then(|| Typed { key: "add".into(), form: Form::parse(uri.query().unwrap_or_default().as_bytes()).scoped("add_"), errors: BTreeMap::new() }),
         notice: notice_text(tr, &query), ..View::default()
     };
     let pq = query.get("pq").cloned().unwrap_or_default();
@@ -1002,15 +1056,13 @@ async fn add(
     let id = id_of(&params, "id", &auth)?;
     begin!(auth, db, conn, req, Action::ManageEnrolments);
     let form = Form::parse(&body).scoped("add_");
-    let input = EnrolForm {
-        student_id: form.text("student_id"),
-        starts_on: form.text("starts_on"),
-        capacity_override_reason: form.text("capacity_override_reason"),
-    };
-    match groups::add_student(&req, uuid_v7((config.now_ms)()), id, &input).await {
-        Ok(enrolment) => {
+    let pupils = posted_pupils(&form);
+    // One date rule for the sheet: it always posts one, and an empty field is an error, not today.
+    let starts_on = if form.text("starts_on").is_empty() { "-".to_string() } else { form.text("starts_on") };
+    match groups::add_students(&req, (config.now_ms)(), id, &pupils, &starts_on, &form.text("capacity_override_reason")).await {
+        Ok(placed) => {
             req.commit().await.map_err(|e| auth.internal(e))?;
-            Ok(see_other(&format!("{}&on={}", back_to(&auth, id, "added"), enrolment.starts_on)))
+            Ok(see_other(&format!("{}&added={}&already={}&on={}", back_to(&auth, id, "added"), placed.added.len(), placed.already.len(), form.text("starts_on"))))
         }
         Err(failed) => {
             req.rollback().await.map_err(|e| auth.internal(e))?;
@@ -1114,7 +1166,7 @@ struct TransferPage {
     from_label: String,
     stays: String,
     form: FormView,
-    to_groups: Vec<Choice>,
+    gf: GroupField,
     over: Option<String>,
 }
 
@@ -1133,13 +1185,6 @@ async fn build_transfer(req: &Request<'_>, auth: &Auth, student: Uuid, from: Uui
     )
     .await
     .map_err(db_problem(auth))?;
-    let mut to_groups = vec![Choice::new("", tr.t("groups-choose"))];
-    to_groups.extend(
-        candidates
-            .iter()
-            .filter(|g| g.id != from)
-            .map(|g| Choice::new(g.id.to_string(), format!("{} · {} · {}", g.label, g.programme_name, g.period_label()))),
-    );
     let form = FormView::new(
         "",
         format!("{}/enrolments/transfer", office_root(actor)),
@@ -1154,6 +1199,14 @@ async fn build_transfer(req: &Request<'_>, auth: &Auth, student: Uuid, from: Uui
     )
     .overlay(view.typed.as_ref());
     let over = view.over.map(|c| tr.t_args("groups-capacity-warning", &Args::new().num("count", c.count).num("capacity", i64::from(c.capacity))));
+    // Each choice shows its places, and a full one asks for the reason on this first step (002 FR-024).
+    let targets: Vec<GroupRow> = candidates.into_iter().filter(|g| g.id != from).collect();
+    let pick = groups::GroupPick { group_id: form.v("to_group_id"), capacity_override_reason: form.v("capacity_override_reason") };
+    let mut gf = GroupField::new(tr, &targets, &pick, &Default::default()).required(tr);
+    gf.name = "to_group_id";
+    gf.label = tr.t("groups-transfer-to");
+    gf.error = form.e("to_group_id");
+    gf.reason_error = form.e("capacity_override_reason");
     Ok(
         TransferPage {
         layout,
@@ -1168,7 +1221,7 @@ async fn build_transfer(req: &Request<'_>, auth: &Auth, student: Uuid, from: Uui
         from_label: source.label.clone(),
         stays: tr.t_args("groups-transfer-stays", &Args::new().str("group", source.label.clone())),
         form,
-        to_groups,
+        gf,
         over,
     }
     )
@@ -1207,6 +1260,17 @@ async fn transfer(auth: Auth, State(config): State<Config>, Extension(db): Exten
             let record = db::students::get(&req.tx, student).await.map_err(db_problem(&auth))?;
             let (source, target) = (db::groups::get(&req.tx, from, today).await.map_err(db_problem(&auth))?, db::groups::get(&req.tx, to, today).await.map_err(db_problem(&auth))?);
             if let (Some(record), Some(source), Some(target)) = (record, source, target) {
+                // A full group is said before the review, not after it.
+                if input.capacity_override_reason.trim().is_empty()
+                    && let Some(capacity) = target.capacity
+                {
+                    let count = db::groups::roster_count(&req.tx, to, date).await.map_err(db_problem(&auth))?;
+                    if count >= i64::from(capacity) {
+                        req.rollback().await.map_err(|e| auth.internal(e))?;
+                        let full = Failed::CapacityExceeded(CapacityExceeded { capacity, count });
+                        return refuse(&auth, &mut conn, full, Back::Transfer { student, from }, Typed { key: String::new(), form, errors: BTreeMap::new() }).await;
+                    }
+                }
                 let tr = crate::page::translator_for_actor(&req.actor);
                 let fmt = SchoolFormat::new(&req.actor.school, tr);
                 let name = crate::page::display_name(record.name_ar.as_deref(), record.name_latin.as_deref());

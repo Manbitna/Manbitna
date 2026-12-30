@@ -11,18 +11,23 @@ import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicText
 import androidx.compose.material3.Icon
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -270,4 +275,42 @@ fun MbLink(
             ),
         )
     }
+}
+
+/**
+ * One row of equal buttons, the primary last, wrapping when the text is large (DESIGN.md "Never stack buttons").
+ * [more] holds what does not fit beside them, and anything destructive, behind «⋮» at the start.
+ */
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+fun MbButtonRow(modifier: Modifier = Modifier, more: List<MbDataAction> = emptyList(), content: @Composable (Modifier) -> Unit) {
+    val space = LocalMbSpacing.current
+    var menu by remember { mutableStateOf(false) }
+    FlowRow(
+        modifier.fillMaxWidth(),
+        horizontalArrangement = Arrangement.spacedBy(space.s2),
+        verticalArrangement = Arrangement.spacedBy(space.s2),
+    ) {
+        if (more.isNotEmpty()) MbIconButton(R.drawable.ic_ellipsis_vertical, stringResource(R.string.nav_more), { menu = true }, Modifier.align(Alignment.CenterVertically))
+        content(Modifier.weight(1f).widthIn(min = 120.dp).fillMaxRowHeight())
+    }
+    if (menu) {
+        MbBottomSheet(onDismiss = { menu = false }, title = stringResource(R.string.nav_more)) {
+            MbRowMenu(MbDataRow(id = "", title = "", menu = more)) { menu = false }
+        }
+    }
+}
+
+/** The end of a sheet: Cancel beside its one action (DESIGN.md "Never stack buttons"). */
+@Composable
+fun MbSheetButtons(
+    confirm: String,
+    onConfirm: () -> Unit,
+    onCancel: () -> Unit,
+    loading: Boolean = false,
+    enabled: Boolean = true,
+    danger: Boolean = false,
+) = MbButtonRow { button ->
+    MbButton(stringResource(R.string.action_cancel), onCancel, button, MbButtonVariant.Secondary)
+    MbButton(confirm, onConfirm, button, if (danger) MbButtonVariant.DangerFill else MbButtonVariant.Primary, loading = loading, enabled = enabled)
 }

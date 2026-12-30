@@ -134,7 +134,7 @@ internal fun ForwardSheetContent(
         BasicText(stringResource(R.string.behaviour_compose_preview), Modifier.semantics { heading() }, style = type.heading.copy(color = colors.fg))
         FamilyCopyCard(preview.copy.copy(directionWord = choice.word.trim().ifEmpty { null }), timezone)
         MbFieldMessage(text = stringResource(R.string.behaviour_forward_unchanged), isError = false)
-        MbFieldMessage(text = stringResource(R.string.behaviour_compose_push_line), isError = false)
+        MbFieldMessage(text = stringResource(R.string.behaviour_compose_push_line, LocalSchoolName.current), isError = false)
         problem?.let { MbBanner(kind = MbBannerKind.Error, text = behaviourProblemText(it)) }
         MbButton(
             stringResource(R.string.behaviour_forward_send),

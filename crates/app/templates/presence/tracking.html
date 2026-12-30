@@ -9,6 +9,7 @@
 {% block page %}
 {{ nav::page_header(title, no_actions, back_href, tr.t("action-back"), student_name) }}
 {% if let Some(p) = problem %}{{ fb::banner("error", p) }}{% endif %}
+{% if let Some((kind, text)) = notice %}{{ fb::banner(kind, text) }}{% endif %}
 <section class="card stack" data-testid="presence-summary">
   <div class="cluster">{% if urgent %}{{ content::status("absent", tr.t("presence-app-urgent")) }}{% endif %}{{ content::status("neutral", state_label) }}<span class="t-small">{{ sent_line }}</span></div>
   {% if !reason.is_empty() %}<p class="t-body" data-testid="presence-reason"><b>{{ tr.t("presence-app-reason") }}:</b> {{ reason }}</p>{% endif %}
@@ -26,6 +27,9 @@
 
 <section class="stack" aria-labelledby="presence-guardians-h" id="call">
   <h2 class="t-heading" id="presence-guardians-h">{{ tr.t("presence-app-recipients") }}</h2>
+  {% if !family_href.is_empty() %}
+  <div class="cluster" data-testid="presence-no-guardian">{{ content::status("absent", tr.t("presence-row-no-guardian")) }}<a class="btn" data-variant="secondary" href="{{ family_href }}">{{ tr.t("presence-manage-guardians") }}</a>{% if !call_href.is_empty() %}<a class="btn" data-variant="primary" href="{{ call_href }}" data-testid="presence-call"><svg class="icon icon-md" aria-hidden="true"><use href="#i-phone"/></svg><span class="btn-label">{{ tr.t("presence-app-call") }}</span></a>{% endif %}</div>
+  {% else %}
   <ul class="guardian-rows">
     {% for g in guardians %}
     <li class="guardian-row" data-testid="presence-guardian" data-state="{{ g.chip }}">
@@ -37,17 +41,18 @@
     </li>
     {% endfor %}
   </ul>
+  {% endif %}
 </section>
 
 {% if open %}
 <div class="cluster" data-testid="presence-actions">
-  <form method="post" action="{{ remind_action }}"><button class="btn" data-variant="secondary" type="submit">{{ tr.t("presence-app-remind") }}</button></form>
+  {% if remindable %}<form method="post" action="{{ remind_action }}"><button class="btn" data-variant="secondary" type="submit">{{ tr.t("presence-app-remind") }}</button></form>{% endif %}
   {% if urgent %}{{ fb::dialog_open("presence-handover", tr.t("presence-app-handover"), "primary") }}{% else %}
   <form method="post" action="{{ close_action }}"><button class="btn" data-variant="primary" type="submit">{{ tr.t("presence-app-close") }}</button></form>{% endif %}
   {{ fb::dialog_open("presence-cancel", tr.t("presence-app-cancel"), "quiet") }}
 </div>
 {% if urgent %}
-<dialog class="dialog" id="presence-handover" aria-labelledby="presence-handover-title"{% if open_dialog == "handover" %} open{% endif %}>
+<dialog class="dialog" id="presence-handover" data-modal aria-labelledby="presence-handover-title"{% if open_dialog == "handover" %} open{% endif %}>
   <form class="dialog-form" method="post" action="{{ handover_action }}">
     <h2 class="dialog-title t-title" id="presence-handover-title">{{ tr.t("presence-app-handover-title") }}</h2>
     <fieldset class="field">

@@ -1,6 +1,9 @@
 package com.manbitna.app.inbox
 
 import com.manbitna.app.home.rememberKept
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.padding
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -10,12 +13,26 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.LifecycleResumeEffect
 import com.manbitna.api.inbox.InboxApi
+import com.manbitna.api.inbox.generated.models.Archive
+import com.manbitna.api.inbox.generated.models.Correction
+import com.manbitna.api.inbox.generated.models.NoticeDetail
+import com.manbitna.api.inbox.generated.models.PersonOption
 import com.manbitna.api.inbox.generated.models.ThreadInput
 import com.manbitna.app.R
 import com.manbitna.app.home.rememberScreenDraft
+import com.manbitna.app.ui.components.MbBottomSheet
+import com.manbitna.app.ui.components.MbButton
+import com.manbitna.app.ui.components.MbButtonRow
+import com.manbitna.app.ui.components.MbButtonVariant
+import com.manbitna.app.ui.components.MbCheckbox
+import com.manbitna.app.ui.components.MbDataAction
+import com.manbitna.app.ui.components.MbNotice
+import com.manbitna.app.ui.components.MbNoticeData
 import com.manbitna.app.ui.components.MbTextArea
+import com.manbitna.app.ui.theme.LocalMbSpacing
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
 
@@ -35,6 +52,7 @@ internal fun NoticeScreen(
     body: (@Composable () -> Unit)? = null,
     // 040 behaviour notes: the item type's own title; with [body] its history is in the body, so no notice history.
     title: String? = null,
+    onOpenCoverDesk: (date: String) -> Unit = {},
 ) {
     val actions = rememberInboxActions()
     val scope = rememberCoroutineScope()
@@ -72,39 +90,181 @@ internal fun NoticeScreen(
                     }
                     onPauseOrDispose { }
                 }
-                InboxText(item.attribution.label)
-                InboxText(inboxDate(item.publishedAt, timezone))
-                if (item.classLabels.isNotEmpty()) InboxText(item.classLabels.joinToString(" · "))
-                noticeBadges(item).forEach { InboxText(it) }
-                item.title?.let { InboxText(it) }
-                if (body != null) body() else InboxText(notice.body) // 040 behaviour notes
+                val note = body
+                if (note == null) {
+                    MbNotice(
+                        MbNoticeData(
+                            id = item.id, sender = item.attribution.label, title = item.title.orEmpty(), time = inboxDate(item.publishedAt, timezone),
+                            body = notice.body, chips = item.classLabels + noticeBadges(item),
+                        ),
+                        contentPadding = 0.dp,
+                    )
+                    item.author?.let { InboxCaption(stringResource(R.string.inbox_written_by, it)) }
+                } else { // 040 behaviour notes; a note carries its own date
+                    InboxText(item.attribution.label)
+                    item.title?.let { InboxText(it) }
+                    note()
+                }
+                notice.action?.let { act -> InboxButton(R.string.home_open_cover_desk, !actions.busy) { onOpenCoverDesk(act.date.toString()) } }
                 InboxFeedback(actions)
-                // One deliberate acknowledgement; the server records a missing opening in the same step.
-                if (notice.canAcknowledge) {
-                    InboxButton(R.string.inbox_acknowledge, !actions.busy) {
-                        actions.write { key -> membership.acknowledge(id, item.sequence, key); reload++ }
-                    }
-                }
                 if (item.state.value == "acknowledged") InboxText(stringResource(R.string.inbox_acknowledged))
-                if (notice.replyChildren.isNotEmpty() || notice.canReplyToOfficeWithoutChild) {
-                    var child by rememberSaveable(notice.replyChildren) { mutableStateOf(notice.replyChildren.singleOrNull()?.id) }
-                    var body by rememberScreenDraft("notice-reply-$id") { mutableStateOf("") }
-                    InboxHeading(R.string.inbox_private_reply)
-                    notice.replyChildren.forEach { option ->
-                        InboxChoice(option.label, child == option.id) { child = option.id }
-                    }
-                    var subject by rememberSaveable { mutableStateOf("") }
-                    InboxTitleField(subject, !actions.busy) { subject = it }
-                    MbTextArea(body, { body = it }, stringResource(R.string.inbox_post), maxChars = 4000, enabled = !actions.busy)
-                    InboxButton(R.string.inbox_send, !actions.busy && body.isNotBlank() &&
-                        (child != null || notice.canReplyToOfficeWithoutChild)) {
-                        val input = ThreadInput(ThreadInput.Kind.NOTICE_REPLY, body, noticeId = id, childId = child, title = subject.ifBlank { null })
-                        actions.write { key -> onThread(membership.startThread(input, key).id) }
+                // FR-042: whom a reply is about, and the conversation that already answers this notice for them.
+                val about: List<String?> = notice.replyChildren.map { it.id }.ifEmpty { listOf(null).takeIf { notice.canReplyToOfficeWithoutChild }.orEmpty() }
+                val threads = notice.replyThreads.orEmpty().associate { it.childId to it.threadId }
+                val only = if (about.size == 1) threads[about.first()] else null
+                var replying by rememberSaveable { mutableStateOf(false) }
+                var correcting by rememberSaveable { mutableStateOf(false) }
+                var archiving by rememberSaveable { mutableStateOf(false) }
+                val more = listOfNotNull(
+                    // 040: a note shows its own versions.
+                    MbDataAction(stringResource(R.string.inbox_history), R.drawable.ic_clock, onClick = onHistory).takeIf { note == null },
+                    MbDataAction(stringResource(R.string.inbox_correct_short), R.drawable.ic_pencil) { correcting = true }.takeIf { notice.canCorrect == true },
+                    MbDataAction(stringResource(R.string.inbox_archive_short), R.drawable.ic_inbox, danger = true) { archiving = true }.takeIf { notice.canArchive == true },
+                )
+                val status = notice.canViewStatus == true
+                if (about.isEmpty() && !status && !notice.canAcknowledge) {
+                    MbButtonRow { button -> more.forEach { MbButton(it.label, it.onClick, button, MbButtonVariant.Secondary) } }
+                } else MbButtonRow(more = more) { button ->
+                    if (status) MbButton(stringResource(R.string.inbox_recipient_status), onStatus, button, MbButtonVariant.Secondary)
+                    if (only != null) MbButton(stringResource(R.string.inbox_open_thread), { onThread(only) }, button, MbButtonVariant.Secondary)
+                    else if (about.isNotEmpty()) MbButton(stringResource(R.string.inbox_private_reply), { replying = true }, button, MbButtonVariant.Secondary)
+                    // One deliberate acknowledgement; the server records a missing opening in the same step.
+                    if (notice.canAcknowledge) {
+                        MbButton(
+                            stringResource(R.string.inbox_acknowledge),
+                            { actions.write { key -> membership.acknowledge(id, item.sequence, key); reload++ } },
+                            button, enabled = !actions.busy,
+                        )
                     }
                 }
-                if (body == null) InboxButton(R.string.inbox_history, !actions.busy, onHistory) // 040: a note shows its own versions
-                if (notice.canViewStatus == true) InboxButton(R.string.inbox_recipient_status, !actions.busy, onStatus)
+                if (replying) ReplySheet(membership, id, notice.replyChildren, threads, onDismiss = { replying = false }) { thread ->
+                    replying = false
+                    // The notice then offers the conversation instead of an empty form.
+                    reload++
+                    onThread(thread)
+                }
+                if (correcting) CorrectionSheet(membership, notice, onDismiss = { correcting = false }) { correcting = false; reload++ }
+                if (archiving) ArchiveSheet(membership, notice, onDismiss = { archiving = false }) { archiving = false; reload++ }
             }
+        }
+    }
+}
+
+/** «ردّ خاص»: the child when there are several, then the message. What was typed stays until it is sent. */
+@Composable
+private fun ReplySheet(
+    membership: InboxApi.Membership,
+    notice: String,
+    children: List<PersonOption>,
+    threads: Map<String?, String>,
+    onDismiss: () -> Unit,
+    onThread: (String) -> Unit,
+) {
+    val actions = rememberInboxActions()
+    val space = LocalMbSpacing.current
+    var child by rememberScreenDraft("notice-reply-child-$notice") { mutableStateOf(children.singleOrNull()?.id) }
+    var subject by rememberScreenDraft("notice-reply-title-$notice") { mutableStateOf("") }
+    var body by rememberScreenDraft("notice-reply-$notice") { mutableStateOf("") }
+    val existing = child?.let { threads[it] }
+    MbBottomSheet(
+        onDismiss = onDismiss,
+        title = stringResource(R.string.inbox_private_reply),
+        footer = {
+            MbButtonRow { button ->
+                MbButton(stringResource(R.string.action_cancel), onDismiss, button, MbButtonVariant.Secondary)
+                if (existing != null) MbButton(stringResource(R.string.inbox_open_thread), { onThread(existing) }, button)
+                else MbButton(
+                    stringResource(R.string.inbox_send),
+                    {
+                        val input = ThreadInput(ThreadInput.Kind.NOTICE_REPLY, body, noticeId = notice, childId = child, title = subject.ifBlank { null })
+                        actions.write { key ->
+                            val thread = membership.startThread(input, key).id
+                            body = ""
+                            subject = ""
+                            onThread(thread)
+                        }
+                    },
+                    button, enabled = !actions.busy && body.isNotBlank() && (child != null || children.isEmpty()),
+                )
+            }
+        },
+    ) {
+        Column(Modifier.padding(space.s4), verticalArrangement = Arrangement.spacedBy(space.s3)) {
+            if (children.size > 1) InboxHeading(R.string.inbox_col_pupil)
+            if (children.size > 1) children.forEach { option -> InboxChoice(option.label, child == option.id) { child = option.id } }
+            if (existing == null) {
+                InboxTitleField(subject, !actions.busy) { subject = it }
+                MbTextArea(body, { body = it }, stringResource(R.string.inbox_post), maxChars = 4000, enabled = !actions.busy)
+                InboxFeedback(actions)
+            }
+        }
+    }
+}
+
+/** FR-044: the correction starts from the text that was sent. */
+@Composable
+private fun CorrectionSheet(membership: InboxApi.Membership, notice: NoticeDetail, onDismiss: () -> Unit, onDone: () -> Unit) {
+    val actions = rememberInboxActions()
+    val space = LocalMbSpacing.current
+    var body by rememberSaveable { mutableStateOf(notice.body) }
+    var subject by rememberSaveable { mutableStateOf(notice.item.title.orEmpty()) }
+    var reason by rememberSaveable { mutableStateOf("") }
+    var significant by rememberSaveable { mutableStateOf(false) }
+    var freshAck by rememberSaveable { mutableStateOf(false) }
+    MbBottomSheet(
+        onDismiss = onDismiss,
+        title = stringResource(R.string.inbox_correct),
+        footer = {
+            MbButtonRow { button ->
+                MbButton(stringResource(R.string.action_cancel), onDismiss, button, MbButtonVariant.Secondary)
+                MbButton(
+                    stringResource(R.string.inbox_correct_short),
+                    {
+                        val kind = if (significant) Correction.Kind.SIGNIFICANT_CORRECTION else Correction.Kind.MINOR_CORRECTION
+                        val input = Correction(notice.item.sequence, kind, body, reason, significant && freshAck, title = subject)
+                        actions.write { command -> membership.correct(notice.item.id, input, command); onDone() }
+                    },
+                    button, enabled = body.isNotBlank() && reason.isNotBlank() && !actions.busy,
+                )
+            }
+        },
+    ) {
+        Column(Modifier.padding(space.s4), verticalArrangement = Arrangement.spacedBy(space.s3)) {
+            InboxTitleField(subject, !actions.busy) { subject = it }
+            MbTextArea(body, { body = it }, stringResource(R.string.inbox_body), maxChars = 4000, enabled = !actions.busy)
+            MbCheckbox(significant, { significant = it }, stringResource(R.string.inbox_significant_correction), enabled = !actions.busy)
+            if (significant && notice.item.flags.requestAcknowledgement) {
+                MbCheckbox(freshAck, { freshAck = it }, stringResource(R.string.inbox_fresh_ack), enabled = !actions.busy)
+            }
+            MbTextArea(reason, { reason = it }, stringResource(R.string.inbox_change_reason), maxChars = 500, enabled = !actions.busy)
+            InboxFeedback(actions)
+        }
+    }
+}
+
+@Composable
+private fun ArchiveSheet(membership: InboxApi.Membership, notice: NoticeDetail, onDismiss: () -> Unit, onDone: () -> Unit) {
+    val actions = rememberInboxActions()
+    val space = LocalMbSpacing.current
+    var reason by rememberSaveable { mutableStateOf("") }
+    MbBottomSheet(
+        onDismiss = onDismiss,
+        title = stringResource(R.string.inbox_archive_notice),
+        footer = {
+            MbButtonRow { button ->
+                MbButton(stringResource(R.string.action_cancel), onDismiss, button, MbButtonVariant.Secondary)
+                MbButton(
+                    stringResource(R.string.inbox_archive_short),
+                    { actions.write { command -> membership.archive(notice.item.id, Archive(notice.item.sequence, reason), command); onDone() } },
+                    button, MbButtonVariant.Danger, enabled = reason.isNotBlank() && !actions.busy,
+                )
+            }
+        },
+    ) {
+        Column(Modifier.padding(space.s4), verticalArrangement = Arrangement.spacedBy(space.s3)) {
+            InboxCaption(notice.item.title ?: notice.item.summary)
+            MbTextArea(reason, { reason = it }, stringResource(R.string.inbox_change_reason), maxChars = 500, enabled = !actions.busy)
+            InboxFeedback(actions)
         }
     }
 }

@@ -81,6 +81,37 @@ class SpotlightRolesTest {
         assertEquals(emptyList<SpotlightRow>(), quickActions(null, own))
     }
 
+    @Test fun aPageRowOpensAPageOrIsNotShown() {
+        // 044 FR-053: the web's own pages have no row here; every other one opens.
+        fun page(id: String) = row(id).copy(target = Target("page", null, mapOf("page" to id), ""))
+        fun shown(role: String, ids: List<String>): List<String> {
+            val access = SchoolAccess(role, listOf("manage_roles", "tuition", "contact_visibility"))
+            return SpotlightAnswer(ids.map(::page), ids.size + 3, null).openable(role, access::allows).also { assertEquals(it.rows.size + 3, it.total) }.rows.map { it.id }
+        }
+        val webOnly = listOf("presence", "tuition-reconciliation", "tuition-schedules", "progress-settings", "tuition-settings")
+        assertEquals(listOf("tuition", "inbox-settings"), shown("director", webOnly + "tuition" + "inbox-settings"))
+        assertEquals(listOf("tuition", "students"), shown("finance_officer", webOnly + "tuition" + "students" + "settings"))
+        for (role in listOf("guardian", "student")) assertEquals(listOf("attendance"), shown(role, listOf("attendance")))
+        fun open(role: String, id: String) = spotlightOpen(page(id).target!!, role, SchoolAccess(role, emptyList())::allows)
+        assertEquals(SchoolRoute(SchoolPage.Inbox, relatedId = "settings"), open("director", "inbox-settings"))
+        assertEquals(SchoolRoute(SchoolPage.FamilyAttendance), open("guardian", "attendance"))
+        // Rows that are not pages, and another role's page, are kept.
+        assertEquals(2, SpotlightAnswer(listOf(row("t"), page("attendance").copy(membershipId = "m2")), 2, null).openable("director") { false }.rows.size)
+    }
+
+    /** 044 FR-005: a guardian's statement and writing to the school about a child. */
+    @Test fun theFamilyTasksOpenTheStatementAndTheEnquiry() {
+        val guardian = SchoolAccess("guardian", emptyList())
+        assertEquals(SchoolRoute(SchoolPage.Statement), spotlightOpen(Target("statement", null, emptyMap(), ""), "guardian", guardian::allows))
+        assertEquals(SchoolRoute(SchoolPage.Enquiry, "c1"), spotlightOpen(Target("enquiry", "c1", emptyMap(), ""), "guardian", guardian::allows))
+    }
+
+    /** 041 FR-006: a cover alert opens the desk on the day of the absence. */
+    @Test fun aCoverAlertOpensTheDeskOnItsDay() {
+        val target = com.manbitna.api.notifications.generated.models.Target(com.manbitna.api.notifications.generated.models.Target.Screen.COVER_DESK, date = "2026-12-24")
+        assertEquals(SchoolRoute(SchoolPage.CoverDesk, date = "2026-12-24"), com.manbitna.app.notifications.centerRoute(target))
+    }
+
     @Test fun theCloseButtonClosesWithWordsStillTyped() {
         show()
         rule.onNode(hasSetTextAction()).performTextInput("مريم")

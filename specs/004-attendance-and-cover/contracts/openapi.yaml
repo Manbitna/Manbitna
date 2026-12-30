@@ -96,8 +96,9 @@ paths:
       operationId: listMyRegisters
       summary: The registers the caller is teacher of record for, in a date range
       description: |
-        Used by the teacher home and by Android prefetch (research R4): call it for today and the next two
-        teaching days, then fetch each register. Cover sessions are included with `cover: true` from the
+        Used by the teacher home and by the apps' prefetch (research R4). Leave `from` and `to` out: the
+        server then answers from the first day the caller can still write, and at least the six days before
+        today, to two days ahead (FR-028). An explicit range covers at most 9 days. Cover sessions are included with `cover: true` from the
         moment the assignment is active. In `daily` mode each item is the group's day register, keyed by
         its anchor session.
       parameters:
@@ -108,7 +109,7 @@ paths:
         '401':
           $ref: '#/components/responses/Problem'
         '200':
-          description: Registers the caller may take, soonest first (at most 7 days).
+          description: Registers the caller may take, soonest first. `from` and `to` are the range used.
           content:
             application/json:
               schema:
@@ -124,7 +125,7 @@ paths:
       summary: 'Open a register: roster as of the session date, with the marks so far'
       description: |
         Read-only (never creates a register). Every pupil is `mark: null` until marked. `can` says what this
-        caller may do now: `write` (take), `submit`, `correct`, `release`, `submit_late`.
+        caller may do now: `write` (take), `submit`, `correct`, `release`, `submit_late`, `excuse` (FR-029).
         Errors: `403 forbidden` / `cover_access_ended` (research R7), `404 not_found`,
         `409 session_cancelled`, `404 no_register_for_session` (daily mode, not the anchor session; carries
         `anchor_session_id`), `422 session_in_future`.
@@ -169,7 +170,11 @@ paths:
       description: |
         The offline protocol of research R3.
         - Creates the register on the first batch.
-        - Applies each op under the per-pupil last-write rule; losing ops come back in `conflicts`.
+        - Applies each op only if the school holds no other mark for the pupil than the op's `from_mark`
+          (FR-026), then under the per-pupil last-write rule; refused ops come back in `conflicts`.
+        - With `submit` and any conflict, the register is not submitted: the other ops are applied and the
+          answer is `200` with `register.status: in_progress` and the `conflicts`. The device adopts the
+          school's marks, names the pupils, and the person sends again.
         - With `submit`, accepts only if every pupil on the current roster has a mark; otherwise
           `422 roster_incomplete` (with `missing` and the current roster) and nothing is submitted.
         - If the register was already submitted by another batch: `409 register_submitted` and nothing is
@@ -193,7 +198,7 @@ paths:
         '404':
           $ref: '#/components/responses/Problem'
         '200':
-          description: Batch accepted (and register submitted when `submit` was sent).
+          description: Batch accepted. The register is submitted only when `register.status` says so.
           content:
             application/json:
               schema:
@@ -560,8 +565,9 @@ paths:
       description: |
         A teacher reports for herself (`staff_id` omitted). Director, administrator and the cover coordinator
         may send `staff_id` to enter one on a teacher's behalf (FR-001); the record shows who entered it.
-        If the range starts before now and the entry is on behalf, `late_reason` is required
-        (`late_reason_required`, FR-011). An overlapping absence is `409 absence_overlaps` with the existing id.
+        If a session it affects has already started and the entry is on behalf, `late_reason` is required
+        (`late_reason_required`, FR-011): show the field with its error and keep the form. An entry on behalf is
+        confirmed at once (`status: confirmed`, FR-041), and its `affected_sessions` are ready to decide. An overlapping absence is `409 absence_overlaps` with the existing id.
         Writes `absence.reported`, routed to the cover coordinator (else administrators) and the directors (FR-004).
       parameters:
         - $ref: '#/components/parameters/MembershipId'
@@ -575,7 +581,7 @@ paths:
         '401':
           $ref: '#/components/responses/Problem'
         '201':
-          description: Reported. Sessions in the range are shown as `pending_confirmation` until the office confirms.
+          description: Reported, or confirmed when entered on behalf. Until the office confirms, its sessions are `pending_confirmation`.
           content:
             application/json:
               schema:
@@ -1011,6 +1017,8 @@ paths:
           `cancelled`, with a `change_reason`. The assignment ends with cause `replaced` and the substitute loses access at once.
         - `invite_email` invites a substitute with no account for the cover window only (FR-007).
         - `allow_announcements` grants `cover_announcements` for the group until the window closes (FR-010).
+        - `cancelled` is refused with `403 session_cancel_forbidden` outside the direction (038 FR-048). Clients open 038's
+          confirmation instead, which offers the families' notice.
         - `cancelled` cancels the session through 003's `db::sessions::cancel` (reason `teacher_absence`) in the same
           transaction; a session that already has register marks answers `409 session_has_marks`.
         The absence must be `confirmed` (`409 absence_status_invalid`).
@@ -1111,7 +1119,7 @@ paths:
         - $ref: '#/components/parameters/Limit'
         - name: view
           in: query
-          description: tocall, called or all (046)
+          description: tocall, called, all or announced (046, 059 FR-009)
           schema:
             type: string
         - name: q
@@ -1618,7 +1626,7 @@ components:
     To:
       name: to
       in: query
-      description: 'School-local end date, **exclusive** (the window is [from, to)); defaults to the day after `from`. Ranges are limited (7 days for registers, 92 days for history).'
+      description: 'School-local end date, **exclusive** (the window is [from, to)); defaults to the day after `from`. Ranges are limited (9 days for registers, 92 days for history).'
       schema:
         type: string
         format: date
@@ -1893,6 +1901,11 @@ components:
         activity:
           type: boolean
           description: Takes part in a school activity overlapping the session (047 FR-025). It is not a mark.
+        announced:
+          type: boolean
+          description: >-
+            The family announced an absence for the session's day (059 FR-007). It is not a mark, and "mark the
+            remaining present" leaves the pupil unmarked (FR-014). Take a missing value as false. No reason is given.
         source:
           type: [string, 'null']
           description: >-
@@ -1982,6 +1995,11 @@ components:
             correct: {type: boolean}
             release: {type: boolean}
             submit_late: {type: boolean}
+            excuse:
+              type: boolean
+              description: |
+                May change an absence into an excused absence (FR-025, FR-029). When false, or missing in a
+                saved copy, `excused` is not offered for a pupil marked `absent`.
         can_scan_cards:
           type: boolean
           description: |
@@ -2012,6 +2030,11 @@ components:
         mark:
           $ref: '#/components/schemas/Mark'
           description: '`null`, or left out, clears the pupil back to unmarked (the server reads both the same way).'
+        from_mark:
+          $ref: '#/components/schemas/Mark'
+          description: |
+            The mark the device showed for this pupil when the person acted; `null`, or left out, means
+            unmarked. A mark the school already holds changes only when this names it (FR-026).
         marked_at:
           type: string
           format: date-time
@@ -2219,7 +2242,7 @@ components:
                 enum: [not_on_roster]
         conflicts:
           type: array
-          description: Ops that lost to a newer mark. The client adopts `server_mark` and tells the teacher.
+          description: Ops refused because the school holds another mark than `from_mark`, or a newer one. The client adopts `server_mark` and tells the teacher.
           items:
             type: object
             required: [student_id, set_at]
@@ -2373,6 +2396,12 @@ components:
                 type: integer
               can_write:
                 type: boolean
+              view:
+                type: string
+                enum: [todo, upcoming, closed, sent]
+                description: |
+                  Where the register belongs now (FR-028): `todo` can be written and its session has started,
+                  `upcoming` has not started, `closed` is unsent past the correction window, `sent` is submitted.
     OutstandingItem:
       type: object
       required: [session, scope, status, due_at, overdue, teacher, cover]
@@ -2492,7 +2521,7 @@ components:
           type: string
           minLength: 3
           maxLength: 280
-          description: Required when the office enters, on behalf, an absence that has already started.
+          description: Required when the office enters, on behalf, an absence that affects a session already started (FR-011).
     AbsenceEdit:
       type: object
       description: Only the fields sent are changed.
@@ -2699,6 +2728,9 @@ components:
         has_account:
           type: boolean
           description: When false, `invite_email` can invite them for the cover window.
+        teaching:
+          type: boolean
+          description: A teacher (018 FR-002). Teachers come first; show the others under «موظفون آخرون» (FR-006).
         override_flags:
           type: array
           items:
@@ -2713,6 +2745,28 @@ components:
       properties:
         session:
           $ref: '#/components/schemas/SessionRef'
+        absence:
+          description: Left out or `null` when no absence hits the session. The absence this session belongs to. Until it is `confirmed` no decision is accepted; offer to confirm it (FR-042).
+          type: object
+          required: [id, status]
+          properties:
+            id:
+              type: string
+              format: uuid
+            status:
+              type: string
+              enum: [reported, confirmed, withdrawn]
+        current_decision:
+          $ref: '#/components/schemas/CoverDecision'
+        late:
+          type: boolean
+          description: The session has started. The required reason is then «سبب القرار المتأخر» unless a decision is replaced (FR-011).
+        change_reason_required:
+          type: boolean
+          description: A decision now needs `change_reason`; show the field, required.
+        can_cancel:
+          type: boolean
+          description: The reader may cancel (director and administrator, 038 FR-048). Cancelling opens 038's confirmation.
         free:
           type: array
           items:
@@ -2800,6 +2854,12 @@ components:
           format: date-time
         last_outcome:
           $ref: '#/components/schemas/ContactOutcome'
+        concluded:
+          type: boolean
+          description: >-
+            FR-031: a call about this entry was answered or left a message. The view `tocall` holds the entries
+            where this is false, whatever `attempts` says; `called` the others. An entry the family announced
+            (`announced`, 059) and marked absent or excused is in neither unless it was called.
     AbsentPupilItem:
       type: object
       required: [student, group, session, mark, mark_id, contact]
@@ -2817,10 +2877,53 @@ components:
           format: uuid
         contact:
           $ref: '#/components/schemas/ContactSummary'
+        announced:
+          type: boolean
+          description: The family announced this absence (059 FR-009). Marked absent or excused, it is not to be called.
+    AnnouncedPupilItem:
+      type: object
+      description: >-
+        A pupil whose family announced an absence for the day and who has a session that day (059 FR-009). The
+        reason is not here; the pupil's reports carry it (059 contract).
+      required: [id, student, group, session, first_day, last_day, contact]
+      properties:
+        id:
+          type: string
+          format: uuid
+          description: The report, for `/absence-notices/{noticeId}/cancel`
+        version:
+          type: integer
+        student:
+          $ref: '#/components/schemas/StudentRef'
+        group:
+          $ref: '#/components/schemas/GroupRef'
+        session:
+          $ref: '#/components/schemas/SessionRef'
+          description: The pupil's first session of the day, or the marked one
+        first_day:
+          type: string
+          format: date
+        last_day:
+          type: string
+          format: date
+        mark:
+          $ref: '#/components/schemas/Mark'
+          description: Left out while no register of the day says anything about the pupil
+        mark_id:
+          type: string
+          format: uuid
+          description: Send it with a call when there is one; a call works without it
+        contact:
+          $ref: '#/components/schemas/ContactSummary'
     AbsentPupilPage:
       type: object
       required: [date, items]
       properties:
+        announced:
+          type: array
+          description: The rows of `view=announced`, where `items` is empty. Left out of every other view.
+          items:
+            $ref: '#/components/schemas/AnnouncedPupilItem'
         views:
           type: array
           description: The views of the list with their counts (046), when `view` is sent.
@@ -2947,7 +3050,7 @@ components:
           format: uuid
         purpose:
           type: string
-          enum: [absence_follow_up, other]
+          enum: [absence_follow_up, other, presence_request]
         started_by:
           type: string
         started_at:
@@ -2988,7 +3091,11 @@ components:
           format: uuid
         purpose:
           type: string
-          enum: [absence_follow_up, other]
+          enum: [absence_follow_up, other, presence_request]
+        presence_request_id:
+          type: string
+          format: uuid
+          description: The 038 request the call is about, with the purpose `presence_request`.
         outcome:
           $ref: '#/components/schemas/ContactOutcome'
         note:

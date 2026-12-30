@@ -59,8 +59,8 @@ pub(crate) async fn load(req: &Request<'_>, tr: Translator) -> db::Result<(Vec<I
         .iter()
         .map(|i| {
             let id = i.session.id;
-            let date = fmt.date(i.session.session_date);
-            let time = fmt.digits(&format!("{}–{}", i.session.start_time.format("%H:%M"), i.session.end_time.format("%H:%M")));
+            let date = fmt.session_day(i.session.session_date);
+            let time = fmt.time_range(i.session.start_time, i.session.end_time);
             let counts = [("mark-present", i.present), ("mark-absent", i.absent), ("mark-late", i.late), ("mark-excused", i.excused)]
                 .map(|(key, n)| format!("{}: {}", tr.t(key), fmt.digits(&n.to_string())))
                 .join(" · ");
@@ -77,7 +77,7 @@ pub(crate) async fn load(req: &Request<'_>, tr: Translator) -> db::Result<(Vec<I
                     name: i.session.group_label.clone(),
                     href: register.clone(),
                     cells: vec![Cell::plain(i.session.group_label.clone()), Cell::plain(date.clone()), Cell::ltr_text(time.clone()), Cell::plain(counts.clone())],
-                    second: format!("\u{2066}{time}\u{2069} · {} · {counts}", fmt.day_month(i.session.session_date)),
+                    second: format!("{time} · {date} · {counts}"),
                     actions: RowActions {
                         button: Some(Action { label: tr.t("release-action"), icon: "send".into(), post: format!("{register}/release"), ..Action::default() }),
                         items: vec![Action::link("clipboard-check", tr.t("outstanding-open-register"), register)],

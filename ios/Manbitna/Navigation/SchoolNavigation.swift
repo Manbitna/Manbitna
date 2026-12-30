@@ -29,7 +29,7 @@ enum SchoolPage: String, CaseIterable, Codable, Sendable {
     case Scan
     case Conversations, ConversationDetail
     // 029 FR-031: one pupil's progress, read only.
-    case StudentProgress
+    case StudentProgress, Recitation
     // 005 FR-033: a child-specific item (route id = its notice), pushed over Home, never inside الرسائل.
     case ChildItem
     // 039 R13: the extra-session form (add; id = session when editing, relatedId = group to lock, date), the
@@ -46,6 +46,8 @@ enum SchoolPage: String, CaseIterable, Codable, Sendable {
     case Admin
     // 059: teachers on paper.
     case Paper
+    // 059: a pupil's announced absences, for a verified guardian and the office (id = pupil).
+    case PupilAbsences
 }
 
 /// Route arguments are identifiers or ISO dates, never profiles, phone numbers or drafts.
@@ -78,8 +80,8 @@ struct SchoolRoute: Hashable, Codable, Sendable {
         case .TuitionCharge, .TuitionPayer, .RecordPayment: id != nil
         case .FamilyThread, .StudentRecord, .EditStudent, .GuardianRecord, .ChildProfile, .StaffDetail,
              .GroupDetail, .Timetable, .MyAbsence, .OfficeAbsence, .ReportTeacherAbsence, .CoverHistory,
-             .PupilAttendance, .CallGuardian, .Register, .ConversationDetail, .StudentProgress, .ChildItem, .Supervision: id != nil
-        case .PresenceRequest, .PresenceGroup, .PresenceCompose, .SessionCancellation: id != nil
+             .PupilAttendance, .CallGuardian, .Register, .ConversationDetail, .StudentProgress, .Recitation, .ChildItem, .Supervision: id != nil
+        case .PresenceRequest, .PresenceGroup, .PresenceCompose, .SessionCancellation, .PupilAbsences: id != nil
         default: true
         }
     }
@@ -118,6 +120,8 @@ struct SchoolAccess: Sendable, Equatable {
         case .Conversations, .ConversationDetail: role != "student" && role != "operator"
         // 029 FR-031: the school decides which pupil (links and assignments) and answers 403 or 404 otherwise.
         case .StudentProgress: office || role == "teacher" || role == "guardian" || role == "student"
+        // Only a teacher assigned to the group; the server checks (029 FR-021).
+        case .Recitation: role == "teacher"
         case .PeopleAdmin, .Settings, .Campuses, .Grants, .Audit, .Support, .MembershipManage:
             office && permissions.contains("manage_roles")
         case .Students, .StudentRecord: directory
@@ -154,6 +158,8 @@ struct SchoolAccess: Sendable, Equatable {
         case .Search: role != "operator"
         // 038 FR-005: only the director and administrators handle requests (tracking); a guardian answers.
         case .PresenceRequest: office || role == "guardian"
+        // 059 FR-012: which guardian, the school says on the page.
+        case .PupilAbsences: office || role == "guardian"
         case .PresenceGroup, .PresenceCompose: office
         // 038 FR-048, FR-049: which sessions, the school says on the page.
         case .SessionCancellation: office || role == "teacher"
@@ -213,6 +219,20 @@ struct SchoolNavigation: Equatable, Sendable {
     func push(_ route: SchoolRoute) -> SchoolNavigation {
         if current.route == route || !route.hasRequiredArguments { return self }
         return SchoolNavigation(scope: scope, entries: entries + [SchoolEntry(key: nextKey, route: route)], nextKey: nextKey + 1)
+    }
+
+    /// A page of the bar, of «المدرسة» or of a tab row: right above Home, or above «المدرسة» when it was opened from
+    /// there, so back returns to it (051 US3).
+    func isTop(_ entry: SchoolEntry) -> Bool {
+        let path = path
+        return entry.key == path.first?.key || path.count > 1 && path[0].route.page == .School && entry.key == path[1].key
+    }
+
+    /// Opens `route` as such a page. From the bar the stack starts again at Home; `overSchool` keeps the entry of
+    /// «المدرسة» under it, with its state.
+    func jump(_ route: SchoolRoute, overSchool: Bool) -> SchoolNavigation {
+        guard overSchool, path.first?.route.page == .School else { return SchoolNavigation(scope: scope).push(route) }
+        return SchoolNavigation(scope: scope, entries: Array(entries.prefix(2)), nextKey: nextKey).push(route)
     }
 
     func pop() -> SchoolNavigation {

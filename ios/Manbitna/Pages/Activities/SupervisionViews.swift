@@ -32,7 +32,7 @@ private func dutyChip(_ s: ActWire.Supervision, _ l10n: L10n) -> MbDataChip {
 
 @MainActor
 private func dutyDay(_ iso: String, _ l10n: L10n, _ monthNames: String?, _ digits: SchoolDigits) -> String {
-    LocalDate(iso: iso).map { formatFullDate($0, language: l10n.language.rawValue, monthNames: monthNames, digits: digits) } ?? iso
+    LocalDate(iso: iso).map { formatSessionDay($0, language: l10n.language.rawValue, monthNames: monthNames, digits: digits) } ?? iso
 }
 
 /// The reply buttons the standing reply leaves, and why one could not be saved.
@@ -48,11 +48,13 @@ private struct SupervisionReplyButtons: View {
     var body: some View {
         VStack(spacing: Tokens.Space.s2) {
             if let failure { MbBanner(kind: .error, text: failure) }
-            if supervision.reply != "accepted" {
-                MbButton(l10n.t("activities-duty-accept"), size: .wide, enabled: !sending) { Task { await say(true) } }
-            }
-            if supervision.reply != "declined" {
-                MbButton(l10n.t("activities-duty-decline"), variant: .secondary, size: .wide, enabled: !sending) { Task { await say(false) } }
+            MbButtonRow {
+                if supervision.reply != "declined" {
+                    MbButton(l10n.t("activities-duty-decline"), variant: .secondary, size: .wide, enabled: !sending) { Task { await say(false) } }
+                }
+                if supervision.reply != "accepted" {
+                    MbButton(l10n.t("activities-duty-accept"), size: .wide, enabled: !sending) { Task { await say(true) } }
+                }
             }
         }
     }
@@ -87,7 +89,7 @@ struct SupervisionCards: View {
                     HStack(spacing: Tokens.Space.s2) {
                         VStack(alignment: .leading, spacing: 2) {
                             Text(verbatim: l10n.t("activities-duty-title", s.name)).mbText(theme.type.bodyStrong).foregroundStyle(theme.colors.fg)
-                            Text(verbatim: [dutyDay(s.day, l10n, monthNames, digits), isolate(digits.format("\(s.starts)–\(s.ends)")), s.place]
+                            Text(verbatim: [dutyDay(s.day, l10n, monthNames, digits), timeRange(s.starts, s.ends, digits), s.place]
                                 .joined(separator: " · "))
                                 .mbText(theme.type.small).foregroundStyle(theme.colors.fg2)
                         }
@@ -129,7 +131,7 @@ struct SupervisionPage: View {
 
     var body: some View {
         ScrollView {
-            LazyVStack(alignment: .leading, spacing: Tokens.Space.s3) {
+            VStack(alignment: .leading, spacing: Tokens.Space.s3) {
                 if let failure { MbBanner(kind: .error, text: failure) }
                 if let supervision { page(supervision) } else if failure == nil { MbSkeleton(rows: 4) }
             }
@@ -144,7 +146,7 @@ struct SupervisionPage: View {
         if saved { MbBanner(kind: .success, text: l10n.t("activities-duty-replied")) }
         MbDetails(rows: [
             MbDetailRow(label: l10n.t("activities-day"), value: dutyDay(s.day, l10n, monthNames, digits)),
-            MbDetailRow(label: l10n.t("activities-time"), value: digits.format("\(s.starts)–\(s.ends)"), ltrValue: true),
+            MbDetailRow(label: l10n.t("activities-time"), value: timeRange(s.starts, s.ends, digits), ltrValue: true),
             MbDetailRow(label: l10n.t("activities-place"), value: s.place),
             s.description.map { MbDetailRow(label: l10n.t("activities-description"), value: $0) },
             s.bring.map { MbDetailRow(label: l10n.t("activities-bring"), value: $0) },

@@ -161,7 +161,10 @@ final class ScanAccess {
 enum CameraProblem: Equatable, Sendable {
     case denied, missing, failed
 
-    var key: String {
+    /// At the entrance there is no register to complete by hand.
+    func key(entrance: Bool) -> String { entrance && self == .denied ? "scan-camera-denied-entrance" : key }
+
+    private var key: String {
         switch self {
         case .denied: "scan-camera-denied"
         case .missing: "scan-camera-missing"
@@ -218,6 +221,12 @@ final class CheckInModel {
     }
 
     func cameraProblem(_ problem: CameraProblem) { state = .camera(problem) }
+
+    /// Another try at a camera that did not start.
+    func retryCamera() {
+        guard case .camera = state else { return }
+        state = .ready
+    }
 
     /// One card read by the camera. Ignored while another scan waits for its answer or a decision.
     func scanned(_ text: String, now: Date = Date()) async {

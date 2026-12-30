@@ -40,9 +40,11 @@ import com.manbitna.app.ui.components.MbBanner
 import com.manbitna.app.ui.components.MbBannerKind
 import com.manbitna.app.ui.components.MbBottomSheet
 import com.manbitna.app.ui.components.MbButton
+import com.manbitna.app.ui.components.MbButtonRow
 import com.manbitna.app.ui.components.MbButtonSize
 import com.manbitna.app.ui.components.MbButtonVariant
 import com.manbitna.app.ui.components.MbComposer
+import com.manbitna.app.ui.components.MbDataAction
 import com.manbitna.app.ui.components.MbDatePicker
 import com.manbitna.app.ui.components.MbDialog
 import com.manbitna.app.ui.components.MbFieldMessage
@@ -57,6 +59,7 @@ import com.manbitna.app.ui.components.MbThread
 import com.manbitna.app.ui.components.MbThreadMessage
 import com.manbitna.app.ui.components.MbTopBar
 import com.manbitna.app.ui.components.mbCard
+import com.manbitna.app.ui.schoolDates
 import com.manbitna.app.ui.theme.LocalMbColors
 import com.manbitna.app.ui.theme.LocalMbSpacing
 import com.manbitna.app.ui.theme.LocalMbType
@@ -68,7 +71,7 @@ import java.util.UUID
 /** The pupil's record with its guardians and numbers, for the 002 call sheet; null when it cannot be read. */
 class CallGuardians(val load: suspend (studentId: String) -> StudentDetail?)
 
-private enum class DetailSheet { Forward, FollowUp, Correct, Withdraw, Call }
+private enum class DetailSheet { Forward, FollowUp, ClearFollowUp, Correct, Withdraw, Call }
 
 /**
  * One note for its author or the direction (FR-019 to FR-023, FR-027, FR-029): the current version, its
@@ -88,6 +91,8 @@ internal fun NoteDetailScreen(
     var detail by rememberKept("note", noteId) { mutableStateOf<BehaviourNoteDetail?>(null) }
     var loadProblem by rememberKept("note-problem", noteId) { mutableStateOf<ApiProblem?>(null) }
     var actionProblem by remember(noteId) { mutableStateOf<ApiProblem?>(null) }
+    // What the last action did, in its own words (FR-047).
+    var notice by remember(noteId) { mutableStateOf<Int?>(null) }
     var messages by rememberKept("note-messages", noteId) { mutableStateOf<List<BehaviourStaffMessage>>(emptyList()) }
     var draft by rememberSaveable(noteId) { mutableStateOf("") }
     var sheet by remember { mutableStateOf<DetailSheet?>(null) }
@@ -104,12 +109,14 @@ internal fun NoteDetailScreen(
             if (detail == null) loadProblem = e.problem
         }
     }
-    fun act(block: suspend () -> BehaviourNoteDetail) {
+    fun act(done: Int, block: suspend () -> BehaviourNoteDetail) {
         actionProblem = null
+        notice = null
         scope.launch {
             try {
                 detail = block()
                 sheet = null
+                notice = done
             } catch (e: CancellationException) {
                 throw e
             } catch (e: ProblemException) {
@@ -132,15 +139,19 @@ internal fun NoteDetailScreen(
                 director = director,
                 timezone = timezone,
                 problem = actionProblem,
+                notice = notice,
                 canCall = callGuardians != null,
                 draft = draft,
                 onDraft = { draft = it },
                 onSendMessage = {
                     val text = draft.trim()
                     if (text.isNotEmpty()) scope.launch {
+                        actionProblem = null
+                        notice = null
                         try {
                             messages = messages + api.sendStaffMessage(noteId, UUID.randomUUID().toString(), text)
                             draft = ""
+                            notice = R.string.behaviour_notice_message_sent
                         } catch (e: CancellationException) {
                             throw e
                         } catch (e: ProblemException) {
@@ -148,11 +159,12 @@ internal fun NoteDetailScreen(
                         }
                     }
                 },
-                onAcknowledge = { act { api.acknowledge(noteId) } },
+                onAcknowledge = { act(R.string.behaviour_event_direction_acknowledged) { api.acknowledge(noteId) } },
                 onForward = { sheet = DetailSheet.Forward },
                 onCall = { sheet = DetailSheet.Call },
                 onFollowUp = { sheet = DetailSheet.FollowUp },
-                onClearFollowUp = { act { api.setFollowUp(noteId, null) } },
+                onFollowUpDone = { act(R.string.behaviour_event_follow_up_done) { api.setFollowUp(noteId, null, done = true) } },
+                onClearFollowUp = { sheet = DetailSheet.ClearFollowUp },
                 onCorrect = { sheet = DetailSheet.Correct },
                 onWithdraw = { sheet = DetailSheet.Withdraw },
                 modifier = Modifier.weight(1f),
@@ -168,11 +180,21 @@ internal fun NoteDetailScreen(
     }
     val current = detail ?: return
     when (sheet) {
-        DetailSheet.Forward -> ForwardSheet(api, noteId, timezone, onDismiss = { sheet = null }, onForwarded = { detail = it; sheet = null })
-        DetailSheet.FollowUp -> FollowUpSheet(onDismiss = { sheet = null }) { day -> act { api.setFollowUp(noteId, day.toString()) } }
-        DetailSheet.Correct -> CorrectSheet(api, current, timezone, onDismiss = { sheet = null }, onCorrected = { detail = it; sheet = null })
-        DetailSheet.Withdraw -> WithdrawDialog(onDismiss = { sheet = null }) { reason -> act { api.withdraw(noteId, reason) } }
-        DetailSheet.Call -> callGuardians?.let { CallFlow(api, noteId, current.note.studentId, it, onDismiss = { sheet = null }, onRecorded = { d -> detail = d; sheet = null }) }
+        DetailSheet.Forward -> ForwardSheet(api, noteId, timezone, onDismiss = { sheet = null }, onForwarded = { detail = it; sheet = null; notice = R.string.behaviour_event_forwarded })
+        DetailSheet.FollowUp -> FollowUpSheet(current.note.followUpOn, onDismiss = { sheet = null }) { day ->
+            act(R.string.behaviour_notice_follow_up_set) { api.setFollowUp(noteId, day.toString()) }
+        }
+        DetailSheet.ClearFollowUp -> MbDialog(
+            title = stringResource(R.string.behaviour_action_follow_up_clear),
+            body = stringResource(R.string.behaviour_follow_up_clear_warning),
+            confirmLabel = stringResource(R.string.behaviour_action_follow_up_clear),
+            cancelLabel = stringResource(R.string.action_back),
+            onConfirm = { act(R.string.behaviour_event_follow_up_cleared) { api.setFollowUp(noteId, null) } },
+            onDismiss = { sheet = null },
+        )
+        DetailSheet.Correct -> CorrectSheet(api, current, timezone, onDismiss = { sheet = null }, onCorrected = { detail = it; sheet = null; notice = R.string.behaviour_state_corrected })
+        DetailSheet.Withdraw -> WithdrawDialog(onDismiss = { sheet = null }) { reason -> act(R.string.behaviour_state_withdrawn) { api.withdraw(noteId, reason) } }
+        DetailSheet.Call -> callGuardians?.let { CallFlow(api, noteId, current.note.studentId, it, onDismiss = { sheet = null }, onRecorded = { d -> detail = d; sheet = null; notice = R.string.behaviour_notice_call_saved }) }
         null -> Unit
     }
 }
@@ -197,6 +219,8 @@ internal fun NoteDetailContent(
     onCorrect: () -> Unit,
     onWithdraw: () -> Unit,
     modifier: Modifier = Modifier,
+    onFollowUpDone: () -> Unit = {},
+    notice: Int? = null,
 ) {
     val colors = LocalMbColors.current
     val type = LocalMbType.current
@@ -224,32 +248,52 @@ internal fun NoteDetailContent(
                 listOfNotNull(note.authorName, behaviourDate(note.sentAt, timezone)).joinToString(" · "),
                 style = type.caption.copy(color = colors.fg2),
             )
-            note.followUpOn?.let { BasicText(stringResource(R.string.behaviour_state_follow_up, followUpDay(it)), style = type.small.copy(color = colors.mainText)) }
+            note.followUpOn.takeUnless { director && !withdrawn }?.let { BasicText(stringResource(R.string.behaviour_state_follow_up, schoolDates().day(it)), style = type.small.copy(color = colors.mainText)) }
         }
         problem?.let { MbBanner(kind = MbBannerKind.Error, text = behaviourProblemText(it), modifier = Modifier.padding(horizontal = space.s4)) }
+        notice?.let { MbBanner(kind = MbBannerKind.Success, text = stringResource(it), modifier = Modifier.padding(horizontal = space.s4)) }
         if (!withdrawn) {
-            FlowRow(
-                Modifier.padding(horizontal = space.s4),
-                horizontalArrangement = Arrangement.spacedBy(space.s2),
-                verticalArrangement = Arrangement.spacedBy(space.s2),
-            ) {
-                if (director) {
-                    if (detail.events.none { it.kind == "direction_acknowledged" }) {
-                        MbButton(stringResource(R.string.behaviour_action_acknowledge), onAcknowledge, icon = R.drawable.ic_check)
-                    }
-                    // Only a direction-only note can be forwarded; one already with the family has its item (FR-021).
-                    if (note.audience == "direction" && detail.events.none { it.kind == "forwarded" }) {
-                        MbButton(stringResource(R.string.behaviour_action_forward), onForward, variant = MbButtonVariant.Tinted)
-                    }
-                    if (canCall) MbButton(stringResource(R.string.behaviour_action_call), onCall, variant = MbButtonVariant.Secondary, icon = R.drawable.ic_phone)
-                    if (note.followUpOn == null) {
-                        MbButton(stringResource(R.string.behaviour_action_follow_up), onFollowUp, variant = MbButtonVariant.Secondary, icon = R.drawable.ic_calendar)
-                    } else {
-                        MbButton(stringResource(R.string.behaviour_action_follow_up_clear), onClearFollowUp, variant = MbButtonVariant.Quiet)
+            val forward = MbDataAction(stringResource(R.string.behaviour_action_forward), R.drawable.ic_send, onClick = onForward)
+            val followUp = MbDataAction(stringResource(R.string.behaviour_action_follow_up), R.drawable.ic_calendar, onClick = onFollowUp)
+            val correct = MbDataAction(stringResource(R.string.behaviour_action_correct), R.drawable.ic_pencil, onClick = onCorrect)
+            val withdraw = MbDataAction(stringResource(R.string.behaviour_action_withdraw), R.drawable.ic_x, danger = true, onClick = onWithdraw)
+            val acknowledged = detail.events.any { it.kind == "direction_acknowledged" }
+            // Only a direction-only note can be forwarded; one already with the family has its item (FR-021).
+            val mayForward = director && note.audience == "direction" && detail.events.none { it.kind == "forwarded" }
+            // FR-047: two buttons whose places never change; the rest behind «⋮», withdraw last.
+            if (director) {
+                MbButtonRow(
+                    Modifier.padding(horizontal = space.s4),
+                    more = listOfNotNull(
+                        forward.takeIf { mayForward && !acknowledged },
+                        followUp.takeIf { note.followUpOn == null },
+                        correct.takeIf { detail.canCorrect },
+                        withdraw.takeIf { detail.canWithdraw },
+                    ),
+                ) { button ->
+                    if (canCall) MbButton(stringResource(R.string.presence_app_call), onCall, button, variant = MbButtonVariant.Secondary, icon = R.drawable.ic_phone)
+                    if (acknowledged && mayForward) MbButton(forward.label, onForward, button, icon = forward.icon)
+                    else MbButton(stringResource(R.string.behaviour_action_acknowledge), onAcknowledge, button, icon = R.drawable.ic_check, enabled = !acknowledged)
+                }
+                note.followUpOn?.let { on ->
+                    Column(
+                        Modifier.padding(horizontal = space.s4).fillMaxWidth().mbCard().padding(space.s4),
+                        verticalArrangement = Arrangement.spacedBy(space.s2),
+                    ) {
+                        BasicText(stringResource(R.string.behaviour_state_follow_up, schoolDates().day(on)), style = type.bodyStrong.copy(color = colors.fg))
+                        BasicText(stringResource(R.string.behaviour_follow_up_hint), style = type.small.copy(color = colors.fg2))
+                        MbButtonRow(more = listOf(MbDataAction(stringResource(R.string.behaviour_action_follow_up_clear), R.drawable.ic_x, onClick = onClearFollowUp))) { button ->
+                            MbButton(stringResource(R.string.behaviour_action_follow_up_change), onFollowUp, button, variant = MbButtonVariant.Secondary)
+                            MbButton(stringResource(R.string.behaviour_action_follow_up_done), onFollowUpDone, button)
+                        }
                     }
                 }
-                if (detail.canCorrect) MbButton(stringResource(R.string.behaviour_action_correct), onCorrect, variant = MbButtonVariant.Secondary, icon = R.drawable.ic_pencil)
-                if (detail.canWithdraw) MbButton(stringResource(R.string.behaviour_action_withdraw), onWithdraw, variant = MbButtonVariant.Danger)
+            } else if (detail.canCorrect) {
+                MbButtonRow(Modifier.padding(horizontal = space.s4), more = listOfNotNull(withdraw.takeIf { detail.canWithdraw })) { button ->
+                    MbButton(correct.label, onCorrect, button, variant = MbButtonVariant.Secondary, icon = correct.icon)
+                }
+            } else if (detail.canWithdraw) {
+                MbButton(withdraw.label, onWithdraw, Modifier.padding(horizontal = space.s4).fillMaxWidth(), variant = MbButtonVariant.Danger)
             }
         }
         MbSectionHeader(stringResource(R.string.behaviour_detail_history))
@@ -306,8 +350,8 @@ private fun eventWord(e: BehaviourEvent): String {
             "replied" -> stringResource(R.string.behaviour_state_replied)
             "corrected" -> stringResource(R.string.behaviour_event_corrected, detail)
             "called" -> stringResource(R.string.behaviour_event_called, detail)
-            "follow_up_set" -> stringResource(R.string.behaviour_event_follow_up_set, detail)
-            "follow_up_cleared" -> stringResource(R.string.behaviour_event_follow_up_cleared)
+            "follow_up_set" -> stringResource(R.string.behaviour_event_follow_up_set, schoolDates().day(detail))
+            "follow_up_cleared" -> stringResource(if (e.followUpDone) R.string.behaviour_event_follow_up_done else R.string.behaviour_event_follow_up_cleared)
             "withdrawn" -> stringResource(R.string.behaviour_event_withdrawn, detail)
             else -> stringResource(R.string.behaviour_state_sent)
         }.trimEnd(':', ' '),
@@ -316,14 +360,15 @@ private fun eventWord(e: BehaviourEvent): String {
 
 /** «متابعة»: a date for the direction only; nobody is told (FR-023). */
 @Composable
-private fun FollowUpSheet(onDismiss: () -> Unit, onSave: (LocalDate) -> Unit) {
+private fun FollowUpSheet(current: String?, onDismiss: () -> Unit, onSave: (LocalDate) -> Unit) {
     val space = LocalMbSpacing.current
-    var day by remember { mutableStateOf<LocalDate?>(null) }
+    val saved = remember(current) { current?.let { runCatching { LocalDate.parse(it) }.getOrNull() } }
+    var day by remember { mutableStateOf(saved) }
     MbBottomSheet(onDismiss = onDismiss, title = stringResource(R.string.behaviour_follow_up_title)) {
         Column(Modifier.padding(horizontal = space.s4, vertical = space.s2), verticalArrangement = Arrangement.spacedBy(space.s3)) {
             MbDatePicker(label = stringResource(R.string.behaviour_follow_up_title), value = day, onChange = { day = it }, expandedInitially = true)
             MbFieldMessage(text = stringResource(R.string.behaviour_follow_up_hint), isError = false)
-            MbButton(stringResource(R.string.behaviour_action_follow_up), { day?.let(onSave) }, size = MbButtonSize.Wide, enabled = day != null)
+            MbButton(stringResource(R.string.action_save), { day?.let(onSave) }, size = MbButtonSize.Wide, enabled = day != null && day != saved)
         }
     }
 }
@@ -393,7 +438,7 @@ private fun CorrectSheet(
                 FamilyCopyCard(
                     com.manbitna.app.api.BehaviourFamilyCopy(
                         note.studentName, v.kind, stringResource(kindWord(v.kind)), v.motiveLabels, v.text,
-                        note.authorName.orEmpty(), null, v.at, false, emptyList(), null, note.authorGender,
+                        note.authorName.orEmpty(), null, v.at, false, emptyList(), null, note.authorGender, note.authorRole,
                     ),
                     timezone,
                 )

@@ -1,6 +1,8 @@
 package com.manbitna.app.home
 
 import androidx.activity.compose.BackHandler
+import androidx.annotation.DrawableRes
+import androidx.annotation.StringRes
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
@@ -19,18 +21,23 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import com.manbitna.app.R
 import com.manbitna.app.api.InventoryApi
+import com.manbitna.app.api.InventoryBulk
 import com.manbitna.app.api.InventoryFields
 import com.manbitna.app.api.InventoryItem
 import com.manbitna.app.api.InventoryOptions
+import com.manbitna.app.api.InventoryRoom
 import com.manbitna.app.api.ProblemException
+import com.manbitna.app.ui.LocalInviter
 import com.manbitna.app.ui.LocalMbDigits
 import com.manbitna.app.ui.components.MbBanner
 import com.manbitna.app.ui.components.MbBannerKind
+import com.manbitna.app.ui.components.MbBottomSheet
 import com.manbitna.app.ui.components.MbButton
 import com.manbitna.app.ui.components.MbDataAction
 import com.manbitna.app.ui.components.MbDataChip
@@ -140,6 +147,14 @@ private fun InventoryList(
     val noRoom = stringResource(R.string.inventory_no_room)
     val repair = stringResource(R.string.inventory_condition_repair)
     val editLabel = stringResource(R.string.inventory_action_edit)
+    var changing by remember { mutableStateOf<InventoryChangeKind?>(null) }
+    val inviter = LocalInviter.current
+    val scope = rememberCoroutineScope()
+    val context = LocalContext.current
+    // Retired items are left as they are, so their own view offers nothing (021 FR-013).
+    val bulk = if (data.state.view == "retired") emptyList() else InventoryChangeKind.entries.map { kind ->
+        MbDataAction(stringResource(kind.label), kind.icon, danger = kind == InventoryChangeKind.Retire) { changing = kind }
+    }
     val retireLabel = stringResource(R.string.inventory_retire)
     val rows = data.page.items.map { item: InventoryItem ->
         MbDataRow(
@@ -186,7 +201,83 @@ private fun InventoryList(
             searchLabel = stringResource(R.string.inventory_number),
             filters = filters,
             onOpen = { onOpen(it.id) },
+            bulk = bulk,
         )
+    }
+    changing?.let { kind ->
+        InventoryBulkSheet(kind, options?.rooms.orEmpty(), onDismiss = { changing = null }) { change ->
+            val changed = api.changeMany(change, data.state.printBody())
+            changing = null
+            data.state = data.state.leaveSelection()
+            inviter?.say(context.getString(R.string.inventory_notice_changed, digits.format(changed)))
+            scope.launch { data.load() }
+        }
+    }
+}
+
+internal enum class InventoryChangeKind(@StringRes val label: Int, @DrawableRes val icon: Int) {
+    Move(R.string.inventory_bulk_move, R.drawable.ic_arrow_right),
+    Condition(R.string.inventory_bulk_condition, R.drawable.ic_pencil),
+    Retire(R.string.inventory_bulk_retire, R.drawable.ic_circle_minus),
+}
+
+/** The one question a change of the selection asks: which room, which condition, or why (021 FR-013). */
+@Composable
+internal fun InventoryBulkSheet(
+    kind: InventoryChangeKind,
+    rooms: List<InventoryRoom>,
+    onDismiss: () -> Unit,
+    change: suspend (InventoryBulk) -> Unit,
+) {
+    val space = LocalMbSpacing.current
+    val scope = rememberCoroutineScope()
+    var roomId by rememberSaveable { mutableStateOf("") }
+    var condition by rememberSaveable { mutableStateOf("good") }
+    var reason by rememberSaveable { mutableStateOf("") }
+    var failure by remember { mutableStateOf<Throwable?>(null) }
+    var saving by remember { mutableStateOf(false) }
+    MbBottomSheet(onDismiss = onDismiss, title = stringResource(kind.label)) {
+        Column(Modifier.padding(space.s4), verticalArrangement = Arrangement.spacedBy(space.s3)) {
+            when (kind) {
+                InventoryChangeKind.Move -> MbSelect(
+                    options = listOf(MbOption("", stringResource(R.string.inventory_no_room))) +
+                        rooms.map { MbOption(it.id, listOfNotNull(it.name, it.campus).joinToString(" · ")) },
+                    selectedId = roomId, onSelect = { roomId = it }, label = stringResource(R.string.inventory_room),
+                )
+                InventoryChangeKind.Condition -> MbSegmented(
+                    options = listOf(MbOption("good", stringResource(R.string.inventory_condition_good)), MbOption("repair", stringResource(R.string.inventory_condition_repair))),
+                    selectedId = condition, onSelect = { condition = it },
+                )
+                InventoryChangeKind.Retire -> MbTextField(reason, { reason = it.take(200) }, stringResource(R.string.inventory_reason), required = true)
+            }
+            failure?.let { MbBanner(MbBannerKind.Error, failureText(it)) }
+            MbButton(
+                stringResource(kind.label),
+                {
+                    scope.launch {
+                        saving = true
+                        failure = null
+                        try {
+                            change(
+                                when (kind) {
+                                    InventoryChangeKind.Move -> InventoryBulk.Move(roomId.ifEmpty { null })
+                                    InventoryChangeKind.Condition -> InventoryBulk.Condition(condition)
+                                    InventoryChangeKind.Retire -> InventoryBulk.Retire(reason.trim())
+                                },
+                            )
+                        } catch (cancelled: CancellationException) {
+                            throw cancelled
+                        } catch (error: Exception) {
+                            failure = error
+                        } finally {
+                            saving = false
+                        }
+                    }
+                },
+                Modifier.fillMaxWidth(), if (kind == InventoryChangeKind.Retire) MbButtonVariant.Danger else MbButtonVariant.Primary,
+                loading = saving, enabled = !saving && (kind != InventoryChangeKind.Retire || reason.trim().length >= 3),
+            )
+        }
     }
 }
 

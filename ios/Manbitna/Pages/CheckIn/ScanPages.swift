@@ -26,7 +26,8 @@ private struct EntranceScanPage: View {
                 model: model, zone: context.app.context?.school.timezone,
                 paper: context.app.access?.allows(.Paper) == true
                     ? context.app.context.map { LiveQueueSource(api: context.app.api, membershipId: $0.membershipId) } : nil,
-                onSheet: { context.open(SchoolRoute(.Paper, prefill: ["open": $0])) }
+                onSheet: { context.open(SchoolRoute(.Paper, prefill: ["open": $0])) },
+                onRegisters: { context.open(SchoolRoute(context.app.access?.office == true ? .Today : .Registers)) }
             )
         }
     }

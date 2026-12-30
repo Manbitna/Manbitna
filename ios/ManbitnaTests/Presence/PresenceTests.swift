@@ -32,7 +32,15 @@ import Testing
 
         init(_ detail: Result<PresenceWire.PresenceRequestDetail, APIError>) { detailResult = detail }
 
-        func detail(_ requestId: String) async throws(APIError) -> PresenceWire.PresenceRequestDetail { try detailResult.get() }
+        /// Detail reads that fail before one works.
+        var failingReads = 0
+        func detail(_ requestId: String) async throws(APIError) -> PresenceWire.PresenceRequestDetail {
+            if failingReads > 0 {
+                failingReads -= 1
+                throw .problem(APIProblem(status: 503, code: "unavailable", title: ""))
+            }
+            return try detailResult.get()
+        }
         func answer(_ requestId: String, _ input: PresenceWire.AnswerInput) async throws(APIError) -> PresenceWire.PresenceRequestDetail {
             answers.append(input)
             return try detailResult.get()
@@ -42,12 +50,12 @@ import Testing
             sent.append(input)
             return try detailResult.get()
         }
-        func remind(_ requestId: String) async throws(APIError) -> Int { 2 }
+        var reminder = PresenceReminder(reminded: 2, unreachable: 0)
+        func remind(_ requestId: String) async throws(APIError) -> PresenceReminder { reminder }
         func handOver(_ requestId: String, _ input: PresenceWire.HandoverInput) async throws(APIError) -> PresenceWire.PresenceRequestDetail { try detailResult.get() }
         func cancel(_ requestId: String, reason: String) async throws(APIError) -> PresenceWire.PresenceRequestDetail { try detailResult.get() }
         func close(_ requestId: String) async throws(APIError) -> PresenceWire.PresenceRequestDetail { try detailResult.get() }
         func group(_ groupId: String) async throws(APIError) -> PresenceWire.GroupTracking { throw .transport(.offline) }
-        func groupPreview(sessionId: String) async throws(APIError) -> PresenceWire.GroupPreview { throw .transport(.offline) }
         func startCall(requestId: String, studentId: String, guardianId: String, clientId: String) async throws(APIError) -> (attemptId: String, tel: String?) {
             ("a1", "tel:+213550000000")
         }
@@ -101,8 +109,43 @@ import Testing
         #expect(await model.answer(PresenceAnswers.callMe))
         #expect(service.answers.map(\.kind) == [.callMe])
         #expect(model.detail?.id == "r1" && model.done == "presence-ios-answer-sent")
-        #expect(await model.remind() && model.doneCount == 2)
+        #expect(await model.remind() && model.reminder == service.reminder)
         #expect(await model.cancel(reason: "  ") == false)
+    }
+
+    // MARK: Calls, reminders and the page after a send (FR-065)
+
+    @Test func theReadRightAfterASendIsTriedTwiceAndSaysItWasSent() async throws {
+        let service = FakeService(.success(try Self.detail()))
+        service.failingReads = 1
+        let sent = PresenceRequestModel(service: service, requestId: "r1", justSent: true)
+        await sent.load()
+        #expect(sent.detail != nil && sent.failure == nil)
+        service.failingReads = 2
+        let down = PresenceRequestModel(service: service, requestId: "r1", justSent: true)
+        await down.load()
+        #expect(down.detail == nil && down.failure != nil && down.justSent, "the page keeps «أُرسل الطلب.» above the error")
+        service.failingReads = 1
+        let opened = PresenceRequestModel(service: service, requestId: "r1")
+        await opened.load()
+        #expect(opened.failure != nil, "any other opening shows the error at once")
+    }
+
+    @Test func aReminderSaysWhomItReachedAndWhomItDidNot() {
+        let ar = L10n(.ar)
+        let digits = SchoolDigits()
+        #expect(PresenceReminder(reminded: 2, unreachable: 0).text(ar, digits) == ar.t("presence-app-reminded", "2"))
+        #expect(PresenceReminder(reminded: 1, unreachable: 1).text(ar, digits) == ar.t("presence-app-reminded-some", "1", "1"))
+        #expect(PresenceReminder(reminded: 0, unreachable: 2).text(ar, digits) == ar.t("presence-app-remind-nobody"))
+    }
+
+    @Test func aRequestWithoutAGuardianIsToldApart() throws {
+        let json = Self.detailJSON.replacingOccurrences(of: "\"canAnswer\":true", with: "\"canAnswer\":false,\"noGuardian\":true")
+        #expect(try Self.detail(json).noGuardian == true)
+        let row = Data(#"{"requestId":"r","studentId":"s","studentName":"سارة","urgent":true,"noGuardian":true,"firstGuardian":null,"state":"notReached","stateLabel":"بلا وليّ أمر موثّق","answerLabel":null,"sinceLabel":null,"answered":false}"#.utf8)
+        let item = try JSONDecoder().decode(GroupTrackingView.Item.self, from: row)
+        #expect(item.noGuardian == true && GroupTrackingView.kind(item.state) == .absent)
+        #expect(Presence.familyTab(studentId: "s") == SchoolRoute(.StudentRecord, id: "s", relatedId: "guardians"))
     }
 
     // MARK: Compose (FR-002 to FR-008)
@@ -268,13 +311,11 @@ import Testing
 
     // MARK: Cover option (FR-009 to FR-011)
 
-    @Test func theCancelOptionSaysWhetherToAskAndWhere() throws {
-        let option = PresenceCoverOption(service: FakeService(.success(try Self.detail())), sessionId: "x")
-        #expect(option.request == CoverCancelPresence(askGuardians: true, waitingPlace: nil))
+    @Test func theCancelOptionAsksByDefaultAndTrimsTheWaitingPlace() {
+        let option = PresenceCoverOption()
+        #expect(option.askGuardians && option.place == nil)
         option.waitingPlace = " الساحة "
-        #expect(option.request.waitingPlace == "الساحة")
-        option.askGuardians = false
-        #expect(option.request == CoverCancelPresence(askGuardians: false, waitingPlace: nil))
+        #expect(option.place == "الساحة")
     }
 
     struct Resolver: InboxLinkResolving {

@@ -32,7 +32,9 @@ import com.manbitna.app.ui.components.MbBanner
 import com.manbitna.app.ui.components.MbBannerKind
 import com.manbitna.app.ui.components.MbBottomSheet
 import com.manbitna.app.ui.components.MbButton
+import com.manbitna.app.ui.components.MbButtonRow
 import com.manbitna.app.ui.components.MbButtonVariant
+import com.manbitna.app.ui.components.MbDataAction
 import com.manbitna.app.ui.components.MbEmptyState
 import com.manbitna.app.ui.components.MbSkeleton
 import com.manbitna.app.ui.components.MbStatusChip
@@ -112,15 +114,21 @@ internal fun ExtraSessionSheet(
                 else -> {
                     ExtraSessionFacts(loaded, timezone, monthNames)
                     val s = loaded.session
-                    Column(verticalArrangement = Arrangement.spacedBy(space.s2)) {
+                    val editable = s.editable && s.status != "cancelled"
+                    val open = stringResource(R.string.extra_open_session)
+                    val cancel = stringResource(R.string.extra_cancel_session)
+                    MbButtonRow(
+                        more = buildList {
+                            if (s.seen == false) add(MbDataAction(open, R.drawable.ic_calendar) { onOpenSession(s) })
+                            if (editable) add(MbDataAction(cancel, R.drawable.ic_x, danger = true) { onCancel(s) })
+                        },
+                    ) { button ->
+                        if (editable) MbButton(stringResource(R.string.extra_edit), { onEdit(s) }, button, MbButtonVariant.Secondary)
                         if (s.seen == false) {
-                            MbButton(stringResource(R.string.extra_seen), { act { api.markExtraSessionSeen(sessionId) } }, Modifier.fillMaxWidth(), loading = busy)
+                            MbButton(stringResource(R.string.extra_seen), { act { api.markExtraSessionSeen(sessionId) } }, button, loading = busy)
+                        } else {
+                            MbButton(open, { onOpenSession(s) }, button)
                         }
-                        if (s.editable && s.status != "cancelled") {
-                            MbButton(stringResource(R.string.extra_edit), { onEdit(s) }, Modifier.fillMaxWidth(), MbButtonVariant.Secondary)
-                            MbButton(stringResource(R.string.extra_cancel_session), { onCancel(s) }, Modifier.fillMaxWidth(), MbButtonVariant.Danger)
-                        }
-                        MbButton(stringResource(R.string.extra_open_session), { onOpenSession(s) }, Modifier.fillMaxWidth(), MbButtonVariant.Quiet)
                     }
                 }
             }

@@ -493,3 +493,39 @@ async fn print_stays_with_the_office() {
     let anon = site.api(Method::GET, &format!("/api/v1/m/{m}/students/print"), "", None).await;
     assert_eq!(anon.status, StatusCode::UNAUTHORIZED);
 }
+
+/// 006 FR-010: a corrected payment does not fill the recent list with its own cancellation.
+#[tokio::test]
+async fn a_reversed_payment_is_not_a_recent_one() {
+    let Some(site) = site().await else { return };
+    let (sidr, _) = access_tests::tuition::seed_both_schools(&site.db.owner).await;
+    let m = member(&site.db.owner, ids::SIDR, ids::MEMBERSHIP_SIDR_DIRECTOR, "finance_officer", &["tuition"]).await;
+    let t = site.token_for(m).await;
+    let home = format!("/api/v1/m/{m}/home/summary");
+    let before = site.api(Method::GET, &home, &t, None).await.json();
+    assert_eq!(before["fees"]["recentPayments"].as_array().unwrap().len(), 1);
+    // 012 FR-025: today's receipts by method follow the daily reconciliation, and the web shows the same home.
+    assert!(before["fees"]["recordTarget"]["webPath"].as_str().unwrap().ends_with("/finance/tuition/payers"), "{before}");
+    let r = site.api(Method::POST, &format!("/api/v1/m/{m}/tuition/payments/{}/reversal", sidr.payment), &t, Some(json!({"reason": "خطأ في المبلغ"}))).await;
+    assert_eq!(r.status, StatusCode::CREATED, "{}", r.body);
+    let after = site.api(Method::GET, &home, &t, None).await.json();
+    assert_eq!(after["fees"]["recentPayments"], json!([]), "neither the payment nor its reversal");
+    let day = after["date"].as_str().unwrap();
+    let cash_up = site.api(Method::GET, &format!("/api/v1/m/{m}/tuition/reconciliation?from={day}&to={day}"), &t, None).await.json();
+    let today = after["fees"]["todayByMethod"].as_array().unwrap();
+    assert!(!today.is_empty(), "the reversal is today's: {after}");
+    for method in ["cash", "transfer"] {
+        let amount = today.iter().find(|r| r["method"] == method).map_or(json!(0), |r| r["amount"].clone());
+        assert_eq!(amount, cash_up[method]["total"], "{method}: {after} {cash_up}");
+    }
+
+    let page = site.get("/s/sidr/finance_officer/", &site.cookie_for(m).await).await.body;
+    let at: Vec<usize> = ["/finance/tuition/payers\"", "data-block=\"tuition\"", "data-testid=\"home-today-receipts\"", "data-testid=\"home-recent\""]
+        .iter()
+        .map(|part| page.find(part).unwrap_or_else(|| panic!("{part}: {page}")))
+        .collect();
+    assert!(at.is_sorted(), "record, figures, today, the last payments: {at:?}");
+    let without = member(&site.db.owner, ids::SIDR, ids::MEMBERSHIP_SIDR_DIRECTOR, "finance_officer", &[]).await;
+    let page = site.get("/s/sidr/finance_officer/", &site.cookie_for(without).await).await.body;
+    assert!(!page.contains("data-block=\"tuition\"") && !page.contains("/finance/tuition/payers\""), "nothing without the tuition permission");
+}

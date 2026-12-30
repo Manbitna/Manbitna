@@ -41,12 +41,32 @@ pub struct ThreadSummary {
     pub can_resolve: bool,
     pub can_assign: bool,
     pub can_reply: bool,
+    /// The office member in charge (005 FR-015), for school administration and the member themself only.
+    pub assignee_id: Option<Uuid>,
+    pub assignee: Option<String>,
+    /// `enquiry`, `reply` (to a notice) or `contact` (a teacher wrote first); empty when nothing is shown.
+    pub kind: String,
+    /// The notice replied to; in a thread's detail, only when the viewer may open it.
+    pub notice: Option<Uuid>,
+    pub subject: Option<String>,
+    pub child: Option<String>,
+    /// The other party for the viewer; `None` is the school's administration (054 FR-017).
+    pub counterpart: Option<String>,
+    /// The viewer is the family or the employee the thread belongs to.
+    pub own: bool,
+    /// The thread belongs to a guardian, about `child`.
+    pub guardian: bool,
+    pub last_message: Option<String>,
+    /// Messages of others since the viewer last opened it. Nobody else can see this (FR-043).
+    pub unread: i64,
 }
 
 pub struct ThreadEntry {
     pub id: Uuid,
     pub kind: String,
     pub actor: String,
+    /// Written by the viewer.
+    pub mine: bool,
     pub text: Option<String>,
     pub at: DateTime<Utc>,
 }
@@ -170,10 +190,22 @@ pub async fn start_thread(
         1,
     )
     .await?;
+    // FR-042: one thread per notice, person and child; the unique index decides who opened it.
+    let existing = async || -> Result<Option<Uuid>, Refusal> {
+        let Some(notice) = notice else { return Ok(None) };
+        let rows = req
+            .tx
+            .query_typed(
+                "SELECT id FROM inbox_threads WHERE school_id = app.current_school_id() AND notice_id = $1
+                   AND participant_person_id = $2 AND participant_role::text = $3 AND child_id IS NOT DISTINCT FROM $4",
+                &[(&notice, Type::UUID), (&person, Type::UUID), (&role.as_str(), Type::TEXT), (&child, Type::UUID)],
+            )
+            .await?;
+        Ok(rows.first().map(|r| r.get(0)))
+    };
     if cmd.replay {
-        return (thread_summary(req, cmd.id).await?.is_some())
-            .then_some(cmd.id)
-            .ok_or(Refusal::Missing);
+        let id = existing().await?.unwrap_or(cmd.id);
+        return thread_summary(req, id).await?.map(|_| id).ok_or(Refusal::Missing);
     }
 
     let sql = format!("{PUBLISH_SCOPE}{OFFICE_DUTIES},
@@ -212,7 +244,9 @@ pub async fn start_thread(
         )
         .await?;
     if rows.is_empty() {
-        return Err(Refusal::Revision);
+        let id = existing().await?.ok_or(Refusal::Revision)?;
+        send_thread_message(req, id, body, key).await?;
+        return Ok(id);
     }
     crate::audit::audit(
         &req.tx,
@@ -235,19 +269,77 @@ fn summary(row: &tokio_postgres::Row) -> ThreadSummary {
         can_resolve: row.get("can_resolve"),
         can_assign: row.get("can_assign"),
         can_reply: row.get("can_reply"),
+        assignee_id: row.get("shown_assignee"),
+        assignee: row.get("assignee_name"),
+        kind: row.get("kind"),
+        notice: row.get("notice_id"),
+        subject: row.get("notice_subject"),
+        child: row.get("child_name"),
+        counterpart: row.get("counterpart"),
+        own: row.get("own"),
+        guardian: row.get("guardian"),
+        last_message: row.get("last_message"),
+        unread: row.get("unread"),
     }
 }
+
+/// The private columns of a summary for a row that shows none of its content.
+const NOTHING_SHOWN: &str = "NULL::uuid AS shown_assignee, NULL::text AS assignee_name, ''::text AS kind,
+           NULL::uuid AS notice_id, NULL::text AS notice_subject, NULL::text AS child_name, NULL::text AS counterpart,
+           false AS own, false AS guardian, NULL::text AS last_message, 0::bigint AS unread";
 
 const SUMMARY: &str = "
     SELECT t.id, t.title, t.participant_name, t.state, coalesce(t.assignee_id = ctx.membership_id, false) AND t.state <> 'resolved' AS can_resolve,
            coalesce(t.assignee_id = ctx.membership_id, false) AND ctx.actor_role IN ('director', 'administrator') AS can_assign,
            true AS can_reply,
+           assignee.id AS shown_assignee, assignee.name AS assignee_name,
+           CASE WHEN t.notice_id IS NOT NULL THEN 'reply' WHEN t.teacher_membership_id IS NOT NULL THEN 'contact' ELSE 'enquiry' END AS kind,
+           t.notice_id,
+           (SELECT coalesce(r.title, nullif(left(btrim(split_part(btrim(r.body), E'\n', 1)), 80), '')) FROM inbox_notice_revisions r
+             WHERE r.school_id = t.school_id AND r.notice_id = t.notice_id AND r.body IS NOT NULL
+             ORDER BY r.sequence DESC LIMIT 1) AS notice_subject,
+           (SELECT coalesce(p.name_ar, p.name_latin) FROM students s JOIN persons p ON p.school_id = s.school_id AND p.id = s.person_id
+             WHERE s.school_id = t.school_id AND s.id = t.child_id) AS child_name,
+           CASE WHEN NOT viewer.own THEN t.participant_name ELSE (
+               SELECT coalesce(p.name_ar, p.name_latin) FROM memberships m
+               JOIN persons p ON p.school_id = m.school_id AND p.id = m.person_id
+               WHERE m.school_id = t.school_id AND m.id = t.teacher_membership_id) END AS counterpart,
+           viewer.own, t.participant_role = 'guardian' AS guardian,
+           (SELECT left(regexp_replace(m.body, '\\s+', ' ', 'g'), 160) FROM inbox_messages m
+             WHERE m.school_id = t.school_id AND m.thread_id = t.id ORDER BY m.sent_at DESC, m.id DESC LIMIT 1) AS last_message,
+           (SELECT count(*) FROM inbox_messages m
+             WHERE m.school_id = t.school_id AND m.thread_id = t.id AND m.actor_id <> ctx.membership_id
+               AND m.sent_at > coalesce((SELECT seen.read_at FROM inbox_thread_reads seen WHERE seen.school_id = t.school_id
+                   AND seen.thread_id = t.id AND seen.membership_id = ctx.membership_id), '-infinity')) AS unread,
            greatest(t.created_at,
               (SELECT max(m.sent_at) FROM inbox_messages m WHERE m.school_id = t.school_id AND m.thread_id = t.id),
               (SELECT max(e.recorded_at) FROM inbox_thread_events e WHERE e.school_id = t.school_id AND e.thread_id = t.id))
            AS updated_at
     FROM thread_membership t JOIN context ctx ON ctx.school_id = t.school_id
+    CROSS JOIN LATERAL (
+        SELECT t.participant_person_id = ctx.person_id AND t.participant_role::text = ctx.actor_role AS own
+    ) viewer
+    LEFT JOIN LATERAL (
+        SELECT m.id, coalesce(p.name_ar, p.name_latin) AS name FROM memberships m
+        JOIN persons p ON p.school_id = m.school_id AND p.id = m.person_id
+        WHERE m.school_id = t.school_id AND m.id = t.assignee_id
+          AND (ctx.actor_role IN ('director', 'administrator') OR m.id = ctx.membership_id)
+    ) assignee ON true
     WHERE t.participant AND t.family_current ";
+
+/// A thread to take over: who it is with and what it says stay closed until it is taken (054 FR-017).
+fn handover_summary() -> String {
+    format!(
+        "SELECT t.id, NULL::text AS title, ''::text AS participant_name,
+                CASE WHEN t.assignee_id IS NULL THEN 'unassigned' ELSE t.state END AS state,
+                false AS can_resolve, true AS can_assign, false AS can_reply, {NOTHING_SHOWN},
+                greatest(t.created_at,
+                   (SELECT max(m.sent_at) FROM inbox_messages m WHERE m.school_id = t.school_id AND m.thread_id = t.id),
+                   (SELECT max(e.recorded_at) FROM inbox_thread_events e WHERE e.school_id = t.school_id AND e.thread_id = t.id))
+                AS updated_at
+         FROM handover_scope t"
+    )
+}
 
 async fn thread_summary(req: &Request<'_>, id: Uuid) -> Result<Option<ThreadSummary>, Refusal> {
     let sql = format!("{PUBLISH_SCOPE}{THREAD_SCOPE}{SUMMARY} AND t.id = $1");
@@ -300,14 +392,7 @@ pub async fn list_thread_view(
         ThreadView::Office => format!("{PUBLISH_SCOPE}{THREAD_SCOPE}{SUMMARY}
             AND t.teacher_membership_id IS NULL AND t.assignee_id = ctx.membership_id {page}"),
         ThreadView::Handover => format!("{PUBLISH_SCOPE}{THREAD_SCOPE}{OFFICE_DUTIES}{HANDOVER_SCOPE}
-            SELECT t.id, NULL::text AS title, ''::text AS participant_name,
-                   CASE WHEN t.assignee_id IS NULL THEN 'unassigned' ELSE t.state END AS state,
-                   false AS can_resolve, true AS can_assign, false AS can_reply,
-                   greatest(t.created_at,
-                      (SELECT max(m.sent_at) FROM inbox_messages m WHERE m.school_id = t.school_id AND m.thread_id = t.id),
-                      (SELECT max(e.recorded_at) FROM inbox_thread_events e WHERE e.school_id = t.school_id AND e.thread_id = t.id))
-                   AS updated_at
-            FROM handover_scope t WHERE true {page}"),
+            {} WHERE true {page}", handover_summary()),
     };
     let rows = req
         .tx
@@ -329,6 +414,7 @@ pub async fn list_thread_view(
 pub(crate) async fn recent_threads(
     req: &Request<'_>,
     view: ThreadView,
+    unread_only: bool,
     before: Option<DateTime<Utc>>,
     limit: i64,
 ) -> Result<Vec<ThreadSummary>, Refusal> {
@@ -343,22 +429,16 @@ pub(crate) async fn recent_threads(
             }
             format!("{PUBLISH_SCOPE}{THREAD_SCOPE}{OFFICE_DUTIES}{HANDOVER_SCOPE},
             listed AS (
-                SELECT t.id, NULL::text AS title, ''::text AS participant_name,
-                       CASE WHEN t.assignee_id IS NULL THEN 'unassigned' ELSE t.state END AS state,
-                       false AS can_resolve, true AS can_assign, false AS can_reply,
-                       greatest(t.created_at,
-                          (SELECT max(m.sent_at) FROM inbox_messages m WHERE m.school_id = t.school_id AND m.thread_id = t.id),
-                          (SELECT max(e.recorded_at) FROM inbox_thread_events e WHERE e.school_id = t.school_id AND e.thread_id = t.id))
-                       AS updated_at
-                FROM handover_scope t)")
+                {}
+            )", handover_summary())
         }
     };
     let sql = format!("{inner}
-        SELECT * FROM listed WHERE $1::timestamptz IS NULL OR updated_at < $1
+        SELECT * FROM listed WHERE ($1::timestamptz IS NULL OR updated_at < $1) AND (NOT $3 OR unread > 0)
         ORDER BY updated_at DESC, id DESC LIMIT $2");
     let rows = req
         .tx
-        .query_typed(&sql, &[(&before, Type::TIMESTAMPTZ), (&limit, Type::INT8)])
+        .query_typed(&sql, &[(&before, Type::TIMESTAMPTZ), (&limit, Type::INT8), (&unread_only, Type::BOOL)])
         .await?;
     let allowed =
         req.actor.role != Role::Student || super::student_question_scope(req).await?.is_some();
@@ -382,12 +462,54 @@ pub async fn get_thread(
     if req.actor.role == Role::Student {
         thread.can_reply = super::student_question_scope(req).await?.is_some();
     }
+    if let Some(notice) = thread.notice
+        && super::get_notice(req, notice).await?.is_none()
+    {
+        thread.notice = None;
+    }
     let (entries, next_cursor) = read_page(req, id, after, limit, None).await?;
+    if after.is_none() {
+        mark_read(req, id).await?;
+        thread.unread = 0;
+    }
     Ok(ThreadDetail {
         thread,
         entries,
         next_cursor,
     })
+}
+
+/// FR-043: the viewer has seen everything there is now. Row security keeps the row theirs alone.
+async fn mark_read(req: &Request<'_>, id: Uuid) -> Result<(), Refusal> {
+    req.tx
+        .execute_typed(
+            "INSERT INTO inbox_thread_reads (school_id, thread_id, membership_id, read_at)
+             SELECT m.school_id, m.thread_id, app.current_membership_id(), max(m.sent_at) FROM inbox_messages m
+             WHERE m.school_id = app.current_school_id() AND m.thread_id = $1 GROUP BY m.school_id, m.thread_id
+             ON CONFLICT (school_id, thread_id, membership_id) DO UPDATE SET read_at = excluded.read_at
+             WHERE inbox_thread_reads.read_at < excluded.read_at",
+            &[(&id, Type::UUID)],
+        )
+        .await?;
+    Ok(())
+}
+
+/// How many of the viewer's threads hold something they have not seen (054 FR-020).
+pub(crate) async fn unread_threads(req: &Request<'_>) -> Result<i64, Refusal> {
+    let sql = format!("{PUBLISH_SCOPE}{THREAD_SCOPE}, listed AS ({SUMMARY}) SELECT count(*) FROM listed WHERE unread > 0");
+    Ok(req.tx.query_typed(&sql, &[]).await?[0].get(0))
+}
+
+/// FR-042: the viewer's own threads from this notice, with the child each one is about.
+pub async fn reply_threads(req: &Request<'_>, notice: Uuid) -> Result<Vec<(Option<Uuid>, Uuid)>, Refusal> {
+    let sql = format!(
+        "{PUBLISH_SCOPE}{THREAD_SCOPE}
+         SELECT t.child_id, t.id FROM thread_membership t JOIN context ctx ON ctx.school_id = t.school_id
+         WHERE t.notice_id = $1 AND t.family_current
+           AND t.participant_person_id = ctx.person_id AND t.participant_role::text = ctx.actor_role
+         ORDER BY t.id"
+    );
+    Ok(req.tx.query_typed(&sql, &[(&notice, Type::UUID)]).await?.iter().map(|r| (r.get(0), r.get(1))).collect())
 }
 
 async fn read_page(
@@ -414,9 +536,12 @@ async fn read_page(
             UNION ALL
             SELECT e.id, e.school_id, e.actor_id, e.kind, CASE WHEN e.kind = 'reviewed' THEN e.reason END, e.recorded_at
             FROM permitted t JOIN inbox_thread_events e ON e.school_id = t.school_id AND e.thread_id = t.id
-            WHERE t.reviewed_at IS NULL OR e.recorded_at < t.reviewed_at
+            WHERE (t.reviewed_at IS NULL OR e.recorded_at < t.reviewed_at)
+              -- FR-043: a family reads the messages and who looked at them, not the office's handling.
+              AND (e.kind = 'reviewed' OR app.current_actor_role() NOT IN ('guardian', 'student'))
         )
-        SELECT e.id, e.kind, e.text, e.at, coalesce(p.name_ar, p.name_latin) AS actor
+        SELECT e.id, e.kind, e.text, e.at, coalesce(p.name_ar, p.name_latin) AS actor,
+               m.person_id = app.current_person_id() AND m.role::text = app.current_actor_role() AS mine
         FROM entries e JOIN memberships m ON m.school_id = e.school_id AND m.id = e.actor_id
         JOIN persons p ON p.school_id = m.school_id AND p.id = m.person_id
         WHERE $2::uuid IS NULL OR (e.at, e.id) < (SELECT x.at, x.id FROM entries x WHERE x.id = $2)
@@ -440,6 +565,7 @@ async fn read_page(
             id: r.get("id"),
             kind: r.get("kind"),
             actor: r.get("actor"),
+            mine: r.get("mine"),
             text: r.get("text"),
             at: r.get("at"),
         })
@@ -524,6 +650,12 @@ pub async fn change_thread(
             &[(&id, Type::UUID)],
         )
         .await?;
+    // FR-015: giving a thread to the person who has it changes nothing.
+    if let Some(assignee) = assignee
+        && thread_summary(req, id).await?.is_some_and(|t| t.can_assign && t.assignee_id == Some(assignee))
+    {
+        return Ok(());
+    }
     let sql = format!("{PUBLISH_SCOPE}{THREAD_SCOPE}{OFFICE_DUTIES}{HANDOVER_SCOPE}
         INSERT INTO inbox_thread_events (id, school_id, thread_id, sequence, kind, assignee_id, actor_id, reason, recorded_at)
         SELECT app.uuid_v7(), t.school_id, t.id, 1 + (SELECT max(e.sequence) FROM inbox_thread_events e
@@ -560,6 +692,25 @@ pub async fn change_thread(
         .change("assignee_id", serde_json::Value::Null, json!(assignee));
     crate::audit::audit(&req.tx, req, req.request_id, &audit).await?;
     Ok(())
+}
+
+/// Whom the actor gave this thread to, while theirs is still its latest assignment: they usually can no
+/// longer open it (FR-015).
+pub async fn assigned_to(req: &Request<'_>, id: Uuid) -> Result<Option<String>, Refusal> {
+    let rows = req
+        .tx
+        .query_typed(
+            "SELECT coalesce(p.name_ar, p.name_latin) FROM (
+                 SELECT e.assignee_id, e.actor_id FROM inbox_thread_events e
+                 WHERE e.school_id = app.current_school_id() AND e.thread_id = $1 AND e.kind = 'assigned'
+                 ORDER BY e.sequence DESC LIMIT 1) latest
+             JOIN memberships m ON m.school_id = app.current_school_id() AND m.id = latest.assignee_id
+             JOIN persons p ON p.school_id = m.school_id AND p.id = m.person_id
+             WHERE latest.actor_id = app.current_membership_id() AND app.current_actor_role() IN ('director', 'administrator')",
+            &[(&id, Type::UUID)],
+        )
+        .await?;
+    Ok(rows.first().map(|r| r.get(0)))
 }
 
 /// Records the reason before loading a private page. A duplicate command can only
@@ -609,7 +760,7 @@ pub async fn review_thread(
     }
     let sql = format!("{PUBLISH_SCOPE}{THREAD_SCOPE}
         SELECT t.id, t.title, t.participant_name, t.state, false AS can_resolve, false AS can_assign,
-               false AS can_reply, e.recorded_at AS updated_at
+               false AS can_reply, {NOTHING_SHOWN}, e.recorded_at AS updated_at
         FROM thread_membership t JOIN inbox_thread_events e ON e.school_id = t.school_id AND e.thread_id = t.id
         WHERE t.id = $1 AND e.id = $2 AND e.kind = 'reviewed' AND e.actor_id = app.current_membership_id()
           AND e.recorded_at > now() - interval '5 minutes'");

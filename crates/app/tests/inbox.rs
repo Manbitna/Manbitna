@@ -592,12 +592,12 @@ async fn teacher_can_preview_and_publish_from_a_plain_html_form() {
     let Some(db) = TestDb::start().await else {
         return;
     };
+    access_tests::inbox::verify_sidr_guardians(&db).await;
     let db = Arc::new(db);
     let teacher = session(&db, ids::MEMBERSHIP_SIDR_AMINA_TEACHER).await;
     let router =
         app::router(app::Config::default()).layer(axum::Extension(Db::new(FromTestDb(db))));
     let cookie = format!("{SESSION_COOKIE}={}", teacher.encode());
-    let drafts = "/s/sidr/teacher/inbox/drafts";
 
     async fn form(
         router: &axum::Router,
@@ -625,9 +625,9 @@ async fn teacher_can_preview_and_publish_from_a_plain_html_form() {
 
     let edit = form(
         &router,
-        drafts,
+        "/s/sidr/teacher/inbox/compose",
         &cookie,
-        &[("command", &new_id().to_string())],
+        &[("command", &new_id().to_string()), ("mode", "")],
     )
     .await;
     let preview = form(
@@ -888,7 +888,9 @@ async fn notification_categories_are_scoped_and_mandatory_categories_cannot_be_d
     let (status, body) = api(&router, "GET", &path, &fatima, Value::Null).await;
     assert_eq!(status, StatusCode::OK);
     let categories = body["categories"].as_array().unwrap();
-    assert_eq!(categories.len(), 11);
+    // 050 FR-002: a guardian sees the nine categories that reach one, no staff category among them.
+    assert_eq!(categories.len(), 9);
+    assert!(!categories.iter().any(|c| ["cover_action", "register_reminders", "extra_sessions"].contains(&c["category"].as_str().unwrap())));
     assert!(categories.iter().all(|c| c["enabled"] == true));
     let (status, body) = api(&router, "PUT", &path, &fatima, json!({"category":"school_notices", "enabled":false})).await;
     assert_eq!(status, StatusCode::OK);
@@ -915,7 +917,6 @@ async fn office_addresses_named_pupils_and_unticks_a_guardian_from_the_web_compo
     let router =
         app::router(app::Config::default()).layer(axum::Extension(Db::new(FromTestDb(db.clone()))));
     let cookie = format!("{SESSION_COOKIE}={}", director.encode());
-    let drafts = "/s/sidr/director/inbox/drafts";
 
     async fn form(router: &axum::Router, uri: &str, cookie: &str, fields: &[(&str, &str)]) -> (StatusCode, String) {
         let data = fields
@@ -938,7 +939,7 @@ async fn office_addresses_named_pupils_and_unticks_a_guardian_from_the_web_compo
     }
     let digest = |html: &str| html.split_once("name=\"digest\" value=\"").unwrap().1.split('"').next().unwrap().to_owned();
 
-    let (_, edit) = form(&router, drafts, &cookie, &[("command", &new_id().to_string())]).await;
+    let (_, edit) = form(&router, "/s/sidr/director/inbox/compose", &cookie, &[("command", &new_id().to_string()), ("mode", "")]).await;
     let compose = get(&router, &edit, &cookie).await;
     assert!(compose.contains("data-inbox-pupils") && compose.contains("value=\"pupils\""));
     let (_, preview) = form(&router, &edit, &cookie, &[
@@ -974,7 +975,7 @@ async fn office_addresses_named_pupils_and_unticks_a_guardian_from_the_web_compo
     let refs: Vec<(&str, &str)> = fields.iter().map(|(k, v)| (*k, v.as_str())).collect();
     let (status, notice) = form(&router, &format!("{edit}/publish"), &cookie, &refs).await;
     assert_eq!(status, StatusCode::SEE_OTHER);
-    let notice: uuid::Uuid = notice.rsplit('/').next().unwrap().parse().unwrap();
+    let notice: uuid::Uuid = notice.rsplit('/').next().unwrap().split('?').next().unwrap().parse().unwrap();
     let people: i64 = db.owner.query_one("SELECT count(*) FROM inbox_recipients WHERE notice_id = $1", &[&notice]).await.unwrap().get(0);
     assert_eq!(people, 1);
     let choices: i64 = db.owner.query_one("SELECT count(*) FROM inbox_pupil_choices", &[]).await.unwrap().get(0);
@@ -1313,4 +1314,227 @@ mod email_delivery {
             assert_eq!(skipped, 1, "{table}");
         }
     }
+}
+
+/// The value of the first `name="…"` field of a page.
+fn field(html: &str, name: &str) -> String {
+    html.split_once(&format!("name=\"{name}\" value=\"")).map(|(_, rest)| rest.split('"').next().unwrap().to_owned()).unwrap_or_default()
+}
+
+/// 005 FR-037 to FR-040: the office composer starts with no audience and saves nothing on opening, a review
+/// without one keeps the text and says so beside the field, an audience of nobody cannot be confirmed and
+/// names the reason with the way out, and a sent notice says how many people it went to.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn a_web_notice_starts_without_an_audience_and_never_goes_to_nobody() {
+    let Some(db) = TestDb::start().await else { return };
+    db.owner.execute(
+        "UPDATE guardian_links SET verified_at = NULL, verified_by = NULL, verification_document = NULL WHERE school_id = $1",
+        &[&ids::SIDR],
+    ).await.unwrap();
+    let db = Arc::new(db);
+    let director = session(&db, ids::MEMBERSHIP_SIDR_DIRECTOR).await;
+    let router = app::router(app::Config::default()).layer(axum::Extension(Db::new(FromTestDb(db.clone()))));
+    let drafts = async || -> i64 { db.owner.query_one("SELECT count(*) FROM inbox_drafts", &[]).await.unwrap().get(0) };
+    let before = drafts().await;
+
+    let compose = "/s/sidr/director/inbox/compose";
+    let (status, html) = page(&router, "GET", compose, &director, &NAVIGATION).await;
+    assert_eq!(status, StatusCode::OK);
+    assert!(html.contains("<option value=\"\" selected>اختر المستلمين</option>"), "nothing is chosen");
+    assert_eq!(drafts().await, before, "opening saves nothing");
+
+    let command = field(&html, "command");
+    let (status, to) = post_form(&router, compose, &director, &format!("command={command}&revision=0&mode=&body=%D8%A7%D8%AC%D8%AA%D9%85%D8%A7%D8%B9&intent=preview")).await;
+    assert_eq!(status, StatusCode::SEE_OTHER);
+    let (_, html) = page(&router, "GET", &to.unwrap(), &director, &NAVIGATION).await;
+    assert!(html.contains("اختر من يستلم الإعلان.") && html.contains("اجتماع</textarea>"), "the text is kept");
+    assert!(!html.contains("inbox-preview\""), "nothing to confirm");
+
+    // Everybody's link is unverified: the review says so, links the way out and has no confirmation.
+    let edit = html.split_once("method=\"post\" action=\"").unwrap().1;
+    let edit = html.match_indices("/inbox/drafts/").map(|(at, _)| &html[at..at + "/inbox/drafts/".len() + 36]).next().map_or(edit, |v| v);
+    let edit = format!("/s/sidr/director{edit}");
+    let (_, to) = post_form(&router, &edit, &director, &format!("command={}&revision=1&mode=all_guardians&body=x&intent=preview", new_id())).await;
+    let (_, html) = page(&router, "GET", &to.clone().unwrap(), &director, &NAVIGATION).await;
+    assert!(html.contains("لا يوجد من يستلم هذا الإعلان.") && html.contains("inbox-preview-excluded"));
+    assert!(html.contains("/s/sidr/director/students?attention=unverified_link"));
+    assert!(!html.contains(">تأكيد الإرسال<") && !html.contains("id=\"inbox-body\""), "the review replaces the form");
+    let digest = field(&html, "digest");
+    let (status, _) = post_form(&router, &format!("{edit}/publish"), &director, &format!("command={}&revision=2&digest={digest}", new_id())).await;
+    assert_eq!(status, StatusCode::UNPROCESSABLE_ENTITY);
+
+    access_tests::inbox::verify_sidr_guardians(&db).await;
+    let (_, html) = page(&router, "GET", &to.unwrap(), &director, &NAVIGATION).await;
+    assert!(html.contains(">تأكيد الإرسال<") && html.contains("كل الأولياء"));
+    let body = format!("command={}&revision=2&digest={}&recipients={}", field(&html[html.find("data-inbox-publish").unwrap()..], "command"), field(&html, "digest"), field(&html, "recipients"));
+    let (status, to) = post_form(&router, &format!("{edit}/publish"), &director, &body).await;
+    assert_eq!(status, StatusCode::SEE_OTHER);
+    let (_, html) = page(&router, "GET", &to.unwrap(), &director, &NAVIGATION).await;
+    assert!(html.contains("أُرسل الإعلان إلى"), "the sender is told it went out");
+}
+
+/// 005 FR-015: the assignment control shows who is in charge, assigning them again records nothing, and a
+/// reassignment is confirmed by name on the list it returns to.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn reassigning_a_thread_starts_from_the_current_assignee_and_is_confirmed() {
+    let Some(db) = TestDb::start().await else { return };
+    access_tests::inbox::verify_sidr_guardians(&db).await;
+    let db = Arc::new(db);
+    let guardian = session(&db, family::MEMBERSHIP_SIDR_FATIMA).await;
+    let router = app::router(app::Config::default()).layer(axum::Extension(Db::new(FromTestDb(db.clone()))));
+    let guardian_threads = "/s/sidr/guardian/inbox/threads";
+    let (status, to) = post_form(&router, guardian_threads, &guardian, &format!("command={}&child={}&body=x", new_id(), family::STUDENT_AMINE)).await;
+    assert_eq!(status, StatusCode::SEE_OTHER);
+    let thread: uuid::Uuid = to.unwrap().rsplit('/').next().unwrap().parse().unwrap();
+    let row = db.owner.query_one(
+        "SELECT e.assignee_id, m.role::text FROM inbox_thread_events e JOIN memberships m ON m.id = e.assignee_id WHERE e.thread_id = $1 AND e.kind = 'assigned'",
+        &[&thread],
+    ).await.unwrap();
+    let (assignee, role): (uuid::Uuid, String) = (row.get(0), row.get(1));
+    let owner = session(&db, assignee).await;
+    let uri = format!("/s/sidr/{role}/inbox/threads/{thread}");
+    let (_, html) = page(&router, "GET", &uri, &owner, &NAVIGATION).await;
+    assert!(html.contains(&format!("<option value=\"{assignee}\" selected>")) && html.contains("data-testid=\"thread-assignee\""));
+
+    let events = async || -> i64 { db.owner.query_one("SELECT count(*) FROM inbox_thread_events WHERE thread_id = $1 AND kind = 'assigned'", &[&thread]).await.unwrap().get(0) };
+    let (status, _) = post_form(&router, &format!("{uri}/assignment"), &owner, &format!("command={}&assignee={assignee}", new_id())).await;
+    assert_eq!((status, events().await), (StatusCode::SEE_OTHER, 1));
+    let (_, to) = post_form(&router, &format!("{uri}/assignment"), &owner, &format!("command={}&assignee={}", new_id(), ids::MEMBERSHIP_SIDR_AMINA_TEACHER)).await;
+    let to = to.unwrap();
+    assert_eq!(events().await, 2);
+    assert!(!to.contains("أمينة") && !to.contains("%D8"), "no name in the address: {to}");
+    let (_, html) = page(&router, "GET", &to, &owner, &NAVIGATION).await;
+    assert!(html.contains("La conversation est confiée à") && html.contains("أمينة"), "the reassignment is confirmed (this member reads French)");
+}
+
+/// 005 FR-042 to FR-044, 054 FR-017, FR-023: a guardian's second reply lands in the same conversation, which the
+/// notice then offers instead of the form; the thread reads oldest first without the office's handling, says who
+/// it went to, and its row names the other party, the child and the last message. Correcting and archiving are on
+/// the notice, not in its history.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn a_private_reply_reads_as_one_conversation_from_the_notice_to_the_list() {
+    let Some(db) = TestDb::start().await else { return };
+    access_tests::inbox::verify_sidr_guardians(&db).await;
+    let db = Arc::new(db);
+    let mut conn = db.app().await;
+    let req = db.act_as(&mut conn, ids::MEMBERSHIP_SIDR_DIRECTOR).await;
+    let selection = domain::inbox::Selection::Pupils { ids: vec![family::STUDENT_AMINE], item: None };
+    let notice = access_tests::inbox::publish(&req, selection, Default::default()).await.id;
+    req.commit().await.unwrap();
+    let guardian = session(&db, family::MEMBERSHIP_SIDR_FATIMA).await;
+    let director = session(&db, ids::MEMBERSHIP_SIDR_DIRECTOR).await;
+    let router = app::router(app::Config::default()).layer(axum::Extension(Db::new(FromTestDb(db.clone()))));
+    let notice_uri = format!("/s/sidr/guardian/inbox/notices/{notice}");
+
+    let (_, html) = page(&router, "GET", &notice_uri, &guardian, &NAVIGATION).await;
+    assert!(html.contains("id=\"notice-reply-sheet\"") && !html.contains("data-testid=\"notice-thread\""));
+    assert!(!html.contains("/corrections") && !html.contains("/archive\""), "a recipient corrects nothing");
+    let mut threads = Vec::new();
+    for body in ["first-question", "second-question"] {
+        let (status, to) = post_form(&router, "/s/sidr/guardian/inbox/threads", &guardian, &format!("command={}&notice={notice}&child={}&body={body}", new_id(), family::STUDENT_AMINE)).await;
+        assert_eq!(status, StatusCode::SEE_OTHER);
+        threads.push(to.unwrap());
+    }
+    assert_eq!(threads[0], threads[1], "one thread");
+    let (_, html) = page(&router, "GET", &notice_uri, &guardian, &NAVIGATION).await;
+    assert!(html.contains(&format!("href=\"{}\"", threads[0])) && !html.contains("id=\"notice-reply-sheet\""), "the notice opens the conversation");
+
+    let uri = &threads[0];
+    let (status, _) = page(&router, "GET", uri, &guardian, &[("sec-purpose", "prefetch")]).await;
+    assert_eq!(status, StatusCode::TOO_EARLY, "a page fetched ahead of a tap reads nothing");
+    let (_, html) = page(&router, "GET", uri, &guardian, &NAVIGATION).await;
+    assert!(html.find("first-question").unwrap() < html.find("second-question").unwrap(), "oldest first");
+    assert!(html.contains("إدارة المدرسة") && html.contains("أُرسلت إلى الإدارة") && html.contains("بخصوص"));
+    assert!(html.contains(&format!("href=\"{notice_uri}\"")), "back to the notice");
+    assert!(!html.contains("أُسندت المحادثة") && !html.contains("فُتحت المحادثة"));
+
+    let (_, list) = page(&router, "GET", "/s/sidr/guardian/conversations", &guardian, &NAVIGATION).await;
+    assert!(list.contains("إدارة المدرسة") && list.contains("second-question") && list.contains("ردّ خاص"));
+    assert!(!list.contains("محادثة سابقة"));
+    assert!(list.contains("data-testid=\"conv-office-enquiry\""), "a guardian's button is the enquiry");
+    let own = family::MEMBERSHIP_SIDR_FATIMA;
+    let (_, messages) = api(&router, "GET", &format!("/api/v1/m/{own}/messages"), &guardian, json!({})).await;
+    let row = &messages["items"][0]["thread"];
+    assert_eq!((row["label"].as_str(), row["kind"].as_str(), row["unreadCount"].as_i64(), row["sentByViewer"].as_bool()), (Some("إدارة المدرسة"), Some("reply"), Some(0), Some(true)), "{row}");
+    assert!(row.get("assignee").is_none() && row["childName"].is_string() && row["lastMessage"] == "second-question");
+    let (_, detail) = api(&router, "GET", &format!("/api/v1/m/{own}/inbox/notices/{notice}"), &guardian, json!({})).await;
+    assert_eq!(detail["replyThreads"][0]["childId"], json!(family::STUDENT_AMINE));
+
+    // The office corrects and archives from the notice; its history only shows versions.
+    let office = format!("/s/sidr/director/inbox/notices/{notice}");
+    let (_, html) = page(&router, "GET", &office, &director, &NAVIGATION).await;
+    assert!(html.contains(&format!("action=\"{office}/corrections\"")) && html.contains(&format!("action=\"{office}/archive\"")));
+    let (_, html) = page(&router, "GET", &format!("{office}/history"), &director, &NAVIGATION).await;
+    assert!(!html.contains("/corrections") && !html.contains("/archive\"") && !html.contains("<textarea"));
+    let (status, to) = post_form(&router, &format!("{office}/archive"), &director, &format!("command={}&revision=1&reason=done", new_id())).await;
+    assert_eq!((status, to), (StatusCode::SEE_OTHER, Some(office)), "back to the notice");
+}
+
+/// 005 FR-017, FR-019, FR-041, 054 FR-014, 012 FR-019: small promises of the messages pages. Unreadable ages come
+/// back as typed with how to write them, a save is confirmed; the office's announcements open on «المرسل» when it
+/// received nothing; the status names pupils and reminds the unopened; the class page writes to the class; role
+/// titles follow the person, also in the role picker; the enquiry flag of the family home follows the rule.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn messages_pages_explain_themselves() {
+    let Some(db) = TestDb::start().await else { return };
+    access_tests::inbox::verify_sidr_guardians(&db).await;
+    db.owner.execute("UPDATE persons SET form_of_address = 'f' WHERE id = (SELECT person_id FROM memberships WHERE id = $1)", &[&ids::MEMBERSHIP_SIDR_AMINA_TEACHER]).await.unwrap();
+    let db = Arc::new(db);
+    let director = session(&db, ids::MEMBERSHIP_SIDR_DIRECTOR).await;
+    let teacher = session(&db, ids::MEMBERSHIP_SIDR_AMINA_TEACHER).await;
+    let guardian = session(&db, family::MEMBERSHIP_SIDR_FATIMA).await;
+    let router = app::router(app::Config::default()).layer(axum::Extension(Db::new(FromTestDb(db.clone()))));
+    let root = "/s/sidr/director";
+
+    let settings = format!("{root}/inbox/settings");
+    let (_, html) = page(&router, "GET", &settings, &director, &NAVIGATION).await;
+    assert!(!html.contains("تم حفظ الإعدادات."));
+    for typed in ["abc", "18-12", "6-12,10-14"] {
+        let request = Request::builder().method("POST").uri(&settings)
+            .header("cookie", format!("{SESSION_COOKIE}={}", director.encode()))
+            .header("content-type", "application/x-www-form-urlencoded").header("sec-fetch-site", "same-origin")
+            .body(Body::from(format!("command={}&student_ages={typed}&sender_corrections=on", new_id()))).unwrap();
+        let response = router.clone().oneshot(request).await.unwrap();
+        assert_eq!(response.status(), StatusCode::UNPROCESSABLE_ENTITY, "{typed}");
+        let html = String::from_utf8_lossy(&response.into_body().collect().await.unwrap().to_bytes()).into_owned();
+        assert!(html.contains("id=\"student-ages-error\"") && html.contains(&format!("value=\"{typed}\"")), "{typed}: the form keeps what was typed");
+    }
+    let (status, to) = post_form(&router, &settings, &director, &format!("command={}&student_ages=12-14&sender_corrections=on", new_id())).await;
+    assert_eq!(status, StatusCode::SEE_OTHER);
+    let (_, html) = page(&router, "GET", &to.unwrap(), &director, &NAVIGATION).await;
+    assert!(html.contains("تم حفظ الإعدادات."));
+
+    let mut conn = db.app().await;
+    let req = db.act_as(&mut conn, ids::MEMBERSHIP_SIDR_DIRECTOR).await;
+    let notice = access_tests::inbox::publish(&req, domain::inbox::Selection::AllGuardians, Default::default()).await.id;
+    req.commit().await.unwrap();
+    let (_, html) = page(&router, "GET", &format!("{root}/inbox"), &director, &NAVIGATION).await;
+    assert!(html.contains(&format!("/inbox/notices/{notice}")) && html.contains("aria-current=\"page\">المرسل"), "nothing received: what was sent");
+    let (status, html) = page(&router, "GET", &format!("{root}/inbox?view=received"), &director, &NAVIGATION).await;
+    assert!(status == StatusCode::OK && html.contains("class=\"folder-menu\""), "the received folder stays reachable, by a menu");
+    assert!(!html.contains("المحادثات الخاصة"), "private threads are in the conversation list");
+
+    let recipients = format!("{root}/inbox/notices/{notice}/recipients");
+    let (_, html) = page(&router, "GET", &format!("{recipients}?view=all&q=%D8%A3%D9%85%D9%8A%D9%86"), &director, &NAVIGATION).await;
+    assert!(html.contains("أمين") && html.contains("فاطمة") && html.contains("تذكير من لم يطّلع بعد"), "found by the pupil");
+    let (_, to) = post_form(&router, &format!("{root}/inbox/notices/{notice}/reminders"), &director, &format!("command={}&revision=1", new_id())).await;
+    let (_, html) = page(&router, "GET", &to.unwrap(), &director, &NAVIGATION).await;
+    assert!(html.contains("أُرسل التذكير إلى شخصين."), "two guardians had not opened it");
+    let (_, json) = api(&router, "GET", &format!("/api/v1/m/{}/inbox/notices/{notice}/recipients?view=all", ids::MEMBERSHIP_SIDR_DIRECTOR), &director, Value::Null).await;
+    assert!(json["items"].as_array().unwrap().iter().all(|r| !r["pupils"].as_array().unwrap().is_empty()), "{json}");
+
+    for (role, token, uri) in [("director", &director, format!("{root}/office/groups/{}", group::SIDR_FIRST_A)), ("teacher", &teacher, format!("/s/sidr/teacher/groups/{}", group::SIDR_FIRST_A))] {
+        let (status, html) = page(&router, "GET", &uri, token, &NAVIGATION).await;
+        assert_eq!(status, StatusCode::OK, "{uri}");
+        assert!(html.contains(&format!("/s/sidr/{role}/inbox/compose?groups={}&amp;recipients=guardians", group::SIDR_FIRST_A)) || html.contains(&format!("/s/sidr/{role}/inbox/compose?groups={}&#38;recipients=guardians", group::SIDR_FIRST_A)), "{role} writes to the class");
+    }
+
+    let (_, html) = page(&router, "GET", &format!("{root}/conversations?new=1&rq=%D8%A3%D9%85%D9%8A%D9%86%D8%A9"), &director, &NAVIGATION).await;
+    assert!(html.contains("المعلّمة") && !html.contains("partner-concept"));
+    let (_, me) = api(&router, "GET", "/api/v1/me", &teacher, Value::Null).await;
+    assert!(me["memberships"].as_array().unwrap().iter().all(|m| m["form_of_address"] == "f"), "{me}");
+    let (_, home) = api(&router, "GET", &format!("/api/v1/m/{}/home", family::MEMBERSHIP_SIDR_FATIMA), &guardian, Value::Null).await;
+    assert_eq!(home["can_message_school"], true);
+    let (_, home) = api(&router, "GET", &format!("/api/v1/m/{}/home", ids::MEMBERSHIP_SIDR_DIRECTOR), &director, Value::Null).await;
+    assert!(home.get("can_message_school").is_none());
 }

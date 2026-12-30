@@ -411,6 +411,16 @@ async fn the_family_reads_its_copy_through_the_item() {
         .query_one("SELECT ci.notice_id FROM behaviour_note_items bi JOIN inbox_child_items ci ON ci.id = bi.item_id WHERE bi.note_id = $1", &[&note])
         .await.unwrap().get(0);
     let guardian = s.guardian_of(pupil).await;
+    // FR-014, FR-031: the card's kind only when asked for, and never the text or a motive.
+    let card = async |query: &str| {
+        let list = s.get(guardian, &format!("/inbox/child-items?state=open{query}")).await.json();
+        list["items"].as_array().unwrap().iter().find(|i| i["noticeId"] == notice.to_string()).unwrap().clone()
+    };
+    assert!(card("").await.get("kindLabel").is_none(), "an installed app refuses a key it does not know");
+    let asked = card("&kinds=true").await;
+    assert_eq!((asked["kindLabel"].as_str(), asked["praise"].as_bool()), (Some(ar().t("behaviour-kind-praise").as_str()), Some(true)), "{asked}");
+    assert!(!asked.to_string().contains("نص قصير") && !asked.to_string().contains("motive"), "{asked}");
+
     let copy = s.get(guardian, &format!("/family/items/{notice}/behaviour-note")).await;
     assert_eq!(copy.status, StatusCode::OK, "{}", copy.text);
     let copy = copy.json();
@@ -419,6 +429,8 @@ async fn the_family_reads_its_copy_through_the_item() {
     assert_eq!(copy["text"], "نص قصير هادئ");
     assert_eq!(copy["corrected"], false);
     assert!(copy.get("authorGender").is_some());
+    assert_eq!(copy["authorRole"], "teacher", "FR-046");
+    assert!(copy.get("withdrawnByRole").is_none());
     assert!(!copy["studentName"].as_str().unwrap().is_empty());
     assert!(copy.get("recipients").is_none() && !copy.to_string().contains("batch"));
     for m in [TEACHER, DIRECTOR, ADMIN, ids::MEMBERSHIP_NOUR_DIRECTOR] {
@@ -469,7 +481,18 @@ async fn the_direction_reads_and_handles_notes() {
     assert_eq!(f.status, StatusCode::OK, "{}", f.text);
     assert_eq!(f.json()["followUpOn"], on);
     let f = s.call(Method::PUT, DIRECTOR, &format!("/behaviour-notes/{id}/follow-up"), Some(json!({ "on": null }))).await;
-    assert!(f.json()["followUpOn"].is_null());
+    let last = |v: &Value| v["events"].as_array().unwrap().last().unwrap().clone();
+    let cancelled = f.json();
+    assert!(cancelled["followUpOn"].is_null());
+    assert_eq!((last(&cancelled)["kind"].clone(), last(&cancelled)["followUpDone"].clone()), (json!("follow_up_cleared"), json!(false)));
+    // FR-045: done is its own event, and a date with it is refused.
+    let path = format!("/behaviour-notes/{id}/follow-up");
+    s.call(Method::PUT, DIRECTOR, &path, Some(json!({ "on": on }))).await;
+    let both = s.call(Method::PUT, DIRECTOR, &path, Some(json!({ "on": on, "done": true }))).await;
+    assert_problem(&both, StatusCode::UNPROCESSABLE_ENTITY, "validation_failed");
+    let done = s.call(Method::PUT, DIRECTOR, &path, Some(json!({ "done": true }))).await.json();
+    assert!(done["followUpOn"].is_null());
+    assert_eq!((last(&done)["kind"].clone(), last(&done)["followUpDone"].clone()), (json!("follow_up_cleared"), json!(true)));
 
     let m = s.post(DIRECTOR, &format!("/behaviour-notes/{id}/staff-messages"), json!({ "id": new_id(), "text": "شكرًا، سأتابع" })).await;
     assert_eq!(m.status, StatusCode::CREATED, "{}", m.text);
@@ -484,6 +507,7 @@ async fn the_direction_reads_and_handles_notes() {
     assert_eq!(preview["recipients"][0]["ticked"], true);
     assert!(!preview["recipients"][0]["relationship"].as_str().unwrap().starts_with("relationship-"));
     assert!(preview["copy"]["kindLabel"].is_string());
+    assert_eq!(preview["copy"]["authorRole"], "teacher", "the author signs, not the director who forwards (FR-046)");
     s.queue.0.lock().unwrap().clear();
     let fw = s.post(DIRECTOR, &format!("/behaviour-notes/{id}/forward"), json!({ "guardianIds": [guardian], "directionWord": "نتابع معكم", "ackRequested": true })).await;
     assert_eq!(fw.status, StatusCode::OK, "{}", fw.text);

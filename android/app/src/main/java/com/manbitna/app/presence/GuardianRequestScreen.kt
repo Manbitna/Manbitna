@@ -22,17 +22,17 @@ import com.manbitna.app.ui.components.MbDatePicker
 import com.manbitna.app.ui.components.MbDetailRow
 import com.manbitna.app.ui.components.MbDetails
 import com.manbitna.app.ui.components.MbEmptyState
-import com.manbitna.app.ui.components.MbFieldKind
 import com.manbitna.app.ui.components.MbLink
 import com.manbitna.app.ui.components.MbListCard
 import com.manbitna.app.ui.components.MbListRow
 import com.manbitna.app.ui.components.MbOption
+import com.manbitna.app.ui.components.MbRadioGroup
 import com.manbitna.app.ui.components.MbSectionHeader
 import com.manbitna.app.ui.components.MbSegmented
 import com.manbitna.app.ui.components.MbSkeleton
 import com.manbitna.app.ui.components.MbStatusChip
 import com.manbitna.app.ui.components.MbStatusKind
-import com.manbitna.app.ui.components.MbTextField
+import com.manbitna.app.ui.components.MbTimePicker
 import java.time.LocalDate
 import java.time.ZoneId
 import kotlinx.coroutines.launch
@@ -59,6 +59,10 @@ fun GuardianRequestScreen(
     GuardianRequestContent(vm, detail, zone, modifier, onReplyPrivately)
 }
 
+private const val COMING = "coming"
+private const val SOMEONE_ELSE = "someoneElse"
+private const val CALL_ME = "callMe"
+
 @Composable
 internal fun GuardianRequestContent(
     vm: GuardianRequestViewModel,
@@ -75,18 +79,39 @@ internal fun GuardianRequestContent(
         if (detail.state == "cancelled") {
             MbBanner(MbBannerKind.Info, stringResource(R.string.presence_app_cancelled_reason, detail.cancelReason.orEmpty()))
         }
-        detail.handover?.let { MbBanner(MbBannerKind.Success, stringResource(R.string.presence_app_collected, it.collector, presenceTime(it.at, zone))) }
+        detail.handover?.let { MbBanner(MbBannerKind.Success, stringResource(R.string.presence_app_collected, it.collector, presenceTime(it.at))) }
         MbDetails(requestRows(detail))
         detail.myAnswer?.let { PresenceText(stringResource(R.string.presence_app_your_answer, it.label), strong = true) }
             ?: detail.labels?.takeIf { detail.open }?.let { PresenceText(it.waiting, quiet = true) }
         PresenceProblem(vm.problem)
         if (detail.canAnswer && detail.urgent) {
             val labels = detail.labels
-            PresenceText(stringResource(R.string.presence_app_eta), quiet = true)
-            EtaChoice(vm.eta) { vm.eta = it }
-            MbButton(labels?.coming ?: stringResource(R.string.presence_app_quick_coming), { scope.launch { vm.coming() } }, Modifier.fillMaxWidth(), loading = vm.busy)
-            MbButton(labels?.someoneElse.orEmpty(), { someoneElse = true }, Modifier.fillMaxWidth(), MbButtonVariant.Secondary)
-            MbButton(labels?.callMe ?: stringResource(R.string.presence_app_quick_call_me), { scope.launch { vm.callMe() } }, Modifier.fillMaxWidth(), MbButtonVariant.Secondary)
+            var choice by rememberSaveable(detail.id) { mutableStateOf(COMING) }
+            MbRadioGroup(
+                options = listOf(
+                    MbOption(COMING, labels?.coming ?: stringResource(R.string.presence_app_quick_coming)),
+                    MbOption(SOMEONE_ELSE, labels?.someoneElse.orEmpty()),
+                    MbOption(CALL_ME, labels?.callMe ?: stringResource(R.string.presence_app_quick_call_me)),
+                ),
+                selectedId = choice,
+                onSelect = { choice = it },
+                legend = stringResource(R.string.presence_app_answer_legend),
+            )
+            if (choice == COMING) {
+                PresenceText(stringResource(R.string.presence_app_eta), quiet = true)
+                EtaChoice(vm.eta) { vm.eta = it }
+            }
+            MbButton(
+                stringResource(R.string.presence_app_send_answer),
+                {
+                    when (choice) {
+                        COMING -> scope.launch { vm.coming() }
+                        SOMEONE_ELSE -> someoneElse = true
+                        else -> scope.launch { vm.callMe() }
+                    }
+                },
+                Modifier.fillMaxWidth(), loading = vm.busy,
+            )
         }
         if (detail.canAnswer && !detail.urgent) MeetingAnswers(vm, detail, zone, onReplyPrivately)
         if (detail.coGuardians.isNotEmpty()) {
@@ -127,7 +152,7 @@ private fun requestRows(detail: PresenceDetail): List<MbDetailRow> = listOfNotNu
     detail.note?.let { MbDetailRow(stringResource(R.string.presence_app_note), it) },
     detail.subject?.let { MbDetailRow(stringResource(R.string.presence_app_subject), it) },
     detail.message?.let { MbDetailRow(stringResource(R.string.presence_app_message), it) },
-    detail.replyBy?.let { MbDetailRow(stringResource(R.string.presence_app_reply_by_label), it, ltrValue = true) },
+    detail.replyBy?.let { MbDetailRow(stringResource(R.string.presence_app_reply_by_label), presenceTime(it)) },
 )
 
 @Composable
@@ -160,7 +185,7 @@ private fun MeetingAnswers(vm: GuardianRequestViewModel, detail: PresenceDetail,
     if (detail.slotPolicy == "slotsOrPropose" || detail.slotPolicy == "guardianProposes") {
         MbSectionHeader(stringResource(R.string.presence_app_propose))
         MbDatePicker(stringResource(R.string.presence_app_date), vm.proposeDate, { vm.proposeDate = it }, today = LocalDate.now(zone))
-        MbTextField(vm.proposeTime, { vm.proposeTime = it }, stringResource(R.string.presence_app_time), kind = MbFieldKind.Time)
+        MbTimePicker(stringResource(R.string.presence_app_time), vm.proposeTime, { vm.proposeTime = it })
         MbButton(stringResource(R.string.presence_app_send_answer), { scope.launch { vm.propose(zone) } }, Modifier.fillMaxWidth(), loading = vm.busy)
     }
     onReplyPrivately?.let { MbLink(stringResource(R.string.presence_app_reply_privately), it) }

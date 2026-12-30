@@ -101,3 +101,12 @@ build).
   corrected address; accept activates the school; operator still has no record access.
 - `crates/app/tests/operator_school_setup.rs`: form render, validation errors keep values, create
   then mail queued (demo mailbox or test sender), resend, refusal for non-operators.
+
+## Amendment 2026-12-29: setup checklist (FR-011 to FR-013)
+
+- State: one statement of `EXISTS` flags (`crates/db/src/setup.rs`), read by the office Home only;
+  nothing stored. `crates/app/src/setup.rs` turns the flags and the viewer's rights into ordered steps
+  used by the page and by `HomeSummary.setup`.
+- Weekend default: migration `0141` sets it in `app.operator_create_school`.
+- Missing prerequisites: `setup::missing` gives the message and the address, drawn with the existing
+  empty state (`fb::empty`) in place of the form.

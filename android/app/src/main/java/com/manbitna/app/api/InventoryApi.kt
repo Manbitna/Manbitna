@@ -37,6 +37,27 @@ interface InventoryApi {
     suspend fun update(id: String, fields: InventoryFields): InventoryItem
     suspend fun retire(id: String, reason: String): InventoryItem
     suspend fun restore(id: String, reason: String): InventoryItem
+
+    /** 021 FR-013: changes the selected items, all or none; returns how many changed. */
+    suspend fun changeMany(change: InventoryBulk, selection: JSONObject): Int = error("not supported")
+}
+
+/** What a selection of items goes through (021 `InventoryBulk`). */
+sealed interface InventoryBulk {
+    /** [roomId] null takes the items out of their room. */
+    data class Move(val roomId: String?) : InventoryBulk
+    data class Condition(val condition: String) : InventoryBulk
+    data class Retire(val reason: String) : InventoryBulk
+}
+
+/** The body of `POST /inventory/bulk`: [selection] is what the list prints (`ids`, or `all` with the list's state). */
+internal fun bulkBody(change: InventoryBulk, selection: JSONObject): JSONObject = JSONObject().apply {
+    for (key in listOf("ids", "all", "view", "q", "filters")) selection.opt(key)?.let { put(key, it) }
+    when (change) {
+        is InventoryBulk.Move -> put("change", "move").put("roomId", change.roomId ?: JSONObject.NULL)
+        is InventoryBulk.Condition -> put("change", "condition").put("condition", change.condition)
+        is InventoryBulk.Retire -> put("change", "retire").put("reason", change.reason)
+    }
 }
 
 class HttpInventoryApi(baseUrl: String, membershipId: String, token: String, language: () -> String? = { null }) : InventoryApi {
@@ -95,6 +116,9 @@ class HttpInventoryApi(baseUrl: String, membershipId: String, token: String, lan
 
     override suspend fun restore(id: String, reason: String): InventoryItem =
         parseItem(JSONObject(http.request("POST", "/inventory/$id/restore", JSONObject().put("reason", reason))))
+
+    override suspend fun changeMany(change: InventoryBulk, selection: JSONObject): Int =
+        JSONObject(http.request("POST", "/inventory/bulk", bulkBody(change, selection))).optInt("changed")
 }
 
 internal fun parseItem(o: JSONObject) = InventoryItem(

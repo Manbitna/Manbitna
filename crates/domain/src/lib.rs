@@ -46,6 +46,8 @@ pub mod extra_sessions;
 pub mod presence;
 // 040 behaviour notes
 pub mod behaviour;
+// 059 announced absence
+pub mod pupil_absence;
 // 044 Spotlight search and actions
 pub mod spotlight;
 pub mod spotlight_values;

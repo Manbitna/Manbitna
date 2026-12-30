@@ -97,6 +97,8 @@ pub struct ApiStudentCreate {
     pub adult_learner: Option<bool>,
     pub status: Option<String>,
     pub enrolled_on: Option<String>,
+    pub group_id: Option<String>,
+    pub capacity_override_reason: Option<String>,
     pub guardians: Option<Vec<ApiAttach>>,
     pub confirmations: Option<ApiConfirmations>,
     pub photo: Option<String>,
@@ -171,7 +173,9 @@ pub fn matches_json(findings: &Findings, actor: &Actor) -> Vec<Value> {
                 "name_ar": m.name_ar,
                 "name_latin": m.name_latin,
                 "identity_verified": m.identity_verified,
+                "children_names": m.children,
             },
+            "guardian_index": m.section,
         }));
     }
     let _ = actor;
@@ -506,6 +510,8 @@ async fn list(auth: Auth, Extension(db): Extension<Db>, Query(query): Query<Hash
     let narrow = db::search::Narrow {
         // `group_id` is the name the MCP tool has always listed.
         group: query.get("group").or_else(|| query.get("group_id")).and_then(|g| Uuid::parse_str(g).ok()),
+        ungrouped: req.actor.role.is_office() && query.get("group").is_some_and(|g| g == crate::web::students::directory::NO_GROUP),
+        import: query.get("import").and_then(|g| Uuid::parse_str(g).ok()).filter(|_| req.actor.role.is_office()),
         guardian: query.get("guardian").and_then(|g| db::search::GuardianFilter::parse(g)),
         flagged: view == Some("attention") && attention.is_none(),
         ids: None,
@@ -524,11 +530,15 @@ async fn list(auth: Auth, Extension(db): Extension<Db>, Query(query): Query<Hash
     let ids: Vec<Uuid> = hits.iter().map(|h| h.student_id).collect();
     let on = req.actor.school.today;
     let groups = if grouped { db::search::student_groups(&req.tx, &ids, on).await.map_err(|e| auth.internal(e))? } else { HashMap::new() };
+    let families = crate::web::invite::Families::load(&req, &ids).await.map_err(|e| auth.internal(e))?;
     let office = may(&req.actor, domain::Action::ManageInsurance);
     let items: Vec<Value> = hits.iter().map(|h| {
         let mut item = hit_json(h, &view);
         if office {
             item["insured"] = json!(h.insured);
+        }
+        if let Some(account) = families.json(h.student_id) {
+            item["guardians_account"] = account;
         }
         if let Some(mine) = groups.get(&h.student_id) {
             item["groups"] = json!(mine.iter().map(|(_, label)| label).collect::<Vec<_>>());
@@ -577,7 +587,7 @@ fn print_fields(body: ApiPrint) -> String {
     if !body.columns.is_empty() {
         out.append_pair("columns", &body.columns.join(","));
     }
-    for name in ["group", "guardian", "attention", "insurance"] {
+    for name in ["group", "guardian", "attention", "insurance", "import"] {
         if let Some(value) = body.filters.get(name) {
             out.append_pair(name, value);
         }
@@ -663,6 +673,7 @@ async fn create(auth: Auth, State(config): State<Config>, Extension(db): Extensi
         adult_learner: b.adult_learner.unwrap_or(false),
         status: b.status.unwrap_or_default(),
         enrolled_on: b.enrolled_on.unwrap_or_default(),
+        group: crate::groups::GroupPick { group_id: b.group_id.unwrap_or_default(), capacity_override_reason: b.capacity_override_reason.unwrap_or_default() },
         guardians: b.guardians.unwrap_or_default().iter().map(attach_input).collect(),
         distinct_from: confirmations.distinct_from.unwrap_or_default(),
         all_distinct: false,
@@ -696,7 +707,8 @@ async fn create(auth: Auth, State(config): State<Config>, Extension(db): Extensi
                     db::profile_photos::Change::Enrolment, now_ms).await?;
             }
             let loaded = crate::students::load(&req, enrolled.student_id).await.map_err(|e| auth.internal(e))?.map_err(|e| refusal(&auth, e))?;
-            let mut body = detail_json_with_groups(&req, &loaded, &warnings, json!([]));
+            let groups = if input.group.group_id.trim().is_empty() { json!([]) } else { groups_json(&req, enrolled.student_id).await.map_err(|e| auth.internal(e))? };
+            let mut body = detail_json_with_groups(&req, &loaded, &warnings, groups);
             req.commit().await.map_err(|e| auth.internal(e))?;
             drop(conn);
             if let Some(status) = crate::people::dispatch_created(&db, &services.invitations, sent, now_ms).await {
@@ -708,7 +720,15 @@ async fn create(auth: Auth, State(config): State<Config>, Extension(db): Extensi
         EnrolOutcome::Invalid(errors) => Err(invalid(&auth, tr, &errors)),
         EnrolOutcome::Problem(code) => Ok(coded(tr, code)),
         EnrolOutcome::Conflict(findings) => Ok(conflict_response(tr, &findings, &req.actor)),
+        EnrolOutcome::GroupFull(_) => Err(group_full(tr)),
     }
+}
+
+/// `409 capacity_exceeded` with `can_override`, as `POST /groups/{groupId}/enrolments` answers it.
+fn group_full(tr: Translator) -> Problem {
+    let mut p = Problem::new(ProblemCode::CapacityExceeded, crate::http::Surface::Api, tr);
+    p.can_override = true;
+    p
 }
 
 /// `PATCH`: only the fields sent change; `null` clears the Latin name.
@@ -761,6 +781,8 @@ pub struct ApiStatus {
     pub to: Option<String>,
     pub effective_on: Option<String>,
     pub reason: Option<String>,
+    pub group_id: Option<String>,
+    pub capacity_override_reason: Option<String>,
 }
 
 /// `POST /students/{studentId}/status`: activate, withdraw, graduate or re-enrol (FR-017, FR-018).
@@ -782,7 +804,12 @@ async fn status(
     }
     let tr = translator_for_actor(&req.actor);
     let b: ApiStatus = read_json(&headers, &body)?;
-    let input = crate::lifecycle::StatusInput { to: b.to.unwrap_or_default(), effective_on: b.effective_on.unwrap_or_default(), reason: b.reason.unwrap_or_default() };
+    let input = crate::lifecycle::StatusInput {
+        to: b.to.unwrap_or_default(),
+        effective_on: b.effective_on.unwrap_or_default(),
+        reason: b.reason.unwrap_or_default(),
+        group: crate::groups::GroupPick { group_id: b.group_id.unwrap_or_default(), capacity_override_reason: b.capacity_override_reason.unwrap_or_default() },
+    };
     match crate::lifecycle::change_status(&req, student_id, &input, (config.now_ms)()).await.map_err(|e| auth.internal(e))? {
         crate::lifecycle::StatusOutcome::Changed(_) => {
             let loaded = crate::students::load(&req, student_id).await.map_err(|e| auth.internal(e))?.map_err(|e| refusal(&auth, e))?;
@@ -793,6 +820,7 @@ async fn status(
         crate::lifecycle::StatusOutcome::NotFound => Err(auth.problem(ProblemCode::NotFound)),
         crate::lifecycle::StatusOutcome::Invalid(errors) => Err(invalid(&auth, tr, &errors)),
         crate::lifecycle::StatusOutcome::Problem(code) => Ok(coded(tr, code)),
+        crate::lifecycle::StatusOutcome::GroupFull(_) => Err(group_full(tr)),
     }
 }
 

@@ -102,4 +102,36 @@ class LinkSheetsViewModelTest {
         vm.moveGuardian("s-1", links, index = 1, delta = -1)
         assertEquals(listOf("g-2", "g-1"), postedOrder)
     }
+
+    private fun link(id: String, payer: Boolean) = GuardianLinkView(
+        "l-$id", id, "p-$id", nameAr = id, relationship = Relationship.Father, priority = 1, startsOn = "2026-09-01",
+        flags = com.manbitna.api.students.LinkFlags(isPayer = payer),
+    )
+
+    /** FR-028: the only payer leaves: another guardian pays, or nobody on purpose; never without a word. */
+    @Test
+    fun theOnlyPayerHandsOverOrNobodyPaysOnPurpose() {
+        val father = link("g-1", true)
+        val mother = link("g-2", false)
+        assertEquals(listOf(mother), payersAfter(father, listOf(father, mother)))
+        assertEquals(null, payersAfter(mother, listOf(father, mother)))
+        assertEquals(null, payersAfter(father, listOf(father, link("g-2", true))))
+
+        val sent = mutableListOf<LinkEnd>()
+        val api = object : FakeStudentsApi() {
+            override fun endGuardianLink(membershipId: String, studentId: String, guardianId: String, request: LinkEnd): ApiResult<StudentDetail> {
+                sent += request
+                val answered = request.newPayerId != null || request.confirmations?.leaveWithoutPayer == true
+                return if (answered) ApiResult.Ok(detail(studentId)) else ApiResult.Err(ApiProblem(title = "لن يبقى دافع", status = 409, code = "no_payer_left"))
+            }
+        }
+        val vm = LinkSheetsViewModel(api, "m-1")
+        vm.endLink("s-1", "g-1", "2026-12-01", "انفصال")
+        assertTrue(vm.uiState.needsPayer)
+        vm.endLink("s-1", "g-1", "2026-12-01", "انفصال", payer = PayerChoice("g-2"))
+        assertEquals("g-2", sent.last().newPayerId)
+        vm.endLink("s-1", "g-1", "2026-12-01", "انفصال", payer = PayerChoice(nobody = true))
+        assertEquals(true, sent.last().confirmations?.leaveWithoutPayer)
+        assertEquals(null, sent.last().confirmations?.leaveWithoutGuardian)
+    }
 }

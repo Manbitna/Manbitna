@@ -38,7 +38,7 @@ class ChildItemsApiTest {
         assertEquals(listOf(ChildItem.State.OPEN, ChildItem.State.CLOSED), items.map { it.state })
         assertNotNull(items[0].lastRemindedAt)
         assertNull(items[1].lastRemindedAt)
-        assertEquals("https://manbitna.com/api/v1/m/m1/inbox/child-items?studentId=s1&state=open", requests.single())
+        assertEquals("https://manbitna.com/api/v1/m/m1/inbox/child-items?studentId=s1&state=open&kinds=true", requests.single())
     }
 
     @Test

@@ -6,13 +6,20 @@ import androidx.compose.runtime.setValue
 import com.manbitna.app.api.AcademicYear
 import com.manbitna.app.api.ApiProblem
 import com.manbitna.app.api.CalendarException
+import com.manbitna.app.api.NamedRef
 import com.manbitna.app.api.ProblemException
 import com.manbitna.app.api.Programme
 import com.manbitna.app.api.Room
 import com.manbitna.app.api.SchedulingApi
 
 /** Thin state holder for US1 calendar screens (years/terms, exceptions, programmes, rooms). */
-class CalendarViewModel(private val api: SchedulingApi) {
+class CalendarViewModel(
+    private val api: SchedulingApi,
+    /** The active campuses; a role that may not read them gets none, and the school then says what is missing. */
+    private val listCampuses: suspend () -> List<NamedRef> = { emptyList() },
+) {
+    var campuses by mutableStateOf<List<NamedRef>>(emptyList())
+        private set
     var loading by mutableStateOf(false)
         private set
     var years by mutableStateOf<List<AcademicYear>>(emptyList())
@@ -35,6 +42,7 @@ class CalendarViewModel(private val api: SchedulingApi) {
         exceptions = api.listCalendarExceptions()
         programmes = api.listProgrammes(includeDisabled = true)
         rooms = api.listRooms(includeArchived = true)
+        campuses = listCampuses()
     }
 
     suspend fun createYear(label: String, startsOn: String, endsOn: String): Boolean = runCatchingProblem {

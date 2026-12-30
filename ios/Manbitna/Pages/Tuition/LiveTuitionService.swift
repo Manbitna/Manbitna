@@ -54,7 +54,7 @@ struct LiveTuitionService: TuitionService {
                     payerId: payment.payerId, receivedOn: payment.receivedOn, method: method,
                     reference: payment.reference, amount: payment.amount,
                     allocations: payment.allocations.map { .init(chargeId: $0.chargeId, amount: $0.amount) },
-                    replacesId: payment.replacesId
+                    replacesId: payment.replacesId, requestId: payment.requestId
                 ))
             ).created.body.json
         }
@@ -68,6 +68,26 @@ struct LiveTuitionService: TuitionService {
             ).created.body.json
         }
         return TuitionPayment(wire)
+    }
+
+    func allocate(paymentId: String, allocations: [TuitionAllocation]) async throws(APIError) -> TuitionPayment {
+        let wire = try await API.run {
+            try await client.allocatePayment(
+                path: .init(membershipId: membershipId, paymentId: paymentId),
+                body: .json(allocations.map { .init(chargeId: $0.chargeId, amount: $0.amount) })
+            ).created.body.json
+        }
+        return TuitionPayment(wire)
+    }
+
+    func studentBalance(studentId: String) async throws(APIError) -> TuitionStudentBalance {
+        let wire = try await API.run {
+            try await client.getStudentBalance(path: .init(membershipId: membershipId, studentId: studentId)).ok.body.json
+        }
+        return TuitionStudentBalance(
+            outstanding: wire.outstanding, overdue: wire.overdue,
+            payers: wire.payers.map { .init(payerId: $0.payerId, payerName: $0.payerName) }
+        )
     }
 
     func statement() async throws(APIError) -> TuitionAccount? {
@@ -119,7 +139,7 @@ private extension TuitionChargeRow {
             payerId: wire.payerId, payerName: wire.payerName, description: wire.description,
             periodMonth: wire.periodMonth, adjustedAmount: wire.adjustedAmount, paidAmount: wire.paidAmount,
             outstanding: wire.outstanding, overdueAmount: wire.overdueAmount, nextDueOn: wire.nextDueOn,
-            status: wire.status.rawValue
+            status: wire.status.rawValue, payerPersonId: wire.payerPersonId, payerPhone: wire.payerPhone, reminder: wire.reminder
         )
     }
 }

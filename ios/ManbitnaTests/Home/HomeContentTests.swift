@@ -29,6 +29,23 @@ struct HomeContentTests {
         #expect(content.section("notices")?.items.isEmpty == true)
     }
 
+    /// 005 FR-017: whoever the school does not let write is not shown «مراسلة المدرسة»; an older server says nothing.
+    @Test func theHomeSaysWhetherThePersonMayWriteToTheSchool() {
+        #expect(home(#"{"role":"student","sections":[],"can_message_school":false}"#)?.canMessageSchool == false)
+        #expect(home(#"{"role":"guardian","sections":[]}"#)?.canMessageSchool == nil)
+    }
+
+    /// 012 FR-022.
+    @Test func aCancelledClassIsNeverTheNextSession() throws {
+        func next(_ statuses: String...) -> HomeSession? {
+            let items = statuses.enumerated().map { #"{"id":"s-\#($0)","group":{"label":"g"},"start_time":"08:00","end_time":"09:00","status":"\#($1)"}"# }
+            return home(#"{"role":"teacher","sections":[{"id":"next_session","items":[\#(items.joined(separator: ","))]}]}"#)?.nextSession
+        }
+        #expect(next("cancelled", "scheduled")?.id == "s-1")
+        #expect(next("changed", "scheduled")?.id == "s-0")
+        #expect(next("cancelled") == nil)
+    }
+
     @Test func anItemTheAppCannotReadIsCountedNeverPrinted() throws {
         let content = try #require(home(#"""
         {"role":"administrator","sections":[{"id":"enrolment_queue","items":[

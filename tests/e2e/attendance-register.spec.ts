@@ -19,9 +19,29 @@ test.describe('004 US3: attendance register online & no-JS', () => {
         await withTeacherRegister(browser, page, url, async ({ unmarkedIds, dir }) => {
           await expect(page.locator('html')).toHaveAttribute('dir', dir);
           await expect(page.locator('[data-mb-register]')).toBeVisible();
-          await expect(page.getByTestId('sync-indicator-top')).toBeVisible();
+          // A register nobody has marked has one status and nothing to say about sending yet.
+          await expect(page.getByTestId('sync-indicator-top')).toBeAttached();
           await expect(page.locator(`input[name="mark_${unmarkedIds[0]}"]`)).toHaveCount(4);
           await expect(page.getByTestId('btn-mark-remaining')).toBeVisible();
+          // 038 FR-052: the lesson has started, so the menu says why it cannot be cancelled.
+          await page.getByTestId('register-more').click();
+          await page.locator('#register-more summary').click();
+          await expect(page.locator('#register-more details p')).toBeVisible();
+          await page.keyboard.press('Escape');
+          if (!javaScriptEnabled) return;
+          // 012 FR-028: every number of the page follows each tap.
+          const localize = (value: number) => page.locator('[data-mb-register]').getAttribute('data-digits')
+            .then(d => (d === 'arab' ? String(value).replace(/\d/g, n => '٠١٢٣٤٥٦٧٨٩'[Number(n)]) : String(value)));
+          const total = await page.getByTestId('register-form').locator('[data-student-row]').count();
+          const marked = total - unmarkedIds.length;
+          await page.context().route('**/register/sync', route => route.abort());
+          for (const id of unmarkedIds.slice(0, 2)) await page.locator(`input[name="mark_${id}"][value="present"]`).check();
+          const rest = await localize(total - marked - 2);
+          await expect(page.locator('[data-count-rest]')).toHaveText(rest);
+          await expect(page.locator('.task-foot [data-prog-rest]')).toContainText(rest);
+          await expect(page.locator('.att-prog [data-prog-marked]')).toHaveText(await localize(marked + 2));
+          await page.setViewportSize({ width: 320, height: 640 });
+          expect(await page.locator('.task-foot [data-prog-rest]').evaluate(el => el.getClientRects().length && el.scrollHeight <= parseFloat(getComputedStyle(el).lineHeight) * 1.5)).toBe(true);
         });
       } finally {
         await ctx.close();

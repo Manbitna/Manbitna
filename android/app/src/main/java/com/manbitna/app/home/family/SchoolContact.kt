@@ -14,7 +14,7 @@ import com.manbitna.app.R
  * The `tel:` target for the school's own number (`school.contact_phone` of the membership
  * context), or null when there is nothing safe to dial. Digits are normalised from Arabic-Indic
  * forms, separators are dropped and only a leading plus is kept; fewer than five digits is not a
- * phone number. A person's own number is never passed here: the home only ever has the school's.
+ * phone number. The family home only ever passes the school's own number.
  */
 fun dialTarget(phone: String?): String? {
     val text = phone?.trim().orEmpty()

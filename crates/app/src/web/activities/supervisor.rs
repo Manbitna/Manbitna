@@ -57,7 +57,7 @@ fn chip(tr: Translator, d: &Duty) -> (&'static str, String) {
 }
 
 fn when(fmt: &SchoolFormat, d: &Duty) -> String {
-    format!("{} · {}", fmt.date(d.day), fmt.digits(&format!("{} – {}", d.starts.format("%H:%M"), d.ends.format("%H:%M"))))
+    format!("{} · {}", fmt.session_day(d.day), fmt.time_range(d.starts, d.ends))
 }
 
 fn root(req: &Request<'_>) -> String {
@@ -138,8 +138,8 @@ async fn page(auth: Auth, State(config): State<Config>, Extension(db): Extension
     let cancelled = duty.cancel_reason.clone().map(|reason| tr.t_args("activities-cancelled-banner", &Args::new().str("reason", reason)));
     let fact = |key: &str, value: String| Detail { label: tr.t(key), value, ltr: false };
     let mut facts = vec![
-        fact("activities-day", fmt.date(duty.day)),
-        fact("activities-time", fmt.digits(&format!("{} – {}", duty.starts.format("%H:%M"), duty.ends.format("%H:%M")))),
+        fact("activities-day", fmt.session_day(duty.day)),
+        fact("activities-time", fmt.time_range(duty.starts, duty.ends)),
         fact("activities-place", duty.place.clone()),
     ];
     facts.extend(duty.description.clone().map(|v| fact("activities-description", v)));

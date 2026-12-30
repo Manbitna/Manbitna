@@ -48,6 +48,7 @@ async function enrol(page: Page, name: string, phone: string, dob: string): Prom
   await page.fill('#g0_name_ar', `أم ${name}`);
   await page.locator('#g0_relationship').selectOption('mother');
   await page.fill('#g0_phone', phone);
+  await page.getByTestId('guardian-1').locator('summary').click();
   await page.fill('#g1_name_ar', `أب ${name}`);
   await page.locator('#g1_relationship').selectOption('father');
   await page.getByLabel('الدافع').nth(1).check();
@@ -107,12 +108,13 @@ test('V13: end the father (no warning), then the last guardian asks to confirm a
   await page.goto(`${record}?tab=guardians`);
   const rows = page.locator('.guardian-row');
 
-  // The father: not the last, so no warning.
+  // The father: not the last, so no warning. He is the payer, so the dialog asks who pays next (002 FR-028).
   await rows.nth(1).locator('.dv-more').click();
   await rows.nth(1).getByRole('button', { name: 'إنهاء', exact: true }).click();
   let dialog = page.locator('dialog[data-testid="link-end-dialog"][open]');
   await expect(dialog).toBeVisible();
   await dialog.locator('textarea[name="reason"]').fill('انتهت الوصاية');
+  await dialog.locator('select[name="new_payer"]').selectOption({ label: `أم طالب الإنهاء ${stamp} · الأم` });
   await dialog.getByRole('button', { name: 'إنهاء الارتباط' }).click();
   await expect(page.locator('.banner')).toContainText('تم إنهاء الارتباط');
   await expect(rows).toHaveCount(1);
@@ -151,7 +153,7 @@ test('V15: change a number and correct it, verify at the desk, and no field take
   await expect(page).toHaveURL(/\/guardians\/[0-9a-f-]{36}$/);
   await expect(page.locator('html')).toHaveAttribute('dir', 'rtl');
   await expect(page.locator('[data-testid="current-number"]')).toHaveAttribute('dir', 'ltr');
-  await expect(page.locator('[data-testid="number-chip"]')).toHaveText('غير موثّق');
+  await expect(page.locator('[data-testid="number-chip"]')).toHaveText('رقم غير موثّق');
 
   // Verify at the desk with the family booklet: identity, the number and the link.
   await page.locator('[data-testid="guardian-verify"] summary').click();
@@ -159,7 +161,7 @@ test('V15: change a number and correct it, verify at the desk, and no field take
   await page.getByLabel('دفتر العائلة').check();
   await page.getByRole('button', { name: 'تسجيل التحقّق' }).click();
   await expect(page.locator('.banner')).toContainText('تم تسجيل التحقّق');
-  await expect(page.locator('[data-testid="number-chip"]')).toHaveText('موثّق');
+  await expect(page.locator('[data-testid="number-chip"]')).toHaveText('رقم موثّق');
   await expect(page.locator('[data-testid="identity-chip"]')).toContainText('موثّقة');
 
   // Change the number, then correct it the same day: the new number is unverified and the history is masked.
@@ -175,7 +177,7 @@ test('V15: change a number and correct it, verify at the desk, and no field take
     await page.getByRole('button', { name: 'حفظ الرقم الجديد' }).click();
     await expect(page.locator('.banner')).toContainText('تم تغيير الرقم');
   }
-  await expect(page.locator('[data-testid="number-chip"]')).toHaveText('غير موثّق');
+  await expect(page.locator('[data-testid="number-chip"]')).toHaveText('رقم غير موثّق');
   const history = page.locator('[data-testid="number-history"]');
   await expect(history).toContainText('…');
   await expect(history).toContainText('صُحّح في اليوم نفسه');

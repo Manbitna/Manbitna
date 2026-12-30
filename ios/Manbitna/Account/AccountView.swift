@@ -112,7 +112,7 @@ struct AccountDetailsView: View {
                         ForEach(Array(memberships.enumerated()), id: \.element.id) { index, m in
                             MbListRow(
                                 primary: m.personName,
-                                secondary: "\(roleTitle(m.role, formOfAddress: nil, l10n)) · \(m.schoolName)",
+                                secondary: "\(roleTitle(m.role, formOfAddress: m.formOfAddress, l10n)) · \(m.schoolName)",
                                 showDivider: index < memberships.count - 1
                             )
                         }

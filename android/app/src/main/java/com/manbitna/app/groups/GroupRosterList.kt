@@ -14,6 +14,7 @@ import com.manbitna.app.api.RosterEntry
 import com.manbitna.app.home.DataList
 import com.manbitna.app.home.DataListView
 import com.manbitna.app.students.StudentLabels
+import com.manbitna.app.ui.SchoolDates
 import com.manbitna.app.ui.components.MbDataAction
 import com.manbitna.app.ui.components.MbDataChip
 import com.manbitna.app.ui.components.MbDataFilter
@@ -21,6 +22,7 @@ import com.manbitna.app.ui.components.MbDataRow
 import com.manbitna.app.ui.components.MbStatusKind
 import com.manbitna.app.ui.components.MbTopBar
 import com.manbitna.app.ui.components.MbViewTab
+import com.manbitna.app.ui.schoolDates
 import com.manbitna.app.ui.theme.LocalMbColors
 import org.json.JSONObject
 
@@ -43,13 +45,14 @@ internal fun GroupRosterScreen(
     val end = stringResource(R.string.groups_membership_end)
     val write = com.manbitna.app.conversations.rememberWrite(list.page.items.mapNotNull { it.guardianId }, "guardian")
     val writeLabel = stringResource(R.string.conversations_write_guardian)
+    val dates = schoolDates()
     val rows = list.page.items.map { entry ->
         // Current rows are one per pupil; a pupil may have left twice, so the others go by membership.
         val current = (list.state.view ?: "current") == "current"
         MbDataRow(
             id = if (current) entry.studentId else entry.enrolmentId ?: entry.studentId,
             title = entry.name,
-            second = rosterSecond(res, entry),
+            second = rosterSecond(res, dates, entry),
             chip = entry.status?.let {
                 MbDataChip(if (it == StudentStatus.Enrolled) MbStatusKind.Present else MbStatusKind.Neutral, res.getString(StudentLabels.status(it)))
             },
@@ -98,8 +101,8 @@ internal fun GroupRosterScreen(
     }
 }
 
-private fun rosterSecond(res: Resources, entry: RosterEntry): String = listOfNotNull(
-    entry.dateOfBirth,
+private fun rosterSecond(res: Resources, dates: SchoolDates, entry: RosterEntry): String = listOfNotNull(
+    entry.dateOfBirth?.let(dates::date),
     entry.guardianName?.let { name ->
         res.getString(R.string.students_row_guardian, entry.relationship?.let { res.getString(StudentLabels.relationship(it)) }.orEmpty(), name).trim()
     },

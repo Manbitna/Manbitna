@@ -171,11 +171,12 @@ test('V3 the director adds three teachers with availability and a phone number e
     await page.locator('#starts_on').fill(inDays(1));
     await page.locator('main form[action$="/office/staff"]').getByRole('button', { name: 'إضافة' }).click();
     await expect(page.locator('.fmsg[data-kind=error]').first()).toContainText('تاريخ الانتهاء مطلوب');
-    // A start before today is refused (research R6).
+    // 003 FR-008d: a start before today is recorded as it was.
     await page.locator('#starts_on').fill(inDays(-5));
     await page.locator('#ends_on').fill(inDays(20));
     await page.locator('main form[action$="/office/staff"]').getByRole('button', { name: 'إضافة' }).click();
-    await expect(page.locator('.fmsg[data-kind=error]').first()).toContainText('اليوم أو بعده');
+    await expect(page).toHaveURL(/\/office\/staff\/[0-9a-f-]{36}/);
+    await expect(page.getByRole('heading', { level: 2, name: `معلمة ${stamp} عرضية` })).toBeVisible();
   });
 });
 
@@ -328,8 +329,9 @@ test('V5 ending a stint asks for a reason, shows how many sessions need a teache
     await page.goto(`${STAFF}/${id}`);
 
     // The end dialog: the confirm button waits for a reason of three characters.
-    await openEdit(page);
-    await page.getByRole('button', { name: 'إنهاء العمل' }).click();
+    // It is an entry of the header's menu (048 FR-005).
+    await page.getByTestId('staff-more').click();
+    await page.getByTestId('staff-end').click();
     const dialog = page.locator('#end-dialog[open]');
     await expect(dialog).toBeVisible();
     await expect(dialog.locator('[data-confirm]')).toBeDisabled();

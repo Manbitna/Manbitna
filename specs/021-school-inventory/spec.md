@@ -109,6 +109,10 @@ it. Read both histories.
   an app never sends a number that the school already holds without being told.
 - **FR-012**: The Android and iPhone apps MUST offer the inventory to the director and administrators
   only, with the same list, item page and add sheet (017 FR-003).
+- **FR-013** *(added 2026-12-29)*: The office MUST be able to move, set the condition of, or retire the
+  selected items at once, all or none; retiring takes one reason. Each item gets its own history
+  entry. Moving and setting the condition skip retired items, and retiring skips items already
+  retired. At most 1,000 items change at once. Web, Android and iPhone.
 
 ### Key Entities
 

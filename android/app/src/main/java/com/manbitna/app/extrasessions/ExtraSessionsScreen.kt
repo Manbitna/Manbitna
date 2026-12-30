@@ -81,6 +81,7 @@ internal fun ExtraSessionsScreen(
     onBack: (() -> Unit)?,
     modifier: Modifier = Modifier,
     preview: JSONObject? = null,
+    initialView: String? = null,
 ) {
     val space = LocalMbSpacing.current
     val scope = rememberCoroutineScope()
@@ -130,6 +131,7 @@ internal fun ExtraSessionsScreen(
             printName = stringResource(R.string.extra_list_title),
             modifier = Modifier.weight(1f),
             preview = preview,
+            initialView = initialView,
             refreshKey = attempt,
             onOpen = { sheet = it.getString("session_id") },
             row = { item, _, run ->

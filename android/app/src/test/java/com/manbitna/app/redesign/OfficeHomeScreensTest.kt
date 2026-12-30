@@ -84,7 +84,7 @@ class OfficeHomeScreensTest {
         summary = OfficeFixtures.summary.copy(attention = attention),
         sessions = if (scan) OfficeFixtures.sessions.map { it.copy(marked = 7, total = 12) } else OfficeFixtures.sessions,
         registers = RegisterCount(0, 6),
-        late = lateRegisters(OfficeFixtures.outstanding, "2026-12-15"),
+        late = lateRegisters(OfficeFixtures.outstanding, java.time.LocalDateTime.parse("2026-12-15T17:00")),
         failure = null,
         logo = { MbMark(MbMarkKind.School, size = 36.dp) },
         allows = (if (scan) scanAccess else access)::allows,
@@ -119,7 +119,7 @@ class OfficeHomeScreensTest {
         Column(Modifier.fillMaxSize()) {
             MbTopBar(title = stringResource(R.string.today_title))
             com.manbitna.app.schedule.OfficeTodayList(
-                com.manbitna.app.api.FakeAttendanceApi(), {}, {},
+                com.manbitna.app.api.FakeAttendanceApi(), {}, {}, {},
                 preview = org.json.JSONObject(
                     """{"items":[{"session":{"id":"s1"},"title":"الأولى أ","second":"08:00–09:00 · أمينة بوزيد · غرفة 1","register_kind":"absent","register_label":"متأخر","cancellable":true},
                     {"session":{"id":"s2"},"title":"الثانية ب","second":"10:30–11:30 · بلا معلّم · غرفة 4","change_kind":"neutral","change_label":"ملغاة"}],
@@ -146,7 +146,7 @@ class OfficeHomeScreensTest {
         Column(Modifier.fillMaxSize()) {
             MbTopBar(title = stringResource(R.string.outstanding_title))
             LateRegistersScreen(
-                com.manbitna.app.api.FakeAttendanceApi(), { _, _, _ -> },
+                com.manbitna.app.api.FakeAttendanceApi(), { _, _, _ -> }, today = "2026-12-18",
                 preview = org.json.JSONObject(
                     """{"items":[{"session":{"id":"s1","group":{"id":"g1","label":"الأولى أ"},"session_date":"2026-12-18","start_time":"08:00","end_time":"09:00"},"teacher":{"name":"أمينة بوزيد"},"last_reminded_at":null},
                     {"session":{"id":"s2","group":{"id":"g2","label":"حلقة القرآن"},"session_date":"2026-12-18","start_time":"13:30","end_time":"14:30"},"teacher":{"name":"رشيد زيتوني"},"last_reminded_at":"2026-12-18T15:00:00Z"}],
@@ -187,9 +187,20 @@ class OfficeHomeScreensTest {
             com.manbitna.app.api.FakeAttendanceApi(), "DZD", {}, {}, {},
             preview = org.json.JSONObject(
                 """{"items":[{"id":"c1","studentName":"آدم منصور","payerId":"p1","payerName":"لينا منصور","outstanding":250000,"nextDueOn":"2026-12-01","status":"overdue"},
-                {"id":"c2","studentName":"مريم أمين","payerId":"p2","payerName":"زكرياء أمين","outstanding":0,"nextDueOn":null,"status":"paid"}],
+                {"id":"c2","studentName":"مريم أمين","payerId":"p2","payerName":"زكرياء أمين","outstanding":0,"paidAmount":800000,"nextDueOn":null,"status":"paid"}],
                 "views":[{"key":"overdue","count":1},{"key":"month","count":0},{"key":"paid","count":1},{"key":"all","count":2}],"total":2,"next_cursor":null,
                 "totals":[{"label":"المتبقي","amount":250000,"text":"2 500,00 دج"},{"label":"المتأخر","amount":250000,"text":"2 500,00 دج"}]}""",
+            ),
+        )
+    }
+
+    @Test fun followUpFamilyLight() = snap("office_fee_follow_up_family_390_light", SchoolPage.School, MbAppearance.Light) {
+        com.manbitna.app.followup.FeeFollowUpList(
+            com.manbitna.app.api.FakeAttendanceApi(), "DZD", {}, {}, {},
+            preview = org.json.JSONObject(
+                """{"items":[{"id":"p1","studentName":"آدم، سارة","payerId":"p1","payerName":"خديجة عبد الرحمن بوزيد","payerPhone":"+213550000101",
+                "outstanding":1600000,"overdueAmount":1600000,"months":["2026-11-01","2026-12-01"],"nextDueOn":"2026-11-05","status":"overdue"}],
+                "views":[{"key":"overdue","count":1}],"total":1,"next_cursor":null}""",
             ),
         )
     }

@@ -53,4 +53,14 @@ slices in order; inside a slice, run tasks in order. Tests come with the code th
 - [x] T048 Check in the demo school on both apps as guardian, teacher and director; demo data shows recitations for the pupils those personas reach.
   - Checked on 2026-12-19 on an iPhone 17 Pro simulator and an Android 15 emulator against the demo devserver: guardian (all four destinations), teacher and director (report), printout on both. Not checked: VoiceOver/TalkBack, landscape, tablets.
 
+## Slice 7 · Recording for a class and in the apps (US9, issue #175)
+
+- [x] T049 Domain: `next_passage` and unit neighbours with tests (FR-034).
+- [x] T050 Data: client ids looked up under the lock and compared, absences of a class on one day, units of a class; access tests (FR-033, FR-035).
+- [x] T051 Web: class sheet `groups/{group}/recitation`, its entries on the group and class progress pages, return to the group (FR-032 to FR-034, FR-037, SC-011).
+- [x] T052 Contract and API: class sheet, passage options, lesson, correction, void and practice; `canRecord`, lesson ids and values in the reads; tests for each operation, its repeat and its refusals (FR-031, FR-035, SC-009).
+- [x] T053 Short absence figure with its deduction and the reached goal, on web and in the report JSON (FR-010, FR-029).
+- [x] T054 iPhone: record, correct, void and practise from the map, plan and report; class sheet; learner tile; header figures (FR-031 to FR-036).
+- [x] T055 Android: the same, in the same change; `cargo run -p tokens -- parity` (017 FR-003).
+
 Remaining mobile push integration and validation are tracked in [037 T059–T061](../037-mobile-push-notifications/tasks.md).

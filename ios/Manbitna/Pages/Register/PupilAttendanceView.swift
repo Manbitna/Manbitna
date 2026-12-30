@@ -69,6 +69,14 @@ struct PupilAttendancePage: View {
             Text(verbatim: history.name)
                 .mbText(theme.type.bodyStrong).foregroundStyle(theme.colors.fg)
                 .padding(Tokens.Space.s4)
+            // 059: the absences the family announced; never for a teacher, who is not told why (FR-013).
+            if context.app.access?.allows(.PupilAbsences) == true {
+                MbButton(l10n.t("absence-notice-title"), variant: .secondary, icon: "calendar", size: .wide) {
+                    context.open(SchoolRoute(.PupilAbsences, id: studentId))
+                }
+                .padding(.horizontal, Tokens.Space.s4).padding(.bottom, Tokens.Space.s2)
+                .accessibilityIdentifier("pupil.absences")
+            }
             ForEach(history.rows) { row in
                 MbListRow(
                     primary: "\(row.groupLabel) · \(isolate(dayLabel(row.date)))",

@@ -36,6 +36,17 @@ pub fn school_today(actor: &Actor, now: DateTime<Utc>) -> NaiveDate {
     now.with_timezone(&tz).date_naive()
 }
 
+/// What a register row says of a pupil beside the marks: in an activity (047 FR-025), announced absent by the
+/// family (059 FR-007, never why).
+pub fn roster_flags(tr: Translator, e: &db::registers::RosterEntry) -> String {
+    [(e.activity, "activities-register-mark"), (e.announced, "absence-notice-register-mark")]
+        .into_iter()
+        .filter(|(on, _)| *on)
+        .map(|(_, key)| tr.t(key))
+        .collect::<Vec<_>>()
+        .join(" \u{b7} ")
+}
+
 /// 004 pages carry `Cache-Control: private, no-store` (web-routes.md "Conventions specific to 004").
 pub fn private_no_store(mut response: Response) -> Response {
     response
@@ -70,9 +81,26 @@ pub fn date_time_input(form: &crate::forms::Form, name: &str) -> String {
     }
 }
 
-pub fn format_school_datetime(dt: DateTime<Utc>, tz_name: &str) -> String {
-    let tz: chrono_tz::Tz = tz_name.parse().unwrap_or(chrono_tz::UTC);
-    dt.with_timezone(&tz).format("%Y-%m-%d %H:%M").to_string()
+/// The whole of `day` as the two values of an absence form: its midnight and the next.
+pub fn whole_day(day: NaiveDate) -> (String, String) {
+    (format!("{day}T00:00"), format!("{}T00:00", day.succ_opt().unwrap_or(day)))
+}
+
+/// The dates the shortcuts of an absence form set.
+pub struct AbsenceDays {
+    pub today: NaiveDate,
+    pub tomorrow: NaiveDate,
+}
+
+impl AbsenceDays {
+    pub fn new(today: NaiveDate) -> Self {
+        Self { today, tomorrow: today.succ_opt().unwrap_or(today) }
+    }
+}
+
+/// The day a shortcut of the form asked for, or `None` when the form itself was sent.
+pub fn day_asked(form: &crate::forms::Form) -> Option<NaiveDate> {
+    form.get("day").and_then(|d| NaiveDate::parse_from_str(d, "%Y-%m-%d").ok())
 }
 
 pub fn format_datetime_local(dt: DateTime<Utc>, tz_name: &str) -> String {

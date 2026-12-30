@@ -121,26 +121,15 @@ struct StudentFormat: Sendable {
 
     func number(_ value: Int) -> String { digits.format(value) }
 
-    /// "12 ماي 2014".
-    func date(_ iso: String?) -> String {
-        guard let iso, !iso.isEmpty else { return "" }
-        guard let date = LocalDate(iso: iso) else { return iso }
-        let month = monthName(date.month, language: l10n.language.rawValue, monthNames: monthNames)
-        return "\(digits.format(date.day)) \(month) \(digits.format(date.year))"
+    private var dates: SchoolDates {
+        SchoolDates(language: l10n.language.rawValue, calendar: SchoolCalendar(monthNames: monthNames, zone: timezone), digits: digits)
     }
 
+    /// "12 ماي 2014".
+    func date(_ iso: String?) -> String { iso.map(dates.date) ?? "" }
+
     /// A server timestamp as the school's local date and time.
-    func moment(_ date: Date) -> String {
-        let zone = timezone.flatMap(TimeZone.init(identifier:)) ?? .current
-        var calendar = Calendar(identifier: .gregorian)
-        calendar.timeZone = zone
-        let parts = calendar.dateComponents([.year, .month, .day, .hour, .minute], from: date)
-        guard let year = parts.year, let month = parts.month, let day = parts.day,
-              let hour = parts.hour, let minute = parts.minute,
-              let local = LocalDate(year: year, month: month, day: day)
-        else { return "" }
-        return "\(self.date(String(format: "%04d-%02d-%02d", local.year, local.month, local.day))) \(isolate(digits.format(String(format: "%02d:%02d", hour, minute))))"
-    }
+    func moment(_ date: Date) -> String { dates.moment(date) }
 
     /// Today in the school's zone as `YYYY-MM-DD`, the default of an effective date.
     var todayISO: String {

@@ -78,6 +78,16 @@ struct QueuePage<Item: Decodable & Sendable>: Decodable, Sendable {
     /// The cover desk's day.
     var date: String?
     var totals: [Total]?
+
+    /// The figure of a tab (028 FR-039): a tab the answer leaves out holds nothing.
+    func count(of view: String) -> Int { views?.first { $0.key == view }?.count ?? 0 }
+
+    /// Dates as the generated clients read them: the school sends RFC 3339 text (030 FR-005).
+    static func decode(_ data: Data) throws -> Self {
+        let decoder = JSONDecoder()
+        decoder.dateDecodingStrategy = .custom { d in try LenientISO8601().decode(d.singleValueContainer().decode(String.self)) }
+        return try decoder.decode(Self.self, from: data)
+    }
 }
 
 struct QueueView<Item: Decodable & Sendable>: View {
@@ -137,7 +147,7 @@ struct QueueView<Item: Decodable & Sendable>: View {
 
     private var tabs: [MbViewTab] {
         guard let views else { return page?.views?.map { MbViewTab(key: $0.key, label: $0.label ?? "", count: $0.count) } ?? [] }
-        return views.map { key, label in MbViewTab(key: key, label: label, count: page?.views?.first { $0.key == key }?.count ?? 0) }
+        return views.map { key, label in MbViewTab(key: key, label: label, count: page?.count(of: key)) }
     }
 
     private var shownFilters: [MbDataFilter] {
@@ -172,7 +182,7 @@ struct QueueView<Item: Decodable & Sendable>: View {
             },
             bulk: bulkActions(items, rows.map(\.id)),
             totals: page?.totals.flatMap { totals in
-                totals.isEmpty ? nil : totals.map { "\($0.label) \(mbLtr($0.text))" }.joined(separator: " · ")
+                totals.isEmpty ? nil : totals.map { "\($0.label) \u{2068}\($0.text)\u{2069}" }.joined(separator: " · ")
             },
             cut: page?.truncated == true,
             printTitle: printName,
@@ -223,7 +233,7 @@ struct QueueView<Item: Decodable & Sendable>: View {
     }
 
     private func fetch(_ query: [(String, String)]) async throws -> QueuePage<Item> {
-        try JSONDecoder().decode(QueuePage<Item>.self, from: try await source.page(path, query: query))
+        try .decode(try await source.page(path, query: query))
     }
 
     private func load() async {

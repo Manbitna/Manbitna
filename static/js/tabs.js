@@ -26,5 +26,6 @@
   // A nav changes height when its text grows, which no resize event says.
   // A frame later: moving tabs inside the callback makes the browser raise «ResizeObserver loop».
   const tabs = new ResizeObserver(() => requestAnimationFrame(fit));
-  document.querySelectorAll("nav.tabs").forEach((nav) => tabs.observe(nav));
+  // The tabs too: a count that arrives after the page widens one without resizing the nav.
+  document.querySelectorAll("nav.tabs, nav.tabs .tab").forEach((el) => tabs.observe(el));
 })();

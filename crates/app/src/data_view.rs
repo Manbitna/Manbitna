@@ -225,8 +225,9 @@ fn natural(mut a: &str, mut b: &str) -> std::cmp::Ordering {
 }
 
 /// What a shown cell sorts by: a date the school wrote goes back to year, month and day, a number of
-/// a numeric column to its digits, anything else to its folded text. A dash is empty.
-pub(crate) fn sort_key(text: &str, numeric: bool, months: &[Vec<String>]) -> String {
+/// a numeric column to its digits, anything else to its folded text. A dash is empty. A date without a
+/// year is in the current one.
+pub(crate) fn sort_key(text: &str, numeric: bool, dates: &Dates) -> String {
     let folded = arabic::normalise::normalise(&arabic::digits::fold_digits(text.trim())).to_lowercase();
     if matches!(folded.as_str(), "" | "-" | "–" | "—") {
         return String::new();
@@ -244,14 +245,18 @@ pub(crate) fn sort_key(text: &str, numeric: bool, months: &[Vec<String>]) -> Str
         }
     }
     let words: Vec<&str> = folded.split_whitespace().collect();
-    for names in months {
+    for names in &dates.months {
         for (at, name) in names.iter().enumerate().filter(|(_, n)| !n.is_empty()) {
             let name: Vec<&str> = name.split(' ').collect();
             let Some(start) = words.windows(name.len()).position(|w| w == name) else { continue };
             let day = start.checked_sub(1).and_then(|i| words[i].parse::<u32>().ok());
-            let year = words.get(start + name.len()).and_then(|y| y.parse::<u32>().ok());
+            let after = start + name.len();
+            let (year, rest) = match words.get(after).and_then(|y| y.parse::<i32>().ok()) {
+                Some(year) => (Some(year), after + 1),
+                None => (dates.year, after),
+            };
             if let (Some(day), Some(year)) = (day, year) {
-                return format!("{year:04}-{:02}-{day:02} {}", at + 1, words[start + name.len() + 1..].join(" "));
+                return format!("{year:04}-{:02}-{day:02} {}", at + 1, words[rest..].join(" "));
             }
         }
     }
@@ -276,15 +281,23 @@ pub(crate) fn arrange<T>(rows: &mut Vec<T>, desc: bool, day: impl Fn(&T) -> Stri
     rows.extend(keyed.into_iter().map(|(_, _, row)| row));
 }
 
-/// The month names a date of this school can be written with, folded as [`sort_key`] reads them.
-pub(crate) fn month_names(fmt: &crate::render::SchoolFormat) -> Vec<Vec<String>> {
-    fmt.month_names().into_iter().map(|names| names.iter().map(|n| arabic::normalise::normalise(n).to_lowercase()).collect()).collect()
+/// How this school writes a date: its month names, folded as [`sort_key`] reads them, and the year it leaves out.
+pub(crate) struct Dates {
+    months: Vec<Vec<String>>,
+    year: Option<i32>,
+}
+
+pub(crate) fn dates(fmt: &crate::render::SchoolFormat) -> Dates {
+    Dates {
+        months: fmt.month_names().into_iter().map(|names| names.iter().map(|n| arabic::normalise::normalise(n).to_lowercase()).collect()).collect(),
+        year: fmt.current_year(),
+    }
 }
 
 /// Sorts the plain rows of a document by the cells of one column, as the screen sorts them.
 pub(crate) fn sort_printed(rows: &mut Vec<Vec<String>>, at: usize, desc: bool, fmt: &crate::render::SchoolFormat) {
-    let months = month_names(fmt);
-    arrange(rows, desc, |_| String::new(), |r| r.get(at).map(|c| sort_key(c, false, &months)).unwrap_or_default());
+    let dates = dates(fmt);
+    arrange(rows, desc, |_| String::new(), |r| r.get(at).map(|c| sort_key(c, false, &dates)).unwrap_or_default());
 }
 
 impl DataView {
@@ -302,11 +315,11 @@ impl DataView {
     /// that table's rows. Call it on every row of the state, before cutting a page.
     pub fn order(&mut self, state: &ListState, fmt: &crate::render::SchoolFormat) {
         self.choose(state);
-        let months = month_names(fmt);
+        let dates = dates(fmt);
         let base = self.action.clone();
-        order_table(&base, state, &months, &mut self.columns, &mut self.rows);
+        order_table(&base, state, &dates, &mut self.columns, &mut self.rows);
         for part in &mut self.more {
-            order_table(&base, state, &months, &mut part.columns, &mut part.rows);
+            order_table(&base, state, &dates, &mut part.columns, &mut part.rows);
         }
     }
 }
@@ -323,7 +336,7 @@ fn link(base: &str, state: &ListState, columns: &mut [DvColumn]) {
     }
 }
 
-fn order_table(base: &str, state: &ListState, months: &[Vec<String>], columns: &mut [DvColumn], rows: &mut Vec<Row>) {
+fn order_table(base: &str, state: &ListState, dates: &Dates, columns: &mut [DvColumn], rows: &mut Vec<Row>) {
     link(base, state, columns);
     let Some(at) = columns.iter().position(|c| !state.sort.is_empty() && c.key == state.sort) else { return };
     let numeric = columns[at].column.numeric;
@@ -334,7 +347,7 @@ fn order_table(base: &str, state: &ListState, months: &[Vec<String>], columns: &
         row.day.clone_from(&day);
     }
     arrange(rows, state.desc, |r| r.day.as_ref().map(|d| d.0.clone()).unwrap_or_default(), |r| {
-        r.cells.get(at).map(|c| sort_key(if c.chip_kind.is_empty() { &c.text } else { &c.chip_label }, numeric, months)).unwrap_or_default()
+        r.cells.get(at).map(|c| sort_key(if c.chip_kind.is_empty() { &c.text } else { &c.chip_label }, numeric, dates)).unwrap_or_default()
     });
     let mut last = None;
     for row in rows {
@@ -366,15 +379,22 @@ pub struct Filter {
     pub any: String,
     /// An ISO day picked in a date field instead of a choice.
     pub date: bool,
+    /// That day as the school writes it (009 FR-036), set by [`Self::write_day`].
+    pub written: String,
     /// The address without this filter (the chip).
     pub remove_href: String,
 }
 
 impl Filter {
+    /// Writes the chosen day for the chips, when the filter is one.
+    pub fn write_day(&mut self, fmt: &crate::render::SchoolFormat) {
+        self.written = if self.date { self.value.parse().map(|d| fmt.date(d)).unwrap_or_default() } else { String::new() };
+    }
+
     /// The label of the chosen value.
     pub fn chosen(&self) -> &str {
         if self.date {
-            return &self.value;
+            return if self.written.is_empty() { &self.value } else { &self.written };
         }
         self.choices.iter().find(|(v, _)| *v == self.value).map_or("", |(_, l)| l.as_str())
     }
@@ -449,6 +469,8 @@ pub struct Row {
     /// A day heading above this row: the day and, when useful, a note.
     pub day: Option<(String, String)>,
     pub actions: RowActions,
+    /// A second labelled button, for the opposite answer of [`RowActions::button`] (accept, decline).
+    pub other: Option<Action>,
     /// Ticked when the page opens (the component gallery only).
     pub selected: bool,
     /// The row's test id instead of `row`, and its `data-state`, on lists whose tests name rows.
@@ -540,11 +562,38 @@ impl DataView {
 
     /// Whether a row invites (057): the list then loads the sheet and toast scripts.
     pub fn invites(&self) -> bool {
-        self.rows.iter().flat_map(|r| r.actions.button.iter().chain(&r.actions.items)).any(|a| a.hx || a.sheet)
+        self.rows.iter().flat_map(|r| r.actions.button.iter().chain(&r.other).chain(&r.actions.items)).any(|a| a.hx || a.sheet)
+    }
+
+    /// The columns with the percentages the table is drawn with: the declared ones, taken down until what the columns need
+    /// fits beside the checkbox and the row's button, so no heading runs over another (009 FR-040).
+    pub fn fitted(&self, columns: &[DvColumn], rows: &[Row]) -> Vec<DvColumn> {
+        /// The steps data-view.css knows.
+        const STEPS: [u8; 12] = [10, 12, 14, 16, 18, 20, 22, 24, 26, 30, 34, 40];
+        /// What a column without a declared width is left with.
+        const REST: u32 = 16;
+        // The checkbox and actions columns are fixed: 224 px with a row button, 132 px without, of the
+        // 968 px a list has in a 1280 px window.
+        let room = if rows.iter().any(|r| r.actions.button.is_some()) { 76 } else { 86 };
+        let shown = |c: &&DvColumn| c.only != "dv-no-wide";
+        let declared: u32 = columns.iter().filter(shown).map(|c| u32::from(c.width)).sum();
+        let rest = REST * columns.iter().filter(shown).filter(|c| c.width == 0).count() as u32;
+        if declared + rest <= room {
+            return columns.to_vec();
+        }
+        let left = room.saturating_sub(rest);
+        columns
+            .iter()
+            .map(|c| {
+                let w = u32::from(c.width) * left / declared.max(1);
+                let step = STEPS.iter().rev().copied().find(|s| u32::from(*s) <= w).unwrap_or(STEPS[0]);
+                DvColumn { width: if c.width == 0 { 0 } else { step }, ..c.clone() }
+            })
+            .collect()
     }
 
     pub fn has_actions(&self, rows: &[Row]) -> bool {
-        rows.iter().any(|r| r.actions.button.is_some() || !r.actions.items.is_empty())
+        rows.iter().any(|r| r.actions.button.is_some() || r.other.is_some() || !r.actions.items.is_empty())
     }
 
     pub fn span(&self, columns: &[DvColumn], rows: &[Row]) -> usize {
@@ -677,9 +726,11 @@ mod tests {
 
     #[test]
     fn cells_sort_by_what_they_mean_and_empties_go_last() {
-        let months = vec![["جانفي", "فيفري", "مارس", "افريل"].map(String::from).to_vec()];
-        let key = |t: &str, numeric| sort_key(t, numeric, &months);
+        let dates = Dates { months: vec![["جانفي", "فيفري", "مارس", "افريل"].map(String::from).to_vec()], year: Some(2026) };
+        let key = |t: &str, numeric| sort_key(t, numeric, &dates);
         assert!(compare(&key("٢ أفريل 2026", false), &key("15 جانفي 2027", false), false).is_lt());
+        assert!(compare(&key("الخميس 15 جانفي 08:00", false), &key("الخميس 2 أفريل", false), false).is_lt(), "a day without its year is in the current one (009 FR-036)");
+        assert!(compare(&key("الجمعة 26 مارس 2027", false), &key("الخميس 2 أفريل", false), false).is_gt());
         assert!(compare(&key("9 000 دج", true), &key("12 000 دج", true), false).is_lt());
         assert!(compare(&key("-50", true), &key("0", true), false).is_lt());
         assert!(compare(&key("فوج 2", false), &key("فوج 10", false), false).is_lt());
@@ -687,6 +738,26 @@ mod tests {
         let mut rows = vec![("b", "2"), ("a", "9"), ("b", "1"), ("a", "3")];
         arrange(&mut rows, false, |r| r.0.into(), |r| r.1.into());
         assert_eq!(rows, [("b", "1"), ("b", "2"), ("a", "3"), ("a", "9")], "sorted inside each day, days kept");
+    }
+
+    #[test]
+    fn widths_leave_room_for_every_column() {
+        let list = |widths: &[u8], button: bool| {
+            let columns: Vec<DvColumn> = widths.iter().map(|w| DvColumn { width: *w, ..DvColumn::default() }).collect();
+            let rows = [Row { actions: RowActions { button: button.then(Action::default), items: Vec::new() }, ..Row::default() }];
+            let tr = Translator::new(i18n::Lang::Ar, arabic::digits::DigitSystem::Latn);
+            let view = crate::web::listing::empty_list(tr, "x", String::new(), "/l".into(), &ListState::default(), String::new());
+            view.fitted(&columns, &rows).into_iter().map(|c| u32::from(c.width)).collect::<Vec<_>>()
+        };
+        assert_eq!(list(&[20, 16, 0], true), [20, 16, 0], "a list that fits is drawn as declared");
+        for declared in [&[16, 14, 0, 18, 16, 14][..], &[30, 30, 24, 26], &[22, 18, 14, 20, 10, 12], &[24, 24, 24, 24, 24]] {
+            let rest = 16 * declared.iter().filter(|w| **w == 0).count() as u32;
+            for (button, room) in [(true, 76), (false, 86)] {
+                let drawn = list(declared, button);
+                assert!(drawn.iter().sum::<u32>() + rest <= room, "009 FR-040: {declared:?} is drawn {drawn:?}");
+                assert!(drawn.iter().zip(declared).all(|(d, w)| (*d == 0) == (*w == 0)));
+            }
+        }
     }
 
     #[test]

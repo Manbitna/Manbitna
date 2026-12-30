@@ -10,9 +10,10 @@ All require `ManageInvitations`, checked on each request, inside the actor's sch
 | `GET /s/{slug}/{role}/invite/people?q=` | suggestions fragment, at most 8, with state |
 | `GET /s/{slug}/{role}/invite/permissions?role=` | permissions fragment for the role |
 | `POST /s/{slug}/{role}/invite` | one tap or form: `person_id`, `role`, optional `email`, `grants`, `starts_on`, `ends_on`, photo |
-| `GET /s/{slug}/{role}/invite/bulk?…` | the summary for `person_id` repeated, or `student_id` / `group_id` for guardians |
+| `POST /s/{slug}/{role}/guardians/invite-many`, `POST …/students/invite-many` | the summary for the list's selection, posted by its selection bar; `GET …/guardians/invite-many` is everyone in the list (the header action) |
 | `GET /s/{slug}/{role}/invite/guardians?student_id=` | the short list when a student has several guardians to invite |
-| `POST /s/{slug}/{role}/invite/bulk` | sends one chunk of at most 50 and reports what remains |
+| `POST /s/{slug}/{role}/invite/review` | the summary for `person_id` repeated (the short list's «invite all») |
+| `POST /s/{slug}/{role}/invite/bulk` | for `person_id` repeated: sends one chunk of at most 50 and reports what remains |
 | existing `…/admin/invitations/{id}/resend` and `/revoke` | used by row menus and undo |
 
 `POST …/admin/invitations` and the People page's own sheet are removed; `?invite=` links point here.
@@ -22,10 +23,13 @@ All require `ManageInvitations`, checked on each request, inside the actor's sch
 
 - `POST /admin/invitations`: unchanged shape. New refusals: a permission that cannot apply to the
   role (field `grants`). An invite of a pending one returns it; an expired one is resent.
-- `POST /admin/invitations/bulk`: `{ "person_ids": [...] | "student_id": "…" | "group_id": "…",
-  "role": "guardian" }` (`student_id` and `group_id` mean their guardians),
-  returns `{ invited, queued, no_email, already_sent, has_account, remaining: [person_id] }`.
-  `?preview=true` returns the counts and sends nothing.
+- `POST /admin/invitations/bulk`: `{ "person_ids": [...] | "student_ids": [...] | "group_id": "…",
+  "role": "guardian" }` (`student_ids` and `group_id` mean their current guardians; `guardian` is the only
+  role for now), returns `{ invited, queued, no_email, already_sent, has_account, unverified,
+  remaining: [person_id] }`. `?preview=true` returns the counts and sends nothing. At most 50 people a
+  call: the client sends `remaining` again as `person_ids`. `no_email` is the true count for every
+  inviter, as the form already says who has no address when it refuses.
+- Student list items gain `guardians_account: { state, to_invite: [{ person_id, name, state }] }` (FR-023).
 - People, staff, guardian, student and group-roster responses gain
   `account: { state, invitation_id?, queued_until? }`, only for an inviter. Older apps ignore it.
 

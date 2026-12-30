@@ -1,6 +1,7 @@
 package com.manbitna.app.home
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.WindowInsets
@@ -9,18 +10,28 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import com.manbitna.api.ChildSummary
 import com.manbitna.api.KtorManbitnaApi
 import com.manbitna.api.MembershipContext
+import com.manbitna.api.inbox.InboxApi
+import com.manbitna.api.inbox.generated.models.NoticeItem
 import com.manbitna.app.R
 import com.manbitna.app.api.SchoolClients
 import com.manbitna.app.attendance.MyRegistersScreen
 import com.manbitna.app.attendance.RegisterDueCard
+import com.manbitna.app.attendance.listView
+import com.manbitna.app.attendance.sync.SyncEngine
+import com.manbitna.app.ui.LocalMbDigits
+import com.manbitna.app.ui.formatDayDate
+import com.manbitna.app.ui.schoolDates
+import androidx.compose.runtime.collectAsState
 import com.manbitna.app.attendance.RegisterViewModel
 import com.manbitna.app.context.roleLabel
 import com.manbitna.app.conversations.ConversationsListScreen
@@ -38,12 +49,15 @@ import com.manbitna.app.schedule.ScheduleViewModel
 import com.manbitna.app.schedule.TeacherHomeScreen
 import com.manbitna.app.ui.components.MbBottomBar
 import com.manbitna.app.ui.components.MbEmptyState
+import com.manbitna.app.ui.components.MbListCard
+import com.manbitna.app.ui.components.MbListRow
 import com.manbitna.app.ui.components.MbNavItem
 import com.manbitna.app.ui.components.MbSectionHeader
 import com.manbitna.app.ui.components.MbSkeleton
 import com.manbitna.app.ui.theme.LocalMbColors
 import com.manbitna.app.ui.theme.LocalMbSpacing
 import java.time.LocalDate
+import java.time.LocalDateTime
 import java.time.LocalTime
 import java.time.ZoneId
 import kotlinx.coroutines.CancellationException
@@ -119,7 +133,9 @@ internal fun RoleShell(
                     "teacher" -> {
                         val registers = requireNotNull(registerVm)
                         val scheduleVm = rememberKept("teacher-home", clients) { ScheduleViewModel(clients.scheduling) }
-                        LoadEffect("registers-due", registers, today) { registers.loadMine(today.toString(), today.plusDays(1).toString()) }
+                        // Read again when a register left this phone, also from the background job, while Home is on screen.
+                        val answered by SyncEngine.answered.collectAsState()
+                        LoadEffect("registers-due", registers, today, answered) { registers.loadMine(LocalDateTime.now(zone)) }
                         TeacherHomeScreen(
                             vm = scheduleVm,
                             from = today.toString(),
@@ -127,7 +143,7 @@ internal fun RoleShell(
                             nowDate = today.toString(),
                             nowTime = LocalTime.now(zone).toString().take(5),
                             arabicIndic = arabicIndic,
-                            greeting = context.personName,
+                            greeting = homeGreeting(LocalTime.now(zone).hour, context.personName),
                             roleTitle = "${context.school.nameAr} · ${roleLabel(context.role, context.person?.formOfAddress)}",
                             onOpenAccount = openAccount,
                             onSwitchContext = onSwitchContext,
@@ -142,8 +158,8 @@ internal fun RoleShell(
                                     clients.activities, context.settings.monthNames, { open(SchoolRoute(SchoolPage.Supervision, it)) },
                                     Modifier.padding(horizontal = LocalMbSpacing.current.s4),
                                 )
-                                MenuNote(Modifier.padding(horizontal = LocalMbSpacing.current.s4))
-                                val due = registers.myRegisters.filter { it.status != "submitted" }
+                                val due = registers.myRegisters.filter { it.listView == "todo" }
+                                    .sortedBy { it.session.sessionDate + it.session.startTime }
                                 if (due.isNotEmpty()) {
                                     MbSectionHeader(
                                         text = stringResource(R.string.section_registers_due),
@@ -155,9 +171,19 @@ internal fun RoleShell(
                                         RegisterDueCard(
                                             item, onOpen = { open(SchoolRoute(SchoolPage.Register, item.session.id)) },
                                             Modifier.padding(horizontal = LocalMbSpacing.current.s4),
+                                            // A register of another day says which one.
+                                            dateLabel = runCatching { LocalDate.parse(item.session.sessionDate) }.getOrNull()
+                                                ?.takeIf { it != today }?.let { formatDayDate(it, language, context.settings.monthNames, LocalMbDigits.current) },
+                                            state = registers.localStates[item.session.id],
                                         )
                                     }
                                 }
+                            },
+                            announcements = {
+                                TeacherAnnouncements(
+                                    remember(api, session, mId) { api.inbox.withSession(session).forMembership(mId) },
+                                    onOpen = { open(SchoolRoute(SchoolPage.Inbox, it)) }, onAll = { open(SchoolRoute(SchoolPage.Inbox)) },
+                                )
                             },
                         )
                     }
@@ -177,7 +203,8 @@ internal fun RoleShell(
                         onMessageSchool = { id -> open(SchoolRoute(SchoolPage.Enquiry, id)) },
                         onOpenProfile = { open(SchoolRoute(SchoolPage.FamilyProfiles)) },
                         onOpenSearch = { open(SchoolRoute(SchoolPage.Search)) },
-                        onOpenStatement = { open(SchoolRoute(SchoolPage.Statement)) },
+                        // 006 FR-012: only a guardian who pays has a statement.
+                        onOpenStatement = { open(SchoolRoute(SchoolPage.Statement)) }.takeIf { children.any { it.isPayer } },
                         onOpenProgress = child?.studentId?.takeIf { access.allows(SchoolPage.StudentProgress) }
                             ?.let { id -> { open(SchoolRoute(SchoolPage.StudentProgress, id)) } },
                         onOpenChildItem = { open(SchoolRoute(SchoolPage.ChildItem, it)) },
@@ -195,16 +222,18 @@ internal fun RoleShell(
                         language = language,
                         onMessageSchool = { _ -> open(SchoolRoute(SchoolPage.Enquiry)) },
                         onOpenProfile = { open(SchoolRoute(SchoolPage.OwnStudentProfile)) },
+                        onOpenProgress = { id: String -> open(SchoolRoute(SchoolPage.StudentProgress, id)) }.takeIf { access.allows(SchoolPage.StudentProgress) },
                         onOpenSearch = { open(SchoolRoute(SchoolPage.Search)) },
                     )
                 }
                 SchoolPage.Registers -> MyRegistersScreen(
                     vm = requireNotNull(registerVm),
                     source = clients.attendance,
-                    from = today.minusDays(6).toString(),
-                    to = today.plusDays(1).toString(),
+                    now = { LocalDateTime.now(zone) },
                     onOpenRegister = { open(SchoolRoute(SchoolPage.Register, it)) },
+                    modifier = plain,
                     monthNames = context.settings.monthNames,
+                    onBack = back,
                 )
                 SchoolPage.FamilyAttendance, SchoolPage.FamilyWeek -> {
                     val routeChild = if (route.id == null) child else children.firstOrNull { it.studentId == route.id }
@@ -217,6 +246,8 @@ internal fun RoleShell(
                             }
                         }
                     } else Column(Modifier.fillMaxSize()) {
+                        // 012 FR-023: a child opened from search or a link is the selected one on Home too.
+                        LaunchedEffect(route.id) { route.id?.takeIf { isGuardian && it != child?.studentId }?.let(onSelectChild) }
                         // As on iOS: a bottom-bar destination with the family band and no top bar.
                         val name = if (isGuardian) requireNotNull(routeChild).name else context.personName
                         FamilySubjectBand(
@@ -228,7 +259,16 @@ internal fun RoleShell(
                         Box(Modifier.weight(1f)) {
                             if (page == SchoolPage.FamilyAttendance) {
                                 val todayLoad = rememberFamilyToday(api, clients, session, context, routeChild?.studentId?.takeIf { isGuardian }, language)
-                                val header = @Composable { FamilyTodayCard(todayLoad.data.copy(childName = name), onOpenAttendance = null, Modifier.padding(horizontal = LocalMbSpacing.current.s4)) }
+                                val header = @Composable {
+                                    Column(verticalArrangement = Arrangement.spacedBy(LocalMbSpacing.current.s3)) {
+                                        FamilyTodayCard(todayLoad.data.copy(childName = name), onOpenAttendance = null, Modifier.padding(horizontal = LocalMbSpacing.current.s4))
+                                        // 059: the same button as on Home.
+                                        if (isGuardian) com.manbitna.app.absencenotices.ReportAbsenceButton(
+                                            clients.absenceNotices, requireNotNull(routeChild).studentId,
+                                            Modifier.padding(start = LocalMbSpacing.current.s4, end = LocalMbSpacing.current.s4, bottom = LocalMbSpacing.current.s3), name.takeIf { children.size > 1 },
+                                        )
+                                    }
+                                }
                                 FamilyAttendanceScreen(clients.attendance, routeChild?.studentId?.takeIf { isGuardian }, header = header)
                             } else {
                                 val vm = rememberKept("family-week", clients) { ScheduleViewModel(clients.scheduling) }
@@ -256,23 +296,29 @@ internal fun RoleShell(
                         }
                     }
                 }
-                SchoolPage.Inbox -> Column(plain) {
-                    if (route.id == null) MessagesSegmentRow(access, summary, page, { open(SchoolRoute(it)) })
-                    Box(Modifier.weight(1f)) { InboxScreen(api, context, session, route.id, back, queue = clients.attendance, initialDestination = route.relatedId, initialSelection = com.manbitna.app.inbox.composeSelection(route.prefill)) }
-                }
-                SchoolPage.Conversations -> Column(plain) {
-                    MessagesSegmentRow(access, summary, page, { open(SchoolRoute(it)) })
+                SchoolPage.Inbox -> InboxScreen(
+                    api, context, session, route.id, back, plain, queue = clients.attendance,
+                    initialDestination = route.relatedId, initialSelection = com.manbitna.app.inbox.composeSelection(route.prefill),
+                    onVerifyGuardians = { open(com.manbitna.app.inbox.unverifiedGuardians()) }.takeIf { access.office },
+                    segments = { if (route.id == null || route.id == com.manbitna.app.inbox.COMPOSE_ID) MessagesSegmentRow(access, summary, page, { top(SchoolRoute(it)) }) },
+                )
+                SchoolPage.Conversations -> {
+                    val canMessage = rememberCanMessageSchool(api, mId, context.role)
                     ConversationsListScreen(
                         api = clients.conversations, schoolId = context.school.slug, role = context.role,
                         onOpenConversation = { id -> open(SchoolRoute(SchoolPage.ConversationDetail, id = id)) },
                         onOpenThread = { id, handover -> open(threadRoute(context.role, id, handover)) },
-                        modifier = Modifier.weight(1f),
+                        onEnquiry = { open(SchoolRoute(SchoolPage.Enquiry)) }.takeIf { isGuardian && canMessage },
+                        onBack = back,
+                        segments = { MessagesSegmentRow(access, summary, page, { top(SchoolRoute(it)) }) },
+                        modifier = plain,
                         onNewNotice = { discussion: Boolean -> open(SchoolRoute(SchoolPage.Inbox, com.manbitna.app.inbox.COMPOSE_ID, com.manbitna.app.inbox.COMPOSE_DISCUSSION.takeIf { discussion })) }
                             .takeIf { context.role in setOf("director", "administrator", "teacher") },
                     )
                 }
                 SchoolPage.Suggestions -> Column(plain) {
-                    MessagesSegmentRow(access, summary, page, { open(SchoolRoute(it)) })
+                    com.manbitna.app.ui.components.MbTopBar(stringResource(R.string.nav_messages), onBack = back)
+                    MessagesSegmentRow(access, summary, page, { top(SchoolRoute(it)) })
                     SuggestionsScreen(
                         clients.suggestions, clients.attendance,
                         SuggestionIdentity(
@@ -283,7 +329,7 @@ internal fun RoleShell(
                     )
                 }
                 SchoolPage.Scan -> com.manbitna.app.checkin.EntranceScanPage(
-                    clients.attendance, mId + session, {}, back, plain,
+                    clients.attendance, mId + session, {}, back, { top(SchoolRoute(SchoolPage.Registers)) }, plain,
                     paper = clients.paper.takeIf { access.allows(SchoolPage.Paper) },
                     onSheet = { open(SchoolRoute(SchoolPage.Paper, prefill = mapOf("open" to it))) },
                 )
@@ -297,5 +343,36 @@ internal fun RoleShell(
                 top(SchoolRoute(target, studentId))
             }
         })
+    }
+}
+
+/** The teacher's unread announcements, latest first (012 FR-022); nothing when there is none. */
+@Composable
+internal fun TeacherAnnouncements(inbox: InboxApi.Membership, onOpen: (String) -> Unit, onAll: () -> Unit) {
+    var unread by rememberKept("teacher-announcements") { mutableStateOf<List<NoticeItem>>(emptyList()) }
+    LoadEffect("teacher-announcements", inbox) {
+        try {
+            unread = inbox.notices("unread", null).items.take(HOME_LIST_LIMIT)
+        } catch (cancelled: CancellationException) {
+            throw cancelled
+        } catch (_: Exception) {
+            // Optional on Home: a failed read leaves what was there.
+            markFailed()
+        }
+    }
+    if (unread.isEmpty()) return
+    Column {
+        MbSectionHeader(stringResource(R.string.section_notices), actionLabel = stringResource(R.string.home_open_inbox), onAction = onAll)
+        MbListCard(Modifier.padding(horizontal = LocalMbSpacing.current.s4)) {
+            unread.forEachIndexed { i, notice ->
+                MbListRow(
+                    primary = notice.title ?: notice.summary,
+                    secondary = schoolDates().moment(notice.publishedAt),
+                    chevron = true,
+                    showDivider = i < unread.lastIndex,
+                    onClick = { onOpen(notice.id) },
+                )
+            }
+        }
     }
 }

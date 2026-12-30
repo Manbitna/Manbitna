@@ -213,7 +213,14 @@ async fn staff_onboarding_recovers_without_recreating_or_requeuing_on_a_single_c
     let today: chrono::NaiveDate = site.db.owner.query_one("SELECT current_date + 1", &[]).await.unwrap().get(0);
     let staff = "/s/sidr/director/office/staff";
     let page = site.get(&format!("{staff}/new"), &director).await;
-    assert!(page.body.contains("إضافة دون تسجيل الدخول"));
+    // 003 FR-022: the invitation is a ticked box the operator may clear. The teacher form names no role; the
+    // employee form offers the others and needs an explicit choice.
+    let ticked = |body: &str| body.split('<').any(|tag| tag.contains(r#"name="send_invitation""#) && tag.contains("checked"));
+    assert!(ticked(&page.body) && !page.body.contains(r#"name="access_role""#));
+    let employee = site.get("/s/sidr/director/admin/employees/new", &director).await.body;
+    let roles = employee.split(r#"name="access_role""#).nth(1).expect("the role").split("</select>").next().unwrap();
+    assert!(ticked(&employee) && roles.contains(r#"<option value="" selected>"#));
+    assert!(roles.contains(r#"value="administrator""#) && !roles.contains(r#"value="teacher""#), "{roles}");
     let key = page.body.split(r#"name="submission_id" value=""#).nth(1).unwrap().split('"').next().unwrap();
     let body = format!("submission_id={key}&name_ar=Test+Clerk&kind=regular&starts_on={today}");
     let invalid = site.form(staff, &director, &format!("{body}&access_role=teacher")).await;

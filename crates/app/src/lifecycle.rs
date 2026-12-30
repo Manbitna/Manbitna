@@ -34,7 +34,10 @@ pub struct StatusInput {
     pub to: String,
     /// `YYYY-MM-DD`; today or earlier and not before the previous change. Blank means today.
     pub effective_on: String,
+    /// May be blank only to approve an applicant (FR-029).
     pub reason: String,
+    /// The group an approved or re-enrolled student starts in, from today (FR-024).
+    pub group: crate::groups::GroupPick,
 }
 
 /// How [`change_status`] ended. Nothing was written unless `Changed`.
@@ -44,6 +47,9 @@ pub enum StatusOutcome {
     Invalid(Errors),
     NotFound,
     Problem(Code),
+    /// The chosen group is full and no override reason came with it (409): the caller drops the
+    /// transaction.
+    GroupFull(domain::groups::CapacityExceeded),
 }
 
 /// Moves a student along the state diagram (US5), audited as `student.status_changed`. A move to an
@@ -69,8 +75,12 @@ pub async fn change_status(req: &Request<'_>, student_id: Uuid, input: &StatusIn
             }
         },
     };
-    if input.reason.trim().chars().count() < 3 {
+    // The database accepts none only for the approval of an applicant.
+    if input.reason.trim().chars().count() < 3 && !(to == Some(StudentStatus::Enrolled) && input.reason.trim().is_empty()) {
         errors.push(("reason".into(), "validation-reason-required"));
+    }
+    if to != Some(StudentStatus::Enrolled) && !input.group.group_id.trim().is_empty() {
+        errors.push(("group_id".into(), "validation-choice-invalid"));
     }
     let (Some(to), Some(effective_on)) = (to, effective_on) else { return Ok(StatusOutcome::Invalid(errors)) };
     if !errors.is_empty() {
@@ -78,7 +88,11 @@ pub async fn change_status(req: &Request<'_>, student_id: Uuid, input: &StatusIn
     }
     let enrolments = crate::Enrolments::new(req);
     match db::status::change_status(&req.tx, &enrolments, &req.actor, req.request_id, student_id, to, effective_on, &input.reason, today, uuid_v7(now_ms)).await {
-        Ok(changed) => Ok(StatusOutcome::Changed(changed)),
+        Ok(changed) => Ok(match crate::groups::place_pick(req, now_ms, student_id, &input.group).await? {
+            Ok(()) => StatusOutcome::Changed(changed),
+            Err(crate::groups::PickRefused::Invalid(errors)) => StatusOutcome::Invalid(errors),
+            Err(crate::groups::PickRefused::Full(c)) => StatusOutcome::GroupFull(c),
+        }),
         Err(e) => refuse(e),
     }
 }

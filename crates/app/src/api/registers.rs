@@ -118,6 +118,7 @@ pub fn roster_entry_json(e: &RosterEntry) -> Value {
         "marked_at": e.marked_at.map(|t| t.to_rfc3339()),
         "source": e.source,
         "activity": e.activity,
+        "announced": e.announced,
     })
 }
 
@@ -165,6 +166,7 @@ fn register_view_json(v: &RegisterView, tr: &Translator) -> Value {
             "correct": v.can.correct,
             "release": v.can.release,
             "submit_late": v.can.submit_late,
+            "excuse": v.can.excuse,
         },
         "server_time": v.server_time.to_rfc3339(),
     })
@@ -230,6 +232,7 @@ fn my_item_json(i: &MyRegisterItem) -> Value {
         "cover": i.cover,
         "roster_size": i.roster_size,
         "can_write": i.can_write,
+        "view": i.view().as_str(),
     })
 }
 
@@ -297,6 +300,15 @@ pub fn map_register_refusal(r: Refusal, auth: &Auth) -> Problem {
     }
 }
 
+/// A mark that may be `null` or left out, which mean the same: unmarked.
+fn optional_mark(obj: &serde_json::Map<String, Value>, key: &str, auth: &Auth) -> Result<Option<Mark>, Problem> {
+    match obj.get(key) {
+        Some(Value::Null) | None => Ok(None),
+        Some(Value::String(s)) => Mark::parse(s).map(Some).ok_or_else(|| auth.problem(ProblemCode::ValidationFailed)),
+        _ => Err(auth.problem(ProblemCode::ValidationFailed)),
+    }
+}
+
 /// Parses a `SyncRequest` JSON object into [`SyncBatchInput`]. Shared with the web island endpoint.
 pub fn parse_sync_request(
     session_id: Uuid,
@@ -319,13 +331,10 @@ pub fn parse_sync_request(
         let obj = item.as_object().ok_or_else(|| auth.problem(ProblemCode::ValidationFailed))?;
         let op_id = obj.get("op_id").and_then(Value::as_str).and_then(|s| Uuid::parse_str(s).ok()).ok_or_else(|| auth.problem(ProblemCode::ValidationFailed))?;
         let student_id = obj.get("student_id").and_then(Value::as_str).and_then(|s| Uuid::parse_str(s).ok()).ok_or_else(|| auth.problem(ProblemCode::ValidationFailed))?;
-        let mark = match obj.get("mark") {
-            Some(Value::Null) | None => None,
-            Some(Value::String(s)) => Some(Mark::parse(s).ok_or_else(|| auth.problem(ProblemCode::ValidationFailed))?),
-            _ => return Err(auth.problem(ProblemCode::ValidationFailed)),
-        };
+        let mark = optional_mark(obj, "mark", auth)?;
+        let from_mark = optional_mark(obj, "from_mark", auth)?;
         let marked_at = obj.get("marked_at").and_then(Value::as_str).and_then(parse_dt).ok_or_else(|| auth.problem(ProblemCode::ValidationFailed))?;
-        ops.push(MarkOpInput { op_id, student_id, mark, marked_at });
+        ops.push(MarkOpInput { op_id, student_id, mark, from_mark, marked_at });
     }
     let submit = match input.get("submit") {
         None | Some(Value::Null) => None,
@@ -373,11 +382,7 @@ pub fn parse_correction_request(
         let obj = item.as_object().ok_or_else(|| auth.problem(ProblemCode::ValidationFailed))?;
         let op_id = obj.get("op_id").and_then(Value::as_str).and_then(|s| Uuid::parse_str(s).ok()).ok_or_else(|| auth.problem(ProblemCode::ValidationFailed))?;
         let student_id = obj.get("student_id").and_then(Value::as_str).and_then(|s| Uuid::parse_str(s).ok()).ok_or_else(|| auth.problem(ProblemCode::ValidationFailed))?;
-        let from_mark = match obj.get("from_mark") {
-            Some(Value::Null) | None => None,
-            Some(Value::String(s)) => Some(Mark::parse(s).ok_or_else(|| auth.problem(ProblemCode::ValidationFailed))?),
-            _ => return Err(auth.problem(ProblemCode::ValidationFailed)),
-        };
+        let from_mark = optional_mark(obj, "from_mark", auth)?;
         let to_mark = obj.get("to_mark").and_then(Value::as_str).and_then(Mark::parse).ok_or_else(|| auth.problem(ProblemCode::ValidationFailed))?;
         let reason = obj.get("reason").and_then(Value::as_str).unwrap_or("").to_string();
         let marked_at = obj.get("marked_at").and_then(Value::as_str).and_then(parse_dt).ok_or_else(|| auth.problem(ProblemCode::ValidationFailed))?;
@@ -403,17 +408,19 @@ async fn list_mine(
     if query.contains_key("view") {
         return outstanding_view(&auth, &req, &query, now).await;
     }
-    let from = match query.get("from").filter(|s| !s.is_empty()) {
-        Some(s) => NaiveDate::parse_from_str(s, "%Y-%m-%d").map_err(|_| auth.problem(ProblemCode::ValidationFailed))?,
-        None => today,
+    let day = |key: &str| query.get(key).filter(|s| !s.is_empty()).map(|s| NaiveDate::parse_from_str(s, "%Y-%m-%d").map_err(|_| auth.problem(ProblemCode::ValidationFailed))).transpose();
+    let (from, to) = match (day("from")?, day("to")?) {
+        // FR-028: without a range, the one of the web's list, Home and badge.
+        (None, None) => registers::mine_range(&req.tx, today, now).await.map_err(|e| auth.internal(e))?,
+        (from, to) => {
+            let from = from.unwrap_or(today);
+            let to = to.unwrap_or(from + Duration::days(3));
+            if to <= from || (to - from).num_days() > registers::OVERDUE_LOOKBACK_DAYS + 3 {
+                return Err(auth.problem(ProblemCode::ValidationFailed));
+            }
+            (from, to)
+        }
     };
-    let to = match query.get("to").filter(|s| !s.is_empty()) {
-        Some(s) => NaiveDate::parse_from_str(s, "%Y-%m-%d").map_err(|_| auth.problem(ProblemCode::ValidationFailed))?,
-        None => from + Duration::days(3),
-    };
-    if to <= from || (to - from).num_days() > 7 {
-        return Err(auth.problem(ProblemCode::ValidationFailed));
-    }
     let items = registers::list_mine(&req.tx, req.actor.person_id, from, to, now)
         .await
         .map_err(|e| auth.internal(e))?;

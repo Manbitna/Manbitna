@@ -49,6 +49,8 @@ func schoolClock(_ zone: TimeZone, now: Date = Date()) -> (date: String, time: S
 struct LessonBlocks: View {
     let lessons: [DatedLesson]
     let tag: (DatedLesson) -> LessonTag?
+    /// Reminds the teacher of a late register; nil for a lesson that has nothing to remind about.
+    var remind: (DatedLesson) -> (() -> Void)? = { _ in nil }
     let open: (DatedLesson) -> Void
 
     @Environment(\.mbTheme) private var theme
@@ -56,7 +58,7 @@ struct LessonBlocks: View {
     @Environment(\.schoolDigits) private var digits
 
     private var blocks: [(key: String, lessons: [DatedLesson])] {
-        Dictionary(grouping: lessons) { "\($0.from) – \($0.to)" }
+        Dictionary(grouping: lessons) { timeRange($0.from, $0.to, digits) }
             .sorted { $0.key < $1.key }
             .map { ($0.key, $0.value.sorted { $0.group.localizedStandardCompare($1.group) == .orderedAscending }) }
     }
@@ -65,7 +67,7 @@ struct LessonBlocks: View {
         ForEach(blocks, id: \.key) { block in
             VStack(alignment: .leading, spacing: Tokens.Space.s2) {
                 HStack(spacing: Tokens.Space.s2) {
-                    Text(verbatim: [isolate(digits.format(block.key)), digits.format(l10n.t("sessions-count", block.lessons.count))].joined(separator: " · "))
+                    Text(verbatim: [block.key, digits.format(l10n.t("sessions-count", block.lessons.count))].joined(separator: " · "))
                         .mbText(theme.type.bodyStrong).foregroundStyle(theme.colors.mainText)
                         .accessibilityAddTraits(.isHeader)
                         .layoutPriority(1)
@@ -87,7 +89,11 @@ struct LessonBlocks: View {
                 HStack(spacing: Tokens.Space.s2) {
                     if lesson.extra != nil && !lesson.cancelled { ExtraMarkChip() }
                     if let tag = tag(lesson) { LessonChip(tag: tag) }
-                    MbChevron()
+                    if let remind = remind(lesson) {
+                        MbIconButton(icon: "bell", label: l10n.t("home-remind"), action: remind).accessibilityIdentifier("lesson.remind")
+                    } else {
+                        MbChevron()
+                    }
                 }
             }
         )
@@ -99,14 +105,19 @@ struct LessonChip: View {
     let tag: LessonTag
     @Environment(\.l10n) private var l10n
 
-    var body: some View {
-        let (kind, key): (MbStatusKind, String) = switch tag {
+    /// The words and colours «اليوم» uses for the same states.
+    static func look(_ tag: LessonTag) -> (kind: MbStatusKind, key: String) {
+        switch tag {
         case .cancelled: (.neutral, "schedule-chip-cancelled")
-        case .late: (.late, "outstanding-overdue")
+        case .late: (.absent, "outstanding-overdue")
         case .now: (.present, "home-running-tag")
-        case .done: (.neutral, "session-done")
+        case .done: (.present, "register-status-submitted")
         }
-        MbStatusChip(kind: kind, label: l10n.t(key), showsIcon: false)
+    }
+
+    var body: some View {
+        let look = Self.look(tag)
+        MbStatusChip(kind: look.kind, label: l10n.t(look.key), showsIcon: false)
     }
 }
 

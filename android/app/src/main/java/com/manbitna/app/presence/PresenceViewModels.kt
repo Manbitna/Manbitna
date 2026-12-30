@@ -1,5 +1,6 @@
 package com.manbitna.app.presence
 
+import kotlinx.coroutines.delay
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
@@ -175,17 +176,24 @@ class OfficeTrackingViewModel(
     private val api: PresenceApi,
     val requestId: String,
     private val newId: () -> String = { UUID.randomUUID().toString() },
+    /** Opened by the send itself: the page says so even when the request cannot be read back yet. */
+    val justSent: Boolean = false,
 ) : PresenceState() {
     var detail by mutableStateOf<PresenceDetail?>(null)
         private set
-    var reminded by mutableStateOf<Int?>(null)
+    var reminded by mutableStateOf<PresenceReminder?>(null)
         private set
     /** The call whose outcome is asked next. */
     var call by mutableStateOf<PresenceCall?>(null)
         private set
     private val callIds = mutableMapOf<String, String>()
 
-    suspend fun load(): Boolean = run { detail = api.detail(requestId) }
+    suspend fun load(): Boolean {
+        if (run { detail = api.detail(requestId) }) return true
+        if (!justSent || detail != null) return false
+        delay(500)
+        return run { detail = api.detail(requestId) }
+    }
 
     suspend fun remind(): Boolean = run { reminded = api.remind(requestId) }
 
@@ -239,14 +247,9 @@ class GroupTrackingViewModel(private val api: PresenceApi, val groupId: String) 
 }
 
 /** The 004 cancel confirmation's group request option (FR-009 to FR-011): ticked by default. */
-class CoverPresenceOption(private val api: PresenceApi? = null) : PresenceState() {
-    /** The cover desk loads it here; the session's cancellation gets it with its own preview. */
+class CoverPresenceOption : PresenceState() {
+    /** The session's cancellation gets it with its own preview. */
     var preview by mutableStateOf<PresenceGroupPreview?>(null)
     var ask by mutableStateOf(true)
     var waitingPlace by mutableStateOf("")
-
-    suspend fun load(sessionId: String): Boolean = run { preview = api?.groupPreview(sessionId) }
-
-    /** The body member the cancel sends: only once a preview was shown, so a failed preview never sends anything. */
-    fun member(): Pair<Boolean, String?>? = preview?.let { ask to waitingPlace.trim().ifEmpty { null } }
 }

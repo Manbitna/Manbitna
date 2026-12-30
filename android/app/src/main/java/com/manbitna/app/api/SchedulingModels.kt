@@ -20,6 +20,10 @@ data class ApiProblem(
     val roster: List<RosterEntryDto> = emptyList(),
     /** 039: a 409 on adding or editing an extra session carries the findings that blocked it. */
     val check: CheckResult? = null,
+    /** 059: the report a 409 names, to change instead or as it is now. */
+    val absence: AbsenceNotice? = null,
+    /** `absence_overlaps` (004): the absence already there. */
+    val existingAbsenceId: String? = null,
 )
 
 class ProblemException(val problem: ApiProblem) : Exception(problem.title)
@@ -58,6 +62,8 @@ data class Room(
     val name: String,
     val campusId: String?,
     val archived: Boolean,
+    /** Sessions still to come that keep the room when it is archived (003 FR-027). */
+    val futureSessions: Int = 0,
 )
 
 data class CalendarException(
@@ -154,6 +160,9 @@ data class StaffEndResult(
 )
 
 // ── US3: Groups & Enrolments ─────────────────────────────────────────────────
+
+/** How an add to a group ended (003 FR-010a). */
+data class GroupPlacement(val added: Int, val already: Int)
 
 data class GroupSummary(
     val id: String,
@@ -460,7 +469,13 @@ data class CheckFinding(
     val pupils: List<String> = emptyList(),
 )
 
-data class FreeTeacher(val id: String, val name: String, val free: Boolean, val whyNot: String?)
+data class FreeTeacher(
+    val id: String, val name: String, val free: Boolean, val whyNot: String?,
+    /** A teacher (018 FR-002); the other employees come last. */
+    val teaching: Boolean = true,
+    /** Teaches the group on the date: chosen until the person chooses (039 FR-014). */
+    val groupTeacher: Boolean = false,
+)
 
 data class CheckResult(
     val findings: List<CheckFinding>,

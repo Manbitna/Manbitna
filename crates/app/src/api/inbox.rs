@@ -261,6 +261,10 @@ pub(crate) fn draft_json(d: &Draft) -> Value {
 fn preview_json(name: &str, p: &inbox::Preview) -> Value {
     let mut out = json!({"schoolName": name, "classLabels": p.class_labels, "recipientCount": p.recipient_count,
         "draftRevision": p.draft_revision, "audienceDigest": p.audience_digest });
+    // FR-037. Only when somebody is left out, so clients generated before it keep decoding the rest.
+    if p.excluded_unverified > 0 {
+        out["excludedUnverifiedCount"] = json!(p.excluded_unverified);
+    }
     if !p.pupils.is_empty() {
         out["pupils"] = p.pupils.iter().map(|pupil| {
             json!({ "studentId": pupil.student_id, "label": pupil.label, "recipientCount": pupil.recipient_count,
@@ -288,6 +292,9 @@ fn notice_json(n: &Notice, tr: i18n::Translator) -> Value {
         "archived": n.archived, "pinned": n.pinned, "correctedAt": n.corrected_at.map(|t| t.to_rfc3339()), "lastRemindedAt": n.last_reminded_at.map(|t| t.to_rfc3339())
     });
     titled(&mut out, n.title.as_deref());
+    if let Some(author) = &n.author {
+        out["author"] = json!(author);
+    }
     out
 }
 
@@ -569,15 +576,30 @@ async fn child_items(
     let rows = inbox::child_items(&req, student, open_only)
         .await
         .map_err(|e| problem(&auth, e))?;
+    // 040 FR-014: the kind and the praise tell two notes apart; never the text or a motive (FR-031). Asked for,
+    // because the iPhone apps already installed refuse a key they do not know.
+    let notes = if q.get("kinds").map(String::as_str) == Some("true") {
+        let ids: Vec<Uuid> = rows.iter().filter(|i| i.item_type == db::behaviour::ITEM_TYPE).map(|i| i.notice_id).collect();
+        db::behaviour::read::family_notes(&req, &ids).await.unwrap_or_default()
+    } else {
+        Vec::new()
+    };
+    let tr = translator_for_actor(&req.actor);
     req.commit().await.map_err(|e| auth.internal(e))?;
     let items: Vec<Value> = rows
         .iter()
         .map(|i| {
-            json!({ "noticeId": i.notice_id, "studentId": i.student_id, "itemType": i.item_type,
+            let mut item = json!({ "noticeId": i.notice_id, "studentId": i.student_id, "itemType": i.item_type,
                 "urgent": i.urgent, "state": if i.open { "open" } else { "closed" }, "title": i.title,
                 "sentAt": i.sent_at.to_rfc3339(), "closedAt": i.closed_at.map(|t| t.to_rfc3339()),
                 "acknowledgementRequested": i.acknowledgement_requested, "acknowledged": i.acknowledged,
-                "lastRemindedAt": i.last_reminded_at.map(|t| t.to_rfc3339()) })
+                "lastRemindedAt": i.last_reminded_at.map(|t| t.to_rfc3339()) });
+            if let Some((_, note)) = notes.iter().find(|(id, _)| *id == i.notice_id) {
+                let kind = note.current().kind;
+                item["kindLabel"] = json!(crate::web::behaviour::kind_view(tr, kind).word);
+                item["praise"] = json!(kind == db::behaviour::Kind::Praise);
+            }
+            item
         })
         .collect();
     Ok(reply(StatusCode::OK, &json!({ "items": items })))
@@ -647,8 +669,10 @@ async fn list(
 
 async fn notice(
     auth: Auth,
+    State(config): State<Config>,
     Extension(db): Extension<Db>,
     Path(p): Path<HashMap<String, String>>,
+    Query(q): Query<HashMap<String, String>>,
 ) -> Result<Response, Problem> {
     let mut conn = db.lease().await.map_err(|e| auth.internal(e))?;
     let req = auth.begin(&mut conn).await?;
@@ -675,12 +699,23 @@ async fn notice(
             req.actor.role,
             domain::Role::Guardian | domain::Role::Student
         );
+    let reply_threads: Vec<Value> = inbox::reply_threads(&req, n.reference.id)
+        .await
+        .map_err(|e| problem(&auth, e))?
+        .into_iter()
+        .map(|(child, thread)| json!({ "childId": child, "threadId": thread }))
+        .collect();
     let office = req.actor.role.is_office();
     let can_view_status = office || (req.actor.role == domain::Role::Teacher && n.is_sender);
+    // Only for a client that asks: the installed apps refuse keys they do not know.
+    let desk = if q.contains_key("actions") {
+        let now = crate::web::attendance_ui::now_utc(&config);
+        crate::web::office::attendance::cover::notice_day(&req, n.reference.id, now).await.map_err(|e| auth.internal(e))?
+    } else {
+        None
+    };
     req.commit().await.map_err(|e| auth.internal(e))?;
-    Ok(reply(
-        StatusCode::OK,
-        &json!({
+    let mut body = json!({
             "item": notice_json(&n, tr), "body": n.body,
             "canOpen": n.is_recipient && !n.archived && n.state == "not_opened",
             // One acknowledgement also records a missing opening (015 FR-026), so it no longer waits for one.
@@ -688,10 +723,14 @@ async fn notice(
             "canViewStatus": can_view_status,
             "canCorrect": !n.archived && n.can_correct,
             "canArchive": !n.archived && office,
+            "replyThreads": reply_threads,
             "replyChildren": children, "canReplyToOfficeWithoutChild": staff_reply,
             "discussionConversationId": n.discussion_conversation_id,
-        }),
-    ))
+    });
+    if let Some(day) = desk {
+        body["action"] = json!({ "route": "cover_desk", "date": day.to_string() });
+    }
+    Ok(reply(StatusCode::OK, &body))
 }
 
 #[derive(Deserialize)]
@@ -771,10 +810,25 @@ struct MessageInput {
     body: String,
 }
 
-pub(crate) fn thread_json(t: &inbox::ThreadSummary) -> Value {
-    let mut out = json!({ "id": t.id, "label": t.label, "state": if t.unassigned { "unassigned" } else if t.resolved { "resolved" } else { "open" },
+pub(crate) fn thread_json(t: &inbox::ThreadSummary, tr: i18n::Translator) -> Value {
+    let (label, detail) = crate::inbox::thread_lines(t, tr);
+    let mut out = json!({ "id": t.id, "label": label, "detail": detail, "unreadCount": t.unread,
+        "sentByViewer": t.own && t.kind != "contact", "state": if t.unassigned { "unassigned" } else if t.resolved { "resolved" } else { "open" },
         "updatedAt": t.updated_at.to_rfc3339(), "canReply": t.can_reply, "canAssign": t.can_assign, "canResolve": t.can_resolve });
     titled(&mut out, t.title.as_deref());
+    let texts = [("counterpart", &t.counterpart), ("subject", &t.subject), ("childName", &t.child), ("lastMessage", &t.last_message)];
+    for (key, text) in texts.into_iter().filter_map(|(key, text)| Some((key, text.as_ref()?))) {
+        out[key] = json!(text);
+    }
+    if !t.kind.is_empty() {
+        out["kind"] = json!(t.kind);
+    }
+    if let Some(notice) = t.notice {
+        out["noticeId"] = json!(notice);
+    }
+    if let (Some(id), Some(name)) = (t.assignee_id, &t.assignee) {
+        out["assignee"] = json!({ "membershipId": id, "name": name });
+    }
     out
 }
 
@@ -788,17 +842,12 @@ async fn threads(
         .ok_or_else(|| auth.problem(ProblemCode::ValidationFailed))?;
     let mut conn = db.lease().await.map_err(|e| auth.internal(e))?;
     let req = auth.begin(&mut conn).await?;
-    let mut rows = inbox::list_thread_view(&req, view, cursor, limit + 1)
+    let rows = inbox::list_thread_view(&req, view, cursor, limit + 1)
         .await
         .map_err(|e| problem(&auth, e))?;
-    if view == inbox::ThreadView::Handover {
-        let label = translator_for_actor(&req.actor).t("inbox-office-enquiry");
-        for row in &mut rows {
-            row.label = label.clone();
-        }
-    }
+    let tr = translator_for_actor(&req.actor);
     let mut body = json!({
-        "items": rows.iter().take(limit as usize).map(thread_json).collect::<Vec<_>>(),
+        "items": rows.iter().take(limit as usize).map(|t| thread_json(t, tr)).collect::<Vec<_>>(),
         "nextCursor": (rows.len() > limit as usize).then(|| rows[limit as usize - 1].id),
     });
     if view == inbox::ThreadView::Mine && cursor.is_none() {
@@ -828,22 +877,23 @@ async fn thread(
     let detail = inbox::get_thread(&req, id(&p, "threadId", &auth)?, cursor, limit)
         .await
         .map_err(|e| problem(&auth, e))?;
+    let tr = translator_for_actor(&req.actor);
     req.commit().await.map_err(|e| auth.internal(e))?;
-    Ok(thread_reply(&detail))
+    Ok(thread_reply(&detail, tr))
 }
 
-fn thread_reply(detail: &inbox::ThreadDetail) -> Response {
+fn thread_reply(detail: &inbox::ThreadDetail, tr: i18n::Translator) -> Response {
     let entries: Vec<_> = detail
         .entries
         .iter()
         .map(|e| {
             json!({"kind": e.kind, "at": e.at.to_rfc3339(),
-        "actor": e.actor, "text": e.text})
+        "actor": e.actor, "mine": e.mine, "text": e.text})
         })
         .collect();
     reply(
         StatusCode::OK,
-        &json!({ "thread": thread_json(&detail.thread), "items": entries, "nextCursor": detail.next_cursor }),
+        &json!({ "thread": thread_json(&detail.thread, tr), "items": entries, "nextCursor": detail.next_cursor }),
     )
 }
 
@@ -990,8 +1040,9 @@ async fn review_thread(
     )
     .await
     .map_err(|e| problem(&auth, e))?;
+    let tr = translator_for_actor(&req.actor);
     req.commit().await.map_err(|e| auth.internal(e))?;
-    Ok(thread_reply(&detail))
+    Ok(thread_reply(&detail, tr))
 }
 
 /// Who a notice reached. `view` (`unopened`, `opened` or `all`) narrows and counts it (046).
@@ -1016,6 +1067,9 @@ async fn recipients(
         Some("opened") => rows.retain(|p| has_opened(&p.state)),
         _ => {}
     }
+    if let Some(text) = q.get("q") {
+        rows.retain(|p| crate::web::inbox::finds(p, text));
+    }
     let total = rows.len();
     rows.retain(|p| cursor.is_none_or(|after| p.id > after));
     let next = (rows.len() > limit as usize).then(|| rows[limit as usize - 1].id);
@@ -1024,7 +1078,7 @@ async fn recipients(
         .take(limit as usize)
         .map(|p| {
             json!({"id": p.id, "label": p.label,
-        "role": p.role, "state": p.state, "active": p.active, "canCall": false, "callChildren": []})
+        "role": p.role, "pupils": p.pupils, "state": p.state, "active": p.active, "canCall": false, "callChildren": []})
         })
         .collect();
     let mut body = json!({"items": items, "nextCursor": next});

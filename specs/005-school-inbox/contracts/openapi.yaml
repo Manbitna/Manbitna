@@ -11,7 +11,8 @@ info:
     Pages are scoped before counting or paginating. Restart pagination after a context change.
     A generated 004 item uses the usual detail response with localized title/summary and body.
     Stable codes include not_found, forbidden, audience_changed, revision_conflict,
-    idempotency_key_reused, acknowledgement_unavailable, pupils_unconfirmed (2026-12-20, FR-030) and validation_failed.
+    idempotency_key_reused, acknowledgement_unavailable, pupils_unconfirmed (2026-12-20, FR-030),
+    no_recipients (2026-12-29, FR-037: 422, the audience resolves to nobody) and validation_failed.
 servers:
   - url: https://manbitna.com/api/v1
   - url: http://localhost:8787/api/v1
@@ -60,6 +61,7 @@ paths:
         - {"name":"membershipId","in":"path","required":true,"schema":{"type":"string","format":"uuid"}}
         - {"name":"studentId","in":"query","schema":{"type":"string","format":"uuid"},"description":"Only this child's items (child's page)."}
         - {"name":"state","in":"query","schema":{"type":"string","enum":["open","all"],"default":"all"},"description":"open for Home cards, all for the child's page."}
+        - {"name":"kinds","in":"query","schema":{"type":"boolean","default":false},"description":"true adds kindLabel and praise to the behaviour notes. Asked for, because an app built before them refuses unknown keys."}
       responses:
         '200': {"description":"Authorized result.","content":{"application/json":{"schema":{"$ref":"#/components/schemas/ChildItems"}}}}
         '401': {"$ref":"#/components/responses/Unauthenticated"}
@@ -190,7 +192,7 @@ paths:
   /m/{membershipId}/inbox/drafts/{draftId}/publish:
     post:
       operationId: publishInboxNotice
-      description: "Publish atomically with the exact current audience and outbox intent. If the confirmed draft or resolved set changed, return 409 audience_changed or revision_conflict."
+      description: "Publish atomically with the exact current audience and outbox intent. If the confirmed draft or resolved set changed, return 409 audience_changed or revision_conflict. 422 no_recipients when nobody would receive it (FR-037). Afterwards say the previewed recipientCount with inbox-sent-to (FR-040)."
       parameters:
         - {"name":"membershipId","in":"path","required":true,"schema":{"type":"string","format":"uuid"}}
         - {"name":"draftId","in":"path","required":true,"schema":{"type":"string","format":"uuid"}}
@@ -216,7 +218,7 @@ paths:
   /m/{membershipId}/inbox/notices:
     get:
       operationId: listInboxNotices
-      description: "Filter by child and view. Received is the default, with live pins first. Unread count uses current active scope, ignores archive and honors the child filter. Current outstanding recipients see a reminder timestamp on the original notice. Sent and archived are separately authorized views."
+      description: "Filter by child and view. Received is the default, with live pins first. Unread count uses current active scope, ignores archive and honors the child filter. Current outstanding recipients see a reminder timestamp on the original notice. Sent and archived are separately authorized views. view=sent holds only notices a person wrote (FR-041)."
       parameters:
         - {"name":"membershipId","in":"path","required":true,"schema":{"type":"string","format":"uuid"}}
         - {"name":"cursor","in":"query","schema":{"type":"string","maxLength":512},"description":"Opaque authorized keyset cursor."}
@@ -235,6 +237,7 @@ paths:
       parameters:
         - {"name":"membershipId","in":"path","required":true,"schema":{"type":"string","format":"uuid"}}
         - {"name":"noticeId","in":"path","required":true,"schema":{"type":"string","format":"uuid"}}
+        - {"name":"actions","in":"query","required":false,"schema":{"type":"string","enum":["1"]},"description":"Send it to receive `action`; without it the answer has no key an installed app does not know."}
       responses:
         '200': {"description":"Authorized result.","content":{"application/json":{"schema":{"$ref":"#/components/schemas/NoticeDetail"}}}}
         '401': {"$ref":"#/components/responses/Unauthenticated"}
@@ -298,6 +301,7 @@ paths:
         - {"name":"cursor","in":"query","schema":{"type":"string","maxLength":512},"description":"Opaque authorized keyset cursor."}
         - {"name":"limit","in":"query","schema":{"type":"integer","minimum":1,"maximum":50,"default":25},"description":"Page size."}
         - {"name":"view","in":"query","schema":{"type":"string","enum":["unopened","opened","all"]},"description":"046: without it, everyone."}
+        - {"name":"q","in":"query","schema":{"type":"string","maxLength":200},"description":"FR-019: narrows to a recipient's name or a pupil's."}
       responses:
         '200': {"description":"Authorized result.","content":{"application/json":{"schema":{"$ref":"#/components/schemas/StatusPage"}}}}
         '401': {"$ref":"#/components/responses/Unauthenticated"}
@@ -319,7 +323,7 @@ paths:
   /m/{membershipId}/inbox/notices/{noticeId}/reminders:
     post:
       operationId: remindInboxRecipients
-      description: "Capture outstanding recipient contexts for this sequence. Recheck outstanding state and current access again before dispatch."
+      description: "Capture outstanding recipient contexts for this sequence. Recheck outstanding state and current access again before dispatch. Any published, unarchived notice (FR-019): whoever has not acknowledged, or, when it asks for no acknowledgement, whoever has not opened it (label inbox-remind-unopened). Say targetCount with inbox-reminder-sent."
       parameters:
         - {"name":"membershipId","in":"path","required":true,"schema":{"type":"string","format":"uuid"}}
         - {"name":"noticeId","in":"path","required":true,"schema":{"type":"string","format":"uuid"}}
@@ -411,7 +415,7 @@ paths:
         '404': {"$ref":"#/components/responses/NotFound"}
     post:
       operationId: createInboxThread
-      description: "Create with the initial message. Notice reply requires noticeId and childId for a family/student recipient. Office enquiry requires childId, which must be the student caller’s own record in student context. Teacher contact requires childId and guardianId. Student enquiries and notice replies are subject to the age policy."
+      description: "Create with the initial message. Notice reply requires noticeId and childId for a family/student recipient. Office enquiry requires childId, which must be the student caller’s own record in student context. Teacher contact requires childId and guardianId. Student enquiries and notice replies are subject to the age policy, except an adult learner's (FR-017). A second reply to the same notice about the same child is added to the existing thread, whose id is returned (FR-042)."
       parameters:
         - {"name":"membershipId","in":"path","required":true,"schema":{"type":"string","format":"uuid"}}
         - {"name":"Idempotency-Key","in":"header","required":true,"schema":{"type":"string","format":"uuid"},"description":"Stable per operation and membership. Use the same key on retry."}
@@ -475,7 +479,7 @@ paths:
   /m/{membershipId}/inbox/threads/{threadId}/assignment:
     put:
       operationId: assignInboxThread
-      description: "Current authorized office triage or designated backup can hand off an office thread to active staff. Old assignee loses participant access."
+      description: "Current authorized office triage or designated backup can hand off an office thread to active staff. Old assignee loses participant access. Assigning the person already in charge changes nothing (FR-015)."
       parameters:
         - {"name":"membershipId","in":"path","required":true,"schema":{"type":"string","format":"uuid"}}
         - {"name":"threadId","in":"path","required":true,"schema":{"type":"string","format":"uuid"}}
@@ -725,7 +729,8 @@ components:
       properties:
         schoolName: {"type":"string"}
         classLabels: {"type":"array","items":{"type":"string"}}
-        recipientCount: {"type":"integer","minimum":0}
+        recipientCount: {"type":"integer","minimum":0,"description":"At 0, publishing returns 422 no_recipients (FR-037), except pupils mode with confirmNoRecipient."}
+        excludedUnverifiedCount: {"type":"integer","minimum":1,"description":"FR-037: guardians in the selection left out because their link to the pupil is not verified. Absent when there are none."}
         draftRevision: {"type":"integer","minimum":1}
         audienceDigest: {"type":"string","pattern":"^[a-f0-9]{64}$"}
         pupils: {"type":"array","items":{"$ref":"#/components/schemas/PupilPreview"},"description":"Amended 2026-12-20 (FR-030): pupils mode only."}
@@ -789,6 +794,7 @@ components:
         publishedAt: {"type":"string","format":"date-time"}
         summary: {"type":"string"}
         attribution: {"$ref":"#/components/schemas/NoticeAttribution"}
+        author: {"type":"string","description":"FR-041: who wrote an office notice, for school administration only. Show it in the sent list."}
         flags: {"$ref":"#/components/schemas/Flags"}
         classLabels: {"type":"array","items":{"type":"string"}}
         state: {"type":"string","enum":["not_opened","opened","acknowledged"]}
@@ -818,7 +824,22 @@ components:
         canArchive: {"type":"boolean"}
         replyChildren: {"type":"array","items":{"$ref":"#/components/schemas/PersonOption"}}
         canReplyToOfficeWithoutChild: {"type":"boolean"}
+        replyThreads: {"type":"array","items":{"$ref":"#/components/schemas/ReplyThread"},"description":"FR-042: the viewer's conversations from this notice. For a child listed here offer «فتح المحادثة» (inbox-open-thread) instead of the reply form."}
         discussionConversationId: {"type":["string","null"],"format":"uuid","description":"Feature 031 FR-001: linked discussion conversation ID when enabled and caller is eligible."}
+        action:
+          type: object
+          description: "FR-028: what this notice asks the reader to do, only with `actions=1`. A reported absence opens the cover desk on its date («فتح مكتب التعويض», `home-open-cover-desk`); absent for a reader who may not open it."
+          required: ["route","date"]
+          properties:
+            route: {"type":"string","enum":["cover_desk"]}
+            date: {"type":"string","format":"date"}
+      additionalProperties: false
+    ReplyThread:
+      type: "object"
+      required: ["childId","threadId"]
+      properties:
+        childId: {"type":["string","null"],"format":"uuid","description":"null for an employee's reply to the office."}
+        threadId: {"type":"string","format":"uuid"}
       additionalProperties: false
     Version:
       type: "object"
@@ -860,6 +881,7 @@ components:
         active: {"type":"boolean"}
         canCall: {"type":"boolean"}
         callChildren: {"type":"array","items":{"$ref":"#/components/schemas/PersonOption"}}
+        pupils: {"type":"array","items":{"type":"string"},"description":"FR-019: names of the pupils a guardian received it for, within the viewer's reach. Empty for anyone else."}
       additionalProperties: false
     ListPrint:
       type: "object"
@@ -947,15 +969,34 @@ components:
     ThreadSummary:
       type: "object"
       required: ["id","label","state","updatedAt","canReply","canAssign","canResolve"]
+      description: "detail, sentByViewer and unreadCount are always sent since 2026-12-29; they stay optional so that a response an app cached before still decodes."
       properties:
         title: {"type":"string","maxLength":120}
         id: {"type":"string","format":"uuid"}
-        label: {"type":"string","description":"Generic label without personal details for handover metadata."}
+        label: {"type":"string","description":"The row's title for this viewer (054 FR-017): the teacher's name or the school's administration for a family, «وليّ <child> · <name>» for staff, a generic label for a thread offered for hand-over."}
+        detail: {"type":"string","description":"The row's second line, localized: kind, subject, child. Empty for a thread offered for hand-over or under review."}
+        kind: {"type":"string","enum":["enquiry","reply","contact"],"description":"Office enquiry, private reply to a notice, or a teacher's first message. Absent when nothing is shown."}
+        counterpart: {"type":"string","description":"The other party's name. Absent when it is the school's administration."}
+        sentByViewer: {"type":"boolean","description":"The viewer opened this thread by writing: show «أُرسلت إلى الإدارة» (inbox-thread-sent-office) or «أُرسلت إلى <counterpart>» (inbox-thread-sent-person) above the first message."}
+        subject: {"type":"string","description":"Title or first line of the notice it answers."}
+        noticeId: {"type":"string","format":"uuid","description":"The notice it answers. In a thread's detail, present only when the viewer may open it."}
+        childName: {"type":"string"}
+        lastMessage: {"type":"string","description":"Up to 160 characters of the newest message."}
+        unreadCount: {"type":"integer","minimum":0,"description":"FR-043: messages of others since this viewer last opened the thread. Theirs alone; 0 in the detail, which is the opening."}
         updatedAt: {"type":"string","format":"date-time"}
         state: {"type":"string","enum":["open","resolved","unassigned"]}
         canReply: {"type":"boolean"}
         canAssign: {"type":"boolean"}
         canResolve: {"type":"boolean"}
+        assignee: {"$ref":"#/components/schemas/ThreadAssignee"}
+      additionalProperties: false
+    ThreadAssignee:
+      type: "object"
+      description: "FR-015: who is in charge now. Only for school administration and the person themself; a family never receives it."
+      required: ["membershipId","name"]
+      properties:
+        membershipId: {"type":"string","format":"uuid"}
+        name: {"type":"string"}
       additionalProperties: false
     ThreadPage:
       type: "object"
@@ -968,7 +1009,9 @@ components:
     ThreadEntry:
       type: "object"
       required: ["kind","at","actor","text"]
+      description: "A guardian or student receives only message and reviewed entries (FR-043)."
       properties:
+        mine: {"type":"boolean","description":"Written by the viewer. Always sent since 2026-12-29."}
         kind: {"type":"string","enum":["message","reviewed","assigned","resolved","opened"]}
         at: {"type":"string","format":"date-time"}
         actor: {"type":"string"}
@@ -979,7 +1022,7 @@ components:
       required: ["thread","items","nextCursor"]
       properties:
         thread: {"$ref":"#/components/schemas/ThreadSummary"}
-        items: {"type":"array","items":{"$ref":"#/components/schemas/ThreadEntry"},"maxItems":50}
+        items: {"type":"array","items":{"$ref":"#/components/schemas/ThreadEntry"},"maxItems":50,"description":"Newest first; nextCursor reads older entries. Show oldest first (FR-043)."}
         nextCursor: {"type":["string","null"]}
       additionalProperties: false
     Review:
@@ -1045,7 +1088,7 @@ components:
       description: "Foundation 038–040 (2026-12-20): staff alerts. A staff push with no notice (037 T054). Resolve route through the app's route registry; an unknown route opens the role's Home."
       required: ["route","id"]
       properties:
-        route: {"type":"string","description":"presence_request (038), extra_session (039), behaviour_note (040)."}
+        route: {"type":"string","description":"presence_request (038), extra_session (039), behaviour_note (040), session (038), pupil_absence (059; id is the pupil, open the pupil's absence reports)."}
         id: {"type":"string","format":"uuid"}
       additionalProperties: false
     CategoryPreference:
@@ -1094,6 +1137,8 @@ components:
         acknowledgementRequested: {"type":"boolean"}
         acknowledged: {"type":"boolean"}
         lastRemindedAt: {"type":["string","null"],"format":"date-time","description":"Most recent reminder while this guardian is still outstanding (FR-032)."}
+        kindLabel: {"type":"string","description":"With kinds=true, behaviour notes only: the translated kind word to show beside the child and the sent date (040 FR-014). Never the text or a motive (040 FR-031)."}
+        praise: {"type":"boolean","description":"With kinds=true, behaviour notes only: the card reads behaviour-family-read-praise instead of behaviour-family-read, in the calmer tint."}
       additionalProperties: false
     ChildItems:
       type: "object"

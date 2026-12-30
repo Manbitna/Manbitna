@@ -19,6 +19,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Switch
+import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -41,6 +42,7 @@ import com.manbitna.api.inbox.generated.models.NotificationPreferences
 import com.manbitna.app.BuildConfig
 import com.manbitna.app.R
 import com.manbitna.app.ui.components.MbListCard
+import com.manbitna.app.ui.components.MbListRow
 import com.manbitna.app.ui.theme.LocalMbColors
 import com.manbitna.app.ui.theme.LocalMbType
 import kotlinx.coroutines.CancellationException
@@ -130,10 +132,6 @@ private fun NotificationPreferencesContent(
             if (permissionDenied || actions.error is PushUnavailable) {
                 InboxText(stringResource(R.string.inbox_push_unavailable))
             }
-            // System permission is independent of category switches and can always be managed here.
-            if (!BuildConfig.INBOX_DEMO) {
-                InboxButton(R.string.android_notification_settings) { openNotificationSettings(context) }
-            }
             if (!enrolled) {
                 InboxButton(R.string.inbox_push_enable, !actions.busy) {
                     when {
@@ -141,6 +139,15 @@ private fun NotificationPreferencesContent(
                         Build.VERSION.SDK_INT >= 33 -> permission.launch(Manifest.permission.POST_NOTIFICATIONS)
                         else -> permissionDenied = true
                     }
+                }
+            }
+            // System permission is independent of category switches and can always be managed here. A row, not a second button.
+            if (!BuildConfig.INBOX_DEMO) {
+                MbListCard {
+                    MbListRow(
+                        stringResource(R.string.android_notification_settings), chevron = true, showDivider = false,
+                        onClick = { openNotificationSettings(context) },
+                    )
                 }
             }
         }
@@ -191,6 +198,11 @@ internal fun NotificationCategoryRow(
                 modifier = Modifier.semantics { contentDescription = pushDescription },
                 checked = mandatory || push,
                 enabled = enabled && !mandatory,
+                // On and locked still reads as on (037 FR-002).
+                colors = SwitchDefaults.colors(
+                    disabledCheckedTrackColor = LocalMbColors.current.main.copy(alpha = 0.5f),
+                    disabledCheckedThumbColor = LocalMbColors.current.onMain,
+                ),
                 onCheckedChange = onPush,
             )
         }

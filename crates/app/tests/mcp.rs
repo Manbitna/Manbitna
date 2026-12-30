@@ -633,6 +633,49 @@ async fn extra_session_tools_run_the_api_with_the_mcp_channel_and_refuse_a_non_d
     assert!(announced >= 1, "the families' notice goes through the outbox, never a sender of its own");
 }
 
+/// 059 FR-013, FR-016: the assistant lists, records, changes and cancels announced absences, and no result says why,
+/// a refusal that carries the report included.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn pupil_absence_tools_never_return_the_reason() {
+    let Some(s) = site().await else { return };
+    let pat = s.director_pat().await;
+    let (_, listed) = s.mcp(&pat, json!({ "jsonrpc": "2.0", "id": 1, "method": "tools/list" })).await;
+    let tools = listed["result"]["tools"].as_array().unwrap().clone();
+    let hints = |name: &str| tools.iter().find(|t| t["name"] == name).unwrap_or_else(|| panic!("{name} missing"))["annotations"].clone();
+    assert_eq!(hints("pupil_absence_notices_list")["readOnlyHint"], json!(true));
+    assert_eq!(hints("pupil_absence_notice_cancel")["destructiveHint"], json!(true));
+
+    let amine = access_tests::seed::students::ids::STUDENT_AMINE;
+    let id = access_tests::new_id();
+    let today = chrono::Utc::now().date_naive();
+    let day = |n: u64| (today + chrono::Days::new(n)).to_string();
+    let report = |id: Uuid| json!({ "studentId": amine, "clientId": id, "firstDay": day(3), "lastDay": day(4), "category": "illness", "channel": "phone" });
+    let quiet = |what: &str, v: &Value| {
+        let text = v.to_string();
+        assert!(!text.contains("illness") && !text.contains("مرض") && !text.contains("سبب مكتوب") && !text.contains("\"category"), "{what}: {text}");
+    };
+    let made = s.tool(&pat, "pupil_absence_notice_report", report(id)).await;
+    assert_eq!(made["isError"], json!(false), "{made}");
+    quiet("report", &made);
+    let overlap = s.tool(&pat, "pupil_absence_notice_report", report(access_tests::new_id())).await;
+    assert!(overlap["isError"] == json!(true) && overlap.to_string().contains("absence_overlap"), "{overlap}");
+    quiet("overlap", &overlap);
+    let changed = s
+        .tool(&pat, "pupil_absence_notice_change", json!({ "noticeId": id, "version": "1", "firstDay": day(3), "lastDay": day(3), "category": "illness", "reason": "سبب مكتوب" }))
+        .await;
+    assert_eq!(changed["isError"], json!(false), "{changed}");
+    quiet("change", &changed);
+    let list = s.tool(&pat, "pupil_absence_notices_list", json!({ "studentId": amine })).await;
+    assert!(list.to_string().contains(&id.to_string()));
+    quiet("list", &list);
+    quiet("absent pupils", &s.tool(&pat, "attendance_absent_pupils_list", json!({ "view": "announced", "date": day(3) })).await);
+    let gone = s.tool(&pat, "pupil_absence_notice_cancel", json!({ "noticeId": id, "version": 2, "reason": "سبب مكتوب" })).await;
+    assert_eq!(gone["isError"], json!(false), "{gone}");
+    quiet("cancel", &gone);
+    let row = s.db.owner.query_one("SELECT channel::text, category::text, office_reason FROM pupil_absence_notices WHERE notice_id = $1 AND version = 3", &[&id]).await.unwrap();
+    assert_eq!((row.get::<_, String>(0), row.get::<_, String>(1), row.get::<_, String>(2)), ("assistant".into(), "illness".into(), "سبب مكتوب".into()));
+}
+
 // 038 guardian presence request (FR-039): the presence tools, their annotations, and no urgent reason in
 // any MCP result.
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
@@ -852,6 +895,15 @@ mod behaviour_notes_040 {
         assert_eq!(reads, 1, "an MCP read is recorded in the note's history");
         let ack = call(&s, &pat, 6, "acknowledge_behaviour_note", json!({ "noteId": note })).await;
         assert_eq!(ack["structuredContent"]["status"], "acknowledged_by_direction", "{ack}");
+        // FR-045: the assistant closes a follow-up as done.
+        for (id, body) in [(7, json!({ "noteId": note, "on": "2030-01-15" })), (8, json!({ "noteId": note, "done": "true" }))] {
+            let follow = call(&s, &pat, id, "set_behaviour_follow_up", body).await;
+            assert_eq!(follow["isError"], false, "{follow}");
+            if id == 8 {
+                let events = follow["structuredContent"]["events"].as_array().unwrap();
+                assert!(follow["structuredContent"]["followUpOn"].is_null() && events.iter().any(|e| e["followUpDone"] == true), "{follow}");
+            }
+        }
 
         // FR-031: school search never matches the note's text or motives.
         for (i, q) in ["ZEBRA040", "كسر قلم", "incident.damaged_items"].iter().enumerate() {

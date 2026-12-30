@@ -30,7 +30,6 @@ use crate::render::SchoolFormat;
 use crate::school_host::school_path;
 use crate::services::Services;
 use crate::ui::{Cell, Detail, HeaderAction, Tab};
-use crate::web::students::common::day;
 use crate::ui_forms::{Choice, DateCfg};
 use crate::web::directory_print::{self, Part, Table};
 use crate::web::listing;
@@ -102,9 +101,9 @@ pub(crate) fn kind_word(tr: Translator, kind: SupervisorKind) -> String {
     })
 }
 
-/// «09:00 – 12:00» in the school's digits.
+/// «09:00–12:00» in the school's digits.
 pub(crate) fn times(fmt: &SchoolFormat, a: &Activity) -> String {
-    fmt.digits(&format!("{} – {}", a.starts.format("%H:%M"), a.ends.format("%H:%M")))
+    fmt.time_range(a.starts, a.ends)
 }
 
 /// The invitation's text in the school's language, which every guardian shares (005 stores one body).
@@ -174,7 +173,7 @@ fn table(tr: Translator, fmt: &SchoolFormat, a: &Activity, pupils: &[Pupil], sup
     let box_ = "☐".to_string();
     let rows: Vec<Vec<String>> = listed
         .map(|p| {
-            let mut row = vec![p.name.clone(), day(p.born, tr), p.groups.clone(), box_.clone(), box_.clone()];
+            let mut row = vec![p.name.clone(), fmt.date(p.born), p.groups.clone(), box_.clone(), box_.clone()];
             if phones {
                 let numbers: Vec<String> = p
                     .guardians
@@ -213,6 +212,7 @@ fn table(tr: Translator, fmt: &SchoolFormat, a: &Activity, pupils: &[Pupil], sup
         filters: Default::default(),
         selected: false,
         truncated: false,
+        for_family: false,
     }
 }
 
@@ -783,11 +783,18 @@ fn answer_chip(tr: Translator, a: &Activity, answer: Option<Answer>) -> (&'stati
     (kind, tr.t(key))
 }
 
-fn pupil_list(req: &Request<'_>, tr: Translator, a: &Activity, pupils: &[Pupil], can_record: bool, can_remind: bool, can_phones: bool, query: &HashMap<String, String>) -> DataView {
+/// The view and the search of the pupil list; the addresses of its actions carry them, so an answer returns to the
+/// same place (FR-033).
+fn pupils_state(views: &[&str], query: &HashMap<String, String>) -> ListState {
+    ListState::parse(ListDef { views, filters: &[], aliases: &[] }, query.iter().map(|(k, v)| (k.as_str(), v.as_str())))
+}
+
+fn pupil_list(req: &Request<'_>, tr: Translator, a: &Activity, pupils: &[Pupil], can_record: bool, can_remind: bool, can_phones: bool, query: &HashMap<String, String>, now_ms: u64) -> DataView {
     let fmt = SchoolFormat::new(&req.actor.school, tr);
     let base = format!("{}/{}", base(&req.actor), a.id);
     let views: &[&str] = if a.consent_required { &ANSWER_VIEWS } else { &ANSWER_VIEWS[..1] };
-    let state = ListState::parse(ListDef { views, filters: &[], aliases: &[] }, query.iter().map(|(k, v)| (k.as_str(), v.as_str())));
+    let state = pupils_state(views, query);
+    let family = |p: &Pupil| school_path(&req.actor.school.slug, format_args!("/{}/students/{}?tab=guardians", req.actor.role.as_str(), p.student_id));
     let q = arabic::normalise(&state.q);
     let found: Vec<&Pupil> = pupils.iter().filter(|p| q.is_empty() || arabic::normalise(&p.name).contains(&q)).collect();
     let labels = ["activities-view-all", "activities-answer-agreed", "activities-answer-declined", "activities-answer-none"];
@@ -804,13 +811,30 @@ fn pupil_list(req: &Request<'_>, tr: Translator, a: &Activity, pupils: &[Pupil],
                 p.answered_by.clone().or_else(|| p.guardians.first().map(|g| g.name.clone())).unwrap_or_default()
             };
             let (chip_kind, chip_label) = answer_chip(tr, a, p.answer);
-            let record = format!("{base}/students/{}/answer", p.student_id);
-            let born = day(p.born, tr);
+            let record = state.href(&format!("{base}/students/{}/answer", p.student_id));
+            let born = fmt.date(p.born);
             let mut actions: Vec<DvAction> = p
                 .guardians
                 .iter()
                 .filter_map(|g| g.phone.as_ref().map(|n| DvAction::link("phone", tr.t_args("activities-call", &Args::new().str("name", g.name.clone())), format!("tel:{n}"))))
                 .collect();
+            // FR-033: a phone answer of the first recipient guardian, in one action.
+            let said = |answer: Answer, icon: &str, label: &str| DvAction {
+                icon: icon.into(),
+                label: tr.t(label),
+                post: record.clone(),
+                fields: vec![
+                    ("client_id".into(), uuid_v7(now_ms).to_string()),
+                    ("answer".into(), answer.as_str().into()),
+                    ("guardian".into(), if p.adult { String::new() } else { p.guardians.first().map(|g| g.id.to_string()).unwrap_or_default() }),
+                    ("channel".into(), Channel::Phone.as_str().into()),
+                ],
+                ..Default::default()
+            };
+            let waiting = can_record && p.answer.is_none();
+            if waiting {
+                actions.push(said(Answer::Decline, "x", "activities-record-decline"));
+            }
             if can_record {
                 actions.push(DvAction::link("pencil", tr.t("activities-record"), record.clone()));
             }
@@ -818,18 +842,21 @@ fn pupil_list(req: &Request<'_>, tr: Translator, a: &Activity, pupils: &[Pupil],
                 actions.push(DvAction {
                     icon: "bell".into(),
                     label: tr.t("activities-remind-one"),
-                    post: format!("{base}/remind"),
+                    post: state.href(&format!("{base}/remind")),
                     fields: vec![("student".into(), p.student_id.to_string())],
                     ..Default::default()
                 });
             }
+            if p.no_guardian() {
+                actions.push(DvAction::link("users", tr.t("presence-manage-guardians"), family(p)));
+            }
             Row {
                 id: p.student_id.to_string(),
                 name: p.name.clone(),
-                href: if can_record { record } else { String::new() },
+                href: if can_record { record.clone() } else { String::new() },
                 second: joined(&born, &joined(&p.groups, &guardian)),
-                cells: vec![Cell::plain(p.name.clone()), Cell::plain(born), Cell::plain(p.groups.clone()), Cell::plain(guardian), Cell::chip(chip_kind, chip_label)],
-                actions: RowActions { button: None, items: actions },
+                cells: vec![Cell::plain(p.name.clone()), Cell::plain(born), Cell::plain(p.groups.clone()), if p.no_guardian() { Cell::link(guardian, family(p)) } else { Cell::plain(guardian) }, Cell::chip(chip_kind, chip_label)],
+                actions: RowActions { button: waiting.then(|| said(Answer::Agree, "check", "activities-record-agree")), items: actions },
                 ..Default::default()
             }
         })
@@ -892,7 +919,7 @@ async fn show(auth: Auth, headers: HeaderMap, State(config): State<Config>, Exte
     let tr = translator_for_actor(&req.actor);
     let can_remind = rules::guardian_can_answer(&a.timing(), now);
     if headers.contains_key("hx-request") && !headers.contains_key("hx-history-restore-request") {
-        let v = pupil_list(&req, tr, &a, &pupils, can_record, can_remind, can_phones, &query);
+        let v = pupil_list(&req, tr, &a, &pupils, can_record, can_remind, can_phones, &query, (config.now_ms)());
         return Ok(no_store(render(StatusCode::OK, &crate::data_view::Fragment { v }, &headers)?));
     }
     let title = a.name.clone();
@@ -929,7 +956,7 @@ async fn show(auth: Auth, headers: HeaderMap, State(config): State<Config>, Exte
             let sessions: Vec<String> = clashes
                 .iter()
                 .filter(|c| c.person_id == s.person_id && s.kind != SupervisorKind::Guardian)
-                .map(|c| format!("{} {}", c.group, fmt.digits(&format!("{}–{}", c.starts.format("%H:%M"), c.ends.format("%H:%M")))))
+                .map(|c| format!("{} {}", c.group, fmt.time_range(c.starts, c.ends)))
                 .collect();
             let mut detail = kind_word(tr, s.kind);
             if !sessions.is_empty() {
@@ -957,7 +984,7 @@ async fn show(auth: Auth, headers: HeaderMap, State(config): State<Config>, Exte
         .collect();
     let fact = |key: &str, value: String| Detail { label: tr.t(key), value, ltr: false };
     let mut facts = vec![
-        fact("activities-day", fmt.date(a.day)),
+        fact("activities-day", fmt.session_day(a.day)),
         fact("activities-time", times(&fmt, &a)),
         fact("activities-place", a.place.clone()),
     ];
@@ -983,7 +1010,7 @@ async fn show(auth: Auth, headers: HeaderMap, State(config): State<Config>, Exte
         actions.push(HeaderAction { icon: "circle-x".into(), label: tr.t("activities-cancel"), href: "#cancel-activity".into() });
     }
     let cancelled = a.cancel_reason.clone().map(|reason| tr.t_args("activities-cancelled-banner", &Args::new().str("reason", reason)));
-    let students = (tab == "students").then(|| pupil_list(&req, tr, &a, &pupils, can_record, can_remind, can_phones, &query));
+    let students = (tab == "students").then(|| pupil_list(&req, tr, &a, &pupils, can_record, can_remind, can_phones, &query, (config.now_ms)()));
     let notice = match query.get("notice").map(String::as_str) {
         Some("saved") => Some(tr.t("activities-notice-saved")),
         Some("published") => Some(tr.t("activities-notice-published")),
@@ -1032,7 +1059,7 @@ async fn show(auth: Auth, headers: HeaderMap, State(config): State<Config>, Exte
         tr,
         shell,
         title,
-        subtitle: format!("{} · {} · {}", fmt.date(a.day), times(&fmt, &a), a.place),
+        subtitle: format!("{} · {} · {}", fmt.session_day(a.day), times(&fmt, &a), a.place),
         actions,
         back_href: self::base(&req.actor),
         action: base,
@@ -1084,12 +1111,16 @@ async fn invite(auth: Auth, State(config): State<Config>, Extension(db): Extensi
     Ok(see_other(&to))
 }
 
-async fn remind(auth: Auth, Extension(db): Extension<Db>, queue: Option<Extension<EventsQueue>>, Path((_, _, id)): Path<(String, String, Uuid)>, body: Bytes) -> Result<Response, Problem> {
+fn with_notice(address: &str, notice: &str) -> String {
+    format!("{address}{}{notice}", if address.contains('?') { '&' } else { '?' })
+}
+
+async fn remind(auth: Auth, Extension(db): Extension<Db>, queue: Option<Extension<EventsQueue>>, Path((_, _, id)): Path<(String, String, Uuid)>, Query(query): Query<HashMap<String, String>>, body: Bytes) -> Result<Response, Problem> {
     begin!(auth, db, conn, req);
     let student = Form::parse(&body).text("student").parse().ok();
     let sent = activities::remind(&req, id, student).await.map_err(|r| hidden(&auth, r))?;
     let school = req.actor.school_id;
-    let to = format!("{}/{id}?notice=reminded&count={}", base(&req.actor), sent.count);
+    let to = with_notice(&pupils_state(&ANSWER_VIEWS, &query).href(&format!("{}/{id}", base(&req.actor))), &format!("notice=reminded&count={}", sent.count));
     req.commit().await.map_err(|e| auth.internal(e))?;
     crate::inbox::delivery::announce_all(queue.as_ref().map(|q| &q.0), school, sent.intents).await;
     Ok(see_other(&to))
@@ -1241,6 +1272,7 @@ struct AnswerPage {
     client_id: String,
     student_name: String,
     current: Vec<Detail>,
+    calls: Vec<Call>,
     guardians: Vec<Choice>,
     guardian: String,
     answers: Vec<Choice>,
@@ -1249,12 +1281,20 @@ struct AnswerPage {
     error: Option<String>,
 }
 
-async fn answer_page(req: &Request<'_>, auth: &Auth, config: &Config, id: Uuid, student: Uuid, error: Option<&str>, status: StatusCode) -> Result<Response, Problem> {
+/// A recipient guardian to call from the answer sheet, with the number in national form (contact permission only).
+struct Call {
+    label: String,
+    tel: String,
+    number: String,
+}
+
+#[allow(clippy::too_many_arguments)]
+async fn answer_page(req: &Request<'_>, auth: &Auth, config: &Config, id: Uuid, student: Uuid, query: &HashMap<String, String>, error: Option<&str>, status: StatusCode) -> Result<Response, Problem> {
     let a = activities::get(req, id).await.map_err(|r| hidden(auth, r))?;
     if !rules::office_can_record(req.actor.role, &a.timing(), activities::now(req).await.map_err(|e| auth.internal(e))?) {
         return Err(auth.problem(ProblemCode::NotFound));
     }
-    let pupil = activities::pupils(req, id, false)
+    let pupil = activities::pupils(req, id, true)
         .await
         .map_err(|r| hidden(auth, r))?
         .into_iter()
@@ -1280,6 +1320,16 @@ async fn answer_page(req: &Request<'_>, auth: &Auth, config: &Config, id: Uuid, 
         current.push(Detail { label: tr.t("activities-note"), value: note, ltr: false });
     }
     let base = format!("{}/{id}", base(&req.actor));
+    let state = pupils_state(&ANSWER_VIEWS, query);
+    let calls = pupil
+        .guardians
+        .iter()
+        .filter_map(|g| {
+            let tel = g.phone.clone()?;
+            let number = arabic::digits::localise_digits(&domain::phone::display(&tel, &req.actor.school.phone_region), tr.digits);
+            Some(Call { label: tr.t_args("activities-call", &Args::new().str("name", g.name.clone())), tel, number })
+        })
+        .collect();
     let guardians: Vec<Choice> = pupil.guardians.iter().map(|g| Choice::new(g.id.to_string(), g.name.clone())).collect();
     let page = AnswerPage {
         layout,
@@ -1287,11 +1337,12 @@ async fn answer_page(req: &Request<'_>, auth: &Auth, config: &Config, id: Uuid, 
         shell,
         title,
         no_actions: Vec::new(),
-        back_href: base.clone(),
-        action: format!("{base}/students/{student}/answer"),
+        back_href: state.href(&base),
+        action: state.href(&format!("{base}/students/{student}/answer")),
         client_id: uuid_v7((config.now_ms)()).to_string(),
         student_name: pupil.name,
         current,
+        calls,
         guardian: guardians.first().map(|c| c.value.clone()).unwrap_or_default(),
         guardians: if pupil.adult { Vec::new() } else { guardians },
         answers: vec![Choice::new("agree", tr.t("activities-answer-agree")), Choice::new("decline", tr.t("activities-answer-decline"))],
@@ -1302,12 +1353,12 @@ async fn answer_page(req: &Request<'_>, auth: &Auth, config: &Config, id: Uuid, 
     Ok(no_store(render(status, &page, &HeaderMap::new())?))
 }
 
-async fn answer_form(auth: Auth, State(config): State<Config>, Extension(db): Extension<Db>, Path((_, _, id, student)): Path<(String, String, Uuid, Uuid)>) -> Result<Response, Problem> {
+async fn answer_form(auth: Auth, State(config): State<Config>, Extension(db): Extension<Db>, Path((_, _, id, student)): Path<(String, String, Uuid, Uuid)>, Query(query): Query<HashMap<String, String>>) -> Result<Response, Problem> {
     begin!(auth, db, conn, req);
-    answer_page(&req, &auth, &config, id, student, None, StatusCode::OK).await
+    answer_page(&req, &auth, &config, id, student, &query, None, StatusCode::OK).await
 }
 
-async fn answer(auth: Auth, State(config): State<Config>, Extension(db): Extension<Db>, Path((_, _, id, student)): Path<(String, String, Uuid, Uuid)>, body: Bytes) -> Result<Response, Problem> {
+async fn answer(auth: Auth, State(config): State<Config>, Extension(db): Extension<Db>, Path((_, _, id, student)): Path<(String, String, Uuid, Uuid)>, Query(query): Query<HashMap<String, String>>, body: Bytes) -> Result<Response, Problem> {
     begin!(auth, db, conn, req);
     let form = Form::parse(&body);
     let parsed = (
@@ -1327,14 +1378,14 @@ async fn answer(auth: Auth, State(config): State<Config>, Extension(db): Extensi
         },
         (_, said, note, _) => {
             let key = if said.is_none() { "activities-error-answer" } else { note.err().unwrap_or("activities-error-channel") };
-            return answer_page(&req, &auth, &config, id, student, Some(key), StatusCode::UNPROCESSABLE_ENTITY).await;
+            return answer_page(&req, &auth, &config, id, student, &query, Some(key), StatusCode::UNPROCESSABLE_ENTITY).await;
         }
     };
     if let Err(refusal) = activities::record_answer(&req, id, &new).await {
         let Some((_, key)) = field_of(&refusal) else { return Err(hidden(&auth, refusal)) };
-        return answer_page(&req, &auth, &config, id, student, Some(key), StatusCode::UNPROCESSABLE_ENTITY).await;
+        return answer_page(&req, &auth, &config, id, student, &query, Some(key), StatusCode::UNPROCESSABLE_ENTITY).await;
     }
-    let to = format!("{}/{id}?notice=answered", base(&req.actor));
+    let to = with_notice(&pupils_state(&ANSWER_VIEWS, &query).href(&format!("{}/{id}", base(&req.actor))), "notice=answered");
     req.commit().await.map_err(|e| auth.internal(e))?;
     Ok(see_other(&to))
 }

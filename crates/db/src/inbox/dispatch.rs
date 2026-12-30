@@ -31,10 +31,11 @@ fn feature_scope(intent: &str, member_filter: &str, dispatch: bool) -> String {
 
 fn scope(intent: &str, member_filter: &str) -> String {
     let feature = feature_scope(intent, member_filter, true);
-    format!("{SCOPE}{feature},
+    let notice = SCOPE.replace("DISPATCH_INTENT_ID", intent);
+    format!("{notice}{feature},
         eligible AS (
             SELECT n.*, NULL::uuid AS feature_membership_id, NULL::uuid AS feature_pupil_id
-            FROM notice_eligible n WHERE n.intent_id = {intent}
+            FROM notice_eligible n
             UNION ALL
             SELECT i.id, i.school_id, i.feature_kind, i.deadline, coalesce(a.pupil_id, m.id), m.id,
                    CASE WHEN route.language = ANY (i.enabled_languages) THEN route.language ELSE i.default_language END,

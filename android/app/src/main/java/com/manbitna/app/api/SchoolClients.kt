@@ -26,6 +26,7 @@ class SchoolClients(
     val sessionCancel: com.manbitna.app.sessioncancel.SessionCancelApi = com.manbitna.app.sessioncancel.HttpSessionCancelApi(apiBaseUrl, membershipId, token, language)
     // 059 teachers on paper
     val paper: PaperApi = HttpPaperApi(apiBaseUrl, membershipId, token, language)
+    val absenceNotices: AbsenceNoticesApi = HttpAbsenceNoticesApi(apiBaseUrl, membershipId, token, language)
     // 040 behaviour notes
     val behaviour: BehaviourNotesApi = HttpBehaviourNotesApi(apiBaseUrl, membershipId, token, language)
 }

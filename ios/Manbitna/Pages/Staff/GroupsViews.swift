@@ -7,15 +7,18 @@ struct GroupsListView: View {
     let monthNames: String?
     let onOpen: (String) -> Void
     var onOpenWeek: ((String) -> Void)?
+    var onAddMissing: (Needs) -> Void
 
     @Environment(\.l10n) private var l10n
     @Environment(\.mbTheme) private var theme
 
     init(
         model: GroupsModel, teacherMode: Bool, monthNames: String?, onOpenWeek: ((String) -> Void)? = nil,
+        onAddMissing: @escaping (Needs) -> Void = { _ in },
         onOpen: @escaping (String) -> Void
     ) {
         self.onOpenWeek = onOpenWeek
+        self.onAddMissing = onAddMissing
         _model = State(initialValue: model)
         self.teacherMode = teacherMode
         self.monthNames = monthNames
@@ -32,13 +35,19 @@ struct GroupsListView: View {
     }
 
     private var office: some View {
-        PageFormatReader(monthNames: monthNames) { format in
+        let needs = model.data.state.view == nil ? model.needs : nil
+        return PageFormatReader(monthNames: monthNames) { format in
             VStack(spacing: 0) {
                 FailureBanner(failure: model.failure) { model.clearProblem() }
                     .padding(.horizontal, Tokens.Space.s4)
                 MbDataListView(
                     list: model.data, rows: model.data.page.items.map { row($0, format) },
-                    emptyText: l10n.t(teacherMode ? "groups-teacher-empty" : "groups-no-match"), views: views,
+                    emptyText: l10n.t(needs?.textKey ?? "groups-no-match"),
+                    emptyAction: needs.map { needs in
+                        let add = l10n.t(needs.addKey)
+                        return MbDataAction(label: needs == .group ? "\(add) (\(l10n.t("setup-web-only")))" : add, icon: "plus") { onAddMissing(needs) }
+                    },
+                    views: views,
                     searchLabel: l10n.t("groups-search-label"), filters: filters,
                     onOpen: { onOpen($0.id) },
                     onFailure: { if let failure = $0 as? APIError { model.failure = failure } },
@@ -97,6 +106,10 @@ struct GroupDetailView: View {
     var onOpenLesson: ((SchoolRoute) -> Void)?
     /// 039 FR-006: «إضافة حصة إضافية» with this group prefilled and locked.
     var onAddExtra: (() -> Void)?
+    /// 054 FR-014: a notice to this class; nil for whoever may not write one.
+    var onNotice: (() -> Void)?
+    /// 029 FR-032: the class recitation sheet; nil for whoever does not teach.
+    var onRecite: (() -> Void)?
     /// 040 behaviour notes: present when this person may note the group's pupils (US4).
     var noteService: BehaviourService?
 
@@ -115,12 +128,15 @@ struct GroupDetailView: View {
     init(
         model: GroupsModel, groupId: String, teacherMode: Bool, monthNames: String?, zone: TimeZone = .current,
         onOpenWeek: (() -> Void)? = nil, onOpenLesson: ((SchoolRoute) -> Void)? = nil, onAddExtra: (() -> Void)? = nil,
+        onNotice: (() -> Void)? = nil, onRecite: (() -> Void)? = nil,
         noteService: BehaviourService? = nil, // 040 behaviour notes
         onOpenStudent: @escaping (String) -> Void
     ) {
         self.noteService = noteService
         self.zone = zone
         self.onAddExtra = onAddExtra
+        self.onNotice = onNotice
+        self.onRecite = onRecite
         self.onOpenLesson = onOpenLesson
         _model = State(initialValue: model)
         self.groupId = groupId
@@ -134,7 +150,7 @@ struct GroupDetailView: View {
         // 046: a teacher's class is one data view.
         if teacherMode {
             ClassRosterView(
-                model: model, groupId: groupId, onOpenWeek: onOpenWeek, onAddExtra: onAddExtra,
+                model: model, groupId: groupId, onOpenWeek: onOpenWeek, onAddExtra: onAddExtra, onNotice: onNotice, onRecite: onRecite,
                 noteService: noteService, onOpenStudent: onOpenStudent
             )
         } else {
@@ -156,9 +172,17 @@ struct GroupDetailView: View {
                             MbButton(l10n.t("subject-timetable-action"), variant: .secondary, action: onOpenWeek)
                         }
                     }
-                    if let onAddExtra, !group.archived {
-                        MbButton(l10n.t("extra-add-action"), variant: .secondary, icon: "plus", size: .wide, action: onAddExtra)
-                            .accessibilityIdentifier("group.extra.add")
+                    if !group.archived, onAddExtra != nil || onNotice != nil {
+                        MbButtonRow {
+                            if let onAddExtra {
+                                MbButton(l10n.t("extra-add-action"), variant: .secondary, icon: "plus", size: .wide, action: onAddExtra)
+                                    .accessibilityIdentifier("group.extra.add")
+                            }
+                            if let onNotice {
+                                MbButton(l10n.t("inbox-notice-to-class"), variant: .secondary, icon: "pencil", size: .wide, action: onNotice)
+                                    .accessibilityIdentifier("group.notice")
+                            }
+                        }
                     }
                 } else if model.failure == nil {
                     MbSkeleton(rows: 3)
@@ -166,16 +190,19 @@ struct GroupDetailView: View {
                 if let onOpenLesson, !model.lessons.isEmpty {
                     MbSectionHeader(text: l10n.t("group-next-lessons")).padding(.horizontal, -Tokens.Space.s4)
                     LessonBlocks(
-                        lessons: model.lessons.prefix(8).map { var lesson = $0; lesson.notes = [format.date($0.date)]; return lesson },
+                        lessons: model.lessons.prefix(8).map { var lesson = $0; lesson.notes = [format.day($0.date)]; return lesson },
                         tag: { _ in nil }
                     ) { onOpenLesson($0.route) }
                 }
                 if teacherMode {
                     rosterSection(format)
                 } else {
-                    MbListRow(primary: l10n.t("groups-roster-title"), onTap: { rosterOpen = true })
-                        .padding(.horizontal, -Tokens.Space.s4)
+                    MbListCard {
+                        MbListRow(
+                            primary: l10n.t("groups-roster-title"), showDivider: false, onTap: { rosterOpen = true }, trailing: { MbChevron() }
+                        )
                         .accessibilityIdentifier("group.roster")
+                    }
                     officeSections(format)
                 }
             }
@@ -297,15 +324,14 @@ struct GroupDetailView: View {
                     primary: namedPeriod(
                         assignment.staffName, assignment.startsOn, assignment.endsOn,
                         openKey: "groups-assignment-open", rangeKey: "groups-assignment-range", format
-                    )
+                    ),
+                    trailing: { WriteButton(id: assignment.staffId, audience: .staff).fixedSize() }
                 )
-                WriteButton(id: assignment.staffId, audience: .staff)
             }
         }
         .padding(.horizontal, -Tokens.Space.s4)
         if let warning = model.capacityWarning {
             MbBanner(kind: .warning, text: warning.title.isEmpty ? l10n.t("problem-capacity-exceeded") : warning.title)
-            MbTextField(label: l10n.t("groups-override-reason"), text: $overrideReason, required: true)
         }
         AddStudentSection(model: model, groupId: groupId, format: format, overrideReason: $overrideReason)
         TransferSection(model: model, groupId: groupId, format: format, overrideReason: $overrideReason, preselected: transferStudent)
@@ -361,7 +387,7 @@ private struct GroupRosterList: View {
                 if let ending {
                     VStack(spacing: Tokens.Space.s2) {
                         Text(verbatim: ending.name).mbText(theme.type.body).frame(maxWidth: .infinity, alignment: .leading)
-                        SchedDateField(label: l10n.t("groups-end-from"), value: $endOn, format: format, optional: true)
+                        SchedDateField(label: l10n.t("groups-end-from"), value: $endOn, format: format, startsToday: true)
                         MbTextField(label: l10n.t("groups-membership-reason"), text: $reason, required: true)
                         MbButton(l10n.t("groups-membership-end"), variant: .danger, size: .wide) {
                             Task {
@@ -444,6 +470,21 @@ private func namedPeriod(
     to.map { format.t(rangeKey, name, format.date(from), format.date($0)) } ?? format.t(openKey, name, format.date(from))
 }
 
+/// The reason a full group asks for, beside the action that needs it.
+private struct OverrideField: View {
+    let model: GroupsModel
+    @Binding var reason: String
+    @Environment(\.l10n) private var l10n
+
+    var body: some View {
+        MbTextField(
+            label: l10n.t("groups-override-reason"), text: $reason, help: l10n.t("groups-override-help"),
+            error: model.capacityWarning?.title, required: true
+        )
+    }
+}
+
+/// Several pupils in one action (003 FR-010a): the ticks stay while the search changes.
 private struct AddStudentSection: View {
     let model: GroupsModel
     let groupId: String
@@ -451,9 +492,12 @@ private struct AddStudentSection: View {
     @Binding var overrideReason: String
 
     @State private var query = ""
-    @State private var selectedId: String?
+    @State private var chosen: [Sched.Ref] = []
     @State private var startsOn: LocalDate?
     @Environment(\.l10n) private var l10n
+    @Environment(\.schoolDigits) private var digits
+
+    private var members: Set<String> { Set(model.enrolments.filter { $0.endsOn == nil }.map(\.studentId)) }
 
     var body: some View {
         VStack(alignment: .leading, spacing: Tokens.Space.s2) {
@@ -465,27 +509,36 @@ private struct AddStudentSection: View {
             if model.studentSearchWorked == false {
                 MbBanner(kind: .error, text: l10n.t("android-school-work-unavailable"))
             } else if !model.studentChoices.isEmpty && !model.searching {
-                MbSelect(
-                    label: l10n.t("groups-student-field"),
-                    options: model.studentChoices.map { MbOption(id: $0.id, label: $0.name) }, selectedId: selectedId
-                ) { selectedId = $0 }
+                ForEach(model.studentChoices, id: \.id, content: choice)
             } else if !query.schedTrimmed.isEmpty && !model.searching && model.studentSearchWorked == true {
                 MbEmptyState(text: l10n.t("students-empty-query", query.schedTrimmed))
+            } else if chosen.isEmpty {
+                MbFieldMessage(text: l10n.t("groups-add-search-hint"))
             }
-            SchedDateField(label: l10n.t("groups-add-from"), value: $startsOn, format: format)
+            if !chosen.isEmpty {
+                MbFieldMessage(
+                    text: digits.format(l10n.t("students-selected-count", chosen.count)) + ": "
+                        + chosen.map { $0.name.components(separatedBy: " · ").first ?? $0.name }.joined(separator: "، ")
+                )
+            }
+            SchedDateField(label: l10n.t("groups-add-from"), value: $startsOn, format: format, startsToday: true)
+            MbFieldMessage(text: l10n.t("groups-add-from-help"))
+            if !chosen.isEmpty, model.capacityWarning != nil
+                || GroupChoices.needsReason([model.current].compactMap { $0 }, groupId, adding: chosen.count) {
+                OverrideField(model: model, reason: $overrideReason)
+            }
             MbButton(
-                l10n.t("groups-add-button"), loading: model.loading,
-                enabled: !model.searching && startsOn != nil && model.studentChoices.contains { $0.id == selectedId }
+                l10n.t("groups-add-button"), size: .wide, loading: model.loading, enabled: startsOn != nil && !chosen.isEmpty
             ) {
-                guard let selectedId, let startsOn else { return }
+                guard let startsOn else { return }
                 Task {
                     let reason = overrideReason.schedTrimmed
-                    if await model.addStudent(
-                        groupId: groupId, studentId: selectedId, startsOn: SchedDates.iso(startsOn),
+                    if await model.addStudents(
+                        groupId: groupId, studentIds: chosen.map(\.id), startsOn: SchedDates.iso(startsOn),
                         overrideReason: reason.isEmpty ? nil : reason
                     ) {
                         query = ""
-                        self.selectedId = nil
+                        chosen = []
                         overrideReason = ""
                     }
                 }
@@ -497,7 +550,18 @@ private struct AddStudentSection: View {
             guard !Task.isCancelled else { return }
             await model.searchStudents(query)
         }
-        .onChange(of: query) { _, _ in selectedId = nil }
+    }
+
+    private func choice(_ student: Sched.Ref) -> some View {
+        let inside = members.contains(student.id)
+        return MbCheckbox(
+            label: inside ? "\(student.name) · \(l10n.t("groups-already-member"))" : student.name,
+            isOn: Binding(
+                get: { inside || chosen.contains { $0.id == student.id } },
+                set: { on in if on { chosen.append(student) } else { chosen.removeAll { $0.id == student.id } } }
+            )
+        )
+        .disabled(inside)
     }
 }
 
@@ -514,6 +578,8 @@ private struct TransferSection: View {
     @State private var date: LocalDate?
     @State private var reason = ""
     @Environment(\.l10n) private var l10n
+
+    @Environment(\.schoolDigits) private var digits
 
     private var otherGroups: [Sched.Group] { model.groups.filter { $0.id != groupId && !$0.archived } }
 
@@ -532,13 +598,16 @@ private struct TransferSection: View {
                     options: eligible.map { MbOption(id: $0.studentId, label: $0.studentName) }, selectedId: studentId
                 ) { studentId = $0 }
                 MbSelect(
-                    label: l10n.t("groups-transfer-to"), options: otherGroups.map { MbOption(id: $0.id, label: $0.label) },
+                    label: l10n.t("groups-transfer-to"), options: GroupChoices.options(otherGroups, l10n, digits),
                     selectedId: targetId
                 ) { targetId = $0 }
-                SchedDateField(label: l10n.t("groups-transfer-date"), value: $date, format: format)
+                if let targetId, GroupChoices.needsReason(otherGroups, targetId, adding: 1) || model.capacityWarning != nil {
+                    OverrideField(model: model, reason: $overrideReason)
+                }
+                SchedDateField(label: l10n.t("groups-transfer-date"), value: $date, format: format, startsToday: true)
                 MbTextField(label: l10n.t("groups-membership-reason"), text: $reason)
                 MbButton(
-                    l10n.t("groups-transfer-button"), variant: .secondary, loading: model.loading,
+                    l10n.t("groups-transfer-button"), variant: .secondary, size: .wide, loading: model.loading,
                     enabled: studentId != nil && targetId != nil && date != nil && reason.schedTrimmed.count >= 3
                 ) {
                     guard let studentId, let targetId, let date else { return }

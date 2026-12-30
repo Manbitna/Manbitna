@@ -1,5 +1,6 @@
 package com.manbitna.app.presence
 
+import com.manbitna.app.ui.components.MbListRow
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -13,7 +14,6 @@ import com.manbitna.app.ui.components.MbButton
 import com.manbitna.app.ui.components.MbButtonVariant
 import com.manbitna.app.ui.components.MbCheckbox
 import com.manbitna.app.ui.components.MbDatePicker
-import com.manbitna.app.ui.components.MbFieldKind
 import com.manbitna.app.ui.components.MbLink
 import com.manbitna.app.ui.components.MbOption
 import com.manbitna.app.ui.components.MbRadioGroup
@@ -22,6 +22,7 @@ import com.manbitna.app.ui.components.MbSegmented
 import com.manbitna.app.ui.components.MbSkeleton
 import com.manbitna.app.ui.components.MbTextArea
 import com.manbitna.app.ui.components.MbTextField
+import com.manbitna.app.ui.components.MbTimePicker
 import java.time.LocalDate
 import java.time.ZoneId
 import kotlinx.coroutines.launch
@@ -37,15 +38,17 @@ fun OfficeComposeScreen(
     zone: ZoneId,
     onSent: (String) -> Unit,
     onOpenRequest: (String) -> Unit,
+    /** 002 FR-030: the guardian's record, where the office verifies and calls. */
+    onOpenGuardian: (String) -> Unit = {},
     modifier: Modifier = Modifier,
 ) {
     LaunchedEffect(vm.studentId) { if (vm.page == null) vm.load() }
     val page = vm.page
     if (page == null) {
-        if (vm.problem != null) PresencePage(modifier) { PresenceProblem(vm.problem) } else MbSkeleton(modifier = modifier)
+        vm.problem?.let { PresenceUnloaded(it, modifier) { vm.load() } } ?: MbSkeleton(modifier = modifier)
         return
     }
-    OfficeComposeContent(vm, page, zone, onSent, onOpenRequest, modifier)
+    OfficeComposeContent(vm, page, zone, onSent, onOpenRequest, onOpenGuardian, modifier)
 }
 
 @Composable
@@ -55,6 +58,8 @@ internal fun OfficeComposeContent(
     zone: ZoneId,
     onSent: (String) -> Unit,
     onOpenRequest: (String) -> Unit,
+    /** 002 FR-030: the guardian's record, where the office verifies and calls. */
+    onOpenGuardian: (String) -> Unit = {},
     modifier: Modifier = Modifier,
 ) {
     val scope = rememberCoroutineScope()
@@ -97,6 +102,17 @@ internal fun OfficeComposeContent(
             MbCheckbox(g.guardianId in vm.selected, { vm.toggle(g.guardianId) }, "${g.name} (${g.relationship})")
             PresenceText(recipientFlags(g), quiet = true)
         }
+        if (page.guardians.isEmpty() && page.unverified.isEmpty()) PresenceText(stringResource(R.string.guardians_empty), quiet = true)
+        if (page.unverified.isNotEmpty()) {
+            PresenceText(stringResource(R.string.presence_guardians_unverified, page.studentName), quiet = true)
+            page.unverified.forEach { (id, name) ->
+                MbListRow(
+                    primary = name, secondary = stringResource(R.string.link_unverified),
+                    trailing = { MbButton(stringResource(R.string.guardians_verify_now), { onOpenGuardian(id) }, variant = MbButtonVariant.Tinted) },
+                    onClick = { onOpenGuardian(id) },
+                )
+            }
+        }
         if (urgent) PresenceText(stringResource(R.string.presence_app_escalation_line, page.escalationMinutes), quiet = true)
         PresenceText(stringResource(R.string.presence_app_lock_preview), quiet = true)
         PresenceText(page.pushPreview)
@@ -122,7 +138,7 @@ private fun recipientFlags(g: PresenceRecipient): String = listOfNotNull(
 private fun SlotEditor(vm: OfficeComposeViewModel, zone: ZoneId) {
     vm.slots.forEachIndexed { i, slot ->
         MbDatePicker(stringResource(R.string.presence_app_date), slot.date, { vm.slots[i] = slot.copy(date = it) }, today = LocalDate.now(zone))
-        MbTextField(slot.time, { vm.slots[i] = slot.copy(time = it) }, stringResource(R.string.presence_app_time), kind = MbFieldKind.Time)
+        MbTimePicker(stringResource(R.string.presence_app_time), slot.time, { vm.slots[i] = slot.copy(time = it) })
         if (vm.slots.size > 1) MbLink(stringResource(R.string.presence_app_remove_slot), { vm.slots.removeAt(i) })
     }
     if (vm.slots.size < MAX_SLOTS) MbLink(stringResource(R.string.presence_app_add_slot), { vm.slots.add(SlotDraft()) })

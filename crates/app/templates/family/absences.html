@@ -1,0 +1,55 @@
+{% extends "layouts/app.html" %}
+{# A pupil's announced absences (059), for a verified guardian or the office. The list is the page; a report,
+   its change and its cancellation open in a sheet over it (?new, ?change, ?cancel). The reason of an absence is
+   shown here and nowhere else (FR-013). #}
+{% import "components/navigation.html" as nav %}
+{% import "components/feedback.html" as fb %}
+{% import "components/choices.html" as pick %}
+{% import "components/inputs.html" as inputs %}
+{% import "components/date.html" as dates_ui %}
+{% block page_head %}{% if editor.is_some() %}<script src="/js/date-picker.js" defer></script>{% endif %}{% if editor.is_some() || canceller.is_some() %}<script src="/js/pupil-absence.js" defer></script>{% endif %}{% endblock %}
+{% block page %}
+{{ nav::page_header(title, actions, back_href, tr.t("action-back"), student_name, false, true) }}
+{% if let Some(n) = notice %}{{ fb::banner("success", n) }}{% endif %}
+{% if let Some(p) = problem %}{{ fb::banner("error", p) }}{% endif %}
+{% if items.is_empty() %}{{ fb::empty(tr.t("absence-notice-empty"), "", "", "", "calendar") }}{% endif %}
+{% include "family/_absence_items.html" %}
+{% if let Some(e) = editor %}
+{% call fb::sheet("absence-form", e.title, tr.t("action-close"), "default", true, here) %}
+<form method="post" action="{{ e.action }}" class="stack form-body" data-testid="absence-form" novalidate>
+  {% if !e.client_id.is_empty() %}<input type="hidden" name="client_id" value="{{ e.client_id }}">{% endif %}
+  {% if !e.version.is_empty() %}<input type="hidden" name="version" value="{{ e.version }}">{% endif %}
+  {% if !e.days.is_empty() %}{{ pick::radio_group("day", tr.t("absence-notice-days"), &e.days, e.day, "", false, true) }}{% endif %}
+  <div class="stack{% if !e.days.is_empty() %} sc-other{% endif %}">
+    {% if e.first_fixed.is_empty() %}{{ dates_ui::date("first", tr.t("absence-notice-from"), dates, e.first) }}{% else %}<p class="t-small">{{ e.first_fixed }}</p>{% endif %}
+    {{ dates_ui::date("last", tr.t("absence-notice-until"), dates, e.last) }}
+  </div>
+  {% if !e.day_error.is_empty() %}{{ inputs::field_message("days-error", "error", e.day_error) }}{% endif %}
+  {{ pick::radio_group("category", tr.t("absence-notice-reason"), &e.categories, e.category, e.category_error, false, true) }}
+  {% if !e.channels.is_empty() %}{{ pick::radio_group("channel", tr.t("absence-notice-channel"), &e.channels, e.channel, e.channel_error, false, true) }}{% endif %}
+  {% if e.ask_reason %}{{ inputs::textarea("reason", tr.t("absence-notice-office-reason"), reason_max, e.reason, tr.t("presence-app-note-hint"), e.reason_error, true) }}{% endif %}
+  {% if e.channels.is_empty() && !e.ask_reason %}<p class="t-small">{{ tr.t("absence-notice-hint") }}</p>{% endif %}
+  <p class="banner" data-kind="warning" role="alert" data-lost data-report-managed hidden>{{ tr.t("absence-notice-not-sent") }}</p>
+  <div class="sheet-actions cluster">
+    <a class="btn" data-variant="secondary" href="{{ here }}">{{ tr.t("action-cancel") }}</a>
+    <button class="btn" data-variant="primary" type="submit" data-testid="btn-absence-send">{{ e.submit }}</button>
+  </div>
+</form>
+{% endcall %}
+{% endif %}
+{% if let Some(c) = canceller %}
+{% call fb::sheet("absence-cancel", tr.t("absence-notice-cancel"), tr.t("action-close"), "default", true, here) %}
+<form method="post" action="{{ c.action }}" class="stack form-body" data-testid="absence-cancel" novalidate>
+  <input type="hidden" name="version" value="{{ c.version }}">
+  <p class="t-heading">{{ c.days }}</p>
+  <p>{{ c.body }}</p>
+  {% if c.ask_reason %}{{ inputs::textarea("reason", tr.t("absence-notice-office-reason"), reason_max, c.reason, tr.t("presence-app-note-hint"), c.reason_error, true) }}{% endif %}
+  <p class="banner" data-kind="warning" role="alert" data-lost data-report-managed hidden>{{ tr.t("absence-notice-not-sent") }}</p>
+  <div class="sheet-actions cluster">
+    <a class="btn" data-variant="secondary" href="{{ here }}">{{ tr.t("action-back") }}</a>
+    <button class="btn" data-variant="danger" data-fill="true" type="submit" data-testid="btn-absence-cancel">{{ tr.t("absence-notice-cancel") }}</button>
+  </div>
+</form>
+{% endcall %}
+{% endif %}
+{% endblock %}

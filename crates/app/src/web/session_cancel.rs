@@ -24,7 +24,7 @@ use crate::auth::Auth;
 use crate::forms::Form;
 use crate::http::{Db, Problem, ProblemCode, uuid_v7};
 use crate::layout::Layout;
-use crate::page::{Shell, translator_for_actor, with_return};
+use crate::page::{Shell, translator_for_actor, with_notice, with_return};
 use crate::render::SchoolFormat;
 use crate::school_host::school_path;
 use crate::session_cancel::{self as sc, Failure, Input};
@@ -284,6 +284,8 @@ fn tracking(req: &Request<'_>, group: Uuid) -> String {
 fn landing(req: &Request<'_>, auth: &Auth, id: Uuid, notice: &str) -> String {
     let to = format!("{}?notice={notice}", session_href(req, id));
     match auth.return_to(&req.actor.school.slug) {
+        // Started from the cover desk or an absence: back there (004 FR-041).
+        Some(r) if ["/cover", "/absences/"].iter().any(|p| r.nav_path.contains(p)) => with_notice(&r.href, notice),
         Some(r) => with_return(&to, &r.href),
         None => to,
     }
@@ -469,7 +471,7 @@ async fn slot_dates(
         back_href,
         action: format!("{root}/slots/{slot}/cancel"),
         first: coming.first().map(|c| c.session_id.to_string()).unwrap_or_default(),
-        dates: coming.iter().map(|c| Choice::new(c.session_id.to_string(), sc::label(tr, &fmt, &c.group_label, c.date, c.start, c.end))).collect(),
+        dates: coming.iter().map(|c| Choice::new(c.session_id.to_string(), sc::label(&fmt, &c.group_label, c.date, c.start, c.end))).collect(),
     };
     Ok(no_store(render(StatusCode::OK, &page, &HeaderMap::new())?))
 }

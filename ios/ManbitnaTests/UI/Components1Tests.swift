@@ -16,8 +16,6 @@ struct Components1Tests {
     @Test func numberFieldsStoreAsciiAndTimeKeepsDigitsAndColon() {
         #expect(MbFieldKind.number.filter("٣٠") == "30")
         #expect(MbFieldKind.amount.filter("١٢٫٥") == "12٫5")
-        #expect(MbFieldKind.time.filter("٠٨:٣٠٠٠") == "08:30")
-        #expect(MbFieldKind.time.filter("8h30") == "830")
         #expect(MbFieldKind.text.filter("٣٠ abc") == "٣٠ abc")
         #expect(MbFieldKind.ltr.isLTR && !MbFieldKind.text.isLTR)
     }

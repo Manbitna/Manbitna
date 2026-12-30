@@ -723,7 +723,8 @@ final class AppModel {
         let fresh = VerifiedContext(
             accountId: key, schoolId: snapshot.schoolId, membershipId: snapshot.membershipId, role: snapshot.role,
             permissions: snapshot.permissions, school: snapshot.school, verifiedAt: now(), homeSnapshot: nil,
-            sessionFingerprint: session.fingerprint, personName: snapshot.personName, formOfAddress: snapshot.formOfAddress
+            sessionFingerprint: session.fingerprint, personName: snapshot.personName, formOfAddress: snapshot.formOfAddress,
+            officeWebUrl: snapshot.officeWebUrl
         )
         if inSupport {
             context = fresh

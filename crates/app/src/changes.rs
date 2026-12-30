@@ -24,6 +24,7 @@ use domain::timetable as rules;
 use uuid::Uuid;
 
 use crate::calendar::{Errors, Refused};
+pub use crate::extra_sessions::Pending;
 use crate::jobs::{TimetableJobs, send_windows};
 use crate::timetable::{Failed, Outcome};
 
@@ -123,6 +124,8 @@ pub async fn discard(req: &Request<'_>, id: Uuid) -> Outcome<ChangeRow> {
 pub struct SetForm {
     pub session_change_ids: Vec<String>,
     pub calendar_exception_ids: Vec<String>,
+    /// Tell the guardians of the affected groups (FR-025); the teachers always are.
+    pub notify_families: bool,
 }
 
 fn set_of(form: &SetForm) -> Outcome<ChangeSet> {
@@ -153,19 +156,32 @@ pub async fn preview(req: &Request<'_>, form: &SetForm) -> Outcome<Applied> {
 }
 
 /// Publishes the chosen drafts as one publication, commits, and sends the further generation windows of a
-/// long holiday to the queue. The request is consumed: a refusal drops it and nothing is kept.
-pub async fn publish(req: Request<'_>, queue: &dyn TimetableJobs, publication_id: Uuid, form: &SetForm) -> Outcome<Applied> {
+/// long holiday to the queue. The request is consumed: a refusal drops it and nothing is kept. The caller drops its
+/// connection, then hands what is left to tell to [`announce`].
+pub async fn publish(req: Request<'_>, queue: &dyn TimetableJobs, publication_id: Uuid, form: &SetForm) -> Outcome<(Applied, Pending)> {
     let applied = async {
         let set = set_of(form)?;
         let today = db::timetable::today(&req).await?;
         let marks = RegisterMarks::new(&req.tx);
-        Ok(publish_db::publish(&req, &marks, publication_id, today, &set).await?)
+        let applied = publish_db::publish(&req, &marks, publication_id, today, &set).await?;
+        let told = db::changes::notices::announce(&req, publication_id, form.notify_families).await?;
+        // A drafted extra session published here has 039's own notice and alerts.
+        let mut pending = crate::extra_sessions::pending(&req.tx).await?;
+        pending.outbox.extend(told.outbox);
+        pending.alerts.extend(told.alerts.into_iter().filter(|id| !pending.alerts.contains(id)).collect::<Vec<_>>());
+        Ok((applied, pending))
     }
     .await;
     let school = req.actor.school_id;
-    let applied = crate::timetable::settle(req, applied).await?;
+    let (applied, pending) = crate::timetable::settle(req, applied).await?;
     let _ = send_windows(queue, school, applied.publication.id, &applied.windows).await;
-    Ok(applied)
+    Ok((applied, pending))
+}
+
+/// After the commit, with the connection given back: the staff alerts and the families' notices (FR-025). What is
+/// missed here is sent by the sweeps.
+pub async fn announce(db: &crate::http::Db, queue: Option<&crate::jobs::EventsQueue>, school: Uuid, pending: Pending, now_ms: u64) {
+    crate::extra_sessions::announce(db, queue, school, pending, now_ms).await;
 }
 
 /// Withdraws a published holiday or closure (the reason is required), commits, and queues the generation

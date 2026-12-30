@@ -9,6 +9,7 @@ use i18n::{Args, Translator};
 
 use crate::homes::{AttentionAction, AttentionCard, AttentionProvider, AttentionProviders, Presentation};
 use crate::http::BoxFuture;
+use crate::render::SchoolFormat;
 
 /// The card kinds (openapi `AttentionCard.kind`, research R13).
 pub const UNSEEN: &str = "extra_sessions_unseen";
@@ -26,6 +27,7 @@ impl AttentionProvider for Cards {
             }
             let root = format!("/s/{}/{}/office/extra-sessions", req.actor.school.slug, req.actor.role.as_str());
             let rows = list::list_for(req, &Query::default()).await?;
+            let fmt = SchoolFormat::new(&req.actor.school, tr);
             let mut cards = Vec::new();
             let unseen: Vec<&list::Row> = rows.iter().filter(|r| !r.seen && r.status != "cancelled").collect();
             if let Some(newest) = unseen.iter().map(|r| r.created_at).max() {
@@ -46,7 +48,7 @@ impl AttentionProvider for Cards {
                         route: ROUTE.into(),
                         id: None,
                         presentation: Presentation::Page,
-                        href: format!("{root}?filter={}", Filter::Unseen.as_str()),
+                        href: format!("{root}?view={}", Filter::Unseen.as_str()),
                     },
                     urgent: false,
                     escalated: false,
@@ -58,7 +60,7 @@ impl AttentionProvider for Cards {
                     id: format!("{NEEDS_DECISION}:{}", r.session_id),
                     kind: NEEDS_DECISION.into(),
                     word: tr.t("extra-card-word"),
-                    title: tr.t_args("extra-card-decision-title", &Args::new().str("group", r.group_label.clone()).str("date", r.date.to_string())),
+                    title: tr.t_args("extra-card-decision-title", &Args::new().str("group", r.group_label.clone()).str("date", fmt.session_day(r.date))),
                     status: tr.t_args("extra-card-decision-status", &Args::new().str("teacher", r.teacher_name.clone().unwrap_or_default())),
                     action: AttentionAction {
                         label: tr.t("extra-card-decision-action"),

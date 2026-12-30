@@ -26,27 +26,34 @@ struct ChangesView: View {
     let initialSessionId: String?
     let monthNames: String?
     var onCancelSession: ((String) -> Void)?
+    /// Only this teacher's lessons: those a departed teacher left (003 FR-027).
+    var teacherId: String?
 
     @State private var target: Target?
     @Environment(\.l10n) private var l10n
 
-    init(model: ChangesModel, from: String, to: String, initialSessionId: String?, monthNames: String?, onCancelSession: ((String) -> Void)? = nil) {
+    init(model: ChangesModel, from: String, to: String, initialSessionId: String?, monthNames: String?, teacherId: String? = nil,
+         onCancelSession: ((String) -> Void)? = nil) {
         _model = State(initialValue: model)
         self.from = from
         self.to = to
         self.initialSessionId = initialSessionId
         self.monthNames = monthNames
         self.onCancelSession = onCancelSession
+        self.teacherId = teacherId
     }
+
+    private var sessions: [Sched.Session] { model.sessions.filter { teacherId == nil || $0.teacherId == teacherId && $0.teacherLeft } }
 
     var body: some View {
         PageFormatReader(monthNames: monthNames) { format in
             SchedPage {
                 FailureBanner(failure: model.failure, onRetry: { Task { await load() } }) { model.clearFailure() }
                 NoticeBanner(text: noticeText, onClose: model.clearNotice)
-                sessionsSection(format)
+                // The drafts come first: the week under them is long.
                 draftsSection(format)
                 previewSection(format)
+                sessionsSection(format)
             }
             .mbLoad(id: "\(from)/\(to)", owner: model) { await load(); return model.failure == nil }
             .toolbar { ToolbarItem(placement: .topBarTrailing) { MbIconButton(icon: "plus", label: l10n.t("changes-new-session")) { target = .new } } }
@@ -91,16 +98,16 @@ struct ChangesView: View {
 
     @ViewBuilder private func sessionsSection(_ format: PageFormat) -> some View {
         MbSectionHeader(text: l10n.t("changes-section-sessions")).padding(.horizontal, -Tokens.Space.s4)
-        if model.sessions.isEmpty {
+        if sessions.isEmpty {
             if model.answered && !model.loading { MbEmptyState(text: l10n.t("schedule-family-empty"), icon: "calendar-days") }
         } else {
             LazyVStack(spacing: 0) {
-                ForEach(model.sessions) { item in
+                ForEach(sessions) { item in
                     MbListRow(
                         primary: item.groupLabel,
-                        secondary: [format.date(item.date), item.roomName, item.teacherName].compactMap { $0 }.joined(separator: " · "),
+                        secondary: [format.day(item.date), item.roomName, item.teacherName].compactMap { $0 }.joined(separator: " · "),
                         onTap: { target = .session(item.id) },
-                        trailing: { BidiTimeText(text: "\(item.startTime)–\(item.endTime)") }
+                        trailing: { BidiTimeText(text: timeRange(item.startTime, item.endTime)) }
                     )
                 }
             }
@@ -133,11 +140,14 @@ struct ChangesView: View {
             MbFieldMessage(text: l10n.t("changes-exceptions-edit"))
         }
         if model.hasSelection {
-            HStack(spacing: Tokens.Space.s2) {
-                MbButton(l10n.t("changes-preview-action"), variant: .secondary, loading: model.loading) {
+            MbCheckbox(label: l10n.t("changes-notify-families"), isOn: $model.notifyFamilies)
+                .accessibilityIdentifier("changes.notify")
+            MbFieldMessage(text: l10n.t("changes-notify-help"))
+            MbButtonRow {
+                MbButton(l10n.t("changes-preview-title"), variant: .secondary, size: .wide, loading: model.loading) {
                     Task { await model.previewPublish() }
                 }
-                MbButton(l10n.t("changes-publish-action"), loading: model.loading) { Task { await model.publishSelected() } }
+                MbButton(l10n.t("changes-publish-action"), size: .wide, loading: model.loading) { Task { await model.publishSelected() } }
             }
         }
     }
@@ -165,7 +175,7 @@ struct ChangesView: View {
     }
 }
 
-/// The sheet that drafts one change: for a session, its room, time, teacher, cancellation or restoration;
+/// The sheet that drafts a change: for a session, every one of its room, time and teacher that differs (FR-024);
 /// without one, an extra session. A written reason of at least three characters is required.
 private struct ChangeDraftSheet: View {
     let model: ChangesModel
@@ -173,7 +183,8 @@ private struct ChangeDraftSheet: View {
     let format: PageFormat
     let onDone: () -> Void
 
-    @State private var kind: String
+    /// Said after a save that would change nothing (FR-024).
+    @State private var nothing = false
     @State private var reason = ""
     @State private var roomId: String
     @State private var teacherId: String
@@ -188,73 +199,74 @@ private struct ChangeDraftSheet: View {
         self.session = session
         self.format = format
         self.onDone = onDone
-        _kind = State(initialValue: session == nil ? "add" : "room")
         _roomId = State(initialValue: session?.roomId ?? "")
         _teacherId = State(initialValue: session?.teacherId ?? "")
-        _start = State(initialValue: session?.startTime ?? "08:00")
-        _end = State(initialValue: session?.endTime ?? "09:00")
+        _start = State(initialValue: session.map { String($0.startTime.prefix(5)) } ?? "08:00")
+        _end = State(initialValue: session.map { String($0.endTime.prefix(5)) } ?? "09:00")
         _groupId = State(initialValue: session?.groupId ?? model.groups.first?.id ?? "")
         _date = State(initialValue: session.flatMap { LocalDate(iso: $0.date) })
     }
 
-    private var kinds: [String] { session == nil ? ["add"] : ["room", "time", "teacher"] }
-    private var usesRoom: Bool { kind == "room" || kind == "add" }
-    private var usesTeacher: Bool { kind == "teacher" || kind == "add" }
-    private var usesTime: Bool { kind == "time" || kind == "add" }
-
     var body: some View {
         let errors = model.fieldErrors
         VStack(alignment: .leading, spacing: Tokens.Space.s3) {
-            FailureBanner(failure: model.failure) { model.clearFailure() }
             if let session {
-                SchedBody(text: "\(session.groupLabel) · \(format.date(session.date)) · \(format.time(session.startTime, session.endTime))")
+                SchedBody(text: "\(session.groupLabel) · \(format.day(session.date)) · \(format.time(session.startTime, session.endTime))")
             }
-            MbSelect(
-                label: l10n.t("changes-field-kind"), options: kinds.map { MbOption(id: $0, label: l10n.t(changeKindKey($0))) },
-                selectedId: kind
-            ) { kind = $0 }
-            if usesRoom {
-                MbSelect(
-                    label: l10n.t("changes-field-room"),
-                    options: [MbOption(id: "", label: l10n.t("changes-no-room"))] + model.rooms.map { MbOption(id: $0.id, label: $0.name) },
-                    selectedId: roomId
-                ) { roomId = $0 }
-            }
-            if usesTeacher {
-                MbSelect(
-                    label: l10n.t("changes-field-teacher"),
-                    options: [MbOption(id: "", label: l10n.t("changes-no-teacher"))] + model.teachers.map { MbOption(id: $0.id, label: $0.name) },
-                    selectedId: teacherId
-                ) { teacherId = $0 }
-            }
-            if usesTime {
-                MbTextField(label: l10n.t("changes-field-start"), text: $start, kind: .time, error: errors["start_time"])
-                MbTextField(label: l10n.t("changes-field-end"), text: $end, kind: .time, error: errors["end_time"])
-            }
-            if kind == "add" {
+            if session == nil {
                 if !model.groups.isEmpty {
                     MbSelect(
                         label: l10n.t("changes-field-group"), options: model.groups.map { MbOption(id: $0.id, label: $0.name) },
                         selectedId: groupId.isEmpty ? nil : groupId
                     ) { groupId = $0 }
                 }
-                SchedDateField(label: l10n.t("changes-field-date"), value: $date, format: format, error: errors["session_date"])
+                SchedDateField(label: l10n.t("changes-field-date"), value: $date, format: format, error: errors["session_date"], startsToday: true)
+            } else {
+                MbFieldMessage(text: l10n.t("changes-help-fields"))
             }
+            MbSelect(
+                label: l10n.t("changes-field-room"),
+                options: [MbOption(id: "", label: l10n.t("changes-no-room"))]
+                    + model.choices.roomOptions(currentId: session?.roomId, currentName: session?.roomName, l10n),
+                selectedId: roomId, error: errors["room_id"]
+            ) { roomId = $0 }
+            MbTimePicker(label: l10n.t("changes-field-start"), time: $start, error: errors["start_time"])
+            MbTimePicker(label: l10n.t("changes-field-end"), time: $end, error: errors["end_time"])
+            MbSelect(
+                label: l10n.t("changes-field-teacher"),
+                options: [MbOption(id: "", label: l10n.t("changes-no-teacher"))]
+                    + model.choices.teacherOptions(currentId: session?.teacherId, currentName: session?.teacherName, l10n),
+                selectedId: teacherId, error: errors["teacher_id"]
+            ) { teacherId = $0 }
             MbTextArea(label: l10n.t("changes-form-title"), text: $reason, error: errors["reason"], required: true)
+            // What became of the save is said beside the button that caused it.
+            FailureBanner(failure: model.failure) { model.clearFailure() }
+            if nothing { MbBanner(kind: .warning, text: l10n.t("changes-error-nothing")) }
+            if let refused = errors["kind"] { MbFieldMessage(text: refused, isError: true) }
             MbButton(
-                l10n.t("changes-draft-action"), loading: model.loading,
-                enabled: ChangesModel.isReasonValid(reason) && (kind != "add" || (date != nil && !groupId.isEmpty))
-            ) {
-                Task {
-                    let ok = await model.draft(Sched.ChangeDraft(
-                        kind: kind, sessionId: session?.id, reason: reason.schedTrimmed, roomId: usesRoom ? roomId : nil,
-                        startTime: usesTime ? start : nil, endTime: usesTime ? end : nil, teacherId: usesTeacher ? teacherId : nil,
-                        groupId: kind == "add" ? groupId : nil, sessionDate: kind == "add" ? date.map { SchedDates.iso($0) } : nil
-                    ))
-                    if ok { onDone() }
-                }
-            }
+                l10n.t("changes-draft-action"), size: .wide, loading: model.loading,
+                enabled: ChangesModel.isReasonValid(reason) && (session != nil || (date != nil && !groupId.isEmpty))
+            ) { save() }
         }
+        .onChange(of: [roomId, teacherId, start, end]) { nothing = false }
         .padding(Tokens.Space.s4)
+    }
+
+    private func save() {
+        let reason = reason.schedTrimmed
+        guard let session else {
+            Task {
+                let ok = await model.draft(Sched.ChangeDraft(
+                    kind: "add", reason: reason, roomId: roomId, startTime: start, endTime: end, teacherId: teacherId,
+                    groupId: groupId, sessionDate: date.map { SchedDates.iso($0) }
+                ))
+                if ok { onDone() }
+            }
+            return
+        }
+        let changes = ChangesModel.changes(of: session, reason: reason, roomId: roomId, teacherId: teacherId, startTime: start, endTime: end)
+        nothing = changes.isEmpty
+        guard !nothing else { return }
+        Task { if await model.draft(all: changes) { onDone() } }
     }
 }

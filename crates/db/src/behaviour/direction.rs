@@ -158,15 +158,28 @@ pub async fn acknowledge(req: &Request<'_>, id: Uuid) -> Result<bool, Refusal> {
     Ok(fresh)
 }
 
-/// FR-023: set (`Some`) or clear (`None`) the follow-up date. Notifies nobody.
-pub async fn set_follow_up(req: &Request<'_>, id: Uuid, on: Option<NaiveDate>) -> Result<(), Refusal> {
+/// What a director does with a follow-up (FR-023, FR-045).
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum FollowUp {
+    On(NaiveDate),
+    /// It happened.
+    Done,
+    /// It is called off.
+    Clear,
+}
+
+/// FR-023, FR-045: set, close or cancel the follow-up. Closing or cancelling one that is not set changes nothing.
+/// Notifies nobody.
+pub async fn set_follow_up(req: &Request<'_>, id: Uuid, change: FollowUp) -> Result<(), Refusal> {
     director_only(req)?;
     let row = note(req, id).await?;
-    match on {
-        Some(day) => event(req, &row, "follow_up_set", (None, None, None, Some(day), None)).await?,
-        None if row.follow_up_on.is_some() => event(req, &row, "follow_up_cleared", (None, None, None, None, None)).await?,
-        None => false,
+    let (kind, day) = match change {
+        FollowUp::On(day) => ("follow_up_set", Some(day)),
+        _ if row.follow_up_on.is_none() => return Ok(()),
+        FollowUp::Done => ("follow_up_done", None),
+        FollowUp::Clear => ("follow_up_cleared", None),
     };
+    event(req, &row, kind, (None, None, None, day, None)).await?;
     Ok(())
 }
 

@@ -50,6 +50,10 @@ enum Sched {
         var insured: Bool? = nil
         var personId = ""
         var account: InviteAccount? = nil
+        /// The person signs in already.
+        var hasAccount = true
+        /// Holds the teacher role or was assigned a group.
+        var teaches = false
     }
 
     struct StaffPersonCandidate: Identifiable, Equatable, Sendable {
@@ -84,6 +88,12 @@ enum Sched {
         var archived: Bool
         /// The teachers assigned today, names joined.
         var teachers: String = ""
+    }
+
+    /// How an add to a group ended (003 FR-010a).
+    struct Placement: Equatable, Sendable {
+        var added: Int
+        var already: Int
     }
 
     struct Assignment: Identifiable, Equatable, Sendable {
@@ -223,6 +233,8 @@ enum Sched {
         var cancelled = false
         /// 039 R13: set for an extra session.
         var extra: ExtraMark? = nil
+        /// Its teacher has left the school and nobody took it over (003 FR-027).
+        var teacherLeft = false
     }
 
     struct Change: Identifiable, Equatable, Sendable {
@@ -293,6 +305,8 @@ enum Sched {
         var id: String
         var name: String
         var archived: Bool
+        /// Sessions still to come that keep the room when it is archived (003 FR-027).
+        var futureSessions = 0
     }
 }
 
@@ -334,7 +348,8 @@ protocol GroupsService: Sendable {
     func groupsList(_ query: [String: String], cursor: String?) async throws(APIError) -> MbDataPage<Sched.Group>
     func printGroups(_ state: MbDataViewState) async throws(APIError) -> Data
     /// The filter choices; a role that may not read the calendar gets none.
-    func groupFilters() async -> (programmes: [MbOption], years: [MbOption])
+    /// nil for a list the school did not answer.
+    func groupFilters() async -> (programmes: [MbOption]?, years: [MbOption]?)
     func group(id: String) async throws -> Sched.Group
     func teachers(groupId: String) async throws -> [Sched.Assignment]
     func enrolments(groupId: String) async throws -> [Sched.Enrolment]
@@ -346,7 +361,8 @@ protocol GroupsService: Sendable {
     func browseRoster(groupId: String, query: [String: String]) async throws(APIError) -> MbDataPage<Sched.RosterRow>
     func printRoster(groupId: String, state: MbDataViewState) async throws(APIError) -> Data
     func endEnrolment(id: String, effectiveOn: String, reason: String) async throws
-    func addStudent(groupId: String, studentId: String, startsOn: String, capacityOverrideReason: String?) async throws
+    /// 003 FR-010a: all or nothing; students already in the group are skipped and counted.
+    func addStudents(groupId: String, studentIds: [String], startsOn: String, capacityOverrideReason: String?) async throws -> Sched.Placement
     func transferStudent(
         studentId: String, from: String, to: String, effectiveOn: String, reason: String, capacityOverrideReason: String?
     ) async throws
@@ -365,7 +381,7 @@ extension GroupsService {
         return MbDataPage(items: groups, total: groups.count)
     }
     func printGroups(_ state: MbDataViewState) async throws(APIError) -> Data { Data() }
-    func groupFilters() async -> (programmes: [MbOption], years: [MbOption]) { ([], []) }
+    func groupFilters() async -> (programmes: [MbOption]?, years: [MbOption]?) { (nil, nil) }
 }
 
 /// 003 US4: timetable versions, the draft editor, the publish preview and publication.
@@ -386,8 +402,8 @@ protocol TimetableService: Sendable {
     func publication(id: String) async throws -> Sched.Publication
     func weekendDays() async throws -> [Int]
     func groupChoices() async throws -> [Sched.Ref]
-    func teacherChoices() async throws -> [Sched.Ref]
-    func roomChoices() async throws -> [Sched.Ref]
+    /// Teachers, the other employees, and the rooms in use.
+    func slotChoices() async throws -> SlotChoices
 }
 
 /// 003 US5: one-off session changes and publishing them with the drafted holidays.
@@ -398,10 +414,11 @@ protocol ChangesService: Sendable {
     func draft(_ change: Sched.ChangeDraft) async throws -> Sched.Change
     func discard(changeId: String) async throws
     func previewPublish(changeIds: [String], exceptionIds: [String]) async throws -> Sched.ChangesPreview
-    func publish(changeIds: [String], exceptionIds: [String]) async throws
+    /// The teachers concerned are always told; the groups' guardians when `notifyFamilies` (003 FR-025).
+    func publish(changeIds: [String], exceptionIds: [String], notifyFamilies: Bool) async throws
     func groupChoices() async throws -> [Sched.Ref]
-    func teacherChoices() async throws -> [Sched.Ref]
-    func roomChoices() async throws -> [Sched.Ref]
+    /// Teachers, the other employees, and the rooms in use.
+    func slotChoices() async throws -> SlotChoices
 }
 
 /// 003 US1: years and terms, holidays and closures, programmes and rooms.
@@ -414,6 +431,8 @@ protocol CalendarService: Sendable {
     func createTerm(yearId: String, label: String, startsOn: String, endsOn: String) async throws
     func draftException(kind: String, label: String, startsOn: String, endsOn: String) async throws
     func createProgramme(name: String, teachingDays: [Int]?) async throws
-    func createRoom(name: String) async throws
+    func createRoom(name: String, campusId: String?) async throws
+    /// The active campuses; none for a role that may not read them.
+    func campuses() async -> [Sched.Ref]
     func archiveRoom(id: String) async throws
 }

@@ -141,7 +141,7 @@ struct FamilyModelsTests {
         let lessons = FamilyWeekLogic.lessons(
             sessions: [session("2026-12-06")], days: days, l10n: L10n(.ar), digits: SchoolDigits(arabicIndic: true)
         )
-        #expect(lessons.first?.timeLabel == "٠٨:٠٠–٠٩:٠٠")
+        #expect(lessons.first?.timeLabel == "\u{2066}٠٨:٠٠\u{200E}–\u{2060}\u{200E}٠٩:٠٠\u{2069}")
     }
 
     // MARK: Models
@@ -177,6 +177,14 @@ struct FamilyModelsTests {
         let next = subjectModel(Reader(childList: .success([ilyes, souad])), route: "c-1", memory: memory)
         await next.load()
         #expect(next.subject?.id == "c-2")
+        // 012 FR-023: a page kept open follows a choice made elsewhere.
+        memory.choose("c-1", in: "m-1")
+        next.followChoice()
+        #expect(next.subject?.id == "c-1")
+        // A child opened from search is the selected one everywhere.
+        let opened = subjectModel(Reader(childList: .success([ilyes, souad])), route: "c-2", memory: memory)
+        await opened.load()
+        #expect(memory.chosen(in: "m-1") == "c-2")
     }
 
     @Test func noChildrenAndNoAnswerAreDifferentStates() async {

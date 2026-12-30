@@ -51,7 +51,15 @@ struct ContactAttemptRow: Sendable, Equatable, Identifiable {
     var startedAt: String
 }
 
-struct RegisterReader: Sendable {
+/// What the register's model reads and corrects at the school; tests answer it themselves.
+protocol RegisterReading: Sendable {
+    func register(_ sessionId: String) async throws(APIError) -> OpenedRegister
+    /// The school picks the days when none are given: from the oldest register still writable to the coming ones (004 FR-028).
+    func mine(from: String?, to: String?) async throws(APIError) -> [RegisterListing]
+    func correct(sessionId: String, studentId: String, from: RegisterMark?, to: RegisterMark, reason: String) async throws(APIError) -> CorrectionOutcome
+}
+
+struct RegisterReader: RegisterReading {
     let api: API
     let membershipId: String
 
@@ -70,10 +78,10 @@ struct RegisterReader: Sendable {
                 staffId: v.teacherOfRecord.staffId, name: v.teacherOfRecord.name, source: v.teacherOfRecord.source.rawValue
             ),
             labels: RegisterLabels(present: v.labels.present, absent: v.labels.absent, late: v.labels.late, excused: v.labels.excused),
-            roster: v.roster.map { RosterPupil(studentId: $0.studentId, name: $0.name, mark: $0.mark.flatMap { RegisterMark(rawValue: $0.rawValue) }, source: $0.source, activity: $0.activity) },
+            roster: v.roster.map { RosterPupil(studentId: $0.studentId, name: $0.name, mark: $0.mark.flatMap { RegisterMark(rawValue: $0.rawValue) }, source: $0.source, activity: $0.activity, announced: $0.announced) },
             submittedAt: v.submittedAt.map(WireTime.string),
             correctionWindowEndsAt: WireTime.string(v.correctionWindowEndsAt),
-            can: RegisterCan(write: v.can.write, submit: v.can.submit, correct: v.can.correct, release: v.can.release, submitLate: v.can.submitLate),
+            can: RegisterCan(write: v.can.write, submit: v.can.submit, correct: v.can.correct, release: v.can.release, submitLate: v.can.submitLate, excuse: v.can.excuse),
             dueAt: WireTime.string(v.dueAt), serverTime: WireTime.string(v.serverTime), canScanCards: v.canScanCards,
             arrivalAlertUntil: v.arrivalAlertUntil.map(WireTime.string)
         )
@@ -83,7 +91,7 @@ struct RegisterReader: Sendable {
         )
     }
 
-    func mine(from: String, to: String) async throws(APIError) -> [RegisterListing] {
+    func mine(from: String?, to: String?) async throws(APIError) -> [RegisterListing] {
         let output = try await API.run {
             try await api.attendance.listMyRegisters(path: .init(membershipId: membershipId), query: .init(from: from, to: to))
         }
@@ -95,7 +103,7 @@ struct RegisterReader: Sendable {
                     sessionDate: $0.session.sessionDate, startTime: $0.session.startTime, endTime: $0.session.endTime
                 ),
                 scope: $0.scope.rawValue, status: $0.status.rawValue, dueAt: WireTime.string($0.dueAt),
-                cover: $0.cover, rosterSize: $0.rosterSize, canWrite: $0.canWrite
+                cover: $0.cover, rosterSize: $0.rosterSize, canWrite: $0.canWrite, view: $0.view?.rawValue
             )
         }
     }

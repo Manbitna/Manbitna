@@ -36,20 +36,12 @@ import com.manbitna.app.ui.components.MbEmptyState
 import com.manbitna.app.ui.components.MbListRow
 import com.manbitna.app.ui.components.MbSectionHeader
 import com.manbitna.app.ui.components.MbTextField
+import com.manbitna.app.ui.schoolDates
 import com.manbitna.app.ui.theme.LocalMbColors
 import com.manbitna.app.ui.theme.LocalMbSpacing
 import com.manbitna.app.ui.theme.LocalMbType
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
-import java.time.Instant
-import java.time.ZoneId
-import java.time.format.DateTimeFormatter
-import java.time.format.FormatStyle
-
-/** A server instant as a short local date and time. */
-internal fun dateTimeLabel(iso: String): String = runCatching {
-    DateTimeFormatter.ofLocalizedDateTime(FormatStyle.SHORT).withZone(ZoneId.systemDefault()).format(Instant.parse(iso))
-}.getOrDefault(iso)
 
 /** A person to write to, or to call while they have not joined. */
 @Composable
@@ -58,7 +50,12 @@ internal fun RecipientRow(person: MessageRecipient, onPick: () -> Unit) {
     MbListRow(
         primary = person.name,
         secondary = if (person.joined) {
-            person.role?.takeIf { person.audience == "staff" }?.let { roleLabel(it) }
+            if (person.pupils.isEmpty()) person.role?.takeIf { person.audience == "staff" }?.let { roleLabel(it, person.form) }
+            // Teachers know pupils, not parents (054 FR-022).
+            else stringResource(
+                R.string.inbox_thread_guardian_of,
+                person.pupils.joinToString("، ") { (name, group) -> listOfNotNull(name, group).joinToString(" · ") },
+            )
         } else {
             stringResource(R.string.conversations_direct_not_joined)
         },
@@ -101,7 +98,7 @@ internal fun RecipientSheet(vm: ConversationsViewModel, onDismiss: () -> Unit, o
                 value = query,
                 onValueChange = { query = it },
                 label = stringResource(R.string.conversations_direct_search),
-                modifier = Modifier.padding(horizontal = sp.s4),
+                modifier = Modifier.padding(start = sp.s4, end = sp.s4, bottom = sp.s3),
             )
             if (notJoined) {
                 MbBanner(
@@ -176,7 +173,7 @@ internal fun DirectReportsSheet(vm: ConversationsViewModel, onDismiss: () -> Uni
                 items(vm.reports, key = { it.id }) { r ->
                     MbListRow(
                         primary = r.participants,
-                        secondary = "${r.reason} · ${dateTimeLabel(r.createdAt)}",
+                        secondary = "${r.reason} · ${schoolDates().moment(r.createdAt)}",
                         chevron = true,
                         onClick = { open = r; reason = ""; closed = false; vm.endReview() },
                     )

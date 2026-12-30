@@ -84,6 +84,7 @@
     <form method="get" action="{{ page_url }}">
       <input type="hidden" name="period" value="{{ period_kind }}">
       <input type="hidden" name="on" value="{{ period_on }}">
+      {% if !group.is_empty() %}<input type="hidden" name="group" value="{{ group }}">{% endif %}
       <select name="hizb" aria-label="{{ tr.t("progress-juz-choose") }}" hx-get="{{ page_url }}" hx-include="closest form" hx-target="body" hx-push-url="true">
         {% for c in juz_choices %}<option value="{{ c.value }}"{% if c.value == juz_value %} selected{% endif %}>{{ c.label }}</option>{% endfor %}
       </select>
@@ -177,6 +178,7 @@
     <input type="hidden" name="hizb" value="{{ hizb }}">
     <input type="hidden" name="period" value="{{ period_kind }}">
     <input type="hidden" name="on" value="{{ period_on }}">
+    {% if !group.is_empty() %}<input type="hidden" name="group" value="{{ group }}">{% endif %}
     <input type="hidden" name="back" value="{% if repetition %}repetition{% else %}memorization{% endif %}">
     <p><b>{{ pupil }}</b> · {% if can_set %}{{ tr.t("progress-unit-scope") }}{% else %}{{ tr.t("progress-unit-view-only") }}{% endif %}</p>
     <fieldset>

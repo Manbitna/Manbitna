@@ -77,7 +77,8 @@ struct PresenceHomeCards: View {
             .padding(.horizontal, Tokens.Space.s4)
             .padding(.vertical, 14)
             .frame(maxWidth: .infinity, alignment: .leading)
-            .background(item.urgent ? theme.colors.absent.opacity(0.08) : Color.clear) // FR-018: the danger tint, as on the web
+            // FR-018: the danger tint, as on the web, inside the card's own corners.
+            .background(item.urgent ? theme.colors.absent.opacity(0.08) : .clear, in: RoundedRectangle(cornerRadius: theme.radius.card))
             .mbCard()
             .padding(.horizontal, Tokens.Space.s4)
             .accessibilityElement(children: .contain)

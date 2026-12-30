@@ -21,6 +21,8 @@ struct CalendarView: View {
     let monthNames: String?
 
     var onOpenRoomWeek: ((String) -> Void)?
+    /// Opens the drafts, chosen and ready to publish (003 FR-025).
+    var onPublish: () -> Void
     /// 051: one section alone; nil shows the four as tabs.
     private let section: Tab?
 
@@ -29,7 +31,7 @@ struct CalendarView: View {
 
     init(
         model: CalendarModel, source: any QueueSource, monthNames: String?, section: String? = nil,
-        onOpenRoomWeek: ((String) -> Void)? = nil
+        onPublish: @escaping () -> Void = {}, onOpenRoomWeek: ((String) -> Void)? = nil
     ) {
         // The row «العطل والإغلاق» is named `closures`.
         let opens = section.flatMap { Tab(rawValue: $0 == "closures" ? "exceptions" : $0) }
@@ -39,6 +41,7 @@ struct CalendarView: View {
         self.source = source
         self.monthNames = monthNames
         self.onOpenRoomWeek = onOpenRoomWeek
+        self.onPublish = onPublish
     }
 
     var body: some View {
@@ -52,7 +55,7 @@ struct CalendarView: View {
                 Group {
                     switch tab {
                     case .years: YearsTab(model: model, source: source, format: format)
-                    case .exceptions: ExceptionsTab(model: model, source: source, format: format)
+                    case .exceptions: ExceptionsTab(model: model, source: source, format: format, onPublish: onPublish)
                     case .programmes: ProgrammesTab(model: model, source: source, format: format)
                     case .rooms: RoomsTab(model: model, source: source, onOpenWeek: onOpenRoomWeek)
                     }
@@ -186,6 +189,7 @@ private struct ExceptionsTab: View {
     let model: CalendarModel
     let source: any QueueSource
     let format: PageFormat
+    let onPublish: () -> Void
 
     @State private var adding = false
     @State private var kind = "holiday"
@@ -203,7 +207,9 @@ private struct ExceptionsTab: View {
                 }
                 return MbDataRow(
                     id: exception.id, title: exception.label,
-                    second: format.t("calendar-range", format.date(exception.startsOn), format.date(exception.endsOn)), chip: chip
+                    second: format.t("calendar-range", format.date(exception.startsOn), format.date(exception.endsOn)), chip: chip,
+                    button: exception.status == "draft"
+                        ? MbDataAction(label: l10n.t("changes-preview-action"), icon: "check", action: onPublish) : nil
                 )
             },
             onAdd: { adding = true }
@@ -323,7 +329,10 @@ private struct RoomsTab: View {
 
     @State private var adding = false
     @State private var name = ""
+    @State private var campusId: String?
+    @State private var archiving: Sched.Room?
     @Environment(\.l10n) private var l10n
+    @Environment(\.schoolDigits) private var digits
 
     var body: some View {
         CalendarList(
@@ -334,18 +343,33 @@ private struct RoomsTab: View {
                     id: room.id, title: room.name,
                     chip: room.archived ? MbDataChip(kind: .neutral, label: l10n.t("calendar-room-archived")) : nil,
                     menu: room.archived ? [] : [MbDataAction(label: l10n.t("action-archive"), icon: "inbox") {
-                        Task { await model.archiveRoom(id: room.id) }
+                        archiving = room
                     }]
                 )
             },
-            onAdd: { name = ""; adding = true }, onOpen: onOpenWeek
+            onAdd: { name = ""; campusId = model.campuses.count == 1 ? model.campuses[0].id : nil; adding = true }, onOpen: onOpenWeek
+        )
+        // What keeps the room is said before it is archived (003 FR-027); the row itself opens the room's week.
+        .mbDialog(
+            isPresented: Binding(get: { archiving != nil }, set: { if !$0 { archiving = nil } }),
+            title: "\(l10n.t("calendar-room-archive-title")) · \(archiving?.name ?? "")",
+            message: (archiving?.futureSessions ?? 0) > 0
+                ? digits.format(l10n.t("calendar-room-archive-used", archiving?.futureSessions ?? 0)) : l10n.t("calendar-room-archive-body"),
+            confirmLabel: l10n.t("action-archive"), cancelLabel: l10n.t("action-cancel"), destructive: true,
+            onConfirm: { [id = archiving?.id] in if let id { Task { await model.archiveRoom(id: id) } } }
         )
         .mbBottomSheet(isPresented: $adding, title: l10n.t("calendar-room-add")) {
             VStack(alignment: .leading, spacing: Tokens.Space.s2) {
                 FailureBanner(failure: model.failure) { model.clearFailure() }
+                if !model.campuses.isEmpty {
+                    MbSelect(
+                        label: l10n.t("calendar-room-campus"), options: model.campuses.map { MbOption(id: $0.id, label: $0.name) },
+                        selectedId: campusId, error: model.fieldErrors["campus_id"]
+                    ) { campusId = $0 }
+                }
                 MbTextField(label: l10n.t("calendar-room-name"), text: $name, error: model.fieldErrors["name"])
                 MbButton(l10n.t("calendar-room-add"), size: .wide, loading: model.loading, enabled: !name.schedTrimmed.isEmpty) {
-                    Task { if await model.createRoom(name: name.schedTrimmed) { adding = false } }
+                    Task { if await model.createRoom(name: name.schedTrimmed, campusId: campusId) { adding = false } }
                 }
             }
             .padding(Tokens.Space.s4)

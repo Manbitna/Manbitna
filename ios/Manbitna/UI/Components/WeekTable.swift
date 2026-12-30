@@ -211,10 +211,22 @@ struct MbWeekTable: View {
         }
     }
 
+    /// One row of equal cells, which scrolls to the chosen day when large text makes the names wider (009 FR-031).
     private func daySwitcher(counts: [Int: Int], shown: Int) -> some View {
+        ViewThatFits(in: .horizontal) {
+            dayCells(counts: counts, shown: shown)
+            ScrollViewReader { proxy in
+                ScrollView(.horizontal, showsIndicators: false) { dayCells(counts: counts, shown: shown) }
+                    .onAppear { proxy.scrollTo(shown, anchor: .center) }
+                    .onChange(of: shown) { _, day in proxy.scrollTo(day, anchor: .center) }
+            }
+        }
+    }
+
+    private func dayCells(counts: [Int: Int], shown: Int) -> some View {
         let colors = theme.colors
         let shape = RoundedRectangle(cornerRadius: theme.radius.control)
-        // One row of equal cells: the weekday, and under it the day of the month (no month: the week is one page).
+        // The weekday, and under it the day of the month (no month: the week is one page).
         return HStack(spacing: 4) {
             ForEach(Array(days.enumerated()), id: \.offset) { index, day in
                 let on = index == shown
@@ -226,7 +238,7 @@ struct MbWeekTable: View {
                         Text(verbatim: day.label)
                             .mbText(theme.type.caption).fontWeight(.semibold)
                             .foregroundStyle(on ? colors.onMain : day.restDay ? colors.fg2 : colors.fg)
-                            .lineLimit(1).minimumScaleFactor(0.7)
+                            .lineLimit(1)
                         if let number = day.dayNumber {
                             Text(verbatim: number)
                                 .mbText(theme.type.bodyStrong)
@@ -398,9 +410,7 @@ struct MbWeekTable: View {
                     .mbText(theme.type.caption).monospacedDigit()
                     .foregroundStyle(colors.fg2)
                     .lineLimit(1)
-                if let room = lesson.room {
-                    Text(verbatim: room).mbText(theme.type.caption).foregroundStyle(colors.fg2).lineLimit(1)
-                }
+                // Before the room, so an hour-long block still shows it.
                 if let word = lesson.statusWord {
                     // An extra session's type rides on its word's line, so a one-hour block still shows it (039 FR-017).
                     HStack(spacing: 2) {
@@ -409,6 +419,9 @@ struct MbWeekTable: View {
                             .mbText(theme.type.caption).fontWeight(.semibold)
                             .foregroundStyle(colors.fg).lineLimit(1)
                     }
+                }
+                if let room = lesson.room {
+                    Text(verbatim: room).mbText(theme.type.caption).foregroundStyle(colors.fg2).lineLimit(1)
                 }
             }
             .padding(.horizontal, 4)

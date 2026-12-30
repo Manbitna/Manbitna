@@ -430,6 +430,8 @@ pub enum ProblemCode {
     InboxAcknowledgementUnavailable,
     /// 005 FR-030 (2026-12-20): a selected pupil reaches no guardian and the sender did not confirm.
     InboxPupilsUnconfirmed,
+    /// 005 FR-037: the audience of the notice resolves to nobody.
+    InboxNoRecipients,
     // Feature 006 (contracts/openapi.yaml). `reason_required`, `validation_failed`, `forbidden` and
     // `not_found` are the ones above.
     AmountInvalid,
@@ -457,6 +459,12 @@ pub enum ProblemCode {
     SessionStarted,
     SessionChanged,
     SessionCancelReasonRequired,
+    // 059 announced absence (contracts/openapi.yaml).
+    PupilAbsenceOverlap,
+    PupilAbsenceStale,
+    PupilAbsencePast,
+    PupilAbsenceTooLong,
+    PupilAbsenceTooFar,
 }
 
 impl ProblemCode {
@@ -610,6 +618,7 @@ impl ProblemCode {
             ProblemCode::InboxKeyReused => "idempotency_key_reused",
             ProblemCode::InboxAcknowledgementUnavailable => "acknowledgement_unavailable",
             ProblemCode::InboxPupilsUnconfirmed => "pupils_unconfirmed",
+            ProblemCode::InboxNoRecipients => "no_recipients",
             ProblemCode::AmountInvalid => "amount_invalid",
             ProblemCode::AllocationExceedsPayment => "allocation_exceeds_payment",
             ProblemCode::AllocationExceedsOutstanding => "allocation_exceeds_outstanding",
@@ -634,11 +643,18 @@ impl ProblemCode {
             ProblemCode::SessionStarted => "session_started",
             ProblemCode::SessionChanged => "session_changed",
             ProblemCode::SessionCancelReasonRequired => "session_cancel_reason_required",
+            ProblemCode::PupilAbsenceOverlap => "absence_overlap",
+            ProblemCode::PupilAbsenceStale => "stale_version",
+            ProblemCode::PupilAbsencePast => "absence_past",
+            ProblemCode::PupilAbsenceTooLong => "absence_too_long",
+            ProblemCode::PupilAbsenceTooFar => "absence_too_far",
         }
     }
 
     pub fn status(self) -> StatusCode {
         match self {
+            ProblemCode::PupilAbsenceOverlap | ProblemCode::PupilAbsenceStale => StatusCode::CONFLICT,
+            ProblemCode::PupilAbsencePast | ProblemCode::PupilAbsenceTooLong | ProblemCode::PupilAbsenceTooFar => StatusCode::UNPROCESSABLE_ENTITY,
             ProblemCode::CodeInvalid => StatusCode::BAD_REQUEST,
             ProblemCode::CodeExpired
             | ProblemCode::CodeLocked
@@ -701,6 +717,7 @@ impl ProblemCode {
             | ProblemCode::InboxKeyReused
             | ProblemCode::InboxAcknowledgementUnavailable => StatusCode::CONFLICT,
             ProblemCode::InboxPupilsUnconfirmed => StatusCode::UNPROCESSABLE_ENTITY,
+            ProblemCode::InboxNoRecipients => StatusCode::UNPROCESSABLE_ENTITY,
             ProblemCode::AmountInvalid => StatusCode::UNPROCESSABLE_ENTITY,
             ProblemCode::AllocationExceedsPayment => StatusCode::UNPROCESSABLE_ENTITY,
             ProblemCode::AllocationExceedsOutstanding => StatusCode::UNPROCESSABLE_ENTITY,
@@ -791,6 +808,7 @@ impl ProblemCode {
             ProblemCode::InboxAudienceChanged => "problem-inbox-audience",
             ProblemCode::InboxKeyReused => "problem-inbox-key-reused",
             ProblemCode::InboxPupilsUnconfirmed => "inbox-publish-pupils-no-recipient",
+            ProblemCode::InboxNoRecipients => "inbox-audience-nobody",
             ProblemCode::InboxAcknowledgementUnavailable => {
                 "problem-inbox-acknowledgement-unavailable"
             }
@@ -818,6 +836,11 @@ impl ProblemCode {
             ProblemCode::SessionStarted => "session-cancel-refused-started",
             ProblemCode::SessionChanged => "session-cancel-refused-changed",
             ProblemCode::SessionCancelReasonRequired => "session-cancel-reason-required",
+            ProblemCode::PupilAbsenceOverlap => "absence-notice-problem-overlap",
+            ProblemCode::PupilAbsenceStale => "absence-notice-problem-stale",
+            ProblemCode::PupilAbsencePast => "absence-notice-problem-past",
+            ProblemCode::PupilAbsenceTooLong => "absence-notice-problem-too-long",
+            ProblemCode::PupilAbsenceTooFar => "absence-notice-problem-too-far",
         }
     }
 

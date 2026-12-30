@@ -12,6 +12,7 @@
     <a class="btn" href="{{ print_href }}" target="_blank" data-testid="receipt-print">{{ tr.t("receipt-print") }}</a>
     {% endif %}
     <a class="btn" data-variant="secondary" href="{{ back_href }}">{{ tr.t("action-back") }}</a>
+    {% if print_posts %}<p class="t-small" data-testid="receipt-two-copies">{{ tr.t("receipt-two-copies") }}</p>{% endif %}
   </div>
   <div class="receipt-sheets" data-testid="receipt">
   {% for v in views %}{% call rc::receipt(v) %}{% endcall %}{% endfor %}

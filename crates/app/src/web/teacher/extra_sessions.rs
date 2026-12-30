@@ -99,6 +99,7 @@ pub(crate) fn typed_of(f: &Form) -> xs::Form {
         start: f.text("start"),
         end: f.text("end"),
         teacher_id: f.text("teacher_id"),
+        teacher_auto: f.text("teacher_auto"),
         room_id: f.text("room_id"),
         type_id: f.text("type_id"),
         note: f.text("note"),
@@ -150,6 +151,10 @@ pub struct Where {
     pub grouped: bool,
     pub teachers_free: Vec<Choice>,
     pub teachers_busy: Vec<Choice>,
+    /// Employees who do not teach (003 FR-026).
+    pub others: Vec<Choice>,
+    /// The teacher chosen here for the group, until the person chooses.
+    pub teacher_auto: String,
     pub teacher_value: String,
     pub teacher_error: String,
     pub no_teacher: String,
@@ -184,10 +189,39 @@ pub(crate) async fn where_view(req: &Request<'_>, tr: Translator, action: String
         room_error: errors.get("room_id").cloned().unwrap_or_default(),
         teacher_value: typed.teacher_id.trim().to_string(),
         teacher_error: errors.get("teacher_id").cloned().unwrap_or_default(),
-        no_teacher: tr.t("changes-no-teacher"),
+        no_teacher: tr.t("extra-choose-teacher"),
         ..Where::default()
     };
-    let input = check_input(typed, ignore);
+    let mut input = check_input(typed, ignore);
+    if office {
+        let day = input.as_ref().map(|i| (i.date, i.start, i.end));
+        let on = match day {
+            Some((d, _, _)) => d,
+            None => match NaiveDate::parse_from_str(typed.date.trim(), "%Y-%m-%d") {
+                Ok(d) => d,
+                Err(_) => db::timetable::today(req).await?,
+            },
+        };
+        let (start, end) = day.map_or((NaiveTime::MIN, NaiveTime::MIN), |(_, s, e)| (s, e));
+        let choices = db::extra_sessions::check::teacher_choices(&req.tx, uuid(&typed.group_id), on, start, end, ignore).await?;
+        // The group's teacher until the person chooses another (FR-014); a new group brings its own.
+        if w.teacher_value.is_empty() || w.teacher_value == typed.teacher_auto.trim() {
+            w.teacher_auto = choices.iter().find(|t| t.group_teacher).map(|t| t.staff_id.to_string()).unwrap_or_default();
+            w.teacher_value = w.teacher_auto.clone();
+            if let Some(input) = &mut input {
+                input.teacher_id = uuid(&w.teacher_value);
+            }
+        }
+        w.grouped = day.is_some();
+        for t in choices {
+            let label = match t.why_not.filter(|_| w.grouped) {
+                Some(why) => format!("{} · {}", t.name, tr.t(if why == "busy" { "extra-teacher-why-busy" } else { "extra-teacher-why-availability" })),
+                None => t.name,
+            };
+            let list = if !t.teaching { &mut w.others } else if !w.grouped || t.free { &mut w.teachers_free } else { &mut w.teachers_busy };
+            list.push(Choice::new(t.staff_id.to_string(), label));
+        }
+    }
     if let Some(input) = input {
         let viewer = if office { Viewer::Office } else { Viewer::Teacher };
         match add::check_for(req, input).await {
@@ -205,24 +239,6 @@ pub(crate) async fn where_view(req: &Request<'_>, tr: Translator, action: String
                 w.lines = vec![CheckLine { kind: "not_reachable", severity: "block", field: "group", text: tr.t("extra-error-not-reachable"), pupils: Vec::new() }];
             }
             Err(_) => {}
-        }
-    }
-    if office {
-        let day = input.map(|i| (i.date, i.start, i.end));
-        let on = match day {
-            Some((d, _, _)) => d,
-            None => db::timetable::today(req).await?,
-        };
-        let (start, end) = day.map_or((NaiveTime::MIN, NaiveTime::MIN), |(_, s, e)| (s, e));
-        let choices = db::extra_sessions::check::teacher_choices(&req.tx, on, start, end, ignore).await?;
-        w.grouped = day.is_some();
-        for t in choices {
-            if !w.grouped || t.free {
-                w.teachers_free.push(Choice::new(t.staff_id.to_string(), t.name));
-            } else {
-                let why = tr.t(if t.why_not == Some("busy") { "extra-teacher-why-busy" } else { "extra-teacher-why-availability" });
-                w.teachers_busy.push(Choice::new(t.staff_id.to_string(), format!("{} · {why}", t.name)));
-            }
         }
     }
     Ok(w)
@@ -255,6 +271,7 @@ pub(crate) struct FormPage {
     pub group_label: String,
     pub group_hint: String,
     pub groups: Vec<Choice>,
+    pub missing: Option<crate::setup::Missing>,
     pub types: Vec<Choice>,
     pub values: Values,
     pub date_cfg: DateCfg,
@@ -296,6 +313,8 @@ pub(crate) async fn form_page(req: &Request<'_>, auth: &Auth, mode: Mode, typed:
     let rows = db::groups::list(&req.tx, &query, if mode.office() { today } else { on }).await.map_err(internal)?;
     let mut groups = vec![Choice::new("", tr.t("changes-choose-group"))];
     groups.extend(rows.iter().filter(|g| !g.archived).map(|g| Choice::new(g.id.to_string(), if mode.office() { format!("{} · {}", g.label, g.period_label()) } else { g.label.clone() })));
+    // 008 FR-012. A teacher's groups depend on the chosen date, so her list may fill with another one.
+    let missing = (mode == Mode::OfficeNew && groups.len() == 1).then(|| crate::setup::missing(actor, tr, crate::setup::Needs::Group));
     let group_locked = matches!(mode, Mode::TeacherNew { locked: true }) || mode.editing().is_some();
     let mut group_label = rows.iter().find(|g| g.id.to_string() == typed.group_id.trim()).map(|g| g.label.clone()).unwrap_or_default();
     if let Some(id) = mode.editing() {
@@ -340,6 +359,7 @@ pub(crate) async fn form_page(req: &Request<'_>, auth: &Auth, mode: Mode, typed:
         group_label,
         group_hint: if mode.office() { String::new() } else { tr.t("extra-field-group-hint") },
         groups,
+        missing,
         types: type_choices,
         values: Values::of(&shown, errors),
         date_cfg: date_cfg(actor, tr),
@@ -422,6 +442,7 @@ pub(crate) fn change_of(new: &db::extra_sessions::add::NewExtra, teacher: bool) 
 pub(crate) async fn typed_of_session(req: &Request<'_>, auth: &Auth, id: Uuid) -> Result<xs::Form, Problem> {
     let row = list::get_for(req, id).await.map_err(|e| auth.internal(e))?.ok_or_else(|| auth.problem(ProblemCode::NotFound))?;
     Ok(xs::Form {
+        teacher_auto: String::new(),
         group_id: row.group_id.to_string(),
         date: row.date.to_string(),
         start: domain::timetable::format_time(row.start),
@@ -519,7 +540,7 @@ async fn save(auth: Auth, State(config): State<Config>, queue: Queue, Path(param
         Err(errors) => shown_fields(errors, tr),
         Ok(new) => match add::add(&req, Channel::Web, &new).await {
             Ok(_) => {
-                let to = format!("{}?week={}&notice=extra-added", schedule_path(&req.actor), new.date);
+                let to = format!("{}?date={}&notice=extra-added", schedule_path(&req.actor), new.date);
                 let done = commit_for_announce(req, &auth).await?;
                 drop(conn);
                 announce_after(&db, &queue, done, (config.now_ms)()).await;
@@ -560,7 +581,7 @@ async fn save_edit(auth: Auth, State(config): State<Config>, queue: Queue, Path(
         Err(errors) => shown_fields(errors, tr),
         Ok(new) => match edit::edit(&req, Channel::Web, id, &change_of(&new, false)).await {
             Ok(()) => {
-                let to = format!("{}?week={}&notice=extra-updated", schedule_path(&req.actor), new.date);
+                let to = format!("{}?date={}&notice=extra-updated", schedule_path(&req.actor), new.date);
                 let done = commit_for_announce(req, &auth).await?;
                 drop(conn);
                 announce_after(&db, &queue, done, (config.now_ms)()).await;

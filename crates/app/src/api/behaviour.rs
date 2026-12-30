@@ -184,6 +184,7 @@ fn note_json(tr: Translator, row: &NoteRow) -> Value {
         "studentName": row.pupil.name,
         "authorName": row.author_name,
         "authorGender": gender(row.author_form.as_deref()),
+        "authorRole": row.author_role,
         "kind": row.kind.code(),
         "motiveLabels": motives,
         "audience": row.audience.code(),
@@ -234,8 +235,11 @@ fn detail_json(tr: Translator, d: &direction::Detail) -> Value {
             "forwarded" => e.direction_word.clone(),
             _ => e.reason.clone(),
         };
+        // Installed iPhone apps refuse a kind they do not know (038 R18): a finished follow-up is a cleared one with
+        // `followUpDone` (FR-045).
+        let done = e.kind == "follow_up_done";
         events.push((e.at, json!({
-            "kind": e.kind, "actorName": e.actor_name, "actorGender": gender(e.actor_form.as_deref()),
+            "kind": if done { "follow_up_cleared" } else { &e.kind }, "followUpDone": done, "actorName": e.actor_name, "actorGender": gender(e.actor_form.as_deref()),
             "at": ts(e.at), "detail": detail,
         })));
     }
@@ -258,7 +262,7 @@ fn family_copy(
     kind: Kind,
     motives: &[String],
     text: Option<&str>,
-    author: (&str, Option<&str>),
+    author: (&str, Option<&str>, &str),
     sent_at: DateTime<Utc>,
     corrected: bool,
 ) -> Value {
@@ -270,6 +274,7 @@ fn family_copy(
         "text": text,
         "authorName": author.0,
         "authorGender": gender(author.1),
+        "authorRole": author.2,
         "sentAt": ts(sent_at),
         "corrected": corrected,
     })
@@ -386,6 +391,7 @@ async fn preview(
     let pupils = read::compose(&req, &students_of(&notes)).await.map_err(|r| refused(&auth, tr, r))?;
     let author = caller_name(&req);
     let form = req.actor.form_of_address.clone();
+    let role = req.actor.role.as_str();
     req.commit().await.map_err(|e| internal(&auth, e))?;
     let at = now(&config);
     // In the request's order: the copy has no pupil id, so position says whose it is.
@@ -393,7 +399,7 @@ async fn preview(
         .pupils
         .iter()
         .filter_map(|n| pupils.iter().find(|p| p.pupil.id == n.student_id))
-        .map(|p| family_copy(tr, &p.pupil.name, &p.pupil.sex, notes.kind, &motives, text.as_deref(), (&author, form.as_deref()), at, false))
+        .map(|p| family_copy(tr, &p.pupil.name, &p.pupil.sex, notes.kind, &motives, text.as_deref(), (&author, form.as_deref(), role), at, false))
         .collect();
     Ok(ok(&json!(copies)))
 }
@@ -419,6 +425,7 @@ async fn send_notes(
     let pupils = read::compose(&req, &students_of(&notes)).await.map_err(|r| refused(&auth, tr, r))?;
     let author = caller_name(&req);
     let author_gender = gender(req.actor.form_of_address.as_deref());
+    let role = req.actor.role.as_str();
     let school = req.actor.school_id;
     req.commit().await.map_err(|e| internal(&auth, e))?;
     crate::behaviour::announce(queue.as_ref().map(|q| &q.0), school, sent.alert_intents, sent.staff_alerts.clone()).await;
@@ -437,6 +444,7 @@ async fn send_notes(
                 "studentName": name,
                 "authorName": author,
                 "authorGender": author_gender,
+                "authorRole": role,
                 "kind": notes.kind.code(),
                 "motiveLabels": labels(tr, &motives, sex),
                 "audience": notes.audience.code(),
@@ -541,6 +549,9 @@ async fn acknowledge(auth: Auth, Extension(db): Extension<Db>, Path(p): Path<Has
 struct FollowUpBody {
     #[serde(default)]
     on: Option<String>,
+    /// FR-045: the follow-up happened.
+    #[serde(default)]
+    done: bool,
 }
 
 async fn follow_up(
@@ -551,11 +562,15 @@ async fn follow_up(
 ) -> Result<Response, Problem> {
     let id = path_id(&auth, &p, "noteId")?;
     let b: FollowUpBody = body(&auth, &bytes)?;
-    let on = match b.on.as_deref() {
-        None => None,
-        Some(d) => Some(NaiveDate::parse_from_str(d, "%Y-%m-%d").map_err(|_| fail(&auth, auth.translator, ProblemCode::ValidationFailed))?),
+    let invalid = || fail(&auth, auth.translator, ProblemCode::ValidationFailed);
+    let change = match (b.on.as_deref(), b.done) {
+        (None, false) => direction::FollowUp::Clear,
+        (None, true) => direction::FollowUp::Done,
+        (Some(d), false) => direction::FollowUp::On(NaiveDate::parse_from_str(d, "%Y-%m-%d").map_err(|_| invalid())?),
+        // A date and "it happened" together say two things.
+        (Some(_), true) => return Err(invalid()),
     };
-    act(&auth, &db, None, id, async |req| direction::set_follow_up(req, id, on).await.map(|_| Vec::new())).await
+    act(&auth, &db, None, id, async |req| direction::set_follow_up(req, id, change).await.map(|_| Vec::new())).await
 }
 
 #[derive(Deserialize)]
@@ -649,7 +664,7 @@ async fn forward_preview(auth: Auth, Extension(db): Extension<Db>, Path(p): Path
         row.kind,
         &row.motives,
         row.body.as_deref(),
-        (&row.author_name, row.author_form.as_deref()),
+        (&row.author_name, row.author_form.as_deref(), &row.author_role),
         row.sent_at,
         row.version > 1,
     );
@@ -843,7 +858,7 @@ async fn family_note(
         current.kind,
         &current.motives,
         current.body.as_deref(),
-        (&copy.author_name, copy.author_form.as_deref()),
+        (&copy.author_name, copy.author_form.as_deref(), &copy.author_role),
         copy.sent_at,
         copy.corrected(),
     );
@@ -856,6 +871,10 @@ async fn family_note(
         }))
         .collect::<Vec<_>>());
     out["withdrawnReason"] = json!(copy.withdrawn_reason);
+    if let Some((role, form)) = &copy.withdrawn_by {
+        out["withdrawnByRole"] = json!(role);
+        out["withdrawnByGender"] = gender(form.as_deref());
+    }
     if let Some(word) = &copy.direction_word {
         out["directionWord"] = json!(word);
     }

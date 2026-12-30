@@ -4,11 +4,15 @@
 //! figures as the three reads on their own.
 
 use access_tests::attendance::{Who, act_as, seed_both_schools, start};
+use axum::http::{Method, StatusCode};
+use serde_json::{Value, json};
 use access_tests::new_id;
 use chrono::{Duration, NaiveDate, Utc};
 use db::inbox::{self, ReceiptEvent};
 use domain::inbox::{Flags, Selection};
 use seed::{ids, students::ids as family};
+
+use crate::common::AttendanceSite;
 
 /// The effective marks of `school` on `date`, read by the owner (no row-level security).
 async fn owner_marks(db: &access_tests::TestDb, school: uuid::Uuid, date: NaiveDate) -> i64 {
@@ -199,4 +203,164 @@ async fn the_outstanding_count_holds_only_registers_already_due() {
         assert_eq!(home.outstanding, due, "at {now}, the home counts the registers strictly past their deadline by then");
         assert_eq!(home.oldest_outstanding.is_some(), due > 0, "the oldest is named only when one is due (at {now})");
     }
+}
+
+/// 012 FR-021: the home's rows count what the «اليوم» badge counts, in the school only; a cancelled lesson is in
+/// today's table and nowhere else.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn the_office_rows_count_what_the_menu_counts_and_the_table_keeps_cancelled_lessons() {
+    let Some(db) = start().await else { return };
+    let (sidr, nour) = seed_both_schools(&db.owner).await;
+    let mut app = db.app().await;
+    // The fixtures mark one pupil late in each school, the day before.
+    for (who, register) in [(Who::Director, sidr.register), (Who::NourDirector, nour.register)] {
+        let day: NaiveDate = db.owner.query_one("SELECT register_date FROM registers WHERE id = $1", &[&register]).await.unwrap().get(0);
+        let to_call: i64 = db
+            .owner
+            .query_one(
+                "SELECT count(*) FROM student_attendance_effective e WHERE e.school_id = $1 AND e.register_date = $2 \
+                    AND e.effective_mark IN ('absent', 'late', 'excused') \
+                    AND NOT EXISTS (SELECT FROM family_contact_attempts f WHERE f.attendance_mark_id = e.mark_id AND f.outcome IN ('reached', 'left_message'))",
+                &[&who.school(), &day],
+            )
+            .await
+            .unwrap()
+            .get(0);
+        let req = act_as(&db, &mut app, who).await;
+        let home = db::homes::office(&req, day, Utc::now()).await.unwrap();
+        let menu = db::menu::today(&req, day, Utc::now()).await.unwrap();
+        assert_eq!((home.absent_to_contact, home.uncovered, home.outstanding), (menu.absent_to_call, menu.uncovered, menu.late_registers), "{who:?}");
+        assert_eq!(home.absent_to_contact, to_call, "{who:?} counts its own school only");
+        drop(req);
+    }
+    let day: NaiveDate = db.owner.query_one("SELECT (now() AT TIME ZONE 'Africa/Algiers')::date", &[]).await.unwrap().get(0);
+    let read = async |app: &mut _| {
+        let req = act_as(&db, app, Who::Director).await;
+        db::homes::office(&req, day, Utc::now()).await.unwrap()
+    };
+    let session = new_id();
+    db.owner
+        .execute(
+            "INSERT INTO sessions (id, school_id, group_id, session_date, start_time, end_time, teacher_id, status, source) \
+             VALUES ($1, $2, $3, $4, TIME '05:00', TIME '05:30', NULL, 'scheduled', 'one_off')",
+            &[&session, &ids::SIDR, &seed::scheduling::groups::ids::SIDR_FIRST_A, &day],
+        )
+        .await
+        .unwrap();
+    let held = read(&mut app).await;
+    let row = |home: &db::homes::OfficeHome| home.day.iter().find(|s| s.id == session).map(|s| s.cancelled);
+    assert_eq!(row(&held), Some(false));
+    db.owner.execute("UPDATE sessions SET status = 'cancelled', cancel_reason = 'office' WHERE id = $1", &[&session]).await.unwrap();
+    let cancelled = read(&mut app).await;
+    assert_eq!(row(&cancelled), Some(true));
+    assert_eq!(cancelled.day_total, held.day_total);
+    assert_eq!(cancelled.done + cancelled.upcoming_total, held.done + held.upcoming_total - 1, "neither done nor to come");
+    assert!(cancelled.upcoming.iter().all(|s| !s.cancelled));
+    db.owner.execute("UPDATE sessions SET cancel_reason = 'holiday' WHERE id = $1", &[&session]).await.unwrap();
+    assert_eq!(row(&read(&mut app).await), None, "a holiday is not a cancelled lesson");
+}
+
+async fn school_day(site: &AttendanceSite) -> NaiveDate {
+    // The seeded rosters and assignments start today; earlier days need them too.
+    for table in ["group_enrolments", "teaching_assignments"] {
+        site.db.owner.execute(&format!("UPDATE {table} SET starts_on = current_date - 20"), &[]).await.unwrap();
+    }
+    site.db.owner.query_one("SELECT (now() AT TIME ZONE 'Africa/Algiers')::date", &[]).await.unwrap().get(0)
+}
+
+/// Where each part starts in `page`, in the order asked; panics on a missing one.
+fn places(page: &str, parts: &[&str]) -> Vec<usize> {
+    parts.iter().map(|p| page.find(p).unwrap_or_else(|| panic!("{p} is missing: {page}"))).collect()
+}
+
+/// 012 FR-021, FR-045: the director's page lists the day's open work in order, with the figures of the JSON.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn the_directors_page_lists_the_open_work_in_order() {
+    let Some(site) = AttendanceSite::start().await else { return };
+    let today = school_day(&site).await;
+    site.seed_amina_sessions(today - Duration::days(1)).await;
+    let page = site.web(Who::Director, Method::GET, "/s/sidr/director/", None).await;
+    assert_eq!(page.status, StatusCode::OK);
+    let rows: Vec<&str> = page.body.split("data-decision=\"").skip(1).map(|r| r.split('"').next().unwrap()).collect();
+    let order = ["uncovered", "registers", "absent", "enrolment"];
+    assert!(rows.contains(&"registers") && rows.contains(&"enrolment"), "{rows:?}");
+    assert!(rows.iter().map(|r| order.iter().position(|o| o == r).expect("a known row")).is_sorted(), "{rows:?}");
+    assert!(!page.body.contains("home-calm"), "work is waiting");
+    assert!(places(&page.body, &["data-block=\"decisions\"", "data-block=\"classes-now\"", "data-block=\"timeline\""]).is_sorted());
+    let json = site.api(Who::Director, Method::GET, "/home/summary", None).await.json();
+    let counts = site.api(Who::Director, Method::GET, "/menu/counts", None).await.json();
+    let count = |id: &str| json["decisions"]["items"].as_array().unwrap().iter().find(|d| d["id"] == id).map_or(0, |d| d["count"].as_i64().unwrap());
+    assert_eq!(count("registers"), counts["today"]["lateRegisters"].as_i64().unwrap(), "{counts}");
+    assert_eq!(json["absentToContact"].as_i64().unwrap_or(0), counts["today"]["absentToCall"].as_i64().unwrap());
+}
+
+/// 012 FR-022: the registers to take come first, a late one of an earlier day included; the badge counts the
+/// same ones, and without any the block goes.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn the_teachers_page_opens_on_the_registers_to_take() {
+    let Some(site) = AttendanceSite::start().await else { return };
+    let today = school_day(&site).await;
+    let home = async || site.web(Who::Amina, Method::GET, "/s/sidr/teacher/", None).await.body;
+    let badge = async || site.api(Who::Amina, Method::GET, "/menu/counts", None).await.json()["myRegisters"].as_i64().unwrap();
+    // Three days ago, two registers still to take.
+    site.db.owner.execute("UPDATE schools SET weekend_days = '{}'", &[]).await.ok();
+    site.db.owner.execute("UPDATE attendance_settings SET correction_window_teaching_days = 5", &[]).await.unwrap();
+    let (late, _) = site.seed_amina_sessions(today - Duration::days(3)).await;
+    let page = home().await;
+    let due = |page: &str| -> usize {
+        page.split("data-section=\"registers_due\"").nth(1).map_or(0, |s| s.split("</section>").next().unwrap().matches("/register\"").count())
+    };
+    assert_eq!(due(&page), usize::try_from(badge().await).unwrap().min(5), "{page}");
+    assert!(places(&page, &["data-section=\"registers_due\"", "data-section=\"next_session\"", "data-section=\"notices\""]).is_sorted());
+    let first = page.split("data-section=\"registers_due\"").nth(1).unwrap().split("/teacher/sessions/").nth(1).unwrap();
+    assert!(first.starts_with(&late.to_string()), "the oldest late one leads");
+    site.db.owner.execute("UPDATE sessions SET status = 'cancelled', cancel_reason = 'office' WHERE school_id = $1 AND session_date <= $2 AND status = 'scheduled'", &[&ids::SIDR, &today]).await.unwrap();
+    assert_eq!(badge().await, 0);
+    assert!(!home().await.contains("data-section=\"registers_due\""), "nothing to take, no block");
+}
+
+/// 012 FR-023, 004 FR-022: a child's page lists the latest released marks, of that child only; the child opened last is
+/// the one «الحضور» and «الأسبوع» open on, and only a linked one ever is.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn the_family_pages_share_one_child_and_list_released_marks() {
+    let Some(site) = AttendanceSite::start().await else { return };
+    let today = school_day(&site).await;
+    let page = |child: uuid::Uuid| format!("/s/sidr/guardian/child/{child}");
+    let marks = |body: &str| body.split("data-section=\"child-attendance\"").nth(1).map(|s| s.split("</section>").next().unwrap().matches("class=\"row\"").count());
+    let open = async |child| site.web(Who::Fatima, Method::GET, &page(child), None).await;
+    assert_eq!(marks(&open(family::STUDENT_AMINE).await.body), Some(0));
+
+    let (session, _) = site.seed_amina_sessions(today - Duration::days(1)).await;
+    let register = format!("/sessions/{session}/register");
+    let roster: Vec<Value> = site.api(Who::Amina, Method::GET, &register, None).await.json()["roster"].as_array().unwrap().iter().map(|r| r["student_id"].clone()).collect();
+    assert!(roster.contains(&json!(family::STUDENT_AMINE)), "{roster:?}");
+    let now = Utc::now().to_rfc3339();
+    let ops: Vec<Value> = roster.iter().map(|id| json!({ "op_id": new_id(), "student_id": id, "mark": "present", "marked_at": now })).collect();
+    let sent = site.api(Who::Amina, Method::POST, &format!("{register}/sync"), Some(json!({ "batch_id": new_id(), "ops": ops, "submit": { "submitted_at": now, "student_ids": roster } }))).await;
+    assert_eq!(sent.status, StatusCode::OK, "{}", sent.body);
+
+    let amine = open(family::STUDENT_AMINE).await;
+    assert_eq!(marks(&amine.body), Some(1), "{}", amine.body);
+    assert!(amine.body.contains(&format!("{}/attendance\"", page(family::STUDENT_AMINE))), "and the rest is one link away");
+    if !roster.contains(&json!(family::STUDENT_LEILA)) {
+        assert_eq!(marks(&open(family::STUDENT_LEILA).await.body), Some(0), "a brother's mark is not hers");
+    }
+    // Karim's link does not show attendance: no section, no mark.
+    assert_eq!(marks(&site.web(Who::Karim, Method::GET, &page(family::STUDENT_AMINE), None).await.body), None);
+
+    let home = site.web(Who::Fatima, Method::GET, &format!("/s/sidr/guardian/?child={}", family::STUDENT_LEILA), None).await;
+    let cookie = home.headers.get_all("set-cookie").iter().map(|c| c.to_str().unwrap()).find(|c| c.starts_with("mb_child_")).expect("the child is remembered").to_string();
+    assert!(cookie.contains("HttpOnly") && cookie.contains("SameSite=Lax") && cookie.contains("Secure"), "{cookie}");
+    let (name, _) = cookie.split_once('=').unwrap();
+    let goes = async |kept: &str, tab: &str| {
+        let answer = site.web_with(Who::Fatima, Method::GET, &format!("/s/sidr/guardian/{tab}"), &[("cookie", kept)], None).await;
+        answer.headers["location"].to_str().unwrap().to_string()
+    };
+    for tab in ["attendance", "schedule"] {
+        assert_eq!(goes(cookie.split(';').next().unwrap(), tab).await, format!("{}/{tab}", page(family::STUDENT_LEILA)));
+        let stranger = goes(&format!("{name}={}", family::STUDENT_OMAR), tab).await;
+        assert!(!stranger.contains(&family::STUDENT_OMAR.to_string()), "{stranger}");
+    }
+    let again = site.web_with(Who::Fatima, Method::GET, "/s/sidr/guardian/", &[("cookie", cookie.split(';').next().unwrap())], None).await;
+    assert!(again.body.contains(&format!("href=\"{}\"", page(family::STUDENT_LEILA))), "Home keeps her too");
 }

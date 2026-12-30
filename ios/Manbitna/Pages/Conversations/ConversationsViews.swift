@@ -26,7 +26,10 @@ enum ConversationsPages: PageArea {
                 onNewNotice: ["director", "administrator", "teacher"].contains(active.role)
                     ? { discussion in
                         context.open(SchoolRoute(.Inbox, relatedId: "compose", prefill: discussion ? ["discussion": "1"] : [:]))
-                    } : nil
+                    } : nil,
+                // 054 FR-023: a guardian's «+» is an enquiry to the office about a child.
+                onEnquiry: active.role == "guardian" && context.app.cachedHome?.canMessageSchool != false
+                    ? { context.open(SchoolRoute(.Enquiry)) } : nil
             ))
         case .ConversationDetail:
             guard let convId = context.route.id else { return nil }
@@ -35,6 +38,7 @@ enum ConversationsPages: PageArea {
                 schoolId: active.schoolId,
                 role: active.role,
                 conversationId: convId,
+                initialDraft: context.route.prefill["draft"],
                 onProfile: { context.open(SchoolRoute($0 ? .StaffDetail : .GuardianRecord, id: $1)) }
             ))
         default:
@@ -57,6 +61,7 @@ private struct ConversationsListView: View {
     let onOpen: (String) -> Void
     let onOpenThread: (String, Bool) -> Void
     let onNewNotice: ((Bool) -> Void)?
+    let onEnquiry: (() -> Void)?
 
     @Environment(\.mbTheme) private var theme
     @Environment(\.l10n) private var l10n
@@ -65,12 +70,13 @@ private struct ConversationsListView: View {
     init(
         service: any ConversationsService, schoolId: String, role: String,
         onOpen: @escaping (String) -> Void, onOpenThread: @escaping (String, Bool) -> Void,
-        onNewNotice: ((Bool) -> Void)?
+        onNewNotice: ((Bool) -> Void)?, onEnquiry: (() -> Void)?
     ) {
         _model = MbKept(wrappedValue: ConversationsModel(service: service, schoolId: schoolId, role: role), "conversations")
         self.onOpen = onOpen
         self.onOpenThread = onOpenThread
         self.onNewNotice = onNewNotice
+        self.onEnquiry = onEnquiry
     }
 
     /// 031 FR-012: a group needs the right to create rooms and group chat switched on (FR-011).
@@ -126,7 +132,22 @@ private struct ConversationsListView: View {
     var body: some View {
         let colors = theme.colors
         VStack(spacing: 0) {
+            MessagesBar {
+                if model.settings?.canManage == true {
+                    MbIconButton(icon: "settings", label: l10n.t("conversations-settings-title")) { showSettings = true }
+                }
+                if model.canWrite || canCreateGroup || onNewNotice != nil || onEnquiry != nil {
+                    MbIconButton(icon: "plus", label: createLabel) { create() }
+                        .accessibilityIdentifier("conversations.new")
+                }
+            }
             searchAndFilterHeader
+            MbViewTabs(
+                views: [("all", "all"), ("private", "private"), ("groups", "groups"), ("discussions", "notices")]
+                    .map { MbViewTab(key: $0.0, label: l10n.t("conversations-filter-\($0.1)"), count: nil) },
+                selected: model.filterKind
+            ) { kind in Task { await model.loadList(kind: kind) } }
+            .background(theme.colors.raised)
             MbHairline()
 
             ScrollView {
@@ -305,74 +326,26 @@ private struct ConversationsListView: View {
                 .accessibilityLabel(l10n.t("conversations-filter-button"))
                 .accessibilityIdentifier("conversations.filter")
             }
-
-            HStack(spacing: Tokens.Space.s2) {
-                // A right-to-left scroll view may start away from its first chip, so it is put there.
-                ScrollViewReader { proxy in
-                    ScrollView(.horizontal, showsIndicators: false) {
-                        HStack(spacing: Tokens.Space.s2) {
-                            filterPill("all", label: l10n.t("conversations-filter-all")).id("all")
-                            filterPill("private", label: l10n.t("conversations-filter-private"))
-                            filterPill("groups", label: l10n.t("conversations-filter-groups"))
-                            filterPill("discussions", label: l10n.t("conversations-filter-notices"))
-                        }
-                    }
-                    .onAppear { proxy.scrollTo("all") }
-                }
-                Spacer(minLength: 4)
-                if model.settings?.canManage == true {
-                    Button {
-                        showSettings = true
-                    } label: {
-                        MbIconImage(name: "settings", size: 18, color: colors.fg2)
-                            .frame(width: 34, height: 34)
-                            .background(colors.surface, in: Circle())
-                    }
-                    .buttonStyle(.plain)
-                    .accessibilityLabel(l10n.t("conversations-settings-title"))
-                }
-                if model.canWrite || canCreateGroup || onNewNotice != nil {
-                    Button {
-                        if model.canWrite { showRecipients = true }
-                        else if canCreateGroup { showCreateRoom = true }
-                        else { onNewNotice?(false) }
-                    } label: {
-                        MbIconImage(name: "plus", size: 18, color: colors.onMain)
-                            .frame(width: 34, height: 34)
-                            .background(colors.main, in: Circle())
-                    }
-                    .buttonStyle(.plain)
-                    .accessibilityLabel(l10n.t(
-                        model.canWrite && (canCreateGroup || onNewNotice != nil) ? "conversations-new-title"
-                            : model.canWrite ? "conversations-direct-new"
-                            : canCreateGroup ? "conversations-new-group" : "conversations-new-notice"
-                    ))
-                    .accessibilityIdentifier("conversations.new")
-                }
-            }
         }
         .padding(.horizontal, Tokens.Space.s4)
-        .padding(.vertical, Tokens.Space.s3)
-        .background(colors.bg)
+        .padding(.top, Tokens.Space.s3)
+        .background(colors.raised)
     }
 
-    private func filterPill(_ kind: String, label: String) -> some View {
-        let colors = theme.colors
-        let active = model.filterKind == kind
-        return Button {
-            Task { await model.loadList(kind: kind) }
-        } label: {
-            Text(verbatim: label)
-                .mbText(active ? theme.type.bodyStrong : theme.type.small)
-                .foregroundStyle(active ? colors.mainText : colors.fg2)
-                .padding(.horizontal, Tokens.Space.s3)
-                .frame(height: 34)
-                .background(active ? colors.mainTint : colors.surface, in: Capsule())
-                .overlay(
-                    Capsule().strokeBorder(active ? colors.main.opacity(0.28) : colors.line, lineWidth: Tokens.Size.hair)
-                )
-        }
-        .buttonStyle(.plain)
+    private var createLabel: String {
+        l10n.t(
+            model.canWrite && (canCreateGroup || onNewNotice != nil) ? "conversations-new-title"
+                : model.canWrite ? "conversations-direct-new"
+                : canCreateGroup ? "conversations-new-group"
+                : onNewNotice != nil ? "conversations-new-notice" : "inbox-office-enquiry"
+        )
+    }
+
+    private func create() {
+        if model.canWrite { showRecipients = true }
+        else if canCreateGroup { showCreateRoom = true }
+        else if let onNewNotice { onNewNotice(false) }
+        else { onEnquiry?() }
     }
 
     @ViewBuilder
@@ -451,8 +424,12 @@ private struct ConversationSummaryRow: View {
 
     private var title: String { item?.title ?? thread?.label ?? "" }
     private var muted: Bool { item?.muted == true }
-    private var unread: Int { Int(item?.unreadCount ?? 0) }
+    private var unread: Int { item.map { Int($0.unreadCount) } ?? Int(thread?.unreadCount ?? 0) }
     private var time: Date? { item?.updatedAt ?? thread?.updatedAt }
+
+    private var lastMessage: String? { thread?.lastMessage.flatMap { $0.isEmpty ? nil : $0 } }
+    /// A private thread's kind, subject and child.
+    private var about: String? { thread?.detail.flatMap { $0.isEmpty ? nil : $0 } }
 
     /// FR-017: the role or kind, then the last message.
     private var preview: String {
@@ -460,12 +437,11 @@ private struct ConversationSummaryRow: View {
         let excerpt: String
         if let item {
             label = item.isDirect
-                ? roleTitle(item.peer?.role ?? "", formOfAddress: nil, l10n)
+                ? roleTitle(item.peer?.role ?? "", formOfAddress: item.peer?.formOfAddress, l10n)
                 : l10n.t(item.kind == .noticeDiscussion ? "conversations-kind-discussion" : "conversations-kind-room")
             excerpt = (item.latestExcerpt?.isEmpty == false) ? (item.latestExcerpt ?? "") : item.purpose
         } else {
-            label = l10n.t("conversations-kind-thread")
-            excerpt = thread?.title ?? ""
+            return lastMessage ?? about ?? l10n.t("conversations-kind-thread")
         }
         return excerpt.isEmpty ? label : "\(label) · \(excerpt)"
     }
@@ -509,6 +485,10 @@ private struct ConversationSummaryRow: View {
                                 .foregroundStyle(unread > 0 ? colors.mainText : colors.fg2)
                         }
 
+                        if let about, lastMessage != nil {
+                            Text(verbatim: about).mbText(theme.type.small).foregroundStyle(colors.fg2).lineLimit(1)
+                                .frame(maxWidth: .infinity, alignment: .leading)
+                        }
                         HStack(alignment: .center, spacing: Tokens.Space.s2) {
                             Text(verbatim: preview)
                                 .mbText(theme.type.small)
@@ -575,6 +555,7 @@ private struct ConversationDetailView: View {
     /// 054 FR-014: «الملف» opens the other person's page (`true` for staff).
     let onProfile: (Bool, String) -> Void
 
+    @WrittenDates private var dates
     @Environment(\.mbTheme) private var theme
     @Environment(\.l10n) private var l10n
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
@@ -582,10 +563,14 @@ private struct ConversationDetailView: View {
 
     init(
         service: any ConversationsService, schoolId: String, role: String, conversationId: String,
+        /// What the page that opened this conversation proposes to write; only the person sends it (166).
+        initialDraft: String? = nil,
         onProfile: @escaping (Bool, String) -> Void
     ) {
         self.onProfile = onProfile
-        _model = State(initialValue: ConversationsModel(service: service, schoolId: schoolId, role: role))
+        let model = ConversationsModel(service: service, schoolId: schoolId, role: role)
+        if let initialDraft { model.setDraft(initialDraft, for: conversationId, visibility: "public") }
+        _model = State(initialValue: model)
         self.conversationId = conversationId
     }
 
@@ -802,7 +787,7 @@ private struct ConversationDetailView: View {
     private func roomToolbarTitle(_ summary: ConvWire.ConversationSummary) -> some View {
         let colors = theme.colors
         let membersLabel = summary.isDirect
-            ? summary.peer.map { roleTitle($0.role, formOfAddress: nil, l10n) } ?? ""
+            ? summary.peer.map { roleTitle($0.role, formOfAddress: $0.formOfAddress, l10n) } ?? ""
             : "\(summary.memberCount) \(l10n.t("conversations-members-count"))"
         return VStack(alignment: .center, spacing: 1) {
             Text(verbatim: summary.title)
@@ -963,7 +948,7 @@ private struct ConversationDetailView: View {
                         .mbText(theme.type.caption)
                         .foregroundStyle(colors.fg2)
                     ForEach(Array((summary.reviews ?? []).enumerated()), id: \.offset) { _, review in
-                        Text(verbatim: l10n.t("conversations-review-notice", review.actor, directDateTime(review.at), review.reason))
+                        Text(verbatim: l10n.t("conversations-review-notice", review.actor, dates.moment(review.at), review.reason))
                             .mbText(theme.type.caption)
                             .foregroundStyle(colors.fg)
                     }

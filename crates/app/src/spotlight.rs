@@ -60,6 +60,8 @@ pub struct Params {
     pub places: bool,
     /// `write=1` (054 FR-014): the client can open «مراسلة» rows.
     pub write: bool,
+    /// Set by the API, never by the query: the apps show no receipts yet (006), so they get no such task.
+    pub no_receipts: bool,
 }
 
 impl Params {
@@ -81,6 +83,7 @@ impl Params {
             acting: text("as"),
             places: query.get("places").is_some_and(|v| v == "1"),
             write: query.get("write").is_some_and(|v| v == "1"),
+            no_receipts: false,
         }
     }
 }
@@ -223,6 +226,8 @@ const TASKS: &[Def] = &[
     def!("child-progress", Some(Kind::Student), "book-open", "family_progress", "family/progress/{id}", GUARDIAN, false),
     def!("child-attendance", Some(Kind::Student), "clipboard-check", "family_attendance", "child/{id}/attendance", GUARDIAN, true),
     def!("child-timetable", Some(Kind::Student), "calendar", "family_week", "child/{id}/schedule", GUARDIAN, false),
+    def!("child-enquiry", Some(Kind::Student), "message-circle", "enquiry", "inbox/threads?child={id}#office-enquiry", GUARDIAN, false),
+    def!("statement", None, "wallet", "statement", "statement", GUARDIAN, false),
     def!("enrol", None, "user-plus", "enrol_student", "students/new", OFFICE, false),
     def!("presence", Some(Kind::Student), "bell", "presence_compose", "students/{id}/presence/new", OFFICE, false),
     def!("guardians", Some(Kind::Student), "phone", "student_guardians", "students/{id}?tab=guardians", OFFICE, false),
@@ -300,15 +305,60 @@ fn pages(actor: &db::context::Actor, places: bool) -> Vec<Page> {
     out
 }
 
+/// What a guardian may do beyond their children's pages, as on their home (FR-005).
+#[derive(Default)]
+struct Family {
+    /// Someone's payer today, or billed before.
+    pays: bool,
+    /// The children they may write to the school about.
+    asks_about: Vec<Uuid>,
+}
+
+impl Family {
+    async fn load(req: &Request<'_>) -> db::Result<Family> {
+        let actor = &req.actor;
+        if actor.role != Role::Guardian {
+            return Ok(Family::default());
+        }
+        let linked = crate::family::children(req, actor.school.today).await?;
+        let pays = linked.iter().any(|c| c.is_payer)
+            || db::tuition::reads::has_account(&req.tx, actor.person_id).await.map_err(|e| match e {
+                db::tuition::TuitionError::Db(e) => e,
+                other => db::Error::Data(other.to_string()),
+            })?;
+        let asks_about = match may(actor, Action::ViewInbox) {
+            true => match db::inbox::question_children(req).await {
+                Ok(children) => children.into_iter().map(|c| c.id).collect(),
+                Err(db::inbox::Refusal::Db(e)) => return Err(e),
+                Err(_) => Vec::new(),
+            },
+            false => Vec::new(),
+        };
+        Ok(Family { pays, asks_about })
+    }
+}
+
+/// The page that a family task opens for a named child: listed once, as the task (FR-011).
+fn page_task(page: &str) -> Option<&'static str> {
+    match page {
+        "attendance" => Some("child-attendance"),
+        "children-timetable" => Some("child-timetable"),
+        _ => None,
+    }
+}
+
 /// The tasks this person may be offered, with their localised words. `cover_desk` is the cover desk
 /// permission, which a teacher holds only as the designated coordinator.
-fn defs(req: &Request<'_>, cover_desk: bool, write: bool) -> Vec<Def> {
+fn defs(req: &Request<'_>, cover_desk: bool, write: bool, no_receipts: bool, family: &Family) -> Vec<Def> {
     let actor = &req.actor;
     let teaches = actor.role == Role::Teacher;
     let mut defs: Vec<Def> = TASKS
         .iter()
         .filter(|d| d.roles.contains(&actor.role))
         .filter(|d| match d.key {
+            "receipts" if no_receipts => false,
+            "statement" => family.pays,
+            "child-enquiry" => !family.asks_about.is_empty(),
             "pay" | "receipts" => may(actor, Action::ViewTuition),
             "enrol" => may(actor, Action::WriteStudents),
             "guardians" | "guardian-record" => may(actor, Action::SearchGuardians),
@@ -420,6 +470,23 @@ async fn records(req: &Request<'_>, tr: Translator, word: Option<&str>, wanted: 
                 detail: h.number.map(|n| format!("\u{2066}{}\u{2069}", arabic::digits::localise_digits(&n.number_e164, tr.digits))).unwrap_or_default(),
                 screen: "guardian",
                 path: format!("guardians/{}", h.guardian_id),
+            });
+        }
+    }
+    // A tuition holder who may not search guardians finds the payers, and only their accounts (044).
+    if want(Kind::Guardian) && !may(actor, Action::SearchGuardians) && may(actor, Action::ViewTuition) {
+        for p in db::tuition::reads::payer_rows(&req.tx, today, q, CANDIDATES).await.map_err(|e| match e {
+            db::tuition::TuitionError::Db(e) => e,
+            other => db::Error::Data(other.to_string()),
+        })? {
+            out.push(Found {
+                kind: Kind::Guardian,
+                id: p.id,
+                name: p.name,
+                numbers: p.phone.unwrap_or_default(),
+                detail: p.children,
+                screen: "payer",
+                path: format!("finance/tuition/payers/{}", p.id),
             });
         }
     }
@@ -618,7 +685,8 @@ pub async fn run(req: &Request<'_>, params: &Params, now: DateTime<Utc>) -> db::
     let cover_desk = (!q.is_empty() || !free)
         && matches!(actor.role, Role::Director | Role::Administrator | Role::Teacher)
         && crate::web::attendance_ui::allow_action(req, Action::CoverDesk, &Resource::School(actor.school_id), today).await;
-    let defs = defs(req, cover_desk, params.write);
+    let family = Family::load(req).await?;
+    let defs = defs(req, cover_desk, params.write, params.no_receipts, &family);
     let pages = pages(actor, params.places);
     let text = |d: &Def| Task {
         title: tr.t(&format!("spotlight-task-{}", words_key(d.key))),
@@ -758,6 +826,12 @@ pub async fn run(req: &Request<'_>, params: &Params, now: DateTime<Utc>) -> db::
             _ => true,
         });
     }
+    ranked.retain(|r| task_key(r) != Some("child-enquiry") || r.record.is_none_or(|i| family.asks_about.contains(&found[i].id)));
+    let listed_tasks: HashSet<&str> = ranked.iter().filter_map(&task_key).collect();
+    ranked.retain(|r| {
+        let page = r.task.and_then(|j| j.checked_sub(defs.len())).and_then(|j| page_task(&pages[j].id));
+        page.is_none_or(|task| !listed_tasks.contains(task))
+    });
     if free {
         // A notice to groups is offered once a message word is typed: a group's name alone does not
         // ask «to whom?» (FR-017).

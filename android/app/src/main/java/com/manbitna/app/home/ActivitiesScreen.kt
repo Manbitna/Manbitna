@@ -1,5 +1,6 @@
 package com.manbitna.app.home
 
+import androidx.compose.runtime.DisposableEffect
 import com.manbitna.app.api.NextSteps
 import androidx.compose.runtime.LaunchedEffect
 import android.content.Intent
@@ -44,8 +45,10 @@ import com.manbitna.app.ui.components.MbBanner
 import com.manbitna.app.ui.components.MbBannerKind
 import com.manbitna.app.ui.components.MbBottomSheet
 import com.manbitna.app.ui.components.MbButton
+import com.manbitna.app.ui.components.MbButtonRow
 import com.manbitna.app.ui.components.MbButtonVariant
 import com.manbitna.app.ui.components.MbCheckbox
+import com.manbitna.app.ui.components.MbDataAction
 import com.manbitna.app.ui.components.MbDataChip
 import com.manbitna.app.ui.components.MbDataRow
 import com.manbitna.app.ui.components.MbDatePicker
@@ -53,12 +56,12 @@ import com.manbitna.app.ui.components.MbDetailRow
 import com.manbitna.app.ui.components.MbDetails
 import com.manbitna.app.ui.components.MbDialog
 import com.manbitna.app.ui.components.MbEmptyState
-import com.manbitna.app.ui.components.MbFieldKind
 import com.manbitna.app.ui.components.MbListRow
 import com.manbitna.app.ui.components.MbOption
 import com.manbitna.app.ui.components.MbRadioGroup
 import com.manbitna.app.ui.components.MbSearchField
 import com.manbitna.app.ui.components.MbIconButton
+import com.manbitna.app.ui.components.MbTimePicker
 import com.manbitna.app.ui.components.MbTopBar
 import com.manbitna.app.ui.components.MbSectionHeader
 import com.manbitna.app.ui.components.MbStatusChip
@@ -72,11 +75,12 @@ import com.manbitna.app.ui.components.MbViewTabs
 import com.manbitna.app.ui.components.monthStyleOf
 import com.manbitna.app.ui.failureText
 import com.manbitna.app.ui.foldedContains
-import com.manbitna.app.ui.formatFullDate
 import com.manbitna.app.ui.isolate
+import com.manbitna.app.ui.schoolDates
 import com.manbitna.app.ui.theme.LocalMbColors
 import com.manbitna.app.ui.theme.LocalMbSpacing
 import com.manbitna.app.ui.theme.LocalMbType
+import com.manbitna.app.ui.timeRange
 import com.manbitna.app.ui.uiLanguage
 import java.time.LocalDate
 import java.util.UUID
@@ -102,6 +106,8 @@ internal fun ActivitiesScreen(
     onOpenConversation: (String) -> Unit = {},
     /** The activity a notification opens on. */
     openId: String? = null,
+    /** Opens the pupil's family tab, for a pupil without a verified guardian (FR-033). */
+    onManageGuardians: ((studentId: String) -> Unit)? = null,
 ) {
     var mode by remember(openId) { mutableStateOf(openId?.let { ActivityMode.Detail(it) } ?: ActivityMode.List) }
     var version by rememberKept("activities-version") { mutableIntStateOf(0) }
@@ -111,18 +117,29 @@ internal fun ActivitiesScreen(
     fun published(id: String, message: Int?) {
         if (message == R.string.activities_notice_published) proposing = id
     }
+    // The form holds something not saved: leaving it asks first.
+    var unsaved by remember { mutableStateOf(false) }
+    var leaving by remember { mutableStateOf(false) }
+    AskBeforeLeaving { unsaved }
     // Inside the page, back goes one step: form to activity, activity to list.
-    val up = {
+    val leave = {
         mode = when (val m = mode) {
             is ActivityMode.Edit -> ActivityMode.Detail(m.id)
             else -> ActivityMode.List
         }
     }
+    val up = { if (unsaved) leaving = true else leave() }
     BackHandler(mode != ActivityMode.List, up)
     Column(modifier.fillMaxSize()) {
         // The frame draws no header here: the list's «new» action sits in this one.
         MbTopBar(
-            title = stringResource(R.string.activities_title),
+            title = stringResource(
+                when (mode) {
+                    ActivityMode.New -> R.string.activities_new
+                    is ActivityMode.Edit -> R.string.activities_edit
+                    else -> R.string.activities_title
+                },
+            ),
             onBack = if (mode != ActivityMode.List) up else onBack,
             actions = if (mode != ActivityMode.List) null else {
                 { MbIconButton(R.drawable.ic_plus, stringResource(R.string.activities_new), { notice = null; mode = ActivityMode.New }) }
@@ -135,13 +152,13 @@ internal fun ActivitiesScreen(
             }
             ActivityMode.New -> Loaded("activity-options", { api.options() }) { options, _ ->
                 NoPull()
-                ActivityForm(api, options, null, today, monthNames) { id, message ->
+                ActivityForm(api, options, null, today, monthNames, { unsaved = it }) { id, message ->
                     version++; notice = message; published(id, message); mode = ActivityMode.Detail(id)
                 }
             }
             is ActivityMode.Edit -> Loaded(m.id to "activity-edit", { api.options() to api.detail(m.id) }) { (options, detail), _ ->
                 NoPull()
-                ActivityForm(api, options, detail, today, monthNames) { id, message ->
+                ActivityForm(api, options, detail, today, monthNames, { unsaved = it }) { id, message ->
                     version++; notice = message; published(id, message); mode = ActivityMode.Detail(id)
                 }
             }
@@ -152,9 +169,17 @@ internal fun ActivitiesScreen(
                     onChanged = { message -> notice = message; published(m.id, message); version++; reload() },
                     onDiscarded = { version++; notice = R.string.activities_notice_discarded; mode = ActivityMode.List },
                     onOpenConversation = onOpenConversation,
+                    onManageGuardians = onManageGuardians,
                 )
             }
         }
+    }
+    if (leaving) {
+        MbDialog(
+            title = stringResource(R.string.activities_leave_title), body = "",
+            confirmLabel = stringResource(R.string.activities_leave_discard), cancelLabel = stringResource(R.string.activities_leave_keep),
+            onConfirm = { leaving = false; leave() }, onDismiss = { leaving = false }, destructive = true,
+        )
     }
     proposing?.let { id ->
         NextStepsSheet(api, id, onClose = { proposing = null }) {
@@ -242,9 +267,6 @@ private fun NextStepsSheet(api: ActivitiesApi, id: String, onClose: () -> Unit, 
     }
 }
 
-internal fun dayText(day: String, language: String, monthNames: String?, digits: com.manbitna.app.ui.MbDigits): String =
-    runCatching { formatFullDate(LocalDate.parse(day), language, monthNames, digits) }.getOrDefault(day)
-
 @Composable
 private fun stateChip(a: ActivitySummary): MbDataChip = when (a.state) {
     "draft" -> MbDataChip(MbStatusKind.Neutral, stringResource(R.string.activities_state_draft))
@@ -273,7 +295,7 @@ private fun ActivityList(
         MbDataRow(
             id = a.id,
             title = a.name,
-            second = listOfNotNull(dayText(a.day, language, monthNames, digits), a.place, confirmed).joinToString(" · "),
+            second = listOfNotNull(schoolDates().day(a.day), a.place, confirmed).joinToString(" · "),
             chip = stateChip(a),
         )
     }
@@ -309,12 +331,14 @@ private fun toggle(set: ArrayList<String>, id: String, on: Boolean): ArrayList<S
     ArrayList(if (on) set + id else set - id)
 
 @Composable
-private fun ActivityForm(
+internal fun ActivityForm(
     api: ActivitiesApi,
     options: ActivityOptions,
     existing: ActivityDetail?,
     today: LocalDate,
     monthNames: String?,
+    /** Whether the form holds something not saved yet. */
+    onUnsaved: (Boolean) -> Unit = {},
     onDone: (id: String, message: Int) -> Unit,
 ) {
     val space = LocalMbSpacing.current
@@ -341,6 +365,12 @@ private fun ActivityForm(
     var failure by remember { mutableStateOf<Throwable?>(null) }
     var saving by remember { mutableStateOf(false) }
     val scope = rememberCoroutineScope()
+    val typed = listOf(
+        name, place, day, starts, ends, description, bring, consent, replyBy, groups.sorted(), students.sorted(), supervisors.sorted(),
+    ).toString()
+    val untouched = rememberSaveable { typed }
+    LaunchedEffect(typed) { onUnsaved(typed != untouched) }
+    DisposableEffect(Unit) { onDispose { onUnsaved(false) } }
 
     fun send(publish: Boolean) {
         saving = true; failure = null; errors = emptyMap()
@@ -374,47 +404,47 @@ private fun ActivityForm(
 
     LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(space.s4), verticalArrangement = Arrangement.spacedBy(space.s3)) {
         if (published) item { MbBanner(MbBannerKind.Info, stringResource(R.string.activities_edit_published_help)) }
-        item { MbTextField(name, { name = it.take(120) }, stringResource(R.string.activities_name), error = errors["name"], required = true) }
-        item { MbTextField(place, { place = it.take(120) }, stringResource(R.string.activities_place), error = errors["place"], required = true) }
+        item { MbTextField(name, { name = it.take(120); errors -= "name" }, stringResource(R.string.activities_name), error = errors["name"], required = true) }
+        item { MbTextField(place, { place = it.take(120); errors -= "place" }, stringResource(R.string.activities_place), error = errors["place"], required = true) }
         item {
             MbDatePicker(
-                stringResource(R.string.activities_day), runCatching { LocalDate.parse(day) }.getOrNull(), { day = it.toString() },
+                stringResource(R.string.activities_day), runCatching { LocalDate.parse(day) }.getOrNull(), { day = it.toString(); errors -= "day" },
                 today = today, monthStyle = monthStyleOf(monthNames), error = errors["day"],
             )
         }
-        item { MbTextField(starts, { starts = it.take(5) }, stringResource(R.string.activities_starts), kind = MbFieldKind.Time, error = errors["starts"], required = true) }
-        item { MbTextField(ends, { ends = it.take(5) }, stringResource(R.string.activities_ends), kind = MbFieldKind.Time, error = errors["ends"], required = true) }
-        item { MbTextArea(description, { description = it }, stringResource(R.string.activities_description), maxChars = 2000, error = errors["description"]) }
-        item { MbTextArea(bring, { bring = it }, stringResource(R.string.activities_bring), maxChars = 280, error = errors["bring"]) }
+        item { MbTimePicker(stringResource(R.string.activities_starts), starts, { starts = it; errors = errors - "starts" - "ends" }, error = errors["starts"], required = true) }
+        item { MbTimePicker(stringResource(R.string.activities_ends), ends, { ends = it; errors -= "ends" }, error = errors["ends"], required = true) }
+        item { MbTextArea(description, { description = it; errors -= "description" }, stringResource(R.string.activities_description), maxChars = 2000, error = errors["description"]) }
+        item { MbTextArea(bring, { bring = it; errors -= "bring" }, stringResource(R.string.activities_bring), maxChars = 280, error = errors["bring"]) }
 
         item { MbSectionHeader(stringResource(R.string.activities_section_students), count = students.size.takeIf { it > 0 }?.let(digits::format)) }
         errors["students"]?.let { item { MbBanner(MbBannerKind.Error, it) } }
         items(options.groups, key = { "g" + it.id }) { g ->
-            MbCheckbox(g.id in groups, { groups = toggle(groups, g.id, it) }, "${g.name} · ${isolate(digits.format(g.detail))}")
+            MbCheckbox(g.id in groups, { groups = toggle(groups, g.id, it); errors -= "students" }, "${g.name} · ${isolate(digits.format(g.detail))}")
         }
         item { MbSearchField(studentQuery, { studentQuery = it }, stringResource(R.string.activities_search_students)) }
         // A school's pupils are many: the chosen ones, and those the search finds.
         items(shown(options.students, students.toSet(), studentQuery).filter { it.id in students || studentQuery.isNotBlank() }, key = { "s" + it.id }) { s ->
-            MbCheckbox(s.id in students, { students = toggle(students, s.id, it) }, listOf(s.name, s.detail).filter(String::isNotEmpty).joinToString(" · "))
+            MbCheckbox(s.id in students, { students = toggle(students, s.id, it); errors -= "students" }, listOf(s.name, s.detail).filter(String::isNotEmpty).joinToString(" · "))
         }
 
         item { MbSectionHeader(stringResource(R.string.activities_section_supervisors), count = supervisors.size.takeIf { it > 0 }?.let(digits::format)) }
         errors["supervisors"]?.let { item { MbBanner(MbBannerKind.Error, it) } }
         item { MbSearchField(supervisorQuery, { supervisorQuery = it }, stringResource(R.string.activities_search_supervisors)) }
         items(shown(options.supervisors, supervisors.toSet(), supervisorQuery).filter { it.id in supervisors || supervisorQuery.isNotBlank() }, key = { "p" + it.id }) { p ->
-            MbCheckbox(p.id in supervisors, { supervisors = toggle(supervisors, p.id, it) }, "${p.name} · ${p.detail}")
+            MbCheckbox(p.id in supervisors, { supervisors = toggle(supervisors, p.id, it); errors -= "supervisors" }, "${p.name} · ${p.detail}")
         }
 
         item { MbSectionHeader(stringResource(R.string.activities_section_replies)) }
         item {
             Column(verticalArrangement = Arrangement.spacedBy(space.s1)) {
-                MbCheckbox(consent, { consent = it }, stringResource(R.string.activities_consent_required))
+                MbCheckbox(consent, { consent = it; errors -= "reply_by" }, stringResource(R.string.activities_consent_required))
                 BasicText(stringResource(R.string.activities_consent_help), style = LocalMbType.current.small.copy(color = LocalMbColors.current.fg2))
             }
         }
         if (consent) item {
             MbDatePicker(
-                stringResource(R.string.activities_reply_by), runCatching { LocalDate.parse(replyBy) }.getOrNull(), { replyBy = it.toString() },
+                stringResource(R.string.activities_reply_by), runCatching { LocalDate.parse(replyBy) }.getOrNull(), { replyBy = it.toString(); errors -= "reply_by" },
                 today = today, monthStyle = monthStyleOf(monthNames), error = errors["reply_by"],
             )
         }
@@ -423,8 +453,12 @@ private fun ActivityForm(
         if (published) {
             item { MbButton(stringResource(R.string.activities_save_changes), { send(false) }, Modifier.fillMaxWidth(), loading = saving, enabled = !saving) }
         } else {
-            item { MbButton(stringResource(R.string.activities_publish), { send(true) }, Modifier.fillMaxWidth(), loading = saving, enabled = !saving) }
-            item { MbButton(stringResource(R.string.activities_save_draft), { send(false) }, Modifier.fillMaxWidth(), variant = MbButtonVariant.Secondary, enabled = !saving) }
+            item {
+                MbButtonRow { button ->
+                    MbButton(stringResource(R.string.activities_save_draft), { send(false) }, button, variant = MbButtonVariant.Secondary, enabled = !saving)
+                    MbButton(stringResource(R.string.activities_publish), { send(true) }, button, loading = saving, enabled = !saving)
+                }
+            }
         }
     }
 }
@@ -448,6 +482,7 @@ private fun ActivityPage(
     onChanged: (Int?) -> Unit,
     onDiscarded: () -> Unit,
     onOpenConversation: (String) -> Unit,
+    onManageGuardians: ((studentId: String) -> Unit)? = null,
 ) {
     val space = LocalMbSpacing.current
     val digits = LocalMbDigits.current
@@ -492,40 +527,49 @@ private fun ActivityPage(
             Column(verticalArrangement = Arrangement.spacedBy(space.s1)) {
                 BasicText(a.name, Modifier.semantics { heading() }, style = LocalMbType.current.heading.copy(color = LocalMbColors.current.fg))
                 BasicText(
-                    "${dayText(a.day, language, monthNames, digits)} · ${isolate(digits.format("${detail.starts}–${detail.ends}"))} · ${a.place}",
+                    "${schoolDates().day(a.day)} · ${timeRange(detail.starts, detail.ends, digits)} · ${a.place}",
                     style = LocalMbType.current.body.copy(color = LocalMbColors.current.fg2),
                 )
                 stateChip(a).let { MbStatusChip(it.kind, it.label) }
             }
         }
         detail.cancelReason?.let { item { MbBanner(MbBannerKind.Warning, stringResource(R.string.activities_cancelled_banner, it)) } }
-        if (detail.canInvite) item {
-            MbButton(stringResource(R.string.activities_invite), {
-                act {
-                    val count = api.invite(a.id)
-                    Toast.makeText(context, context.getString(R.string.activities_notice_invited, count), Toast.LENGTH_LONG).show()
-                    onChanged(null)
-                }
-            }, Modifier.fillMaxWidth())
-        }
-        if (detail.canRemind) item {
-            MbButton(stringResource(R.string.activities_remind), {
+        if (a.state == "draft") item { MbBanner(MbBannerKind.Info, stringResource(R.string.activities_draft_banner)) }
+        item {
+            val remindLabel = stringResource(R.string.activities_remind)
+            val discardLabel = stringResource(R.string.activities_discard)
+            val cancelLabel = stringResource(R.string.activities_cancel)
+            val remind = {
                 act {
                     val count = api.remind(a.id, null)
                     Toast.makeText(context, context.getString(R.string.activities_notice_reminded, count), Toast.LENGTH_LONG).show()
                     onChanged(null)
                 }
-            }, Modifier.fillMaxWidth(), variant = MbButtonVariant.Tinted, icon = R.drawable.ic_bell)
-        }
-        if (a.state == "draft") {
-            item { MbBanner(MbBannerKind.Info, stringResource(R.string.activities_draft_banner)) }
-            item { MbButton(stringResource(R.string.activities_publish), { act { api.publish(a.id); onChanged(R.string.activities_notice_published) } }, Modifier.fillMaxWidth()) }
-            item { MbButton(stringResource(R.string.activities_edit), onEdit, Modifier.fillMaxWidth(), variant = MbButtonVariant.Secondary) }
-            item { MbButton(stringResource(R.string.activities_discard), { discarding = true }, Modifier.fillMaxWidth(), variant = MbButtonVariant.Danger) }
-        }
-        if (detail.canChange) {
-            item { MbButton(stringResource(R.string.activities_edit), onEdit, Modifier.fillMaxWidth(), variant = MbButtonVariant.Secondary) }
-            item { MbButton(stringResource(R.string.activities_cancel), { cancelling = true }, Modifier.fillMaxWidth(), variant = MbButtonVariant.Danger) }
+            }
+            MbButtonRow(
+                more = buildList {
+                    if (detail.canInvite && detail.canRemind) add(MbDataAction(remindLabel, R.drawable.ic_bell) { remind() })
+                    if (a.state == "draft") add(MbDataAction(discardLabel, R.drawable.ic_x, danger = true) { discarding = true })
+                    if (detail.canChange) add(MbDataAction(cancelLabel, R.drawable.ic_x, danger = true) { cancelling = true })
+                },
+            ) { button ->
+                if (a.state == "draft" || detail.canChange) {
+                    MbButton(stringResource(R.string.activities_edit), onEdit, button, variant = MbButtonVariant.Secondary)
+                }
+                if (a.state == "draft") {
+                    MbButton(stringResource(R.string.activities_publish), { act { api.publish(a.id); onChanged(R.string.activities_notice_published) } }, button)
+                } else if (detail.canInvite) {
+                    MbButton(stringResource(R.string.activities_invite), {
+                        act {
+                            val count = api.invite(a.id)
+                            Toast.makeText(context, context.getString(R.string.activities_notice_invited, count), Toast.LENGTH_LONG).show()
+                            onChanged(null)
+                        }
+                    }, button)
+                } else if (detail.canRemind) {
+                    MbButton(remindLabel, { remind() }, button, variant = MbButtonVariant.Tinted, icon = R.drawable.ic_bell)
+                }
+            }
         }
         item {
             MbTabs(
@@ -560,6 +604,7 @@ private fun ActivityPage(
                 }
                 if (listed.isEmpty()) item { MbEmptyState(stringResource(R.string.activities_no_students)) }
                 items(listed, key = { it.id }) { s ->
+                    val dates = schoolDates()
                     val who = when {
                         s.noGuardian -> stringResource(R.string.activities_no_guardian)
                         s.adult -> stringResource(R.string.activities_adult)
@@ -567,7 +612,7 @@ private fun ActivityPage(
                     }
                     MbListRow(
                         primary = s.name,
-                        secondary = listOfNotNull(s.birthDate?.let { digits.format(it) }, s.group.ifEmpty { null }, who).joinToString(" · "),
+                        secondary = listOfNotNull(s.birthDate?.let { dates.date(it) }, s.group.ifEmpty { null }, who).joinToString(" · "),
                         trailing = { answerChip(s.answer).let { MbStatusChip(it.kind, it.label) } },
                         onClick = { recording = s },
                         dataRow = true,
@@ -601,15 +646,18 @@ private fun ActivityPage(
                     val write = com.manbitna.app.conversations.rememberWrite(listOf(p.personId), "staff")
                     Column(verticalArrangement = Arrangement.spacedBy(space.s2)) {
                         MbListRow(primary = p.name, secondary = listOfNotNull(p.kindLabel, clash).joinToString(" · "), trailing = { MbStatusChip(kind, stringResource(label)) })
-                        write[p.personId]?.let { com.manbitna.app.conversations.WriteButton(it, Modifier.fillMaxWidth()) }
+                        val open = write[p.personId]
                         if (a.state == "published") {
-                            if (p.reply != "accepted") {
-                                MbButton(stringResource(R.string.activities_reply_record_accept), { record(true) }, Modifier.fillMaxWidth(), variant = MbButtonVariant.Secondary)
+                            val writeLabel = stringResource(R.string.conversations_write)
+                            MbButtonRow(more = listOfNotNull(open?.let { MbDataAction(writeLabel, R.drawable.ic_message_circle, onClick = it) })) { button ->
+                                if (p.reply != "declined") {
+                                    MbButton(stringResource(R.string.activities_reply_record_decline), { record(false) }, button, variant = MbButtonVariant.Secondary)
+                                }
+                                if (p.reply != "accepted") {
+                                    MbButton(stringResource(R.string.activities_reply_record_accept), { record(true) }, button, variant = MbButtonVariant.Secondary)
+                                }
                             }
-                            if (p.reply != "declined") {
-                                MbButton(stringResource(R.string.activities_reply_record_decline), { record(false) }, Modifier.fillMaxWidth(), variant = MbButtonVariant.Secondary)
-                            }
-                        }
+                        } else open?.let { com.manbitna.app.conversations.WriteButton(it, Modifier.fillMaxWidth()) }
                     }
                 }
             }
@@ -632,12 +680,12 @@ private fun ActivityPage(
                 }
             }
             else -> item {
-                val asked = detail.replyBy?.let { stringResource(R.string.activities_reply_before, dayText(it, language, monthNames, digits)) }
+                val asked = detail.replyBy?.let { stringResource(R.string.activities_reply_before, schoolDates().day(it)) }
                     ?: stringResource(R.string.activities_not_asked)
                 MbDetails(
                     listOfNotNull(
-                        MbDetailRow(stringResource(R.string.activities_day), dayText(a.day, language, monthNames, digits)),
-                        MbDetailRow(stringResource(R.string.activities_time), digits.format("${detail.starts}–${detail.ends}"), ltrValue = true),
+                        MbDetailRow(stringResource(R.string.activities_day), schoolDates().day(a.day)),
+                        MbDetailRow(stringResource(R.string.activities_time), timeRange(detail.starts, detail.ends, digits), ltrValue = true),
                         MbDetailRow(stringResource(R.string.activities_place), a.place),
                         detail.description?.let { MbDetailRow(stringResource(R.string.activities_description), it) },
                         detail.bring?.let { MbDetailRow(stringResource(R.string.activities_bring), it) },
@@ -649,7 +697,7 @@ private fun ActivityPage(
     }
 
     recording?.let { student ->
-        AnswerSheet(api, detail, student, onClose = { recording = null }) { message ->
+        AnswerSheet(api, detail, student, onClose = { recording = null }, onManageGuardians = onManageGuardians) { message ->
             recording = null
             onChanged(message)
         }
@@ -725,6 +773,7 @@ private fun AnswerSheet(
     detail: ActivityDetail,
     student: ActivityStudent,
     onClose: () -> Unit,
+    onManageGuardians: ((studentId: String) -> Unit)?,
     onDone: (message: Int?) -> Unit,
 ) {
     val space = LocalMbSpacing.current
@@ -747,6 +796,10 @@ private fun AnswerSheet(
                     { context.startActivity(Intent(Intent.ACTION_DIAL, Uri.parse("tel:${g.phone}"))) },
                     Modifier.fillMaxWidth(), variant = MbButtonVariant.Secondary, icon = R.drawable.ic_phone,
                 )
+            }
+            if (student.noGuardian && onManageGuardians != null) {
+                BasicText(stringResource(R.string.activities_no_guardian), style = LocalMbType.current.body.copy(color = LocalMbColors.current.fg))
+                MbButton(stringResource(R.string.presence_manage_guardians), { onClose(); onManageGuardians(student.id) }, Modifier.fillMaxWidth(), variant = MbButtonVariant.Secondary)
             }
             answerChip(student.answer).let { MbStatusChip(it.kind, it.label) }
             if (detail.canRemind && student.invited && student.answer == "none") {

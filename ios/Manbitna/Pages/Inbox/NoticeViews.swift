@@ -55,6 +55,17 @@ final class NoticeModel {
         }
     }
 
+    /// FR-042: a private reply. True once the school has it, with its thread; a failure keeps what was typed.
+    func reply(_ input: InboxSchemas.ThreadInput) async -> String? {
+        var thread: String?
+        await actions.performWrite { [self] key in
+            thread = try await service.startThread(input, key: key).id
+            // The notice then offers the conversation instead of an empty form.
+            if let fresh = try? await service.notice(id) { detail = fresh }
+        }
+        return thread
+    }
+
     private func recordOpeningIfDisplayed() async {
         guard displayed, let detail, detail.canOpen == true else { return }
         let sequence = detail.item.sequence
@@ -78,22 +89,26 @@ struct NoticeView: View {
     let onHistory: () -> Void
     let onStatus: () -> Void
     let onThread: (String) -> Void
+    /// The action of a reported absence's notice (005 FR-028).
+    let onOpenCoverDesk: (_ date: String) -> Void
 
     @State private var model: NoticeModel
     @State private var appeared = false
-    @State private var replyChild: String?
-    @State private var replyBody = ""
-    @State private var replyTitle = ""
+    @State private var reply = ReplyDraft()
+    @State private var form: Form?
+    @WrittenDates private var dates
     @Environment(\.scenePhase) private var scenePhase
     @Environment(\.l10n) private var l10n
     @Environment(\.schoolDigits) private var digits
 
     init(
         env: InboxEnv, id: String, onBack: @escaping () -> Void, onHistory: @escaping () -> Void,
-        onStatus: @escaping () -> Void, onThread: @escaping (String) -> Void
+        onStatus: @escaping () -> Void, onThread: @escaping (String) -> Void,
+        onOpenCoverDesk: @escaping (_ date: String) -> Void = { _ in }
     ) {
         self.env = env
         self.id = id
+        self.onOpenCoverDesk = onOpenCoverDesk
         self.onBack = onBack
         self.onHistory = onHistory
         self.onStatus = onStatus
@@ -103,6 +118,11 @@ struct NoticeView: View {
 
     private var showing: Bool { appeared && scenePhase == .active }
 
+    private enum Form: String, Identifiable {
+        case reply, correct, archive
+        var id: String { rawValue }
+    }
+
     var body: some View {
         InboxPage(title: l10n.t("inbox-notice"), onBack: onBack) {
             if model.load.error?.isNoLongerAvailable == true {
@@ -111,23 +131,68 @@ struct NoticeView: View {
                 InboxFeedback(actions: model.load, fallback: { Task { await model.reload() } })
             }
             if let detail = model.detail {
-                if detail.canAcknowledge {
-                    MbNotice(notice: data(detail), onAcknowledge: { acknowledge() })
-                } else {
-                    MbNotice(notice: data(detail))
+                // The page already keeps the notice off its edges.
+                MbNotice(notice: data(detail)).padding(-Tokens.Space.s4)
+                if let author = detail.item.author { InboxCaption(text: l10n.t("inbox-written-by", author)) }
+                if let action = detail.action {
+                    InboxButton(l10n.t("home-open-cover-desk"), enabled: !model.actions.busy) { onOpenCoverDesk(action.date) }
                 }
                 InboxFeedback(actions: model.actions)
-                reply(detail)
-                InboxButton(l10n.t("inbox-history"), enabled: !model.actions.busy, action: onHistory)
-                if detail.canViewStatus == true {
-                    InboxButton(l10n.t("inbox-recipient-status"), enabled: !model.actions.busy, action: onStatus)
-                }
+                buttons(detail)
             }
         }
         .mbLoad(owner: model) { await model.reload(); return model.load.error == nil }
         .onAppear { appeared = true }
         .onDisappear { appeared = false }
         .task(id: showing) { await model.setDisplayed(showing) }
+        .sheet(item: $form) { form in
+            if let detail = model.detail { sheet(form, detail).mbSheetRoot() }
+        }
+    }
+
+    @ViewBuilder private func sheet(_ form: Form, _ detail: InboxSchemas.NoticeDetail) -> some View {
+        switch form {
+        case .reply:
+            ReplySheet(model: model, draft: $reply) { thread in
+                self.form = nil
+                onThread(thread)
+            }
+        case .correct: CorrectionSheet(env: env, detail: detail) { changed() }
+        case .archive: ArchiveSheet(env: env, detail: detail) { changed() }
+        }
+    }
+
+    private func changed() {
+        form = nil
+        Task { await model.reload() }
+    }
+
+    /// One row: what this person does with the notice, the rest behind «⋮» (FR-044).
+    @ViewBuilder private func buttons(_ detail: InboxSchemas.NoticeDetail) -> some View {
+        let history = MbDataAction(label: l10n.t("inbox-history"), icon: "clock", action: onHistory)
+        let more = [history]
+            + (detail.canCorrect == true ? [MbDataAction(label: l10n.t("inbox-correct-short"), icon: "pencil") { form = .correct }] : [])
+            + (detail.canArchive == true ? [MbDataAction(label: l10n.t("inbox-archive-short"), icon: "inbox", danger: true) { form = .archive }] : [])
+        let status = detail.canViewStatus == true
+        if !status, !detail.offersReply, !detail.canAcknowledge {
+            MbButtonRow {
+                ForEach(more, id: \.label) { MbButton($0.label, variant: .secondary, size: .wide, action: $0.action) }
+            }
+        } else {
+            MbButtonRow(more: more) {
+                if status { MbButton(l10n.t("inbox-recipient-status"), variant: .secondary, size: .wide, action: onStatus) }
+                if let thread = detail.onlyThread {
+                    MbButton(l10n.t("inbox-open-thread"), variant: .secondary, size: .wide) { onThread(thread) }
+                        .accessibilityIdentifier("notice.thread")
+                } else if detail.offersReply {
+                    MbButton(l10n.t("inbox-private-reply"), variant: .secondary, size: .wide) { form = .reply }
+                        .accessibilityIdentifier("notice.reply")
+                }
+                if detail.canAcknowledge {
+                    MbButton(l10n.t("inbox-acknowledge"), size: .wide, enabled: !model.actions.busy) { acknowledge() }
+                }
+            }
+        }
     }
 
     private func acknowledge() {
@@ -137,38 +202,83 @@ struct NoticeView: View {
 
     private func data(_ detail: InboxSchemas.NoticeDetail) -> MbNoticeData {
         let item = detail.item
-        let clock = InboxClock(zone: env.timezone, language: l10n.language, digits: digits)
         return MbNoticeData(
-            id: item.id, sender: item.attribution.label, title: item.title ?? item.summary, time: clock.string(item.publishedAt),
-            body: detail.body == item.summary ? "" : detail.body, chips: item.classLabels + item.badges(l10n),
+            id: item.id, sender: item.attribution.label, title: item.title ?? "", time: dates.moment(item.publishedAt),
+            body: detail.body, chips: item.classLabels + item.badges(l10n),
             unread: false, important: item.flags.important, pinned: item.pinned == true,
-            correctionNote: nil, requiresAck: detail.canAcknowledge,
+            correctionNote: nil, requiresAck: false,
             acknowledgedAt: item.state == .acknowledged ? l10n.t("inbox-acknowledged") : nil
         )
     }
+}
 
-    @ViewBuilder private func reply(_ detail: InboxSchemas.NoticeDetail) -> some View {
-        if !detail.replyChildren.isEmpty || detail.canReplyToOfficeWithoutChild {
-            let only = detail.replyChildren.count == 1 ? detail.replyChildren.first?.id : nil
-            let chosen = replyChild ?? only
-            InboxHeading(text: l10n.t("inbox-private-reply"))
-            if !detail.replyChildren.isEmpty {
-                MbRadioGroup(
-                    legend: l10n.t("android-enquiry-about"),
-                    options: detail.replyChildren.map { MbOption(id: $0.id, label: $0.label) },
-                    selectedId: chosen, enabled: !model.actions.busy
-                ) { replyChild = $0 }
-            }
-            InboxTitleField(text: $replyTitle, enabled: !model.actions.busy)
-            MbTextArea(label: l10n.t("inbox-post"), text: $replyBody, maxChars: 4000, enabled: !model.actions.busy)
-            InboxButton(
-                l10n.t("inbox-send"),
-                enabled: !model.actions.busy && !replyBody.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
-                    && (chosen != nil || detail.canReplyToOfficeWithoutChild)
-            ) {
-                let input = InboxSchemas.ThreadInput(title: replyTitle.isEmpty ? nil : replyTitle, kind: .noticeReply, noticeId: id, childId: chosen, body: replyBody)
-                model.actions.write { [env, onThread] key in
-                    onThread(try await env.service.startThread(input, key: key).id)
+extension InboxSchemas.NoticeDetail {
+    /// Whom a private reply may be about; an employee's reply to the office is about nobody.
+    var offersReply: Bool { !replyChildren.isEmpty || canReplyToOfficeWithoutChild }
+
+    /// The conversation that already answers this notice about `child` (FR-042).
+    func thread(about child: String?) -> String? { (replyThreads ?? []).first { $0.childId == child }?.threadId }
+
+    /// That conversation, when the reply can only be about one child, or about none.
+    var onlyThread: String? {
+        guard offersReply, replyChildren.count < 2 else { return nil }
+        return thread(about: replyChildren.first?.id)
+    }
+}
+
+/// A private reply being written. It is kept while the notice is open, so closing the sheet loses nothing.
+struct ReplyDraft: Equatable {
+    var child: String?
+    var title = ""
+    var body = ""
+}
+
+/// «ردّ خاص»: the child when there are several, then the message.
+private struct ReplySheet: View {
+    let model: NoticeModel
+    @Binding var draft: ReplyDraft
+    let onThread: (String) -> Void
+
+    @Environment(\.dismiss) private var dismiss
+    @Environment(\.l10n) private var l10n
+
+    var body: some View {
+        if let detail = model.detail {
+            let children = detail.replyChildren
+            let child = draft.child ?? (children.count == 1 ? children[0].id : nil)
+            let existing = child.flatMap { detail.thread(about: $0) }
+            let busy = model.actions.busy
+            InboxFormSheet(title: l10n.t("inbox-private-reply")) {
+                if children.count > 1 {
+                    MbRadioGroup(
+                        legend: l10n.t("inbox-col-pupil"), options: children.map { MbOption(id: $0.id, label: $0.label) },
+                        selectedId: child, enabled: !busy
+                    ) { draft.child = $0 }
+                }
+                if existing == nil {
+                    InboxTitleField(text: $draft.title, enabled: !busy)
+                    MbTextArea(label: l10n.t("inbox-post"), text: $draft.body, maxChars: 4000, enabled: !busy)
+                    InboxFeedback(actions: model.actions)
+                }
+            } buttons: {
+                MbButton(l10n.t("action-cancel"), variant: .secondary, size: .wide) { dismiss() }
+                if let existing {
+                    MbButton(l10n.t("inbox-open-thread"), size: .wide) { onThread(existing) }
+                } else {
+                    MbButton(
+                        l10n.t("inbox-send"), size: .wide,
+                        enabled: !busy && !draft.body.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty && (child != nil || children.isEmpty)
+                    ) {
+                        let input = InboxSchemas.ThreadInput(
+                            title: draft.title.isEmpty ? nil : draft.title, kind: .noticeReply, noticeId: model.id, childId: child, body: draft.body
+                        )
+                        Task {
+                            guard let thread = await model.reply(input) else { return }
+                            draft = ReplyDraft()
+                            onThread(thread)
+                        }
+                    }
+                    .accessibilityIdentifier("reply.send")
                 }
             }
         }
@@ -181,6 +291,7 @@ struct NoticeView: View {
 @Observable @MainActor
 private final class RecipientViews {
     var view = "unopened"
+    var q = ""
     var counts: [String: Int] = [:]
     var total: Int?
 }
@@ -196,6 +307,8 @@ struct NoticeStatusView: View {
     @State private var printing = DirectoryPrintModel()
     @State private var notice: InboxSchemas.NoticeDetail?
     @State private var reminded = false
+    @Environment(\.inviter) private var inviter
+    @Environment(\.schoolDigits) private var digits
     @Environment(\.l10n) private var l10n
 
     init(env: InboxEnv, id: String, onBack: @escaping () -> Void) {
@@ -206,7 +319,7 @@ struct NoticeStatusView: View {
         let shown = RecipientViews()
         _shown = State(initialValue: shown)
         _pager = State(initialValue: InboxPager(actions: actions, identity: { $0.id }) { cursor in
-            let page = try await env.service.recipients(id, cursor: cursor, view: shown.view)
+            let page = try await env.service.recipients(id, cursor: cursor, view: shown.view, q: shown.q)
             shown.counts = Dictionary((page.views ?? []).map { ($0.key, $0.count) }, uniquingKeysWith: { first, _ in first })
             shown.total = page.total
             return (page.items, page.nextCursor)
@@ -230,18 +343,23 @@ struct NoticeStatusView: View {
             shown.view = view ?? "unopened"
             Task { await pager.reload() }
         }
+        .onChange(of: listState.q) { _, q in
+            shown.q = q
+            Task { await pager.reload() }
+        }
     }
 
     private var list: some View {
         MbDataView(
             state: $listState,
-            rows: pager.items.map { MbDataRow(id: $0.id, title: $0.label, second: stateLabel($0.state)) },
+            rows: pager.items.map { MbDataRow(id: $0.id, title: $0.label, second: ([stateLabel($0.state), ($0.pupils ?? []).joined(separator: "، ")]).filter { !$0.isEmpty }.joined(separator: " · ")) },
             total: shown.total ?? pager.items.count, emptyText: l10n.t("inbox-no-recipients"),
             views: [
                 MbViewTab(key: "unopened", label: l10n.t("inbox-not-opened"), count: shown.counts["unopened"] ?? 0),
                 MbViewTab(key: "opened", label: l10n.t("inbox-opened"), count: shown.counts["opened"] ?? 0),
                 MbViewTab(key: "all", label: l10n.t("dv-all"), count: shown.counts["all"] ?? 0),
             ],
+            searchLabel: l10n.t("inbox-search-recipients"),
             onLoadMore: { Task { await pager.more() } },
             bulk: [],
             printTitle: l10n.t("inbox-recipient-status"),
@@ -258,13 +376,17 @@ struct NoticeStatusView: View {
     @ViewBuilder private var header: some View {
         InboxFeedback(actions: pager.actions, fallback: nil)
         if let failure = printing.failure { AbsenceProblemBanner(error: failure) }
-        if let notice, !notice.item.archived, notice.item.flags.requestAcknowledgement {
-            if reminded { InboxText(text: l10n.t("inbox-reminded")) }
-            InboxButton(l10n.t("inbox-remind"), enabled: !pager.actions.busy && !reminded) {
+        // FR-019: who has not acknowledged or, when that was not asked, who has not opened it.
+        if let notice, !notice.item.archived, notice.item.flags.requestAcknowledgement || (shown.counts["unopened"] ?? 1) > 0 {
+            InboxButton(
+                l10n.t(notice.item.flags.requestAcknowledgement ? "inbox-remind" : "inbox-remind-unopened"),
+                enabled: !pager.actions.busy && !reminded
+            ) {
                 let sequence = notice.item.sequence
-                pager.actions.write { [env, id] key in
-                    _ = try await env.service.remind(id, sequence: sequence, key: key)
+                pager.actions.write { [env, id, inviter, l10n, digits] key in
+                    let sent = try await env.service.remind(id, sequence: sequence, key: key).targetCount
                     reminded = true
+                    inviter?.toast.show(digits.format(l10n.t("inbox-reminder-sent", sent)))
                 }
             }
         }
@@ -286,87 +408,35 @@ struct NoticeStatusView: View {
 
 // MARK: History, correction, archive
 
+/// Every version of the notice; correcting and archiving are on the notice itself (FR-044).
 struct NoticeHistoryView: View {
-    let env: InboxEnv
-    let id: String
     let onBack: () -> Void
 
-    @State private var generation = 0
-
-    @Environment(\.l10n) private var l10n
-
-    var body: some View {
-        InboxPage(title: l10n.t("inbox-history"), onBack: onBack) {
-            HistoryContent(env: env, id: id) { generation += 1 }
-                .id(generation)
-        }
-    }
-}
-
-private struct HistoryContent: View {
-    let env: InboxEnv
-    let id: String
-    let changed: () -> Void
-
     @State private var pager: InboxPager<InboxSchemas.Version>
-    @State private var detail: InboxSchemas.NoticeDetail?
-    @State private var archiveReason = ""
+    @WrittenDates private var dates
     @Environment(\.l10n) private var l10n
-    @Environment(\.schoolDigits) private var digits
 
-    init(env: InboxEnv, id: String, changed: @escaping () -> Void) {
-        self.env = env
-        self.id = id
-        self.changed = changed
-        let actions = InboxActions(onFailure: env.onFailure)
-        _pager = State(initialValue: InboxPager(actions: actions, identity: { $0.sequence }) { cursor in
+    init(env: InboxEnv, id: String, onBack: @escaping () -> Void) {
+        self.onBack = onBack
+        _pager = State(initialValue: InboxPager(actions: InboxActions(onFailure: env.onFailure), identity: { $0.sequence }) { cursor in
             let page = try await env.service.history(id, cursor: cursor)
             return (page.items, page.nextCursor)
         })
     }
 
     var body: some View {
-        let clock = InboxClock(zone: env.timezone, language: l10n.language, digits: digits)
-        VStack(alignment: .leading, spacing: Tokens.Space.s3) {
-            InboxFeedback(actions: pager.actions, fallback: pager.loaded ? nil : { Task { await load() } })
-            if pager.loaded {
+        InboxPage(title: l10n.t("inbox-history"), onBack: onBack) {
+            VStack(alignment: .leading, spacing: Tokens.Space.s3) {
+                InboxFeedback(actions: pager.actions, fallback: pager.loaded ? nil : { Task { await pager.reload() } })
                 ForEach(pager.items, id: \.sequence) { version in
                     InboxHeading(text: kind(version.kind))
-                    InboxText(text: clock.string(version.at))
+                    InboxText(text: dates.moment(version.at))
                     if let body = version.body { InboxText(text: body) }
                 }
                 InboxMoreButton(pager: pager)
-                if let detail {
-                    CorrectionForm(detail: detail, actions: pager.actions) { correction, key in
-                        _ = try await env.service.correct(id, correction, key: key)
-                        changed()
-                    }
-                    if detail.canArchive == true {
-                        InboxHeading(text: l10n.t("inbox-archive-notice"))
-                        MbTextArea(
-                            label: l10n.t("inbox-change-reason"), text: $archiveReason, maxChars: 500,
-                            enabled: !pager.actions.busy
-                        )
-                        InboxButton(
-                            l10n.t("inbox-archive-notice"),
-                            enabled: !archiveReason.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty && !pager.actions.busy
-                        ) {
-                            let input = InboxSchemas.Archive(sequence: detail.item.sequence, reason: archiveReason)
-                            pager.actions.write { [env, id] key in
-                                _ = try await env.service.archive(id, input, key: key)
-                                changed()
-                            }
-                        }
-                    }
-                }
             }
+            .mbLoad(owner: pager) { await pager.reload(); return pager.actions.error == nil }
         }
-        .mbLoad(owner: pager) { await load(); return pager.actions.error == nil }
-    }
-
-    private func load() async {
-        await pager.reload()
-        detail = try? await env.service.notice(id)
     }
 
     private func kind(_ kind: InboxSchemas.Version.KindPayload) -> String {
@@ -379,32 +449,32 @@ private struct HistoryContent: View {
     }
 }
 
-private struct CorrectionForm: View {
+/// The correction starts from the text that was sent.
+private struct CorrectionSheet: View {
+    let env: InboxEnv
     let detail: InboxSchemas.NoticeDetail
-    let actions: InboxActions
-    let correct: @MainActor (InboxSchemas.Correction, String) async throws -> Void
+    let onDone: () -> Void
 
+    @State private var actions: InboxActions
     @State private var text: String
+    @State private var subject: String
     @State private var reason = ""
-    @State private var subject = ""
     @State private var significant = false
     @State private var freshAcknowledgement = false
+    @Environment(\.dismiss) private var dismiss
     @Environment(\.l10n) private var l10n
 
-    init(
-        detail: InboxSchemas.NoticeDetail, actions: InboxActions,
-        correct: @escaping @MainActor (InboxSchemas.Correction, String) async throws -> Void
-    ) {
+    init(env: InboxEnv, detail: InboxSchemas.NoticeDetail, onDone: @escaping () -> Void) {
+        self.env = env
         self.detail = detail
-        self.actions = actions
-        self.correct = correct
+        self.onDone = onDone
+        _actions = State(initialValue: InboxActions(onFailure: env.onFailure))
         _text = State(initialValue: detail.body)
         _subject = State(initialValue: detail.item.title ?? "")
     }
 
     var body: some View {
-        if detail.canCorrect == true {
-            InboxHeading(text: l10n.t("inbox-correct"))
+        InboxFormSheet(title: l10n.t("inbox-correct")) {
             InboxTitleField(text: $subject, enabled: !actions.busy)
             MbTextArea(label: l10n.t("inbox-body"), text: $text, maxChars: 4000, enabled: !actions.busy)
             MbCheckbox(label: l10n.t("inbox-significant-correction"), isOn: $significant, enabled: !actions.busy)
@@ -412,18 +482,59 @@ private struct CorrectionForm: View {
                 MbCheckbox(label: l10n.t("inbox-fresh-ack"), isOn: $freshAcknowledgement, enabled: !actions.busy)
             }
             MbTextArea(label: l10n.t("inbox-change-reason"), text: $reason, maxChars: 500, enabled: !actions.busy)
-            InboxButton(
-                l10n.t("inbox-correct"),
-                enabled: !blank(text) && !blank(reason) && !actions.busy
-            ) {
+            InboxFeedback(actions: actions)
+        } buttons: {
+            MbButton(l10n.t("action-cancel"), variant: .secondary, size: .wide) { dismiss() }
+            MbButton(l10n.t("inbox-correct-short"), size: .wide, enabled: !blank(text) && !blank(reason) && !actions.busy) {
                 let input = InboxSchemas.Correction(
                     title: subject, sequence: detail.item.sequence, kind: significant ? .significantCorrection : .minorCorrection,
                     body: text, reason: reason, freshAcknowledgement: significant && freshAcknowledgement
                 )
-                actions.write { [correct] key in try await correct(input, key) }
+                actions.write { [env, id = detail.item.id, onDone] key in
+                    _ = try await env.service.correct(id, input, key: key)
+                    onDone()
+                }
             }
         }
     }
 
     private func blank(_ text: String) -> Bool { text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty }
+}
+
+private struct ArchiveSheet: View {
+    let env: InboxEnv
+    let detail: InboxSchemas.NoticeDetail
+    let onDone: () -> Void
+
+    @State private var actions: InboxActions
+    @State private var reason = ""
+    @Environment(\.dismiss) private var dismiss
+    @Environment(\.l10n) private var l10n
+
+    init(env: InboxEnv, detail: InboxSchemas.NoticeDetail, onDone: @escaping () -> Void) {
+        self.env = env
+        self.detail = detail
+        self.onDone = onDone
+        _actions = State(initialValue: InboxActions(onFailure: env.onFailure))
+    }
+
+    var body: some View {
+        InboxFormSheet(title: l10n.t("inbox-archive-notice")) {
+            InboxCaption(text: detail.item.title ?? detail.item.summary)
+            MbTextArea(label: l10n.t("inbox-change-reason"), text: $reason, maxChars: 500, enabled: !actions.busy)
+            InboxFeedback(actions: actions)
+        } buttons: {
+            MbButton(l10n.t("action-cancel"), variant: .secondary, size: .wide) { dismiss() }
+            MbButton(
+                l10n.t("inbox-archive-short"), variant: .danger, size: .wide,
+                enabled: !reason.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty && !actions.busy
+            ) {
+                let input = InboxSchemas.Archive(sequence: detail.item.sequence, reason: reason)
+                actions.write { [env, id = detail.item.id, onDone] key in
+                    _ = try await env.service.archive(id, input, key: key)
+                    onDone()
+                }
+            }
+        }
+    }
 }

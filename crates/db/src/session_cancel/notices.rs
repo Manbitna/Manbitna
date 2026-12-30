@@ -22,6 +22,8 @@ pub struct Facts {
     pub restored: bool,
     pub language: String,
     pub digit_system: String,
+    pub month_names: String,
+    pub calendar_display: String,
     pub school_label: String,
     pub group_label: String,
     pub date: NaiveDate,
@@ -41,7 +43,8 @@ pub async fn facts(job: &Job<'_>, ids: &[Uuid]) -> Result<Vec<Facts>> {
                     g.label, s.session_date, s.start_time, s.end_time, \
                     (s.status = 'cancelled') = (c.kind = 'cancelled') \
                       AND NOT EXISTS (SELECT FROM session_cancellations n WHERE n.school_id = c.school_id AND n.session_id = c.session_id \
-                                         AND (n.created_at, n.id) > (c.created_at, c.id)) \
+                                         AND (n.created_at, n.id) > (c.created_at, c.id)), \
+                    sc.month_names::text, sc.calendar_display::text \
                FROM attendance_outbox o \
                JOIN schools sc ON sc.id = o.school_id \
                JOIN session_cancellations c ON c.school_id = o.school_id AND c.id = (o.payload->>'cancellation_id')::uuid \
@@ -67,6 +70,8 @@ pub async fn facts(job: &Job<'_>, ids: &[Uuid]) -> Result<Vec<Facts>> {
                 start: r.try_get(8)?,
                 end: r.try_get(9)?,
                 current: r.try_get(10)?,
+                month_names: r.try_get(11)?,
+                calendar_display: r.try_get(12)?,
             })
         })
         .collect()

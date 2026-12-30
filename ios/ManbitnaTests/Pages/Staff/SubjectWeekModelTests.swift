@@ -13,8 +13,15 @@ struct SubjectWeekModelTests {
         var projections: [String: [SubjectSession]] = [:]
         var drafts: [Sched.Timetable] = []
         var groups: Set<String> = []
+        var own: [SubjectSession] = []
+        private(set) var asked: [String] = []
 
+        func mySessions(from: String, to: String) async throws -> [SubjectSession] {
+            asked.append("mine")
+            return own
+        }
         func subjectSessions(_ subject: WeekSubject, from: String, to: String) async throws -> [SubjectSession] {
+            asked.append("office")
             guard let rows = sessions[subject] else { throw Refused() }
             return rows
         }
@@ -94,5 +101,39 @@ struct SubjectWeekModelTests {
         await teacher.load()
         #expect(teacher.drafts.isEmpty)
         #expect(teacher.links.map(\.0.id) == ["g-2"])
+    }
+
+    /// 019 FR-010, 003 FR-018: a teacher reads their own week through `/my/sessions`; `/sessions` is the office's.
+    @Test func aTeacherReadsTheirOwnWeekWithoutTheOfficeList() async {
+        let reader = FakeReader()
+        let me = WeekSubject(kind: .teacher, id: "t-1")
+        reader.own = [session("s-1", group: "g-1", date: "2026-12-13", "08:00", "09:00", teacher: "t-1")]
+        reader.sessions[me] = reader.own
+
+        let teacher = SubjectWeekModel(service: reader, subject: me, office: false, today: today, weekendDays: [5, 6])
+        await teacher.load()
+        #expect(teacher.answer == .received)
+        #expect(teacher.sessions.map(\.id) == ["s-1"])
+        #expect(reader.asked == ["mine"])
+
+        let office = SubjectWeekModel(service: reader, subject: me, office: true, today: today, weekendDays: [5, 6])
+        await office.load()
+        #expect(office.answer == .received)
+        #expect(reader.asked == ["mine", "office"])
+    }
+
+    /// 003 FR-027: the office alone reads that a lesson's teacher has left the school.
+    @Test func onlyTheOfficeReadsThatTheTeacherLeft() throws {
+        let days = FamilyWeekLogic.days(today: try #require(LocalDate(iso: "2026-12-15")), weekendDays: [5, 6], offset: 0)
+        var lesson = FamilySession(
+            id: "s1", group: "6A", date: "2026-12-15", start: "16:00", end: "17:00", status: "scheduled",
+            cancelNote: nil, room: nil, teacher: "Amina", extra: false, changes: []
+        )
+        lesson.teacherLeft = true
+        let l10n = L10n(.en), digits = SchoolDigits(arabicIndic: false)
+        let office = FamilyWeekLogic.lessons(sessions: [lesson], days: days, l10n: l10n, digits: digits, marksDeparted: true)
+        #expect(office.first?.statusWord == l10n.t("schedule-needs-teacher-ended"))
+        let family = FamilyWeekLogic.lessons(sessions: [lesson], days: days, l10n: l10n, digits: digits)
+        #expect(family.first?.statusWord == nil && family.first?.notes.isEmpty == true)
     }
 }

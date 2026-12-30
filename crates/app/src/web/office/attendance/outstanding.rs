@@ -82,8 +82,8 @@ pub(crate) async fn load(req: &Request<'_>, tr: Translator, state: &ListState, n
         .iter()
         .map(|i| {
             let id = i.session.id;
-            let date = fmt.date(i.session.session_date);
-            let time = fmt.digits(&format!("{}–{}", i.session.start_time.format("%H:%M"), i.session.end_time.format("%H:%M")));
+            let date = fmt.session_day(i.session.session_date);
+            let time = fmt.time_range(i.session.start_time, i.session.end_time);
             let progress = tr.t(i.status.message_key());
             let teacher = if i.cover { format!("{} ({})", i.teacher_name, tr.t("cover-badge")) } else { i.teacher_name.clone() };
             let reminded = i.last_reminded_at.map(|at| tr.t_args("outstanding-reminded-at", &Args::new().str("when", fmt.datetime(at))));
@@ -134,8 +134,8 @@ pub(crate) async fn load(req: &Request<'_>, tr: Translator, state: &ListState, n
                             None => Cell::plain("–"),
                         },
                     ],
-                    // Time and day first, without the year: a narrow row cuts the end.
-                    second: format!("\u{2066}{time}\u{2069} · {} · {teacher}", fmt.day_month(i.session.session_date)),
+                    // Who is reminded comes first; the day only when it is not today.
+                    second: if i.session.session_date == today { format!("{teacher} · {time}") } else { format!("{teacher} · {time} · {date}") },
                     actions: RowActions { button, items: menu },
                     ..DvRow::default()
                 },

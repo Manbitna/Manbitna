@@ -322,7 +322,7 @@ async fn only_the_payer_opens_a_receipt_from_the_statement_and_the_open_is_audit
     let url = format!("/s/sidr/guardian/statement/receipts/{receipt}");
 
     let karim = site.cookie_for(sids::MEMBERSHIP_SIDR_KARIM).await;
-    let statement = site.get("/s/sidr/guardian/statement", &karim).await;
+    let statement = site.get("/s/sidr/guardian/statement?view=paid", &karim).await;
     assert!(statement.body.contains(&url), "the payment links its receipt: {}", statement.body);
     let before: i64 = site.db.owner.query_one("SELECT count(*) FROM audit_events WHERE action = 'tuition.receipt.downloaded'", &[]).await.unwrap().get(0);
     let page = site.get(&url, &karim).await;
@@ -379,4 +379,45 @@ async fn legal_identifiers_are_set_by_the_director_and_frozen_on_issued_receipts
         .unwrap()
         .get(0);
     assert_eq!(again, frozen);
+}
+
+/// FR-008, FR-012: a payment for two children has two receipts, and one link opens both.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn a_two_child_payment_opens_every_receipt_for_its_payer_only() {
+    let Some(site) = site().await else { return };
+    let finance = finance_officer(&site).await;
+    let fatima = sids::GUARDIAN_FATIMA;
+    site.db.owner.execute("UPDATE guardian_links SET is_payer = true WHERE guardian_id = $1 AND student_id = $2", &[&fatima, &sids::STUDENT_AMINE]).await.unwrap();
+    let amine = charge(&site, &finance, sids::STUDENT_AMINE, sids::GUARDIAN_KARIM, "3000").await;
+    let leila = charge(&site, &finance, sids::STUDENT_LEILA, fatima, "4000").await;
+    let r = pay(&site, &finance, fatima, "cash", "7000", &[(amine, "3000"), (leila, "4000")], &[]).await;
+    assert_eq!(r.status, StatusCode::SEE_OTHER, "{}", r.body);
+    let rows = site.db.owner.query("SELECT id, lpad(number::text, 4, '0') FROM receipts ORDER BY number", &[]).await.unwrap();
+    assert_eq!(rows.len(), 2);
+    let (first, numbers): (Uuid, Vec<String>) = (rows[0].get(0), rows.iter().map(|r| r.get(1)).collect());
+    let downloads = || async { site.db.owner.query_one("SELECT count(*) FROM audit_events WHERE action = 'tuition.receipt.downloaded'", &[]).await.unwrap().get::<_, i64>(0) };
+
+    let account = site.get(&account_url(fatima), &finance).await.body;
+    assert!(account.contains(&format!("/receipts/{first}?all=1")), "the desk opens the whole payment");
+    let desk = site.get(&fin(&format!("/receipts/{first}?all=1")), &finance).await.body;
+    assert!(desk.contains("data-testid=\"receipt-two-copies\""));
+
+    let mother = site.cookie_for(sids::MEMBERSHIP_SIDR_FATIMA).await;
+    let url = format!("/s/sidr/guardian/statement/receipts/{first}");
+    let page = site.get(&url, &mother).await;
+    assert_eq!(page.status, StatusCode::OK, "{}", page.body);
+    let pdf = site.get(&format!("{url}/pdf"), &mother).await;
+    assert_eq!(pdf.status, StatusCode::OK, "{}", pdf.body);
+    for n in &numbers {
+        assert!(page.body.contains(n.as_str()) && pdf.body.contains(n.as_str()), "{n}");
+    }
+    assert_eq!(pdf.body.matches("<article class=\"rc\">").count(), 2);
+    assert!(pdf.body.contains("viewBox=\"7 13 50 45\""), "the print draws the mark of the screen");
+    assert_eq!(downloads().await, 4, "each receipt read is audited, on the page and in the file");
+    assert!(!page.body.contains("receipt-two-copies"), "a guardian prints one copy");
+
+    let father = site.cookie_for(sids::MEMBERSHIP_SIDR_KARIM).await;
+    assert_eq!(site.get(&url, &father).await.status, StatusCode::NOT_FOUND);
+    assert_eq!(site.get(&format!("{url}/pdf"), &father).await.status, StatusCode::NOT_FOUND);
+    assert_eq!(downloads().await, 4);
 }

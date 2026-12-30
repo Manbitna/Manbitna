@@ -99,14 +99,12 @@ final class OfficeTests: ManbitnaUITestCase {
         XCTAssertTrue(s.reveal(s.text("تركها بلا تغطية")), "the options offer to leave the session uncovered")
         XCTAssertTrue(s.reveal(s.button("إلغاء الحصة لغياب المعلّم")), "the options offer to cancel the session")
 
-        // A reported absence has no decision yet; its session opens the decision history.
+        // A reported absence has no decision yet; its session asks to confirm it first (004 FR-042).
         s.open("غيابات المعلّمين")
         s.tap(s.button(containing: "مُبلَّغ"), "a reported absence")
         s.tap(affectedSession(), "an affected session")
-        XCTAssertTrue(
-            app.navigationBars["سجل قرارات التعويض"].waitForExistence(timeout: 20) || s.text("سجل قرارات التعويض").exists,
-            "the decision history opens"
-        )
+        XCTAssertTrue(s.reveal(s.text("هذا الغياب لم يُؤكَّد بعد.")), "the page says that nobody confirmed the absence")
+        XCTAssertFalse(s.text("تكليف بديل").exists, "no decision before that")
     }
 
     /// V6, palette (edge case): the palette chosen in Settings applies at once, without an update of the app

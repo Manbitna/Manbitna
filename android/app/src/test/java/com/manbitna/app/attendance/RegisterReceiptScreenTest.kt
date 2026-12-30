@@ -43,7 +43,7 @@ class RegisterReceiptScreenTest {
         }
         rule.setContent {
             MbTheme(digitSystem = "latn", reducedMotion = true) {
-                MyRegistersScreen(vm, api, monday.toString(), tuesday.plusDays(1).toString(), {}, monthNames = "maghreb")
+                MyRegistersScreen(vm, api, { tuesday.atTime(10, 0) }, {}, monthNames = "maghreb")
             }
         }
         rule.onAllNodesWithText(context.getString(R.string.register_empty)).assertCountEquals(0)

@@ -37,12 +37,16 @@ struct AbsenceRecord: Equatable, Sendable, Identifiable {
     var confirmedBy: String?
     var withdrawnReason: String?
     var affectedSessions: [CoverDeskItem]
+
+    /// Something was hit and nothing waits for a decision any more.
+    var allDecided: Bool { !affectedSessions.isEmpty && affectedSessions.allSatisfy { $0.decision != nil } }
 }
 
 /// 004 `DeskItem`: one session an absence affects, with its cover state.
 /// `state` is `pending_confirmation`, `pending`, `assigned`, `cancelled` or `uncovered`.
 struct CoverDeskItem: Equatable, Sendable, Identifiable {
     var sessionId: String
+    var groupId = ""
     var groupLabel: String
     var sessionDate: String
     var startTime: String
@@ -55,7 +59,6 @@ struct CoverDeskItem: Equatable, Sendable, Identifiable {
     var decision: CoverDecisionRecord?
 
     var id: String { "\(sessionId)/\(absenceId)" }
-    var isConfirmed: Bool { absenceStatus == "confirmed" }
 }
 
 /// 004 `CoverDecision`. `kind` is `assigned`, `cancelled` or `uncovered`.
@@ -75,6 +78,8 @@ struct CoverCandidate: Equatable, Hashable, Sendable, Identifiable {
     var staffId: String
     var name: String
     var hasAccount: Bool
+    /// A teacher (018 FR-002); the other employees come after them, in a group of their own (004 FR-006).
+    var teaching = true
     var overrideFlags: [String]
     var blockedReasons: [String]
 
@@ -85,6 +90,12 @@ struct CoverOptionsData: Equatable, Sendable {
     var free: [CoverCandidate]
     var override: [CoverCandidate]
     var blocked: [CoverCandidate]
+    /// `reported` until the office confirms it: no decision before that (FR-042).
+    var absenceStatus: String?
+    /// A decision now needs `change_reason`: the session has started, or a decision is replaced (FR-011).
+    var changeReasonRequired = false
+    /// Cancelling is the direction's (038 FR-048), through its own confirmation.
+    var canCancel = false
 }
 
 struct CoverDeskSnapshot: Equatable, Sendable {
@@ -103,14 +114,6 @@ struct CoverDecisionRequest: Equatable, Sendable {
     var changeReason: String?
     var inviteEmail: String?
     var allowAnnouncements: Bool?
-    /// 038 FR-009 to FR-011: a cancellation that asks the group's guardians to come; nil sends the 004 body as before.
-    var presence: CoverCancelPresence?
-}
-
-/// 038: the `presence` member of the 004 cancel body (`ask_guardians`, `waiting_place`).
-struct CoverCancelPresence: Equatable, Sendable {
-    var askGuardians: Bool
-    var waitingPlace: String?
 }
 
 protocol AbsenceService: Sendable {
@@ -119,6 +122,8 @@ protocol AbsenceService: Sendable {
     func detail(id: String) async throws(APIError) -> AbsenceRecord
     func confirm(id: String) async throws(APIError) -> AbsenceRecord
     func withdraw(id: String, reason: String) async throws(APIError) -> AbsenceRecord
+    /// The teacher's own report, while nobody confirmed it (FR-043); a nil reason removes it.
+    func update(id: String, startsAt: Date, endsAt: Date, reason: String?) async throws(APIError) -> AbsenceRecord
 }
 
 protocol CoverService: Sendable {
@@ -132,7 +137,8 @@ protocol AbsenceStaffService: Sendable {
     /// The signed-in teacher's own staff record.
     func mine() async throws(APIError) -> AbsenceStaffRef
     func staff(id: String) async throws(APIError) -> AbsenceStaffRef
-    func search(_ query: String) async throws(APIError) -> [AbsenceStaffChoice]
+    /// The teachers, or the employees who do not teach (003 FR-026).
+    func search(_ query: String, teachers: Bool) async throws(APIError) -> [AbsenceStaffChoice]
 }
 
 // MARK: - Live
@@ -159,7 +165,7 @@ private extension AbsenceStaffRef {
 private extension CoverDeskItem {
     init(_ d: Wire.DeskItem) {
         self.init(
-            sessionId: d.session.id, groupLabel: d.session.group.label, sessionDate: d.session.sessionDate,
+            sessionId: d.session.id, groupId: d.session.group.id, groupLabel: d.session.group.label, sessionDate: d.session.sessionDate,
             startTime: d.session.startTime, endTime: d.session.endTime, roomName: d.session.room?.name,
             absenceId: d.absenceId, absenceStatus: d.absenceStatus.rawValue, absentTeacher: AbsenceStaffRef(d.absentTeacher),
             state: d.state.rawValue, decision: d.decision.map(CoverDecisionRecord.init)
@@ -179,7 +185,7 @@ private extension CoverDecisionRecord {
 private extension CoverCandidate {
     init(_ c: Wire.Candidate) {
         self.init(
-            staffId: c.staffId, name: c.name, hasAccount: c.hasAccount,
+            staffId: c.staffId, name: c.name, hasAccount: c.hasAccount, teaching: c.teaching ?? true,
             overrideFlags: (c.overrideFlags ?? []).map(\.rawValue), blockedReasons: (c.blockedReasons ?? []).map(\.rawValue)
         )
     }
@@ -224,13 +230,22 @@ struct LiveAbsenceService: AbsenceService {
             )
         }
     }
+
+    func update(id: String, startsAt: Date, endsAt: Date, reason: String?) async throws(APIError) -> AbsenceRecord {
+        try await API.run {
+            AbsenceRecord(
+                try await client.updateAbsence(
+                    path: .init(membershipId: membershipId, absenceId: id),
+                    body: .json(.init(startsAt: startsAt, endsAt: endsAt, reason: try .init(unvalidatedValue: reason)))
+                ).ok.body.json
+            )
+        }
+    }
 }
 
 struct LiveCoverService: CoverService {
     let client: Attendance004.Client
     let membershipId: String
-    /// 038: the API for the cancel body the 004 contract does not carry yet.
-    var api: API?
 
     func desk(date: String?) async throws(APIError) -> CoverDeskSnapshot {
         let desk = try await API.run {
@@ -245,7 +260,8 @@ struct LiveCoverService: CoverService {
         }
         return CoverOptionsData(
             free: options.free.map(CoverCandidate.init), override: options.override.map(CoverCandidate.init),
-            blocked: options.blocked.map(CoverCandidate.init)
+            blocked: options.blocked.map(CoverCandidate.init), absenceStatus: options.absence?.status.rawValue,
+            changeReasonRequired: options.changeReasonRequired ?? false, canCancel: options.canCancel ?? false
         )
     }
 
@@ -265,9 +281,6 @@ struct LiveCoverService: CoverService {
             substituteStaffId: request.substituteStaffId, overrideReason: request.overrideReason, note: request.note,
             changeReason: request.changeReason, inviteEmail: request.inviteEmail, allowAnnouncements: request.allowAnnouncements
         )
-        if let presence = request.presence, let api {
-            return try await decideWithPresence(api: api, sessionId: sessionId, body: body, presence: presence)
-        }
         return try await API.run {
             CoverDecisionRecord(
                 try await client.decideCover(path: .init(membershipId: membershipId, sessionId: sessionId), body: .json(body))
@@ -293,33 +306,13 @@ struct LiveAbsenceStaffService: AbsenceStaffService {
         return AbsenceStaffRef(id: staff.id, name: staff.name)
     }
 
-    func search(_ query: String) async throws(APIError) -> [AbsenceStaffChoice] {
+    func search(_ query: String, teachers: Bool) async throws(APIError) -> [AbsenceStaffChoice] {
         let text = query.trimmingCharacters(in: .whitespacesAndNewlines)
         return try await API.run {
-            try await client.listStaff(path: .init(membershipId: membershipId), query: .init(q: text.isEmpty ? nil : text))
+            try await client.listStaff(path: .init(membershipId: membershipId), query: .init(q: text.isEmpty ? nil : text, directory: teachers ? .teachers : .employees))
                 .ok.body.json.items.map {
                     AbsenceStaffChoice(id: $0.id, name: $0.name, kind: $0.kind.rawValue, title: $0.title, endsOn: $0.endsOn)
                 }
         }
-    }
-}
-
-extension LiveCoverService {
-    /// 038: the 004 cancel with its `presence` member, sent as JSON because the generated 004 body has no such member.
-    // shortcut: hand-written body; use the generated client once specs/004's openapi.yaml carries `presence`.
-    fileprivate func decideWithPresence(
-        api: API, sessionId: String, body: Wire.CoverDecisionRequest, presence: CoverCancelPresence
-    ) async throws(APIError) -> CoverDecisionRecord {
-        let encoder = JSONEncoder()
-        encoder.dateEncodingStrategy = .iso8601
-        guard let data = try? encoder.encode(body), var json = (try? JSONSerialization.jsonObject(with: data)) as? [String: Any]
-        else { throw .transport(.unrecognized) }
-        json["expected_decision_id"] = body.expectedDecisionId.map { $0 as Any } ?? NSNull() // 004 tells an absent key from null
-        json["presence"] = ["ask_guardians": presence.askGuardians, "waiting_place": presence.waitingPlace.map { $0 as Any } ?? NSNull()]
-        let answer = try await api.sendJSON(.put, path: "/m/\(membershipId)/sessions/\(sessionId)/cover", json: json, operationID: "decideCover")
-        let decoder = JSONDecoder()
-        decoder.dateDecodingStrategy = .custom { d in try LenientISO8601().decode(d.singleValueContainer().decode(String.self)) }
-        guard let decision = try? decoder.decode(Wire.CoverDecision.self, from: answer) else { throw .transport(.unrecognized) }
-        return CoverDecisionRecord(decision)
     }
 }

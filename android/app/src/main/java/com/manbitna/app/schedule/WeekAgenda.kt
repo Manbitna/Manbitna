@@ -59,6 +59,7 @@ import com.manbitna.app.ui.isolate
 import com.manbitna.app.ui.theme.LocalMbColors
 import com.manbitna.app.ui.theme.LocalMbSpacing
 import com.manbitna.app.ui.theme.LocalMbType
+import com.manbitna.app.ui.timeRange
 import com.manbitna.app.ui.uiLanguage
 import com.manbitna.app.ui.weekdayName
 import java.time.LocalDate
@@ -99,7 +100,7 @@ internal fun SessionBlocks(sessions: List<SessionView>, tag: (SessionView) -> Se
             Column(Modifier.padding(horizontal = space.s4), verticalArrangement = Arrangement.spacedBy(space.s2)) {
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(space.s2)) {
                     BasicText(
-                        "${isolate(digits.format("${interval.first} – ${interval.second}"))} · " +
+                        "${timeRange(interval.first, interval.second, digits)} · " +
                             digits.format(pluralStringResource(R.plurals.sessions_count, block.size, block.size)),
                         Modifier.semantics { heading() },
                         style = LocalMbType.current.bodyStrong.copy(color = colors.mainText),
@@ -113,6 +114,14 @@ internal fun SessionBlocks(sessions: List<SessionView>, tag: (SessionView) -> Se
                 }
             }
         }
+}
+
+/** The words and colours «اليوم» uses for the same states. */
+internal fun sessionTagLook(tag: SessionTag): Pair<MbStatusKind, Int> = when (tag) {
+    SessionTag.Cancelled -> MbStatusKind.Neutral to R.string.schedule_chip_cancelled
+    SessionTag.Late -> MbStatusKind.Absent to R.string.outstanding_overdue
+    SessionTag.Now -> MbStatusKind.Present to R.string.home_running_tag
+    SessionTag.Done -> MbStatusKind.Present to R.string.register_status_submitted
 }
 
 @Composable
@@ -132,13 +141,7 @@ private fun SessionLine(s: SessionView, tag: SessionTag?, divider: Boolean, onCl
             {
                 Row(horizontalArrangement = Arrangement.spacedBy(LocalMbSpacing.current.s1), verticalAlignment = Alignment.CenterVertically) {
                     if (s.extra && s.status != "cancelled") com.manbitna.app.extrasessions.ExtraSessionChip()
-                    when (tag) {
-                        SessionTag.Cancelled -> MbStatusChip(MbStatusKind.Neutral, stringResource(R.string.schedule_chip_cancelled), showIcon = false)
-                        SessionTag.Late -> MbStatusChip(MbStatusKind.Late, stringResource(R.string.mark_late), showIcon = false)
-                        SessionTag.Now -> MbStatusChip(MbStatusKind.Present, stringResource(R.string.home_running_tag), showIcon = false)
-                        SessionTag.Done -> MbStatusChip(MbStatusKind.Neutral, stringResource(R.string.session_done), showIcon = false)
-                        null -> Unit
-                    }
+                    tag?.let { sessionTagLook(it) }?.let { (kind, word) -> MbStatusChip(kind, stringResource(word), showIcon = false) }
                 }
             }
         },

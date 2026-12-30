@@ -6,6 +6,8 @@ import SwiftUI
 /// school's digits; loading, nothing published and unavailable are told apart: loading never says "no attendance".
 struct FamilyAttendanceContent: View {
     let monthNames: String?
+    private let app: AppModel
+    private let several: Bool
     private let source: any QueueSource
 
     @MbKept private var model: FamilyAttendanceModel
@@ -13,9 +15,11 @@ struct FamilyAttendanceContent: View {
     @Environment(\.l10n) private var l10n
     @Environment(\.schoolDigits) private var digits
 
-    init(subject: FamilySubject, context: PageContext) {
+    init(subject: FamilySubject, several: Bool = false, context: PageContext) {
         let zone = context.app.context?.school.timezone
         monthNames = context.app.context?.school.monthNames
+        app = context.app
+        self.several = several
         source = LiveQueueSource(api: context.app.api, membershipId: context.familyMembershipId)
         _model = MbKept(wrappedValue: FamilyAttendanceModel(
             subject: subject, reader: context.familyReader, membershipId: context.familyMembershipId,
@@ -53,6 +57,10 @@ struct FamilyAttendanceContent: View {
                 )
             }
             todayCard
+            // 059: the same button as on Home.
+            if !model.subject.isOwn {
+                ReportAbsenceBlock(app: app, studentId: model.subject.id, childName: several ? model.subject.name : nil)
+            }
             MbSectionHeader(text: l10n.t("sessions-title"))
         }
         .padding(.top, Tokens.Space.s3)

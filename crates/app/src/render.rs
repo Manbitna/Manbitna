@@ -12,7 +12,8 @@
 //! {{ 3|month_name(fmt) }}             جانفي, آذار or مارس, or Janvier / March in French and English
 //! {{ day|school_date(fmt) }}          15 جانفي 2026 · 26 رجب 1447 هـ   (Gregorian, Hijri or both)
 //! {{ instant|school_time(fmt) }}      14:05 in the school's time zone
-//! {{ instant|school_datetime(fmt) }}  the date and the time, in the school's time zone
+//! {{ day|session_day(fmt) }}          الخميس 15 جانفي, with the year when it is not the current one
+//! {{ instant|school_datetime(fmt) }}  the session day and the time, in the school's time zone
 //! ```
 //!
 //! Times are stored in UTC and shown in the school's zone (FR-005); a `NaiveDate` is already a
@@ -24,7 +25,7 @@ use arabic::digits::{format_int, format_padded, localise_digits};
 use arabic::hijri;
 use arabic::months::{MonthNames, format_hijri, month_name};
 use arabic::DigitSystem;
-use chrono::{DateTime, Datelike, NaiveDate, NaiveDateTime, Offset, TimeZone, Timelike, Utc};
+use chrono::{DateTime, Datelike, NaiveDate, NaiveDateTime, NaiveTime, Offset, TimeZone, Timelike, Utc};
 use chrono_tz::Tz;
 use db::context::SchoolContext;
 use i18n::{Lang, Translator};
@@ -57,13 +58,15 @@ pub struct SchoolFormat {
     /// The page's language: month names of Arabic pages follow `months`, French and English pages
     /// use their own names.
     pub lang: Lang,
+    /// The school's day, which lets a session day drop the current year; `None` always keeps the year.
+    today: Option<NaiveDate>,
     translator: Translator,
 }
 
 impl SchoolFormat {
     /// The operator console, outside any school: the operator's digits, Gregorian dates, UTC.
     pub fn console(tr: Translator) -> SchoolFormat {
-        SchoolFormat { digits: tr.digits, months: MonthNames::Maghreb, calendar: CalendarDisplay::Gregorian, zone: Tz::UTC, lang: tr.lang, translator: tr }
+        SchoolFormat { digits: tr.digits, months: MonthNames::Maghreb, calendar: CalendarDisplay::Gregorian, zone: Tz::UTC, lang: tr.lang, today: None, translator: tr }
     }
 
     /// The settings of a school row, for a page in the language of `tr`. A value the code does not
@@ -76,6 +79,7 @@ impl SchoolFormat {
             calendar: CalendarDisplay::from_code(&school.calendar_display),
             zone: school.timezone.parse::<Tz>().unwrap_or(Tz::Africa__Algiers),
             lang: tr.lang,
+            today: Some(school.today),
             translator: tr,
         }
     }
@@ -151,6 +155,31 @@ impl SchoolFormat {
         }
     }
 
+    /// The day of a session: weekday, day and month, with the year when it is not the current one (009
+    /// FR-036). A school that shows Hijri dates always reads the whole date.
+    pub fn session_day(&self, d: NaiveDate) -> String {
+        let weekday = self.translator.t(&format!("weekday-{}", d.weekday().number_from_monday()));
+        let weekday = if self.lang == Lang::Fr { weekday.to_lowercase() } else { weekday };
+        let short = self.calendar == CalendarDisplay::Gregorian && self.current_year() == Some(d.year());
+        format!("{weekday} {}", if short { self.day_month(d) } else { self.date(d) })
+    }
+
+    /// The year a date written without one belongs to.
+    pub(crate) fn current_year(&self) -> Option<i32> {
+        self.today.map(|t| t.year())
+    }
+
+    /// `08:00–09:00` in the school's digits, the start first in either direction (009 FR-037). The marks
+    /// beside the dash keep Arabic-Indic digits in order, which the isolate alone does not.
+    pub fn time_range(&self, start: NaiveTime, end: NaiveTime) -> String {
+        self.range_of(&start.format("%H:%M").to_string(), &end.format("%H:%M").to_string())
+    }
+
+    /// [`Self::time_range`] of two times already written `HH:MM`.
+    pub fn range_of(&self, start: &str, end: &str) -> String {
+        format!("\u{2066}{}\u{200e}–\u{200e}{}\u{2069}", self.digits(start), self.digits(end))
+    }
+
     /// An instant on the school's wall clock.
     pub fn local(&self, at: DateTime<Utc>) -> NaiveDateTime {
         self.zone.from_utc_datetime(&at.naive_utc()).naive_local()
@@ -171,9 +200,34 @@ impl SchoolFormat {
         )
     }
 
-    /// The school-local date and time of an instant.
+    /// The session day and the 24-hour time of an instant, in the school's zone (009 FR-036).
     pub fn datetime(&self, at: DateTime<Utc>) -> String {
-        format!("{} {}", self.date(self.local_date(at)), self.time(at))
+        self.moment(self.local(at))
+    }
+
+    /// [`Self::datetime`] of a time already on the school's clock.
+    pub fn moment(&self, local: NaiveDateTime) -> String {
+        format!("{} {}", self.session_day(local.date()), self.digits(&local.format("%H:%M").to_string()))
+    }
+
+    /// The time of an absence (004 FR-043): a whole day by its day, several by the first and the last,
+    /// anything else with its times.
+    pub fn absence_range(&self, starts_at: DateTime<Utc>, ends_at: DateTime<Utc>) -> String {
+        let (from, to) = (self.local(starts_at), self.local(ends_at));
+        let words = |from: String, to: String| self.translator.t_args("absence-range", &i18n::Args::new().str("from", from).str("to", to));
+        let midnight = NaiveTime::MIN;
+        if from.time() == midnight && to.time() == midnight && to > from {
+            let last = to.date().pred_opt().unwrap_or(to.date());
+            return if last == from.date() {
+                self.translator.t_args("absence-whole-day", &i18n::Args::new().str("day", self.session_day(last)))
+            } else {
+                words(self.session_day(from.date()), self.session_day(last))
+            };
+        }
+        if from.date() == to.date() {
+            return format!("{} {}", self.session_day(from.date()), self.time_range(from.time(), to.time()));
+        }
+        words(self.moment(from), self.moment(to))
     }
 
     /// The offset of the school's zone from UTC at `at`, as `+01:00`, for a sample line on the
@@ -212,6 +266,12 @@ pub mod filters {
     #[askama::filter_fn]
     pub fn school_date(day: &NaiveDate, _: &dyn Values, fmt: &SchoolFormat) -> askama::Result<String> {
         Ok(fmt.date(*day))
+    }
+
+    /// `{{ day|session_day(fmt) }}` for a `NaiveDate`.
+    #[askama::filter_fn]
+    pub fn session_day(day: &NaiveDate, _: &dyn Values, fmt: &SchoolFormat) -> askama::Result<String> {
+        Ok(fmt.session_day(*day))
     }
 
     /// `{{ instant|school_time(fmt) }}` for a `DateTime<Utc>`.
@@ -297,6 +357,17 @@ mod tests {
 
     const DAY: (i32, u32, u32) = (2026, 1, 15);
 
+    /// 004 FR-043: a whole day reads as its day, several by the first and the last, the rest with their times.
+    #[test]
+    fn an_absence_is_written_as_the_school_reads_it() {
+        let f = fmt("latn", "maghreb", "gregorian", "Africa/Algiers", Lang::Ar);
+        let at = |d, h, m| Utc.with_ymd_and_hms(2026, 12, d, h, m, 0).unwrap() - chrono::Duration::hours(1);
+        assert_eq!(f.absence_range(at(28, 0, 0), at(29, 0, 0)), "الاثنين 28 ديسمبر · اليوم كله");
+        assert_eq!(f.absence_range(at(28, 0, 0), at(31, 0, 0)), "من الاثنين 28 ديسمبر إلى الأربعاء 30 ديسمبر");
+        assert_eq!(f.absence_range(at(30, 10, 30), at(30, 15, 0)), "الأربعاء 30 ديسمبر \u{2066}10:30\u{200e}–\u{200e}15:00\u{2069}");
+        assert_eq!(f.absence_range(at(29, 10, 30), at(30, 12, 0)), "من الثلاثاء 29 ديسمبر 10:30 إلى الأربعاء 30 ديسمبر 12:00");
+    }
+
     fn day() -> NaiveDate {
         NaiveDate::from_ymd_opt(DAY.0, DAY.1, DAY.2).unwrap()
     }
@@ -348,7 +419,7 @@ mod tests {
         let algiers = fmt("latn", "maghreb", "gregorian", "Africa/Algiers", Lang::Ar);
         assert_eq!(algiers.time(at), "00:30");
         assert_eq!(algiers.local_date(at), day());
-        assert_eq!(algiers.datetime(at), "15 جانفي 2026 00:30");
+        assert_eq!(algiers.datetime(at), "الخميس 15 جانفي 00:30");
         // In July Paris is UTC+2 and Algiers UTC+1: the same instant reads differently.
         let july = Utc.with_ymd_and_hms(2026, 7, 1, 12, 0, 0).unwrap();
         let paris = fmt("arab", "mashreq", "gregorian", "Europe/Paris", Lang::Ar);
@@ -359,6 +430,26 @@ mod tests {
         let riyadh = fmt("latn", "egyptian", "gregorian", "Asia/Riyadh", Lang::Ar);
         assert_eq!(riyadh.utc_offset(july), "+03:00");
         assert_eq!(fmt("latn", "maghreb", "gregorian", "America/New_York", Lang::En).utc_offset(july), "-04:00");
+    }
+
+    #[test]
+    fn a_session_day_keeps_the_year_unless_it_is_the_current_one() {
+        let ar = fmt("latn", "maghreb", "gregorian", "Africa/Algiers", Lang::Ar);
+        assert_eq!(ar.session_day(day()), "الخميس 15 جانفي");
+        assert_eq!(ar.session_day(NaiveDate::from_ymd_opt(2025, 1, 15).unwrap()), "الأربعاء 15 جانفي 2025");
+        assert_eq!(fmt("latn", "maghreb", "gregorian", "Africa/Algiers", Lang::Fr).session_day(day()), "jeudi 15 janvier");
+        assert!(fmt("latn", "maghreb", "hijri", "Africa/Algiers", Lang::Ar).session_day(day()).starts_with("الخميس 26 رجب 1447"));
+        // A notice is read later, maybe in another year.
+        let notice = SchoolFormat::of(Translator::new(Lang::Ar, DigitSystem::Latn), "maghreb", "gregorian", "Africa/Algiers");
+        assert_eq!(notice.session_day(day()), "الخميس 15 جانفي 2026");
+    }
+
+    #[test]
+    fn a_time_range_starts_with_its_start_in_both_digit_styles() {
+        let at = |h| NaiveTime::from_hms_opt(h, 0, 0).unwrap();
+        for (digits, expected) in [("latn", "\u{2066}08:00\u{200e}–\u{200e}09:00\u{2069}"), ("arab", "\u{2066}٠٨:٠٠\u{200e}–\u{200e}٠٩:٠٠\u{2069}")] {
+            assert_eq!(fmt(digits, "maghreb", "gregorian", "Africa/Algiers", Lang::Ar).time_range(at(8), at(9)), expected, "009 FR-037");
+        }
     }
 
     #[test]
@@ -405,10 +496,10 @@ mod tests {
         let at = Utc.with_ymd_and_hms(2026, 1, 14, 23, 30, 0).unwrap();
         let nour = fmt("arab", "mashreq", "gregorian", "Europe/Paris", Lang::Ar);
         let out = Probe { fmt: &nour, n: 2026, d: day(), t: at }.render().unwrap();
-        assert_eq!(out, "٢٠٢٦|آب|١٥ كانون الثاني ٢٠٢٦|٠٠:٣٠|١٥ كانون الثاني ٢٠٢٦ ٠٠:٣٠");
+        assert_eq!(out, "٢٠٢٦|آب|١٥ كانون الثاني ٢٠٢٦|٠٠:٣٠|الخميس ١٥ كانون الثاني ٠٠:٣٠");
         let sidr = fmt("latn", "maghreb", "gregorian", "Africa/Algiers", Lang::Ar);
         let out = Probe { fmt: &sidr, n: 2026, d: day(), t: at }.render().unwrap();
-        assert_eq!(out, "2026|أوت|15 جانفي 2026|00:30|15 جانفي 2026 00:30");
+        assert_eq!(out, "2026|أوت|15 جانفي 2026|00:30|الخميس 15 جانفي 00:30");
     }
     #[test]
     fn amounts_use_the_school_digits_grouping_and_minor_units() {

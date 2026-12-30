@@ -59,6 +59,14 @@ struct SpotlightAnswer: Equatable, Sendable {
     /// Set with a date part: past it, «أمس» means another day, so the answer is asked again (FR-013).
     var validUntil: Date?
 
+    /// The answer without the rows this app cannot open.
+    func keeping(_ opens: (SpotlightRow) -> Bool) -> Self {
+        var kept = self
+        kept.rows = rows.filter(opens)
+        kept.total -= rows.count - kept.rows.count
+        return kept
+    }
+
     func isStale(at now: Date) -> Bool { validUntil.map { now >= $0 } ?? false }
 }
 
@@ -94,6 +102,7 @@ enum SpotlightRules {
 @MainActor @Observable
 final class SpotlightModel {
     private let service: any SpotlightService
+    private let opens: (SpotlightRow) -> Bool
     private var generation = 0
 
     var query = ""
@@ -110,7 +119,10 @@ final class SpotlightModel {
     /// The answer outlived its `validUntil` when a row was chosen: it is being asked again (FR-013).
     var stale = false
 
-    init(service: any SpotlightService) { self.service = service }
+    init(service: any SpotlightService, opens: @escaping (SpotlightRow) -> Bool = { _ in true }) {
+        self.service = service
+        self.opens = opens
+    }
 
     /// Whether a row of the current answer may open now; a stale answer is asked again instead.
     func mayOpen(at now: Date = Date()) -> Bool {
@@ -150,7 +162,7 @@ final class SpotlightModel {
         do {
             let found = try await service.answer(asked)
             guard !Task.isCancelled, mine == generation, step == asked else { return }
-            answer = found
+            answer = found.keeping(opens)
             failure = nil
         } catch {
             guard !Task.isCancelled, mine == generation, !(error is CancellationError) else { return }

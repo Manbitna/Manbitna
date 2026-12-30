@@ -75,6 +75,8 @@ interface ManbitnaApi {
     /** As [createInvitation], also saying whether this call made it: an earlier one is returned untouched (057). */
     suspend fun inviteOnce(membershipId: String, body: InvitationCreate): Pair<Invitation, Boolean> =
         createInvitation(membershipId, body) to true
+    /** 057 FR-010: with [preview] nothing is sent and the answer is the summary to confirm. */
+    suspend fun inviteMany(membershipId: String, body: InviteMany, preview: Boolean): InviteManyResult = error("Unavailable")
     suspend fun revokeInvitation(membershipId: String, invitationId: String, reason: String): Invitation
     suspend fun resendInvitation(membershipId: String, invitationId: String): Invitation
 
@@ -339,6 +341,13 @@ class KtorManbitnaApi(
         }
         return decode<Invitation>(response) to (response.status.value == 201)
     }
+
+    override suspend fun inviteMany(membershipId: String, body: InviteMany, preview: Boolean): InviteManyResult =
+        decode(client.post("$base/m/$membershipId/admin/invitations/bulk${if (preview) "?preview=true" else ""}") {
+            applyHeaders(authenticated = true)
+            contentType(ContentType.Application.Json)
+            setBody(body)
+        })
 
     override suspend fun revokeInvitation(membershipId: String, invitationId: String, reason: String): Invitation =
         decode(client.post("$base/m/$membershipId/admin/invitations/$invitationId/revoke") {

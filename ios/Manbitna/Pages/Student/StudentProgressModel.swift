@@ -16,7 +16,7 @@ enum ProgressPeriod: String, CaseIterable, Sendable {
     case month, term, year
 }
 
-/// The five 029 reads of one pupil, for one membership.
+/// The 029 calls for one membership: a pupil's reads, and what an assigned teacher records.
 struct StudentProgressService: Sendable {
     let client: Progress029.Client
     let membershipId: String
@@ -76,6 +76,65 @@ struct StudentProgressService: Sendable {
             return try await Data(collecting: body, upTo: 16 << 20)
         }
     }
+
+    // MARK: Recording (FR-032 to FR-036). Every id is made here: sending it again answers as the first time.
+
+    func recitation(_ groupId: String, date: String?) async throws(StudentFailure) -> ProgressWire.RecitationSheet {
+        let (client, id) = (client, membershipId)
+        return try await call {
+            try await client.getRecitationSheet(path: .init(membershipId: id, groupId: groupId), query: .init(date: date)).ok.body.json
+        }
+    }
+
+    /// Around `passage`, or around the one to propose.
+    func passages(_ studentId: String, passage: String?) async throws(StudentFailure) -> ProgressWire.PassageOptions {
+        let (client, id) = (client, membershipId)
+        return try await call {
+            try await client.getPassageOptions(path: .init(membershipId: id, studentId: studentId), query: .init(passage: passage)).ok.body.json
+        }
+    }
+
+    func record(_ studentId: String, lessonId: String, _ lesson: ProgressWire.LessonInput) async throws(StudentFailure) {
+        let (client, id) = (client, membershipId)
+        try await call {
+            let answer = try await client.recordLesson(path: .init(membershipId: id, studentId: studentId, lessonId: lessonId), body: .json(lesson))
+            // 200 says it was already there with the same content.
+            if case .created = answer { return }
+            _ = try answer.ok
+        }
+    }
+
+    func correct(_ studentId: String, lessonId: String, id correction: String, reason: String, _ l: ProgressWire.LessonInput) async throws(StudentFailure) {
+        let (client, id) = (client, membershipId)
+        _ = try await call {
+            try await client.correctLesson(
+                path: .init(membershipId: id, studentId: studentId, lessonId: lessonId),
+                body: .json(.init(
+                    id: correction, reason: reason, date: l.date, kind: l.kind, passage: l.passage, page: l.page, surah: l.surah,
+                    from: l.from, to: l.to, mark: l.mark, errors: l.errors, prompts: l.prompts, target: l.target
+                ))
+            ).ok
+        }
+    }
+
+    func void(_ studentId: String, lessonId: String, id change: String, reason: String) async throws(StudentFailure) {
+        let (client, id) = (client, membershipId)
+        _ = try await call {
+            try await client.voidLesson(
+                path: .init(membershipId: id, studentId: studentId, lessonId: lessonId), body: .json(.init(id: change, reason: reason))
+            ).ok
+        }
+    }
+
+    func practise(_ studentId: String, lessonId: String, id change: String, count: Int, date: String, reason: String) async throws(StudentFailure) {
+        let (client, id) = (client, membershipId)
+        _ = try await call {
+            try await client.addPractice(
+                path: .init(membershipId: id, studentId: studentId, lessonId: lessonId),
+                body: .json(.init(id: change, count: count, date: date, reason: reason))
+            ).ok
+        }
+    }
 }
 
 /// One screen's state. The period and the selected hizb live here, so a pull to refresh, a period change and a
@@ -83,9 +142,13 @@ struct StudentProgressService: Sendable {
 @MainActor @Observable
 final class StudentProgressModel {
     let studentId: String
-    private let service: StudentProgressService
+    let service: StudentProgressService
     private let onFailure: (StudentFailure) -> Void
 
+    /// The sheet the teacher records in; nil when closed.
+    var task: RecordTask?
+    /// Rises when something was recorded: the list of lessons reads again.
+    private(set) var recorded = 0
     private(set) var tab: ProgressTab = .report
     private(set) var period: ProgressPeriod = .month
     /// A date inside the period shown; nil is the school's current one.
@@ -181,6 +244,15 @@ final class StudentProgressModel {
         reportStale = true
         absences = nil
         repetition = nil
+        await load()
+    }
+
+    /// What was recorded changes every tab.
+    func readAgain() async {
+        recorded += 1
+        memorization = tab == .memorization ? memorization : nil
+        repetition = tab == .repetition ? repetition : nil
+        reportStale = true
         await load()
     }
 

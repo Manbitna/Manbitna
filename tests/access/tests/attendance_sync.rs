@@ -261,3 +261,69 @@ async fn attendance_sync_replays_shared_offline_scenario_and_handles_conflicts_a
     assert_eq!(stale_corr.json()["rejected"][0]["reason"], "mark_changed");
     assert_eq!(stale_corr.json()["rejected"][0]["current_mark"], "late");
 }
+
+/// FR-026: a fill from a device that never saw the absence keeps it and does not submit; the same send
+/// after the person has seen it submits. The first fill is what an installed app sends: no `from_mark`.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn a_stale_fill_never_replaces_an_absence_and_never_submits() {
+    let Some(site) = AttendanceSite::start().await else { return };
+    let today: NaiveDate = site.db.owner.query_one("SELECT (now() AT TIME ZONE 'Africa/Algiers')::date", &[]).await.unwrap().get(0);
+    let (s1, _) = site.seed_amina_sessions(today).await;
+    let reg = site.api(Who::Amina, Method::GET, &format!("/sessions/{s1}/register"), None).await.json();
+    let roster: Vec<String> = reg["roster"].as_array().unwrap().iter().map(|r| r["student_id"].as_str().unwrap().to_string()).collect();
+    let sync = async |ops: Vec<Value>, submit: bool| {
+        let mut body = json!({ "batch_id": new_id(), "ops": ops });
+        if submit {
+            body["submit"] = json!({ "submitted_at": Utc::now().to_rfc3339(), "student_ids": roster });
+        }
+        let r = site.api(Who::Amina, Method::POST, &format!("/sessions/{s1}/register/sync"), Some(body)).await;
+        assert_eq!(r.status, StatusCode::OK, "{}", r.body);
+        r.json()
+    };
+    let op = |sid: &str, mark: &str| json!({ "op_id": new_id(), "student_id": sid, "mark": mark, "marked_at": Utc::now().to_rfc3339() });
+
+    sync(vec![op(&roster[0], "absent")], false).await;
+    let filled = sync(roster.iter().map(|id| op(id, "present")).collect(), true).await;
+    assert_eq!(filled["register"]["status"], "in_progress", "{filled}");
+    assert_eq!(filled["conflicts"].as_array().unwrap().len(), 1);
+    assert_eq!((filled["conflicts"][0]["student_id"].as_str(), filled["conflicts"][0]["server_mark"].as_str()), (Some(roster[0].as_str()), Some("absent")));
+    assert_eq!(filled["applied"].as_array().unwrap().len(), roster.len() - 1, "the other marks are kept");
+
+    // Naming the mark changes it; the second send submits.
+    let mut named = op(&roster[1], "late");
+    named["from_mark"] = json!("present");
+    assert_eq!(sync(vec![named], false).await["conflicts"], json!([]));
+    assert_eq!(sync(vec![], true).await["register"]["status"], "submitted");
+    let marks = site.api(Who::Amina, Method::GET, &format!("/sessions/{s1}/register"), None).await.json();
+    let mark = |id: &str| marks["roster"].as_array().unwrap().iter().find(|r| r["student_id"] == *id).unwrap()["mark"].clone();
+    assert_eq!((mark(&roster[0]), mark(&roster[1])), (json!("absent"), json!("late")));
+}
+
+/// FR-026 without JavaScript: a page left open while another device marks an absence.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn a_stale_form_shows_the_pupil_instead_of_submitting() {
+    let Some(site) = AttendanceSite::start().await else { return };
+    let today: NaiveDate = site.db.owner.query_one("SELECT (now() AT TIME ZONE 'Africa/Algiers')::date", &[]).await.unwrap().get(0);
+    let (s1, _) = site.seed_amina_sessions(today).await;
+    let reg = site.api(Who::Amina, Method::GET, &format!("/sessions/{s1}/register"), None).await.json();
+    let roster: Vec<(String, String)> = reg["roster"].as_array().unwrap().iter().map(|r| (r["student_id"].as_str().unwrap().into(), r["name"].as_str().unwrap().into())).collect();
+    let path = format!("/s/sidr/teacher/sessions/{s1}/register");
+    let page = site.web(Who::Amina, Method::GET, &path, None).await;
+    assert!(page.body.contains(&format!("name=\"was_{}\" value=\"\"", roster[0].0)), "the page says what it showed");
+
+    let absent = json!({ "batch_id": new_id(), "ops": [{ "op_id": new_id(), "student_id": roster[0].0, "mark": "absent", "marked_at": Utc::now().to_rfc3339() }] });
+    assert_eq!(site.api(Who::Amina, Method::POST, &format!("/sessions/{s1}/register/sync"), Some(absent)).await.status, StatusCode::OK);
+    let form = |was: &str| {
+        let mut f: Vec<String> = roster.iter().map(|(id, _)| format!("mark_{id}=present&was_{id}=")).collect();
+        f[0] = format!("mark_{0}=present&was_{0}={was}", roster[0].0);
+        format!("{}&submit=1", f.join("&"))
+    };
+    let stale = site.web_with(Who::Amina, Method::POST, &path, &[("sec-fetch-site", "same-origin")], Some(&form(""))).await;
+    assert_eq!(stale.status, StatusCode::CONFLICT, "{}", stale.body);
+    assert!(stale.body.contains("أبقت المدرسة علامة مختلفة") && stale.body.contains(&roster[0].1));
+    let status = site.api(Who::Amina, Method::GET, &format!("/sessions/{s1}/register"), None).await.json()["status"].clone();
+    assert_eq!(status, "in_progress");
+    // The page just shown names the absence, so changing it is now a decision, and the register goes.
+    let seen = site.web_with(Who::Amina, Method::POST, &path, &[("sec-fetch-site", "same-origin")], Some(&form("absent"))).await;
+    assert_eq!(seen.status, StatusCode::SEE_OTHER, "{}", seen.body);
+}

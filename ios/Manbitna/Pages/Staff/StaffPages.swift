@@ -30,6 +30,7 @@ enum StaffPages: PageArea {
                 open(SchoolRoute(.StaffDetail, id: $0))
             }
             view.onOpenWeek = { open(SubjectWeekRoute.route(.teacher, id: $0)) }
+            view.adding = route.relatedId == HomeAction.newStaff
             return AnyView(view)
         case .StaffDetail, .OwnStaff:
             let weekOf = route.page == .StaffDetail ? route.id : nil
@@ -44,7 +45,11 @@ enum StaffPages: PageArea {
             var detail = StaffDetailView(
                 model: StaffModel(service: service), staffId: route.id, selfView: route.page == .OwnStaff, monthNames: monthNames,
                 onOpenWeek: weekOf.map { id in { open(SubjectWeekRoute.route(.teacher, id: id)) } },
-                onSavePhoto: savePhoto
+                onSavePhoto: savePhoto,
+                onRecordAbsence: context.app.access?.allows(.ReportTeacherAbsence) == true
+                    ? weekOf.map { id in { open(SchoolRoute(.ReportTeacherAbsence, id: id)) } } : nil,
+                onOpenLeftSessions: context.app.access?.allows(.Changes) == true
+                    ? weekOf.map { id in { open(SchoolRoute(.Changes, relatedId: id, date: $0)) } } : nil
             )
             if route.page == .StaffDetail, context.app.access?.allows(.Paper) == true {
                 detail.paper = LiveQueueSource(api: context.app.api, membershipId: school.membershipId)
@@ -53,7 +58,16 @@ enum StaffPages: PageArea {
         case .Groups:
             return AnyView(GroupsListView(
                 model: GroupsModel(service: service), teacherMode: teacherMode, monthNames: monthNames,
-                onOpenWeek: { open(SubjectWeekRoute.route(.group, id: $0)) }
+                onOpenWeek: { open(SubjectWeekRoute.route(.group, id: $0)) },
+                onAddMissing: { needs in
+                    switch needs {
+                    case .year: open(SchoolRoute(.Calendar, relatedId: "years"))
+                    case .programme: open(SchoolRoute(.Calendar, relatedId: "programmes"))
+                    // The app has no form for a new group: the groups page of the web.
+                    case .group:
+                        if let home = school.officeWebUrl.flatMap(URL.init(string:)) { UIApplication.shared.open(home.appending(path: "office/groups")) }
+                    }
+                }
             ) { open(SchoolRoute(.GroupDetail, id: $0)) })
         case .GroupDetail:
             guard let id = route.id else { return nil }
@@ -62,6 +76,9 @@ enum StaffPages: PageArea {
                 zone: TimeZone(identifier: school.school.timezone) ?? .current,
                 onOpenWeek: { open(SubjectWeekRoute.route(.group, id: id)) }, onOpenLesson: { open($0) },
                 onAddExtra: context.app.access?.allows(.ExtraSessionForm) == true ? { open(SchoolRoute(.ExtraSessionForm, relatedId: id)) } : nil,
+                onNotice: ["director", "administrator", "teacher"].contains(context.app.access?.role ?? "")
+                    ? { open(SchoolRoute(.Inbox, relatedId: "compose", prefill: ["groups": id, "recipients": "guardians"])) } : nil,
+                onRecite: context.app.access?.allows(.Recitation) == true ? { open(SchoolRoute(.Recitation, id: id)) } : nil,
                 // 040 behaviour notes: a teacher or the director notes several pupils of the group at once.
                 noteService: ["teacher", "director"].contains(context.app.access?.role ?? "")
                     ? BehaviourService(api: context.app.api, membershipId: school.membershipId) : nil
@@ -78,21 +95,21 @@ enum StaffPages: PageArea {
             )
             return AnyView(WeekAgendaView(service: service, registers: attendance, setting: AbsencePageSetting(context.app), open: open))
         case .Timetables:
-            return AnyView(TimetablesView(model: TimetableEditorModel(service: service, weekendDays: weekendDays), source: LiveQueueSource(api: context.app.api, membershipId: school.membershipId), monthNames: monthNames) {
-                open(SchoolRoute(.Timetable, id: $0))
+            return AnyView(TimetablesView(model: TimetableEditorModel(service: service, weekendDays: weekendDays), source: LiveQueueSource(api: context.app.api, membershipId: school.membershipId), monthNames: monthNames, creating: route.prefill["new"] != nil) {
+                open(SchoolRoute(.Timetable, id: $0, prefill: route.prefill))
             })
         case .Timetable:
             guard let id = route.id else { return nil }
-            return AnyView(TimetableEditorView(model: TimetableEditorModel(service: service, weekendDays: weekendDays), timetableId: id, monthNames: monthNames))
+            return AnyView(TimetableEditorView(model: TimetableEditorModel(service: service, weekendDays: weekendDays), timetableId: id, monthNames: monthNames, newForGroup: route.prefill["new"]) { open(SchoolRoute(.Groups)) })
         case .Calendar:
-            return AnyView(CalendarView(model: CalendarModel(service: service), source: LiveQueueSource(api: context.app.api, membershipId: school.membershipId), monthNames: monthNames, section: route.relatedId) {
+            return AnyView(CalendarView(model: CalendarModel(service: service), source: LiveQueueSource(api: context.app.api, membershipId: school.membershipId), monthNames: monthNames, section: route.relatedId, onPublish: { open(SchoolRoute(.Changes)) }) {
                 open(SubjectWeekRoute.route(.room, id: $0))
             })
         case .Changes:
             let from = route.date ?? SchedDates.iso(SchedDates.today(zone: school.school.timezone))
-            let to = SchedDates.addingDays(7, to: from) ?? from
+            let to = SchedDates.addingDays(route.relatedId == nil ? 7 : StaffDetailView.leftSessionsDays, to: from) ?? from
             return AnyView(ChangesView(
-                model: ChangesModel(service: service), from: from, to: to, initialSessionId: route.id, monthNames: monthNames,
+                model: ChangesModel(service: service), from: from, to: to, initialSessionId: route.id, monthNames: monthNames, teacherId: route.relatedId,
                 onCancelSession: { open(SchoolRoute(.SessionCancellation, id: $0)) }
             ))
         case .SubjectWeek:
@@ -105,7 +122,11 @@ enum StaffPages: PageArea {
                 ),
                 monthNames: monthNames,
                 // 039: a teacher's own week (her Home's «جدولي») carries «+»; the office adds from «الجدول».
-                onAddExtra: teacherMode && kind == .teacher ? { open(SchoolRoute(.ExtraSessionForm, date: $0)) } : nil
+                onAddExtra: teacherMode && kind == .teacher ? { open(SchoolRoute(.ExtraSessionForm, date: $0)) } : nil,
+                onAddLesson: teacherMode ? nil : { draft in
+                    let new = ["new": kind == .group ? id : ""]
+                    open(draft.map { SchoolRoute(.Timetable, id: $0, prefill: new) } ?? SchoolRoute(.Timetables, prefill: new))
+                }
             ) { open(SubjectWeekRoute.route($0.kind, id: $0.id)) })
         default:
             return nil
@@ -133,7 +154,7 @@ private struct TeacherWeekPage: View {
                         service: service, subject: WeekSubject(kind: .teacher, id: staffId), office: false,
                         today: today, week: nil, weekendDays: weekendDays
                     ),
-                    monthNames: monthNames, onAddExtra: { open(SchoolRoute(.ExtraSessionForm, date: $0)) }
+                    monthNames: monthNames, onAddExtra: { open(SchoolRoute(.ExtraSessionForm, date: $0)) }, namesItself: false
                 ) { open(SubjectWeekRoute.route($0.kind, id: $0.id)) }
             } else if failed {
                 MbEmptyState(text: l10n.t("android-schedule-unavailable"), icon: "calendar-days")

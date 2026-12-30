@@ -45,6 +45,10 @@ data class MbOption(
     val enabled: Boolean = true,
 )
 
+/** The choices, then [more] under their own heading, which cannot be chosen; nothing more, no heading. */
+fun List<MbOption>.grouped(heading: String, more: List<MbOption>): List<MbOption> =
+    if (more.isEmpty()) this else this + MbOption("heading:$heading", heading, enabled = false) + more
+
 /** #10 Checkbox · مربع اختيار. Whole row is ≥ 48 dp target. */
 @Composable
 fun MbCheckbox(
@@ -144,6 +148,8 @@ fun MbRadioGroup(
     legend: String,
     modifier: Modifier = Modifier,
     enabled: Boolean = true,
+    error: String? = null,
+    required: Boolean = false,
 ) {
     val colors = LocalMbColors.current
     val type = LocalMbType.current
@@ -154,7 +160,7 @@ fun MbRadioGroup(
         verticalArrangement = Arrangement.spacedBy(space.s1),
     ) {
         BasicText(
-            text = legend,
+            text = if (required) "$legend *" else legend,
             style = type.caption.copy(color = colors.fg),
             modifier = Modifier.padding(bottom = space.s1),
         )
@@ -215,6 +221,7 @@ fun MbRadioGroup(
                 }
             }
         }
+        if (!error.isNullOrEmpty()) MbFieldMessage(text = error, isError = true)
     }
 }
 
@@ -232,8 +239,9 @@ fun MbSwitch(
     val space = LocalMbSpacing.current
 
     val trackColor = when {
+        // A locked switch that is on still reads as on (037 FR-002).
+        checked -> if (enabled) colors.main else colors.main.copy(alpha = 0.5f)
         !enabled -> colors.line
-        checked -> colors.main
         else -> colors.stone
     }
 

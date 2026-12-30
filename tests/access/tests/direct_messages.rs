@@ -474,3 +474,42 @@ async fn one_list_holds_what_the_person_may_read_and_nothing_else() {
     assert_eq!(ids_of(&found.conversations), [first]);
     assert!(found.people.iter().all(|p| p.person_id != amina));
 }
+
+/// 054 FR-022: a guardian is listed with their pupils and classes and found by a pupil's name; a teacher sees and
+/// finds only the pupils they teach. 012 FR-019: the payload carries the form of address.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn guardians_are_listed_and_found_by_the_pupils_the_viewer_may_see() {
+    let Some(db) = start().await else { return };
+    let fatima = person_of(&db, FATIMA).await;
+    db.owner.execute("UPDATE persons SET form_of_address = 'f' WHERE id = $1", &[&fatima]).await.unwrap();
+    // A pupil of أمينة's classes, and one she does not teach, both فاطمة's.
+    let mine = students::ids::STUDENT_AMINE;
+    let other: Uuid = db.owner.query_one(
+        "SELECT s.id FROM students s WHERE s.school_id = $1 AND s.status = 'enrolled' AND NOT EXISTS (
+             SELECT FROM group_enrolments e JOIN teaching_assignments a ON a.group_id = e.group_id JOIN staff st ON st.id = a.staff_id
+             JOIN memberships m ON m.person_id = st.person_id AND m.id = $2 WHERE e.student_id = s.id)
+           AND NOT EXISTS (SELECT FROM guardian_links l WHERE l.student_id = s.id AND l.guardian_id = $3) LIMIT 1",
+        &[&ids::SIDR, &AMINA, &students::ids::GUARDIAN_FATIMA],
+    ).await.unwrap().get(0);
+    db.owner.execute(
+        "INSERT INTO guardian_links (id, school_id, guardian_id, student_id, relationship, priority, receives_attendance,
+             can_see_charges, is_payer, starts_on, reason, verified_at, verified_by, verification_document, created_by)
+         VALUES ($1, $2, $3, $4, 'mother', 8, true, false, false, current_date, 'test', now(), $5, 'id_card', $5)",
+        &[&new_id(), &ids::SIDR, &students::ids::GUARDIAN_FATIMA, &other, &DIRECTOR],
+    ).await.unwrap();
+    db.owner.execute("UPDATE persons SET name_ar = 'زكرياء الفريد' WHERE id = (SELECT person_id FROM students WHERE id = $1)", &[&other]).await.unwrap();
+    let mine: String = db.owner.query_one("SELECT p.name_ar FROM students s JOIN persons p ON p.id = s.person_id WHERE s.id = $1", &[&mine]).await.unwrap().get(0);
+
+    let mut conn = db.app().await;
+    for (viewer, sees_other) in [(DIRECTOR, true), (AMINA, false)] {
+        let req = db.act_as(&mut conn, viewer).await;
+        let row = |found: Vec<direct::Recipient>| found.into_iter().find(|r| r.person_id == fatima && r.audience == Audience::Guardian);
+        let listed = row(direct::recipients(&req, "", 500).await.unwrap()).expect("both may write to her");
+        assert_eq!(listed.form_of_address.as_deref(), Some("f"));
+        assert!(listed.pupils.iter().any(|p| p.name == mine && p.class.is_some()), "{:?}", listed.pupils);
+        assert_eq!(listed.pupils.iter().any(|p| p.name.contains("زكرياء")), sees_other);
+        assert!(row(direct::recipients(&req, &mine, 500).await.unwrap()).is_some(), "found by her child");
+        assert_eq!(row(direct::recipients(&req, "زكرياء", 500).await.unwrap()).is_some(), sees_other, "a search never confirms a pupil out of reach");
+        req.commit().await.unwrap();
+    }
+}

@@ -412,7 +412,7 @@ async fn teachers_of(req: &Request<'_>, session: Uuid) -> Result<Vec<Uuid>> {
     Ok(rows.iter().map(|r| r.get(0)).collect())
 }
 
-async fn direction(req: &Request<'_>) -> Result<Vec<Uuid>> {
+pub(crate) async fn direction(req: &Request<'_>) -> Result<Vec<Uuid>> {
     let rows = req
         .tx
         .query_typed(

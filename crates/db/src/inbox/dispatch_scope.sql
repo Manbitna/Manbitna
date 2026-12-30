@@ -5,9 +5,11 @@ WITH job_school AS (
     FROM schools s WHERE s.id = app.current_school_id() AND app.current_actor_kind() = 'system'
       AND s.status = 'active'
 ),
-valid_intent AS (
+-- Read once: inlined, a planner without statistics ran it again for every person and recipient of the
+-- school, ten seconds for one alert.
+valid_intent AS MATERIALIZED (
     SELECT i.*, least(i.created_at, coalesce(source.created_at, i.created_at)) + interval '23 hours' AS deadline,
-           r.ack_epoch,
+           r.ack_epoch, r.request_acknowledgement OR item.notice_id IS NOT NULL AS opening_is_not_enough,
            -- 037 FR-015 to FR-022: an alert naming its inventory row, or a child-specific item, takes
            -- that row's category; otherwise the notice's classification.
            coalesce(i.category, item.category, CASE
@@ -25,7 +27,7 @@ valid_intent AS (
     LEFT JOIN attendance_outbox source ON source.school_id = n.school_id AND source.id = n.attendance_event_id
     LEFT JOIN inbox_child_items item ON item.school_id = n.school_id AND item.notice_id = n.id
     CROSS JOIN LATERAL (
-        SELECT rev.ack_epoch, rev.kind FROM inbox_notice_revisions rev
+        SELECT rev.ack_epoch, rev.kind, rev.request_acknowledgement FROM inbox_notice_revisions rev
         WHERE rev.school_id = i.school_id AND rev.notice_id = i.notice_id ORDER BY rev.sequence DESC LIMIT 1
     ) r
     JOIN inbox_notice_revisions classification ON classification.school_id = i.school_id
@@ -34,7 +36,7 @@ valid_intent AS (
           THEN (SELECT max(latest.sequence) FROM inbox_notice_revisions latest
                 WHERE latest.school_id = i.school_id AND latest.notice_id = i.notice_id)
           ELSE i.revision END
-    WHERE r.kind <> 'archived' AND least(i.created_at, coalesce(source.created_at, i.created_at)) > now() - interval '23 hours'
+    WHERE i.id = DISPATCH_INTENT_ID AND r.kind <> 'archived' AND least(i.created_at, coalesce(source.created_at, i.created_at)) > now() - interval '23 hours'
       AND (i.reminder_id IS NULL OR EXISTS (
           SELECT FROM inbox_reminders re WHERE re.school_id = i.school_id AND re.id = i.reminder_id AND re.ack_epoch = r.ack_epoch
       ))
@@ -77,7 +79,8 @@ notice_eligible AS (
       AND (i.reminder_id IS NULL OR (
           EXISTS (SELECT FROM inbox_reminder_targets t WHERE t.school_id = i.school_id AND t.reminder_id = i.reminder_id AND t.recipient_id = r.id)
           AND NOT EXISTS (SELECT FROM inbox_recipient_receipts ack WHERE ack.school_id = i.school_id
-              AND ack.recipient_id = r.id AND ack.ack_epoch = i.ack_epoch AND ack.event_kind = 'acknowledged')
+              AND ack.recipient_id = r.id AND ack.ack_epoch = i.ack_epoch
+              AND (ack.event_kind = 'acknowledged' OR NOT i.opening_is_not_enough))
       ))
 ),
 live_devices AS (

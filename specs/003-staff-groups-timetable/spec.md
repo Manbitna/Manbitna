@@ -258,9 +258,16 @@ correct sessions for today and this week, including a one-off room change.
   rules. Taught sessions and submitted registers MUST be preserved. In the assignment form,
   validation refusals MUST retain the submitted values and show a localised message at the field
   that needs correction.
+- **FR-008d** *(added 2026-12-29)*: A new staff stint MAY start on a past date, so a school can record
+  people who already work there. The system records who entered it and when. A stint that overlaps an
+  earlier one of the same person is still refused. Changing or ending an existing stint keeps its
+  current date rules.
 - **FR-009**: Student memberships in groups MUST be effective-dated; a change applies from its
   effective date forward and never alters past rosters, registers or charges.
 - **FR-010**: A student MUST be able to belong to several groups simultaneously.
+- **FR-010a** *(2026-12-29)*: The office MUST be able to add several pupils to a group in one action, with
+  one start date. Pupils already in the group are skipped and counted. Pupils over the capacity need one
+  override reason, and the form MUST show the places left before submission.
 
 **Timetable**
 
@@ -280,6 +287,20 @@ correct sessions for today and this week, including a one-off room change.
   *(Amended 2026-12-22, 038 FR-047, FR-050.)* Cancelling a session is no longer one kind of change in the
   change form: it has its own confirmation, applies at once without a draft, and takes a reason from a
   short list.
+- **FR-024** *(2026-12-29)*: A one-off change MUST apply every value the person changed or refuse with a
+  message; it never reports success when nothing changed. Saving a slot or a change never clears a room or
+  teacher the person did not touch, even when it is archived or has left.
+- **FR-025** *(2026-12-29)*: Publishing a one-off change or a holiday tells each affected teacher, and, unless
+  the publisher unticks it, the guardians of the affected groups. The notice states group, day, date, time and
+  room, with no reason and no pupil name; a holiday's states its name and its first and last day. Several changes to one group on one day make one notice. Past
+  sessions send nothing, and publishing a timetable version stays silent.
+- **FR-026** *(2026-12-29)*: Every employee picker lists teachers first and other employees after them, in a
+  group of their own.
+- **FR-027** *(2026-12-29)*: Ending an employment links to the sessions left without a teacher, and those
+  sessions say so in every week view. Archiving a room says how many future sessions keep it and links to
+  them. In a school with campuses a room belongs to one.
+- **FR-028** *(2026-12-29)*: A timetable warning names each session it concerns (group, day, time, teacher)
+  and links to it, without pupil names.
 - **FR-015**: Cancelled sessions MUST be excluded from expected attendance.
 - **FR-016**: Edits MUST preserve previously taught sessions and submitted registers unchanged.
 - **FR-017**: All times MUST be entered and displayed in the school's timezone.
@@ -355,6 +376,6 @@ correct sessions for today and this week, including a one-off room change.
 - The pilot has one campus; campuses are supported but not required.
 - Group capacity is advisory.
 - Teacher pay basis and amounts live in feature 007; absence and cover live in feature 004.
-- Notifications about published changes are sent through the inbox (feature 005).
+- Notifications about published changes follow FR-025.
 - The combined action does not change first-director provisioning or how invitation links are
   accepted. People who already have a staff record can still be invited from the people directory.

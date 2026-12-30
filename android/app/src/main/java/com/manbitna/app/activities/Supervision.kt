@@ -4,7 +4,6 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
@@ -24,12 +23,12 @@ import com.manbitna.app.api.ActivitiesApi
 import com.manbitna.app.api.ProblemException
 import com.manbitna.app.api.Supervision
 import com.manbitna.app.home.LoadEffect
-import com.manbitna.app.home.dayText
 import com.manbitna.app.home.rememberKept
 import com.manbitna.app.ui.LocalMbDigits
 import com.manbitna.app.ui.components.MbBanner
 import com.manbitna.app.ui.components.MbBannerKind
 import com.manbitna.app.ui.components.MbButton
+import com.manbitna.app.ui.components.MbButtonRow
 import com.manbitna.app.ui.components.MbButtonVariant
 import com.manbitna.app.ui.components.MbDetailRow
 import com.manbitna.app.ui.components.MbDetails
@@ -41,11 +40,11 @@ import com.manbitna.app.ui.components.MbSkeleton
 import com.manbitna.app.ui.components.MbStatusChip
 import com.manbitna.app.ui.components.MbStatusKind
 import com.manbitna.app.ui.components.MbTopBar
-import com.manbitna.app.ui.isolate
+import com.manbitna.app.ui.schoolDates
 import com.manbitna.app.ui.theme.LocalMbColors
 import com.manbitna.app.ui.theme.LocalMbSpacing
 import com.manbitna.app.ui.theme.LocalMbType
-import com.manbitna.app.ui.uiLanguage
+import com.manbitna.app.ui.timeRange
 import java.util.UUID
 import kotlin.coroutines.cancellation.CancellationException
 import kotlinx.coroutines.launch
@@ -61,7 +60,7 @@ private fun dutyChip(s: Supervision): Pair<MbStatusKind, String> = when {
 @Composable
 private fun whenText(s: Supervision, monthNames: String?): String {
     val digits = LocalMbDigits.current
-    return "${dayText(s.day, uiLanguage(), monthNames, digits)} · ${isolate(digits.format("${s.starts}–${s.ends}"))}"
+    return "${schoolDates().day(s.day)} · ${timeRange(s.starts, s.ends, digits)}"
 }
 
 /** The reply buttons the standing reply leaves, and why one could not be saved. */
@@ -89,11 +88,13 @@ private fun ReplyButtons(api: ActivitiesApi, s: Supervision, onDone: () -> Unit)
     }
     Column(verticalArrangement = Arrangement.spacedBy(LocalMbSpacing.current.s2)) {
         failure?.let { MbBanner(MbBannerKind.Error, it) }
-        if (s.reply != "accepted") {
-            MbButton(stringResource(R.string.activities_duty_accept), { say(true) }, Modifier.fillMaxWidth(), enabled = !sending)
-        }
-        if (s.reply != "declined") {
-            MbButton(stringResource(R.string.activities_duty_decline), { say(false) }, Modifier.fillMaxWidth(), variant = MbButtonVariant.Secondary, enabled = !sending)
+        MbButtonRow { button ->
+            if (s.reply != "declined") {
+                MbButton(stringResource(R.string.activities_duty_decline), { say(false) }, button, variant = MbButtonVariant.Secondary, enabled = !sending)
+            }
+            if (s.reply != "accepted") {
+                MbButton(stringResource(R.string.activities_duty_accept), { say(true) }, button, enabled = !sending)
+            }
         }
     }
 }
@@ -168,8 +169,8 @@ internal fun SupervisionPage(api: ActivitiesApi, id: String, monthNames: String?
             item {
                 MbDetails(
                     listOfNotNull(
-                        MbDetailRow(stringResource(R.string.activities_day), dayText(s.day, uiLanguage(), monthNames, digits)),
-                        MbDetailRow(stringResource(R.string.activities_time), digits.format("${s.starts}–${s.ends}"), ltrValue = true),
+                        MbDetailRow(stringResource(R.string.activities_day), schoolDates().day(s.day)),
+                        MbDetailRow(stringResource(R.string.activities_time), timeRange(s.starts, s.ends, digits), ltrValue = true),
                         MbDetailRow(stringResource(R.string.activities_place), s.place),
                         s.description?.let { MbDetailRow(stringResource(R.string.activities_description), it) },
                         s.bring?.let { MbDetailRow(stringResource(R.string.activities_bring), it) },

@@ -45,6 +45,14 @@ const ROUTES: &[(Method, &str)] = &[
         "/api/v1/m/0190aaaa-0000-7000-8000-000000000001/activities/invitations/0190aaaa-0000-7000-8000-000000000003/answer",
     ),
     (Method::POST, "/s/some-school/guardian/activities/0190aaaa-0000-7000-8000-000000000003/answer"),
+    // 059: why a child is absent (FR-013).
+    (Method::POST, "/api/v1/m/0190aaaa-0000-7000-8000-000000000001/children/0190aaaa-0000-7000-8000-000000000002/absence-notices"),
+    (Method::POST, "/s/some-school/guardian/child/0190aaaa-0000-7000-8000-000000000002/absences"),
+    (Method::PUT, "/api/v1/m/0190aaaa-0000-7000-8000-000000000001/absence-notices/0190aaaa-0000-7000-8000-000000000003"),
+    (Method::POST, "/api/v1/m/0190aaaa-0000-7000-8000-000000000001/absence-notices/0190aaaa-0000-7000-8000-000000000003/cancel"),
+    (Method::POST, "/s/some-school/director/child/0190aaaa-0000-7000-8000-000000000002/absences/0190aaaa-0000-7000-8000-000000000003"),
+    (Method::POST, "/s/some-school/director/child/0190aaaa-0000-7000-8000-000000000002/absences/0190aaaa-0000-7000-8000-000000000003/cancel"),
+    (Method::POST, "/mcp"),
     // 040 behaviour notes: note text, motives, reasons and staff messages (FR-031).
     (Method::POST, "/s/some-school/teacher/behaviour-notes"),
     (Method::POST, "/s/some-school/teacher/behaviour-notes/preview"),

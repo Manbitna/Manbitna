@@ -1,8 +1,8 @@
 {% extends "layouts/app.html" %}
 {# Change one session, or add an extra one (feature 003 US5 T100; web-routes.md "One-off changes"; FR-014, FR-015):
-   the dialog of the office as a page, so it works without JavaScript. The kind is chosen first (room, time,
-   teacher; an extra session has none; cancelling is its own confirmation, 038 FR-047), then the values it needs, then the required reason of at
-   least three characters (#35 wording). The change is only a draft: nothing is published until it is chosen on
+   the dialog of the office as a page, so it works without JavaScript. Room, time and teacher hold the session's
+   values; every one that is changed is applied, and none is refused (FR-024). Cancelling is its own confirmation
+   (038 FR-047). The reason of at least three characters is required (#35 wording). The change is only a draft: nothing is published until it is chosen on
    the drafts-to-publish page. A refusal comes back on the field it concerns (#40). #}
 {% import "components/inputs.html" as inputs %}
 {% import "components/date.html" as dates %}
@@ -26,7 +26,7 @@
 {% endif %}
 
 {% if !cancel_href.is_empty() %}<p><a class="btn" data-variant="danger" href="{{ cancel_href }}" data-testid="session-cancel-link">{{ tr.t("session-cancel-action") }}</a></p>{% endif %}
-{% if no_kinds %}
+{% if closed %}
 {% if cancel_href.is_empty() %}{{ fb::banner("warning", tr.t("problem-session-not-editable")) }}{% endif %}
 {% else %}
 <section class="of-panel of-pad stack" aria-labelledby="chg-form-h" data-testid="change-form">
@@ -42,14 +42,15 @@
     {% call inputs::select("teacher_id", tr.t("changes-field-teacher"), teachers, form.v("teacher_id"), "", form.e("teacher_id")) %}{% endcall %}
     {% call inputs::select("room_id", tr.t("changes-field-room"), rooms, form.v("room_id"), "", form.e("room_id")) %}{% endcall %}
     {% else %}
-    {% call choices::radio_group("kind", tr.t("changes-field-kind"), kinds, form.v("kind"), form.e("kind"), false, true) %}{% endcall %}
-    {% call inputs::select("room_id", tr.t("changes-field-room"), rooms, form.v("room_id"), tr.t("changes-help-room"), form.e("room_id")) %}{% endcall %}
-    {% call inputs::field("start_time", tr.t("changes-field-start"), "time", form.v("start_time"), tr.t("changes-help-time"), form.e("start_time")) %}{% endcall %}
+    <p class="t-small">{{ tr.t("changes-help-fields") }}</p>
+    {% call inputs::select("room_id", tr.t("changes-field-room"), rooms, form.v("room_id"), "", form.e("room_id")) %}{% endcall %}
+    {% call inputs::field("start_time", tr.t("changes-field-start"), "time", form.v("start_time"), "", form.e("start_time")) %}{% endcall %}
     {% call inputs::field("end_time", tr.t("changes-field-end"), "time", form.v("end_time"), "", form.e("end_time")) %}{% endcall %}
-    {% call inputs::select("teacher_id", tr.t("changes-field-teacher"), teachers, form.v("teacher_id"), tr.t("changes-help-teacher"), form.e("teacher_id")) %}{% endcall %}
+    {% call inputs::select("teacher_id", tr.t("changes-field-teacher"), teachers, form.v("teacher_id"), "", form.e("teacher_id")) %}{% endcall %}
     {% endif %}
     {% call inputs::textarea("reason", tr.t("field-reason-required"), 500, form.v("reason"), tr.t("sched-reason-hint"), form.e("reason"), true) %}{% endcall %}
-    {% if can_apply %}<p class="t-small" data-testid="apply-note">{{ tr.t("session-apply-note") }}</p>
+    {% if can_apply %}{% call choices::checkbox("notify", tr.t("changes-notify-families"), notify, false, false, "", "1", tr.t("changes-notify-help")) %}{% endcall %}
+    <p class="t-small" data-testid="apply-note">{{ tr.t("session-apply-note") }}</p>
     {% call actions::button(tr.t("session-apply-confirm"), "primary", "submit") %}{% endcall %}
     <button class="btn" data-variant="secondary" type="submit" formaction="{{ draft_action }}" data-testid="btn-save-draft">{{ tr.t("changes-draft-action") }}</button>{% else %}{% call actions::button(tr.t("changes-draft-action"), "primary", "submit") %}{% endcall %}{% endif %}
   </form>

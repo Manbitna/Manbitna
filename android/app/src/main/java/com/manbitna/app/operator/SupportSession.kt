@@ -69,6 +69,7 @@ class SupportOfflineWork(private val device: OfflineWork, private val store: Ses
     }
 
     override suspend fun unsentMarks(accountKey: String): Int = if (store.inSupport) 0 else device.unsentMarks(accountKey)
+    override suspend fun differingMarks(accountKey: String): Int = if (store.inSupport) 0 else device.differingMarks(accountKey)
 
     override suspend fun trySend(accountKey: String, membershipIds: Set<String>, token: String) {
         if (!store.inSupport) device.trySend(accountKey, membershipIds, token)

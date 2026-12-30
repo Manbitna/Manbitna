@@ -76,8 +76,15 @@ struct FamilyHomeView: View {
 
     var body: some View {
         ScrollView {
-            LazyVStack(alignment: .leading, spacing: Tokens.Space.s3) {
+            // Not lazy: a short lazy stack whose height differs from its estimate can hang the app.
+            VStack(alignment: .leading, spacing: Tokens.Space.s3) {
                 band
+                // 059 SC-001: first under the children, so that it is in reach however many invitations wait.
+                if model.isGuardian, let child = model.subject {
+                    ReportAbsenceBlock(app: app, studentId: child.id, childName: model.children.count > 1 ? child.name : nil)
+                        .id(child.id)
+                        .padding(.horizontal, Tokens.Space.s4)
+                }
                 if app.context?.role == "student" {
                     MbButton(l10n.t("attendance-card-my"), variant: .tinted, size: .wide) {
                         showAttendanceCard = true
@@ -98,21 +105,14 @@ struct FamilyHomeView: View {
                     )
                     .padding(.horizontal, Tokens.Space.s4)
                 }
-                if model.isGuardian {
-                    PresenceHomeCards(
-                        items: childItems.items.filter(\.isPresence), states: presence,
-                        childName: { id in model.children.first { $0.id == id }?.trimmedName }, open: open
-                    )
-                    SupervisionCards(model: supervisions, monthNames: monthNames, open: open)
-                    FamilyActivityCards(model: activities, monthNames: monthNames, open: open)
-                    ChildItemCards(
-                        items: childItems.items.filter { !$0.isPresence && !$0.isActivity },
-                        childName: { id in model.children.first { $0.id == id }?.trimmedName }, open: open
-                    )
-                }
+                // Only what cannot wait goes above the child's day (005 FR-033).
+                presenceCards(urgent: true)
                 if model.subject != nil {
                     todayCard
                     actions
+                }
+                if model.isGuardian { waiting }
+                if model.subject != nil {
                     if let notice = model.notice { noticeCard(notice) }
                     nextCard
                 } else if model.settled, model.failure == nil {
@@ -131,6 +131,7 @@ struct FamilyHomeView: View {
         .mbLoad(owner: home) { await home.load(); return home.failure == nil }
         .mbLoad(owner: model) { await model.reload(); return model.failure == nil }
         .mbLoad(owner: childItems) { await loadChildItems() }
+        .task { await model.followChoice() }
         .sheet(isPresented: $showAttendanceCard) {
             if let context = app.context, context.role == "student" {
                 StudentAttendanceCardView(api: app.api, membershipId: context.membershipId)
@@ -141,6 +142,28 @@ struct FamilyHomeView: View {
         }
         .onChange(of: app.context?.membershipId) { _, _ in showAttendanceCard = false }
 
+    }
+
+    private func childName(_ id: String) -> String? { model.children.first { $0.id == id }?.trimmedName }
+
+    @ViewBuilder private func presenceCards(urgent: Bool) -> some View {
+        if model.isGuardian {
+            PresenceHomeCards(
+                items: childItems.items.filter { $0.isPresence && $0.urgent == urgent }, states: presence, childName: childName, open: open
+            )
+        }
+    }
+
+    /// Under the child's day (012 FR-023): the person's own supervisions, what waits for an answer about any child,
+    /// then the answered invitations, one line each. 173 adds its announced absences here.
+    @ViewBuilder private var waiting: some View {
+        SupervisionCards(model: supervisions, monthNames: monthNames, open: open)
+        presenceCards(urgent: false)
+        FamilyActivityCards(model: activities, monthNames: monthNames, open: open)
+        ChildItemCards(
+            items: childItems.items.filter { !$0.isPresence && !$0.isActivity }, childName: childName, open: open
+        )
+        FamilyActivityRows(model: activities, monthNames: monthNames, open: open)
     }
 
     private func loadChildItems() async {
@@ -169,8 +192,18 @@ struct FamilyHomeView: View {
                 }
                 .padding(.bottom, Tokens.Space.s4)
             }
-            MbBandTitle(text: greeting)
-            if let meta = bandMeta(children) { MbBandMeta(text: meta, lineLimit: 10) }
+            HStack(alignment: .top, spacing: Tokens.Space.s2) {
+                VStack(alignment: .leading, spacing: 0) {
+                    MbBandTitle(text: greeting)
+                    if let meta = bandMeta(children) { MbBandMeta(text: meta, lineLimit: 10) }
+                }
+                .frame(maxWidth: .infinity, alignment: .leading)
+                // 051 FR-006: the school name alone did not say that the account is behind it.
+                if identity != nil {
+                    MbBandButton(icon: "user", label: l10n.t("nav-account")) { open(SchoolRoute(.Account)) }
+                        .accessibilityIdentifier("school-header.account")
+                }
+            }
             if model.children.count > 1 {
                 MbChildSwitcher(
                     children: model.children.map { MbChild(id: $0.id, name: $0.trimmedName) },
@@ -334,10 +367,12 @@ struct FamilyHomeView: View {
         if let phone = schoolPhone {
             tiles.append(ActionItem(icon: "phone", label: l10n.t("family-action-call"), id: "family.call", action: { call(phone) }))
         }
-        // Straight to a private enquiry for the selected child, not to the inbox list.
-        tiles.append(ActionItem(icon: "message-circle", label: l10n.t("family-action-message"), id: "family.message", action: {
-            open(SchoolRoute(.Enquiry, id: model.isGuardian ? model.subject?.id : nil))
-        }))
+        // Straight to a private enquiry for the selected child, not to the inbox list; not where the school takes none (005 FR-017).
+        if model.mayAsk, home.content?.canMessageSchool != false {
+            tiles.append(ActionItem(icon: "message-circle", label: l10n.t("family-action-message"), id: "family.message", action: {
+                open(SchoolRoute(.Enquiry, id: model.isGuardian ? model.subject?.id : nil))
+            }))
+        }
         if app.access?.allows(profilePage) == true {
             tiles.append(ActionItem(
                 icon: "user", label: l10n.t(model.isGuardian ? "android-family-records" : "android-my-school-record"),
@@ -348,8 +383,8 @@ struct FamilyHomeView: View {
         if model.isGuardian, model.children.contains(where: \.isPayer), app.access?.allows(.Statement) == true {
             tiles.append(ActionItem(icon: "wallet", label: l10n.t("tuition-statement-title"), id: "family.statement", action: { open(SchoolRoute(.Statement)) }))
         }
-        // 029 FR-031: the selected child's progress, as the web family home's link.
-        if model.isGuardian, let child = model.subject?.id, app.access?.allows(.StudentProgress) == true {
+        // 029 FR-031: the selected child's progress, or the learner's own, as the web homes link them.
+        if let child = model.progressId, app.access?.allows(.StudentProgress) == true {
             tiles.append(ActionItem(icon: "chart-bar", label: l10n.t("progress-open"), id: "family.progress", action: { open(SchoolRoute(.StudentProgress, id: child)) }))
         }
         return tiles
@@ -458,7 +493,7 @@ struct FamilyHomeView: View {
         let colors = theme.colors
         let places = [session.room, session.teacher].compactMap { $0 }.joined(separator: " · ")
         return HStack(alignment: .center, spacing: Tokens.Space.s3) {
-            Text(verbatim: isolate(digits.format("\(session.start)–\(session.end)")))
+            Text(verbatim: timeRange(session.start, session.end, digits))
                 .mbText(theme.type.small).fontWeight(.semibold).foregroundStyle(colors.fg2)
                 .frame(width: 96, alignment: .leading)
             VStack(alignment: .leading, spacing: 0) {

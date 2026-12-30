@@ -14,6 +14,8 @@ pub enum Kind {
     ActivityReply,
     /// An operator opened or ended an access to the school (053 FR-003); written by the database.
     OperatorAccess,
+    /// A guardian's report of an absence, its change or its cancellation (059 FR-011). The target is the pupil.
+    PupilAbsence,
 }
 
 impl Kind {
@@ -26,6 +28,7 @@ impl Kind {
             Self::ExtraSession => "extra_session",
             Self::ActivityReply => "activity_reply",
             Self::OperatorAccess => "operator_access",
+            Self::PupilAbsence => "pupil_absence",
         }
     }
 }
@@ -59,6 +62,8 @@ pub async fn project(
 }
 
 const VISIBLE: &str = include_str!("notification_center_scope.sql");
+/// Joined to `visible v` where an entry is shown or opened, never for the badge.
+const SUBJECT: &str = include_str!("notification_center_subject.sql");
 
 #[derive(Clone, Copy)]
 pub enum Filter {
@@ -94,6 +99,19 @@ pub struct Entry {
     pub occurred_at: chrono::DateTime<chrono::Utc>,
     pub unread: bool,
     pub pending: bool,
+    pub subject: Subject,
+}
+
+/// Who and what an entry is about (FR-006). Empty for a suggestion (FR-010) and for a source that is gone.
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct Subject {
+    /// The pupil, the absent teacher, the group, the activity or the operator's address.
+    pub name: Option<String>,
+    /// The teacher of an extra session.
+    pub other: Option<String>,
+    /// The day of the absence or of the session.
+    pub day: Option<chrono::NaiveDate>,
+    pub starts: Option<chrono::NaiveTime>,
 }
 
 impl Entry {
@@ -106,6 +124,7 @@ impl Entry {
             "extra_session" => Kind::ExtraSession,
             "activity_reply" => Kind::ActivityReply,
             "operator_access" => Kind::OperatorAccess,
+            "pupil_absence" => Kind::PupilAbsence,
             _ => return Err(crate::Error::Data("unknown notification center event".into())),
         };
         Ok(Self {
@@ -116,6 +135,7 @@ impl Entry {
             occurred_at: row.try_get("occurred_at")?,
             unread: row.try_get("unread")?,
             pending: row.try_get("pending")?,
+            subject: Subject { name: row.try_get("name")?, other: row.try_get("other")?, day: row.try_get("day")?, starts: row.try_get("starts")? },
         })
     }
 }
@@ -127,10 +147,10 @@ pub async fn page(req: &crate::context::Request<'_>, filter: Filter, cursor: Opt
 /// The entries of `filter` older than `cursor`, newest first, at most `limit`.
 pub async fn entries(req: &crate::context::Request<'_>, filter: Filter, cursor: Option<Uuid>, limit: i64) -> crate::Result<Vec<Entry>> {
     let rows = req.tx.query_typed(&format!("{VISIBLE}
-        SELECT * FROM visible v
+        SELECT v.*, about.* FROM (SELECT * FROM visible v
         WHERE ($1 = 'all' OR ($1 = 'unread' AND unread) OR ($1 = 'needs_follow_up' AND pending))
           AND ($2 IS NULL OR (v.occurred_at, v.id) < (SELECT c.occurred_at, c.id FROM visible c WHERE c.id = $2))
-        ORDER BY occurred_at DESC, id DESC LIMIT $3"),
+        ORDER BY occurred_at DESC, id DESC LIMIT $3) v {SUBJECT} ORDER BY v.occurred_at DESC, v.id DESC"),
         &[(&filter.code(), Type::TEXT), (&cursor, Type::UUID), (&limit, Type::INT8)],
     ).await?;
     rows.iter().map(Entry::from_row).collect()
@@ -149,7 +169,7 @@ pub async fn read(
     // 053: an operator opening an alert leaves the member's unread marks alone (a GET under an access
     // writes nothing, whatever its level).
     if matches!(operation, ReadOperation::Open) && req.actor.operator.is_some() {
-        let rows = req.tx.query_typed(&format!("{VISIBLE} SELECT * FROM visible WHERE id = $1"), &[(&id, Type::UUID)])
+        let rows = req.tx.query_typed(&format!("{VISIBLE} SELECT v.*, about.* FROM visible v {SUBJECT} WHERE v.id = $1"), &[(&id, Type::UUID)])
             .await.map_err(crate::Error::from)?;
         return Ok(rows.first().map(Entry::from_row).transpose()?.map(|entry| (entry, false)));
     }
@@ -162,7 +182,7 @@ pub async fn read(
         INSERT INTO notification_center_reads (school_id, recipient_membership_id, alert_id)
         SELECT school_id, recipient_membership_id, id FROM visible WHERE id = $1 AND unread AND NOT $2
         ON CONFLICT DO NOTHING RETURNING alert_id
-    ) SELECT visible.*, EXISTS(SELECT FROM opened) AS changed FROM visible WHERE id = $1"),
+    ) SELECT v.*, about.*, EXISTS(SELECT FROM opened) AS changed FROM visible v {SUBJECT} WHERE v.id = $1"),
         &[(&id, Type::UUID), (&receipt.replay, Type::BOOL)],
     ).await.map_err(crate::Error::from)?;
     rows.first().map(|row| -> crate::Result<_> { Ok((Entry::from_row(row)?, row.try_get("changed")?)) })

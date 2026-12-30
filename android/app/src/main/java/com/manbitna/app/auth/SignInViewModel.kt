@@ -30,8 +30,19 @@ data class SignInUiState(
     val errorCode: String? = null,
     val attemptsLeft: Int? = null,
     val fieldErrors: Map<String, String> = emptyMap(),
+    /** The address cannot be one: said under the field, and nothing was sent (001 FR-028). */
+    val emailInvalid: Boolean = false,
+    /** A code was asked for again: the neutral sentence about the newest code shows. */
+    val resent: Boolean = false,
     val signedInMemberships: List<MembershipSummary>? = null,
 )
+
+/** The shape of an address in Latin letters: one `@`, something before it, a dot inside the domain (001 FR-028). */
+internal fun plausibleEmail(email: String): Boolean {
+    val domain = email.substringAfter('@', "")
+    return email.length <= 254 && email.all { it in '!'..'~' } && email.count { it == '@' } == 1 &&
+        !email.startsWith('@') && '.' in domain && !domain.startsWith('.') && !domain.endsWith('.')
+}
 
 /** Converts Arabic-Indic (٠-٩) and Eastern Arabic (۰-۹) digits to ASCII 0-9 (contracts/openapi.yaml CodeVerify). */
 fun normaliseDigits(input: String): String = buildString(input.length) {
@@ -73,7 +84,7 @@ class SignInViewModel(
     val state: StateFlow<SignInUiState> = _state.asStateFlow()
 
     fun setEmail(value: String) {
-        _state.update { it.copy(email = value, errorTitle = null, failure = null, fieldErrors = emptyMap()) }
+        _state.update { it.copy(email = value, errorTitle = null, failure = null, fieldErrors = emptyMap(), emailInvalid = false) }
     }
 
     fun setCode(value: String) {
@@ -111,6 +122,10 @@ class SignInViewModel(
 
     fun requestCode() {
         val email = _state.value.email.trim()
+        if (!plausibleEmail(email)) {
+            _state.update { it.copy(emailInvalid = true, errorTitle = null, failure = null, fieldErrors = emptyMap()) }
+            return
+        }
         scope.launch {
             _state.update { it.copy(loading = true, errorTitle = null, failure = null, errorCode = null, fieldErrors = emptyMap()) }
             runCatching { api.requestCode(email) }
@@ -118,6 +133,7 @@ class SignInViewModel(
                     _state.update {
                         it.copy(
                             loading = false,
+                            resent = it.step == SignInStep.Code,
                             step = SignInStep.Code,
                             resendAfterSeconds = reply.resendAfterSeconds,
                         )

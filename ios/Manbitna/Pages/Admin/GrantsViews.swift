@@ -67,35 +67,38 @@ private struct CreateGrantSheet: View {
     let model: GrantsModel
     let onDone: () -> Void
 
-    @State private var holder: String
-    @State private var permission = "tuition"
+    @State private var holder: String?
+    @State private var chosen: String?
     @State private var reason = ""
     @Environment(\.l10n) private var l10n
 
-    init(model: GrantsModel, onDone: @escaping () -> Void) {
-        self.model = model
-        self.onDone = onDone
-        _holder = State(initialValue: model.activeMemberships.first?.id ?? "")
-    }
-
     var body: some View {
+        let holders = model.grantable
+        let permissions = holders.first { $0.id == holder }?.permissions ?? []
+        // Changing the person keeps the permission while it still applies.
+        let permission = chosen.flatMap { permissions.contains($0) ? $0 : nil }
         VStack(alignment: .leading, spacing: Tokens.Space.s3) {
             MbSelect(
                 label: l10n.t("grant-holder-label"),
-                options: model.activeMemberships.map { MbOption(id: $0.id, label: "\($0.name) · \(AdminWords.role($0.role, l10n))") },
+                options: holders.map { MbOption(id: $0.id, label: "\($0.name) · \(AdminWords.role($0.role, l10n))") },
                 selectedId: holder
             ) { holder = $0 }
-            MbSelect(
-                label: l10n.t("grant-permission-label"),
-                options: AdminChoices.grantPermissions.map { MbOption(id: $0, label: AdminWords.permission($0, l10n)) },
-                selectedId: permission
-            ) { permission = $0 }
+            if holder != nil {
+                MbSelect(
+                    label: l10n.t("grant-permission-label"),
+                    options: permissions.map { MbOption(id: $0, label: AdminWords.permission($0, l10n)) },
+                    selectedId: permission
+                ) { chosen = $0 }
+            }
             MbTextArea(label: l10n.t("grant-reason-label"), text: $reason, error: model.fieldErrors["reason"])
             AdminFailure(failure: model.failure, showFields: false, onClose: { model.failure = nil })
-            MbButton(l10n.t("grant-submit"), loading: model.loading, enabled: !holder.isEmpty && reason.isAdminReason) {
-                Task { if await model.create(membershipId: holder, permission: permission, reason: reason) { onDone() } }
+            MbButtonRow {
+                MbButton(l10n.t("action-cancel"), variant: .secondary, size: .wide, action: onDone)
+                MbButton(l10n.t("grant-submit"), size: .wide, loading: model.loading, enabled: permission != nil && reason.isAdminReason) {
+                    guard let holder, let permission else { return }
+                    Task { if await model.create(membershipId: holder, permission: permission, reason: reason) { onDone() } }
+                }
             }
-            MbButton(l10n.t("action-cancel"), variant: .secondary, action: onDone)
         }
         .padding(Tokens.Space.s4)
     }

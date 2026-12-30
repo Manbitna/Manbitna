@@ -25,6 +25,8 @@ internal fun ExtraSessionsDestination(
         SchoolPage.ExtraSessionForm -> ExtraSessionFormScreen(
             api, office, sessionId = route.id, groupId = route.relatedId, date = route.date,
             today = today, monthNames = monthNames, onBack = back, modifier = modifier,
+            onOpenSession = { open(SchoolRoute(SchoolPage.Register, it.sessionId, it.group.id, it.date)) },
+            onAddGroup = { open(SchoolRoute(SchoolPage.Groups)) },
         )
         SchoolPage.ExtraSessions -> ExtraSessionsScreen(
             api, route.id, timezone, monthNames,
@@ -35,6 +37,7 @@ internal fun ExtraSessionsDestination(
             onOpenTypes = { open(SchoolRoute(SchoolPage.ExtraSessionTypes)) },
             onBack = back,
             modifier = modifier,
+            initialView = route.relatedId,
         )
         SchoolPage.ExtraSessionTypes -> ExtraSessionTypesScreen(api, source, back, modifier)
         else -> error("Not an extra-session destination: ${route.page}")

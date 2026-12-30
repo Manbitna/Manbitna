@@ -28,7 +28,7 @@
       {% for r in rows.rows %}
       <tr id="row-{{ r.row_no }}">
         <td class="is-num"><bdi class="ltr">{{ r.row_text }}</bdi></td>
-        <td>{{ r.name }}</td>
+        <td>{% if r.href.is_empty() %}{{ r.name }}{% else %}<a class="link" href="{{ r.href }}">{{ r.name }}</a>{% endif %}</td>
         <td>{{ content::status("neutral", r.status_word) }}</td>
         <td>{% include "students/_import_notes.html" %}</td>
         <td>{% if rows.show_decisions && r.decidable %}{% let suffix = "" %}{% include "students/_import_decision.html" %}{% else if rows.show_outcome %}{{ r.outcome_word }}{% endif %}</td>
@@ -42,7 +42,7 @@
   <li class="row" id="rowl-{{ r.row_no }}">
     <div class="row-main">
       <div class="row-text">
-        <span class="row-primary"><bdi class="ltr">{{ r.row_text }}</bdi> · {{ r.name }}</span>
+        <span class="row-primary"><bdi class="ltr">{{ r.row_text }}</bdi> · {% if r.href.is_empty() %}{{ r.name }}{% else %}<a class="link" href="{{ r.href }}">{{ r.name }}</a>{% endif %}</span>
         <span class="row-secondary">{{ content::status("neutral", r.status_word) }}</span>
         {% include "students/_import_notes.html" %}
         {% if rows.show_decisions && r.decidable %}{% let suffix = "-l" %}{% include "students/_import_decision.html" %}{% else if rows.show_outcome %}<span class="row-secondary">{{ r.outcome_word }}</span>{% endif %}

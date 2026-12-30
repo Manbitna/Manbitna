@@ -38,10 +38,17 @@ internal val studentPages = setOf(
     SchoolPage.ChildProfile, SchoolPage.OwnStudentProfile,
 )
 
+/** The guardians still to verify after this one, in the order of the list that opened it (FR-032). */
+private const val VERIFY_QUEUE = "queue"
+
+private fun verifyQueue(next: List<String>) = mapOf(VERIFY_QUEUE to next.joinToString(","))
+
 /** Feature 002 routes use the same scoped Back stack as the role shell. */
 @Composable
 internal fun StudentsNavGraph(
     api: StudentsApi,
+    /** The groups a pupil can be put in (FR-024). */
+    groups: com.manbitna.app.api.SchedulingApi,
     membershipId: String,
     access: SchoolAccess,
     route: SchoolRoute,
@@ -57,12 +64,17 @@ internal fun StudentsNavGraph(
     // 046: the selection print of the lists.
     print: suspend (path: String, body: org.json.JSONObject) -> ByteArray = { _, _ -> ByteArray(0) },
     source: com.manbitna.app.followup.QueueSource,
+    /** 006 FR-019: what is owed for the pupil, for holders of the tuition permission only. */
+    balance: (@Composable (studentId: String) -> Unit)? = null,
+    absences: com.manbitna.app.api.AbsenceNoticesApi? = null,
+    currency: String = "",
 ) {
     if (!access.allows(route.page)) return
     when (route.page) {
         SchoolPage.Students -> StudentDirectoryScreen(
-            list = rememberScreenDraft("students") { StudentDirectoryList(api, membershipId) },
+            list = rememberScreenDraft("students") { StudentDirectoryList(api, membershipId, route.prefill) },
             api = api,
+            groups = groups,
             membershipId = membershipId,
             isOffice = access.office,
             hasContactVisibility = access.contacts,
@@ -82,6 +94,7 @@ internal fun StudentsNavGraph(
             }
             EnrolStudentScreen(
                 viewModel = vm,
+                groups = groups,
                 onEnrolled = { replace(SchoolRoute(SchoolPage.StudentRecord, it.studentId)) },
                 onOpenExistingStudent = { open(SchoolRoute(SchoolPage.StudentRecord, it)) },
                 onBack = back,
@@ -90,8 +103,10 @@ internal fun StudentsNavGraph(
         }
         SchoolPage.StudentRecord -> StudentRecordScreen(
             api = api,
+            groups = groups,
             membershipId = membershipId,
             studentId = route.requiredId,
+            initialTab = route.relatedId ?: "overview",
             onEditStudent = { open(SchoolRoute(SchoolPage.EditStudent, it.studentId)) },
             onOpenGuardian = if (access.office) ({ open(SchoolRoute(SchoolPage.GuardianRecord, it)) }) else null,
             onOpenAttendance = if (access.allows(SchoolPage.PupilAttendance)) {
@@ -121,6 +136,7 @@ internal fun StudentsNavGraph(
                     )
                 }
             },
+            balance = balance?.takeIf { access.allows(SchoolPage.Tuition) }?.let { block -> { block(route.requiredId) } },
             onBack = back,
             modifier = modifier,
         )
@@ -139,7 +155,9 @@ internal fun StudentsNavGraph(
             }
         }
         SchoolPage.Guardians -> GuardianListScreen(
-            api, membershipId, access.contacts, { open(SchoolRoute(SchoolPage.GuardianRecord, it)) }, back, modifier, print = print,
+            api, membershipId, access.contacts, route.prefill["view"],
+            { id, next -> open(SchoolRoute(SchoolPage.GuardianRecord, id, prefill = next?.let(::verifyQueue).orEmpty())) },
+            back, modifier, print = print,
         )
         SchoolPage.GuardianRecord -> GuardianRecordScreen(
             api = api,
@@ -147,6 +165,10 @@ internal fun StudentsNavGraph(
             guardianId = route.requiredId,
             hasContactVisibility = access.contacts,
             onOpenStudent = { open(SchoolRoute(SchoolPage.StudentRecord, it)) },
+            currency = currency,
+            queue = route.prefill[VERIFY_QUEUE]?.split(',')?.filter { it.isNotEmpty() },
+            onNext = { next -> next.firstOrNull()?.let { replace(SchoolRoute(SchoolPage.GuardianRecord, it, prefill = verifyQueue(next.drop(1)))) } ?: back() },
+            onOpenGuardian = { replace(SchoolRoute(SchoolPage.GuardianRecord, it)) },
             onBack = back,
             modifier = modifier,
         )
@@ -157,7 +179,12 @@ internal fun StudentsNavGraph(
         SchoolPage.Import -> {
             val vm = rememberScreenDraft("import") { ImportWizardViewModel(api, membershipId, withPhone = access.contacts) }
             LaunchedEffect(vm, route.id) { route.id?.let { studentRequest { vm.resumeBatch(it) } } }
-            ImportWizardScreen(vm, { open(SchoolRoute(SchoolPage.ImportHistory)) }, back, modifier)
+            ImportWizardScreen(
+                vm, { open(SchoolRoute(SchoolPage.ImportHistory)) }, back, modifier,
+                onOpenCreated = { open(SchoolRoute(SchoolPage.Students, prefill = mapOf("import" to it))) },
+                onOpenStudent = { open(SchoolRoute(SchoolPage.StudentRecord, it)) },
+                onVerifyGuardians = { open(SchoolRoute(SchoolPage.Guardians, prefill = mapOf("view" to "identity"))) },
+            )
         }
         SchoolPage.ImportHistory -> ImportHistoryScreen(
             source, { open(SchoolRoute(SchoolPage.Import, it)) }, back, modifier,
@@ -176,6 +203,8 @@ internal fun StudentsNavGraph(
             } else null,
             childItems = childItems,
             onOpenChildItem = { open(SchoolRoute(SchoolPage.ChildItem, it)) },
+            absences = absences,
+            onOpenAbsences = { route.id?.let { open(SchoolRoute(SchoolPage.PupilAbsences, it)) } },
         )
         else -> error("Not a student destination: ${route.page}")
     }

@@ -34,6 +34,8 @@ private struct OfficeSettingsForm: View {
 
     @Environment(\.l10n) private var l10n
 
+    @Environment(\.schoolDigits) private var digits
+
     init(settings: OfficeAttendanceSettings, model: OfficeSettingsModel) {
         self.settings = settings
         self.model = model
@@ -42,11 +44,6 @@ private struct OfficeSettingsForm: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: Tokens.Space.s3) {
-            if let problem = model.problem { AbsenceProblemBanner(error: problem) }
-            if model.saved {
-                MbBanner(kind: .success, text: l10n.t("attendance-settings-saved"))
-                    .padding(.horizontal, Tokens.Space.s4)
-            }
             AbsenceLine(
                 text: l10n.t(settings.attendanceMode == "daily" ? "attendance-settings-mode-daily" : "attendance-settings-mode-per-session"),
                 strong: true
@@ -68,25 +65,32 @@ private struct OfficeSettingsForm: View {
                 ) { draft.releasePolicy = $0 }
                 MbTextField(
                     label: l10n.t("attendance-settings-window-label"), text: $draft.windowDays, kind: .number,
-                    error: model.invalid.contains(.window) ? l10n.t("attendance-settings-error-window") : nil
+                    error: error(.window, "attendance-settings-error-window", OfficeSettingsDraft.windowRange)
                 )
-                MbTextField(label: l10n.t("attendance-settings-cutoff-label"), text: $draft.cutoff, kind: .time)
+                MbTimePicker(label: l10n.t("attendance-settings-cutoff-label"), time: $draft.cutoff)
                 MbTextField(
                     label: l10n.t("attendance-settings-grace-label"), text: $draft.graceMinutes, kind: .number,
-                    error: model.invalid.contains(.grace) ? l10n.t("attendance-settings-error-grace") : nil
+                    error: error(.grace, "attendance-settings-error-grace", OfficeSettingsDraft.graceRange)
                 )
                 AbsenceLine(text: l10n.t("attendance-settings-check-in-title"), muted: true)
                 MbSwitch(label: l10n.t("attendance-settings-self-check-in"), isOn: $draft.selfCheckIn)
                 MbSwitch(label: l10n.t("attendance-settings-arrival-notifications"), isOn: $draft.arrivalNotifications)
                 MbTextField(
                     label: l10n.t("attendance-settings-check-in-lead"), text: $draft.leadMinutes, kind: .number,
-                    error: model.invalid.contains(.lead) ? l10n.t("attendance-settings-error-check-in-lead") : nil
+                    error: error(.lead, "attendance-settings-error-check-in-lead", OfficeSettingsDraft.leadRange)
                 )
+                // Right above the button that caused it (015 FR-042).
+                if let problem = model.problem { AbsenceProblemBanner(error: problem).padding(.horizontal, -Tokens.Space.s4) }
+                if model.saved { MbBanner(kind: .success, text: l10n.t("attendance-settings-saved")) }
                 MbButton(l10n.t("attendance-settings-save"), size: .wide, loading: model.saving, enabled: !model.saving) {
                     Task { await model.save(draft) }
                 }
             }
             .padding(.horizontal, Tokens.Space.s4)
         }
+    }
+
+    private func error(_ field: OfficeSettingsDraft.Invalid, _ key: String, _ range: ClosedRange<Int>) -> String? {
+        model.invalid.contains(field) ? l10n.t(key, digits.format(range.lowerBound), digits.format(range.upperBound)) : nil
     }
 }

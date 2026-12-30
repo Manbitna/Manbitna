@@ -2,10 +2,11 @@
    centred dialog on desktop and, without JavaScript, shows through its `:target`. `reason` is the
    label of a required reason, empty for none. #}
 {% import "components/feedback.html" as fb %}
-{% macro confirm(tr, id, title, body, action, label, close_href, reason="", hint="") %}
+{% macro confirm(tr, id, title, body, action, label, close_href, reason="", hint="", see_href="", see_label="") %}
 {% call fb::sheet(id, title, tr.t("action-close"), "action", false, close_href) %}
 <form method="post" action="{{ action }}" class="stack form-body">
   <p class="t-body">{{ body }}</p>
+  {% if !see_href.is_empty() %}<p><a class="link" href="{{ see_href }}">{{ see_label }}</a></p>{% endif %}
   {% if !reason.is_empty() %}
   <div class="dialog-reason">
     <label class="dialog-reason-label t-caption" for="{{ id }}-reason">{{ reason }}</label>

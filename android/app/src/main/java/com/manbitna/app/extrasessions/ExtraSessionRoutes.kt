@@ -12,7 +12,7 @@ internal val extraSessionPages = setOf(SchoolPage.ExtraSessionForm, SchoolPage.E
  * whose sheet opens over the list.
  */
 internal val extraSessionAttentionRoutes: Map<String, AttentionDestination> = mapOf(
-    "extra_sessions" to AttentionDestination.Page { id -> SchoolRoute(SchoolPage.ExtraSessions, id) },
+    "extra_sessions" to AttentionDestination.Page { id -> SchoolRoute(SchoolPage.ExtraSessions, id, UNSEEN_VIEW.takeIf { id == null }) },
 )
 
 /**
@@ -31,6 +31,9 @@ internal fun extraSessionAlertRoute(office: Boolean, sessionId: String?): School
  */
 internal fun staffAlertRoutes(office: Boolean): Map<String, AttentionDestination> =
     com.manbitna.app.home.attentionRoutes + ("extra_session" to AttentionDestination.Page { id -> extraSessionAlertRoute(office, id) })
+
+/** The list's `relatedId`: it opens on the sessions nobody reviewed, which the card counts (FR-045). */
+internal const val UNSEEN_VIEW = "unseen"
 
 /** The add form, from a group page (group prefilled and locked) or a week (nothing prefilled). */
 internal fun extraSessionAddRoute(groupId: String? = null, date: String? = null) =

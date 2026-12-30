@@ -249,6 +249,12 @@ async fn creation_uses_branded_school_host_mail_and_the_existing_delivery_consum
         .unwrap();
     assert_eq!(row.get::<_, String>(0), "provisioning");
     assert_eq!(row.get::<_, i16>(1), 3);
+    // 008 FR-013: only a school in Algeria starts with Friday and Saturday as its weekend.
+    let algiers = values("zaytouna").replace("Africa%2FTunis", "Africa%2FAlgiers").replace("TND", "DZD");
+    assert_eq!(request(&site, Method::POST, "/ops/schools/new", &operator, &algiers).await.0, StatusCode::SEE_OTHER);
+    let weekends = db.owner.query("SELECT slug, weekend_days FROM schools WHERE slug IN ('olive', 'zaytouna') ORDER BY slug", &[]).await.unwrap();
+    let weekends: Vec<(String, Vec<i16>)> = weekends.iter().map(|r| (r.get(0), r.get(1))).collect();
+    assert_eq!(weekends, [("olive".to_string(), vec![]), ("zaytouna".to_string(), vec![5, 6])]);
     drop(app);
 }
 

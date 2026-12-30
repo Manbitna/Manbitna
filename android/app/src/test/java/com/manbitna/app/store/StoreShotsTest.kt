@@ -160,6 +160,7 @@ class StoreShotsTest {
             onOpenAttendance = {},
             onOpenMessages = {},
             onOpenAccount = {},
+            onMessageSchool = {},
             onCall = null,
         )
     }
@@ -216,7 +217,7 @@ class StoreShotsTest {
         )
         ScanContent(
             true, null, CheckInState.Answered("accepted", d.scanPupils[0], ScanTargetDto("s1", d.scanGroup, d.scanRoom, "a", "b")),
-            recent, 12, null, twoCameras = true, onBack = {}, onSwitchCamera = {}, onRetryCamera = {},
+            recent, 12, null, twoCameras = true, onBack = {}, onSwitchCamera = {}, onRetryCamera = {}, onOpenSettings = {}, onManual = {},
             onChoose = {}, onDismiss = {}, onReconcile = {}, camera = { StudentCard(d.scanPupils[0], d.scanGroup) },
         )
     }
@@ -280,7 +281,7 @@ class StoreShotsTest {
                     summary = summary,
                     sessions = sessions,
                     registers = RegisterCount(0, 6),
-                    late = lateRegisters(outstanding, "2026-12-15"),
+                    late = lateRegisters(outstanding, java.time.LocalDateTime.parse("2026-12-15T17:00")),
                     failure = null,
                     logo = { MbMark(MbMarkKind.School, size = 36.dp) },
                     allows = access::allows,

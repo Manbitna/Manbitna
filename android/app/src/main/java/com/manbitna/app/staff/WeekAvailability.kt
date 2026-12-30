@@ -49,16 +49,16 @@ import com.manbitna.app.ui.components.BidiTimeText
 import com.manbitna.app.ui.components.MbBottomSheet
 import com.manbitna.app.ui.components.MbButton
 import com.manbitna.app.ui.components.MbButtonVariant
-import com.manbitna.app.ui.components.MbFieldKind
 import com.manbitna.app.ui.components.MbIconButton
 import com.manbitna.app.ui.components.MbListRow
 import com.manbitna.app.ui.components.MbOption
 import com.manbitna.app.ui.components.MbSelect
-import com.manbitna.app.ui.components.MbTextField
+import com.manbitna.app.ui.components.MbTimePicker
 import com.manbitna.app.ui.components.weekdayStringRes
 import com.manbitna.app.ui.theme.LocalMbColors
 import com.manbitna.app.ui.theme.LocalMbSpacing
 import com.manbitna.app.ui.theme.LocalMbType
+import com.manbitna.app.ui.timeRange
 import java.time.DayOfWeek
 import java.time.format.TextStyle
 
@@ -112,7 +112,7 @@ fun MbWeekAvailability(
         original = null
     }
 
-    fun time(block: WeekBlock) = digits.format("${clock(block.start)}–${clock(block.end)}")
+    fun time(block: WeekBlock) = timeRange(clock(block.start), clock(block.end), digits)
 
     Column(modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(space.s2)) {
         if (editable) BasicText(stringResource(R.string.staff_availability_hold), style = type.small.copy(color = colors.fg2))
@@ -321,10 +321,8 @@ private fun WindowSheet(title: String, block: WeekBlock?, onDismiss: () -> Unit,
                 onSelect = { day = it },
                 label = stringResource(R.string.staff_availability_day),
             )
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(space.s2)) {
-                MbTextField(from, { from = it }, stringResource(R.string.staff_availability_from), Modifier.weight(1f), kind = MbFieldKind.Time)
-                MbTextField(to, { to = it }, stringResource(R.string.staff_availability_to), Modifier.weight(1f), kind = MbFieldKind.Time)
-            }
+            MbTimePicker(stringResource(R.string.staff_availability_from), from, { from = it })
+            MbTimePicker(stringResource(R.string.staff_availability_to), to, { to = it })
             MbButton(stringResource(R.string.action_save), { typed?.let(onSave) }, enabled = typed != null)
         }
     }

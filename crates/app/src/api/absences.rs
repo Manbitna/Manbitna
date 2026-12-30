@@ -285,6 +285,8 @@ async fn report(
             on_behalf,
             late_reason,
             reported_at: now,
+            // Whoever holds the cover desk may confirm (FR-041).
+            confirm: on_behalf.then(|| uuid_v7((config.now_ms)())),
         },
     )
     .await

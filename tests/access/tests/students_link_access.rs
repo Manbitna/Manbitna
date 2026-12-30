@@ -30,7 +30,8 @@ async fn end_link(db: &TestDb, student: Uuid, guardian: Uuid, on: NaiveDate, rea
         &request.tx,
         &request.actor,
         request.request_id,
-        &EndLink { student_id: student, guardian_id: guardian, ends_on: on, reason, leave_without_guardian: true, today },
+        &EndLink { student_id: student, guardian_id: guardian, ends_on: on, reason, leave_without_guardian: true, payer: db::links::PayerChoice::Nobody, today },
+        &mut new_id,
     )
     .await
     .unwrap();
@@ -45,7 +46,7 @@ async fn change_link(db: &TestDb, student: Uuid, guardian: Uuid, on: NaiveDate, 
         &request.tx,
         &request.actor,
         request.request_id,
-        &ChangeLink { student_id: student, guardian_id: guardian, effective_on: on, reason, edit, today },
+        &ChangeLink { student_id: student, guardian_id: guardian, effective_on: on, reason, edit, payer: db::links::PayerChoice::Nobody, today },
         &mut next,
     )
     .await
@@ -173,4 +174,86 @@ async fn the_history_shows_who_when_and_why() {
     assert_eq!(event.reason.as_deref(), Some("تعديل الدافع"));
     assert_eq!(event.effective_on, Some(plus(today, 5)));
     assert_eq!(event.details["is_payer"], serde_json::json!(false), "the office sees the flags of the new period");
+}
+
+/// FR-026, constitution III: a merge takes access from the duplicate at once, and the kept guardian sees
+/// what both saw together, no child and no charge more. Nothing crosses a school.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn a_merge_never_widens_what_a_person_sees_and_never_crosses_schools() {
+    let Some(db) = TestDb::start().await else { return };
+    let today = db_today(&db.owner).await;
+    let amina = (ids::MEMBERSHIP_SIDR_AMINA_GUARDIAN, ids::PERSON_SIDR_AMINA);
+    let fatima = (sids::MEMBERSHIP_SIDR_FATIMA, sids::PERSON_FATIMA);
+    let theirs: Uuid = db.owner.query_one("SELECT id FROM guardians WHERE school_id = $1 ORDER BY id LIMIT 1", &[&ids::NOUR]).await.unwrap().get(0);
+    let mut conn = db.app().await;
+    let merge = |duplicate_id, keep_id, verified: bool| db::links::Merge {
+        duplicate_id,
+        keep_id,
+        reason: "نفس الشخص",
+        unite_flags: Some(false),
+        verification: verified.then_some(db::guardians::DeskVerification { document: domain::students::VerificationDocument::IdCard }),
+        today,
+    };
+    // Another school's guardian is neither a duplicate nor a record to keep.
+    let request = db.act_as(&mut conn, DIRECTOR).await;
+    assert!(matches!(db::links::merge(&request, &merge(sids::GUARDIAN_AMINA, theirs, false)).await, Err(db::links::MergeError::KeepInvalid)));
+    assert!(matches!(db::links::merge(&request, &merge(theirs, sids::GUARDIAN_AMINA, false)).await, Err(db::links::MergeError::NotFound)));
+    let crossing = request.tx.execute("UPDATE guardians SET merged_into = $2 WHERE id = $1", &[&sids::GUARDIAN_AMINA, &theirs]).await;
+    assert!(crossing.is_err(), "the foreign key keeps a merge inside one school");
+    drop(request);
+
+    let sees_charges = |membership, person| {
+        let db = &db;
+        async move {
+            let mut conn = db.app().await;
+            let req = db.act_as(&mut conn, membership).await;
+            Family::new(&req.tx).guardian_can_see_charges(person, sids::STUDENT_SALMA, today).await
+        }
+    };
+    let hers = as_guardian(&db, fatima.0, fatima.1, sids::STUDENT_SALMA, today).await;
+    assert!(!hers.1);
+    let copy = as_guardian(&db, amina.0, amina.1, sids::STUDENT_SALMA, today).await;
+    let copy_charges = sees_charges(amina.0, amina.1).await;
+    let request = db.act_as(&mut conn, DIRECTOR).await;
+    db::links::merge(&request, &merge(sids::GUARDIAN_AMINA, sids::GUARDIAN_FATIMA, false)).await.unwrap();
+    request.commit().await.unwrap();
+    let (chooser, profile, by_function) = as_guardian(&db, amina.0, amina.1, sids::STUDENT_SALMA, today).await;
+    assert!(chooser.is_empty() && !profile && by_function.is_empty(), "the duplicate's account loses the child on the next request");
+    // The kept guardian sees both sets of children and nothing else, and charges only as the copy did.
+    let mut both: Vec<Uuid> = hers.0.iter().chain(&copy.0).copied().collect();
+    let mut now = as_guardian(&db, fatima.0, fatima.1, sids::STUDENT_SALMA, today).await.0;
+    both.sort();
+    now.sort();
+    assert_eq!(now, both);
+    assert_eq!(sees_charges(fatima.0, fatima.1).await, copy_charges);
+    assert!(!sees_charges(amina.0, amina.1).await);
+    // The new link is unverified: notices and messages wait for the desk (002 FR-008).
+    let link = |g: Uuid| {
+        let owner = &db.owner;
+        async move { owner.query_one("SELECT verified_at IS NOT NULL FROM guardian_links WHERE guardian_id = $1 AND student_id = $2 AND ends_on IS NULL", &[&g, &sids::STUDENT_SALMA]).await.unwrap().get::<_, bool>(0) }
+    };
+    assert!(!link(sids::GUARDIAN_FATIMA).await);
+}
+
+/// 002 FR-030, constitution III: a linked but unverified guardian is named to the office and is never a
+/// recipient; the desk check is what makes them one.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn an_unverified_guardian_is_named_and_is_no_recipient_of_a_presence_request() {
+    let Some(db) = TestDb::start().await else { return };
+    db.owner.execute("UPDATE guardian_links SET verified_at = NULL, verified_by = NULL, verification_document = NULL WHERE student_id = $1", &[&sids::STUDENT_AMINE]).await.unwrap();
+    let mut conn = db.app().await;
+    let request = db.act_as(&mut conn, DIRECTOR).await;
+    let ids_of = |r: &db::presence::Recipients| (r.guardians.iter().map(|g| g.guardian_id).collect::<Vec<_>>(), r.unverified.iter().map(|g| g.0).collect::<Vec<_>>());
+    let before = db::presence::recipients(&request, sids::STUDENT_AMINE).await.unwrap();
+    assert_eq!(ids_of(&before), (vec![], vec![sids::GUARDIAN_FATIMA, sids::GUARDIAN_KARIM]));
+    let check = db::guardians::DeskCheck {
+        guardian_id: sids::GUARDIAN_FATIMA,
+        document: domain::students::VerificationDocument::FamilyBooklet,
+        student_ids: None,
+        verify_number: false,
+        today: request.actor.school.today,
+    };
+    db::guardians::verify(&request.tx, &request.actor, request.request_id, &check).await.unwrap();
+    let after = db::presence::recipients(&request, sids::STUDENT_AMINE).await.unwrap();
+    assert_eq!(ids_of(&after), (vec![sids::GUARDIAN_FATIMA], vec![sids::GUARDIAN_KARIM]));
 }

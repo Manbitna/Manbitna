@@ -53,19 +53,3 @@ struct PlaceTabs: View {
         }
     }
 }
-
-/// 051 FR-022: the note that the menu changed, on the home of the office, teachers and finance officers, until it
-/// is closed on this device or the date passes. Guardians and students never see it: their phone menu did not change.
-struct MenuNote: View {
-    @AppStorage("manbitna:menu-note:051") private var closed = false
-    @Environment(\.l10n) private var l10n
-
-    var body: some View {
-        if !closed, Date.now < Self.until {
-            MbBanner(kind: .info, text: l10n.t("menu-note"), onClose: { closed = true }, closeLabel: l10n.t("action-close"))
-        }
-    }
-
-    /// The end of 31 January 2027.
-    private static let until = DateComponents(calendar: Calendar(identifier: .gregorian), year: 2027, month: 2, day: 1).date ?? .distantPast
-}

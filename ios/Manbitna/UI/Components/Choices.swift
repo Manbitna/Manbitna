@@ -16,6 +16,13 @@ struct MbOption: Identifiable, Equatable, Sendable {
     }
 }
 
+extension [MbOption] {
+    /// The choices, then `more` under their own heading, which cannot be chosen; nothing more, no heading.
+    func grouped(_ heading: String, _ more: [MbOption]) -> [MbOption] {
+        more.isEmpty ? self : self + [MbOption(id: "heading:\(heading)", label: heading, enabled: false)] + more
+    }
+}
+
 /// #10 Checkbox · مربع اختيار. The whole row is the (at least 48-point) target.
 struct MbCheckbox: View {
     let label: String
@@ -79,6 +86,8 @@ struct MbRadioGroup: View {
     let options: [MbOption]
     var selectedId: String?
     var enabled = true
+    var error: String?
+    var required = false
     let onSelect: (String) -> Void
 
     @Environment(\.mbTheme) private var theme
@@ -88,12 +97,13 @@ struct MbRadioGroup: View {
     var body: some View {
         let colors = theme.colors
         VStack(alignment: .leading, spacing: Tokens.Space.s1) {
-            Text(verbatim: legend).mbText(theme.type.caption).foregroundStyle(colors.fg)
+            Text(verbatim: required ? "\(legend) *" : legend).mbText(theme.type.caption).foregroundStyle(colors.fg)
                 .padding(.bottom, Tokens.Space.s1)
                 .accessibilityAddTraits(.isHeader)
             ForEach(options) { option in
                 row(option)
             }
+            if let error, !error.isEmpty { MbFieldMessage(text: error, isError: true) }
         }
         .accessibilityElement(children: .contain)
     }
@@ -148,6 +158,11 @@ struct MbSwitch: View {
     }
 }
 
+/// A locked switch that is on still reads as on (037 FR-002).
+func mbSwitchTrack(on: Bool, enabled: Bool, _ colors: MbColors) -> Color {
+    on ? colors.main.opacity(enabled ? 1 : 0.5) : enabled ? colors.stone : colors.line
+}
+
 private struct MbSwitchStyle: ToggleStyle {
     let theme: MbTheme
     let showsLabel: Bool
@@ -158,7 +173,7 @@ private struct MbSwitchStyle: ToggleStyle {
     func makeBody(configuration: Configuration) -> some View {
         let colors = theme.colors
         let on = configuration.isOn
-        let track: Color = !isEnabled ? colors.line : on ? colors.main : colors.stone
+        let track = mbSwitchTrack(on: on, enabled: isEnabled, colors)
         return Button { configuration.isOn.toggle() } label: {
             HStack(spacing: Tokens.Space.s3) {
                 if showsLabel {

@@ -71,7 +71,7 @@
       {% if p.no_recipient %}<p class="bn-quiet-box">{{ tr.t("behaviour-compose-no-recipient") }}</p>{% endif %}
     </details>
     {% endfor %}
-    <p class="bn-hint">{{ tr.t("behaviour-compose-push-line") }}</p>
+    <p class="bn-hint">{{ push_line }}</p>
   </section>
   {% if many %}<p class="bn-hint">{{ tr.t("behaviour-compose-hint-others") }}</p>{% endif %}
   <div class="sheet-actions">

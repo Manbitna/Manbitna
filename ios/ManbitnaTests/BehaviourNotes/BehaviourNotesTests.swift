@@ -257,6 +257,26 @@ struct BehaviourComposeTests {
             == ar.t("behaviour-state-acknowledged-direction-female", "female", ""))
     }
 
+    /// 040 FR-046: the role held when writing signs; the role of who withdrew is named.
+    @Test func aDirectorSignsAsDirector() {
+        let ar = L10n(.ar)
+        #expect(BehaviourWords.signedBy("نبيلة حداد", role: "director", gender: "female", ar) == "من المديرة \(isolate("نبيلة حداد"))")
+        #expect(BehaviourWords.signedBy("أمينة", role: "teacher", gender: "female", ar) == "من المعلّمة \(isolate("أمينة"))")
+        #expect(BehaviourWords.withdrawn(role: "director", gender: "male", ar) == "سحب المدير هذه الملاحظة")
+        #expect(BehaviourWords.withdrawn(role: "teacher", gender: "female", ar) == "سحبت المعلّمة هذه الملاحظة")
+        #expect(ar.t("behaviour-compose-push-line", "مدرسة النور").contains("مدرسة النور"), "no raw placeholder")
+    }
+
+    /// 040 FR-045: done and cancelled are different lines of the history.
+    @Test func aFinishedFollowUpIsNotACancelledOne() {
+        let ar = L10n(.ar)
+        func event(_ done: Bool?) -> BehaviourWire.Event {
+            .init(kind: .followUpCleared, followUpDone: done, actorName: "نبيلة", at: Date(timeIntervalSince1970: 0))
+        }
+        #expect(BehaviourWords.event(event(true), ar) == ar.t("behaviour-event-follow-up-done"))
+        #expect(BehaviourWords.event(event(nil), ar) == ar.t("behaviour-event-follow-up-cleared"))
+    }
+
     @Test func onlyTheDirectorHasTheFeedEntryAndATeacherOpensOnlyANote() {
         let roles = ["director", "administrator", "teacher", "finance_officer", "guardian", "student"]
         let feed = roles.filter { SchoolAccess(role: $0, permissions: ["manage_roles"]).allows(.BehaviourNotes) }

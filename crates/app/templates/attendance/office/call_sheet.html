@@ -42,6 +42,8 @@
           <input type="hidden" name="purpose" value="{{ purpose }}">
           {% if !presence_request_id.is_empty() %}<input type="hidden" name="presence_request_id" value="{{ presence_request_id }}">{% endif %}
           <input type="hidden" name="date" value="{{ date_input }}">
+          {% if !mark_input.is_empty() %}<input type="hidden" name="attendance_mark_id" value="{{ mark_input }}">{% endif %}
+          {% if !back.is_empty() %}<input type="hidden" name="back" value="{{ back }}">{% endif %}
           {% let outcome_id = format!("call-outcome-{}", g.guardian_id) %}
           {% call oc::outcome_field(outcome_id, tr) %}{% endcall %}
           <div class="field">
@@ -55,7 +57,7 @@
     </div>
     {% if let Some(w) = &g.write %}<a class="btn" data-variant="secondary" href="{{ w.0 }}" data-testid="write"><svg class="icon icon-md" aria-hidden="true"><use href="#i-message-circle"/></svg><span class="btn-label">{{ w.1 }}</span></a>{% endif %}
     {% if let Some(c) = g.sheet %}
-    <a class="btn" data-variant="primary" href="tel:{{ c.tel }}" data-attempt="{{ attempt_action }}" data-guardian="{{ g.guardian_id }}" data-client="{{ g.client_id }}" data-purpose="{{ purpose }}" data-request="{{ presence_request_id }}" aria-label="{{ c.open_aria }}" data-testid="btn-dial"><svg class="icon icon-md" aria-hidden="true"><use href="#i-phone"/></svg><span class="btn-label">{{ c.call_label }}</span></a>
+    <a class="btn" data-variant="primary" href="tel:{{ c.tel }}" data-attempt="{{ attempt_action }}" data-guardian="{{ g.guardian_id }}" data-client="{{ g.client_id }}" data-purpose="{{ purpose }}" data-request="{{ presence_request_id }}" data-mark="{{ mark_input }}" aria-label="{{ c.open_aria }}" data-testid="btn-dial"><svg class="icon icon-md" aria-hidden="true"><use href="#i-phone"/></svg><span class="btn-label">{{ c.call_label }}</span></a>
     {% endif %}
   </li>
   {% endfor %}
@@ -81,6 +83,8 @@
       {% if a.can_set_outcome %}
       <form method="post" action="{{ a.outcome_action }}" class="filter-bar form-body">
         <input type="hidden" name="date" value="{{ date_input }}">
+        {% if !mark_input.is_empty() %}<input type="hidden" name="attendance_mark_id" value="{{ mark_input }}">{% endif %}
+        {% if !back.is_empty() %}<input type="hidden" name="back" value="{{ back }}">{% endif %}
         {% call oc::outcome_field(a.field_id, tr) %}{% endcall %}
         <button class="btn" data-variant="secondary" type="submit">{{ tr.t("contact-outcome-save") }}</button>
       </form>

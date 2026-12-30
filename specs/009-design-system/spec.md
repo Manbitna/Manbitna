@@ -314,6 +314,24 @@ and check identity, digits and legibility.
   A date typed as eight digits (day, month, year) is accepted, because phone number pads have no
   separator. Rules that need the school's data (a taken email, an overlap, a full group) stay with the
   server, which still checks everything.
+- **FR-036**: Every date, time and moment a person reads on the web, Android and iPhone, in pages, notices,
+  cards, exports for printing and emails, MUST be written with the school's month names, digits and calendar
+  settings. An ISO date or a time zone identifier MUST NOT be shown. There are three forms: a record date
+  (birth, since, period, due) is «3 ديسمبر 2026»; a session day is «الخميس 3 ديسمبر», with the year when it
+  is not the school's current one; a moment is the session day followed by a 24-hour «14:30» in the school's
+  time zone. The stored text of a notice in the product always keeps the
+  year. A notice already sent stays as it was.
+- **FR-037**: A time range MUST be isolated left to right so that the start reads first, with Western and with
+  Arabic-Indic digits: U+2066, the start, U+200E, an en dash, U+200E, the end, U+2069.
+- **FR-038**: On phones a date is chosen with the product's date picker, which reaches any year in a few steps,
+  and a time with its time picker, in steps of five minutes. Neither is typed. A stored time between two steps
+  stays selectable. On the web the date field shows and accepts «dd/mm/yyyy».
+- **FR-039**: On phones the focused field, and the results of a search being typed, MUST stay visible above the
+  keyboard.
+- **FR-040**: A list row MUST keep the record's name and its status readable on a 375 pt wide phone and in a
+  1280 px window: headers never overlap, dates and names may wrap to two lines, and on a phone row that has both
+  a status and a labelled button they move under the text.
+- **FR-041**: A person reads one word for a group, «مجموعة». «فوج» stays only as a search word.
 
 ### Key Entities
 

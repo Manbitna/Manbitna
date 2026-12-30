@@ -5,6 +5,7 @@
    students and guardians, the sessions changed, cancelled, created or returned. Publishing sends all the drafts as
    one publication. #}
 {% import "components/actions.html" as actions %}
+{% import "components/choices.html" as choices %}
 {% import "components/content.html" as content %}
 {% import "components/feedback.html" as fb %}
 {% import "components/navigation.html" as nav %}
@@ -44,6 +45,7 @@
   <form method="post" action="{{ publish_action }}" class="stack">
     {% for id in session_change_ids %}<input type="hidden" name="session_change_ids" value="{{ id }}">{% endfor %}
     {% for id in exception_ids %}<input type="hidden" name="calendar_exception_ids" value="{{ id }}">{% endfor %}
+    {% call choices::checkbox("notify", tr.t("changes-notify-families"), true, false, false, "", "1", tr.t("changes-notify-help")) %}{% endcall %}
     {% call actions::button(tr.t("changes-publish-action"), "primary", "submit") %}{% endcall %}
   </form>
 </section>

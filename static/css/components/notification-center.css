@@ -12,3 +12,32 @@
     justify-content: flex-start;
   }
 }
+/* 050 FR-002 · Notification preferences: one row per category, one switch per channel. */
+.channel-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 64px 64px;
+  align-items: center;
+  justify-items: center;
+  gap: var(--mb-space-2);
+  min-block-size: var(--mb-target);
+  padding-block: var(--mb-space-2);
+}
+.channel-row > :first-child {
+  justify-self: start;
+}
+.channel-row .t-small {
+  display: block;
+  color: var(--mb-fg2);
+}
+.channel-row + .channel-row {
+  border-block-start: var(--mb-hair) solid var(--mb-line);
+}
+.channel-head {
+  color: var(--mb-fg2);
+}
+.channel-row button {
+  display: block;
+}
+#email-note {
+  overflow-wrap: anywhere;
+}

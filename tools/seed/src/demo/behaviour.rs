@@ -179,17 +179,24 @@ pub async fn write(tx: &Transaction<'_>, r: &Rows) -> crate::Result<()> {
                 events.push((event(0, "direction_acknowledged"), r.director, None, None, None, None));
                 events.push((event(1, "forwarded"), r.director, None, Some("نرجو الحديث معه في البيت بهدوء."), Some(true), None));
             }
+            // A follow-up that happened (FR-045).
+            State::Corrected => {
+                events.push((event(0, "follow_up_set"), r.director, None, None, None, Some(ANCHOR - chrono::Days::new(1))));
+                events.push((event(1, "follow_up_done"), r.director, None, None, None, None));
+            }
             State::Withdrawn => {
                 events.push((event(0, "withdrawn"), n.author, Some("كتبتها عن التلميذ الخطأ."), None, None, None));
             }
             _ => {}
         }
+        let done_at = ts(ANCHOR - chrono::Days::new((n.days - 1).max(0) as u64), "15:00:00");
         for ((id, kind), actor, reason, word, ack, on) in events {
+            let at = if kind == "follow_up_done" { &done_at } else { &later };
             tx.execute(
                 "INSERT INTO behaviour_note_events (id, school_id, note_id, kind, actor_membership_id, at, reason, direction_word,
                      ack_requested, follow_up_on)
                  VALUES ($1, $2, $3, $4::text::behaviour_event_kind, $5, $6::text::timestamptz, $7, $8, $9, $10)",
-                &[&id, &SCHOOL, &n.id, &kind, &actor, &later, &reason, &word, &ack, &on],
+                &[&id, &SCHOOL, &n.id, &kind, &actor, &at, &reason, &word, &ack, &on],
             )
             .await?;
         }
