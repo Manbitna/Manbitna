@@ -5024,7 +5024,7 @@
     <string name="problem_support_grants_removed">Schools no longer grant support access</string>
     <string name="support_col_impersonated">Acted as</string>
     <string name="ops_access_app_empty">No access is open. Open one from the console on the web.</string>
-    <string name="paper_title">Paper sheets</string>
+    <string name="paper_title">Paper follow-up</string>
     <string name="paper_none_on_paper">No teacher works on paper.</string>
     <string name="paper_print_week">Print the week\'s sheets</string>
     <string name="paper_week_of">Week of</string>
@@ -5090,4 +5090,30 @@
     <string name="paper_warning_page_missing">A page of this sheet is missing.</string>
     <string name="paper_error_unknown">Unknown sheet.</string>
     <string name="paper_check_in_scan">Scan a sheet</string>
+    <string name="paper_kind_attendance">Attendance</string>
+    <string name="paper_this_week">This week</string>
+    <string name="paper_next_week">Next week</string>
+    <string name="paper_chip_left">%1$s left</string>
+    <string name="paper_chip_to_enter">Waiting for entry</string>
+    <string name="paper_chip_back">Returned</string>
+    <string name="paper_views_waiting">Not entered</string>
+    <string name="paper_views_unprinted">Not printed</string>
+    <string name="paper_search">Sheet number or teacher</string>
+    <string name="paper_scan_hint">Point the camera at a student card or a sheet code</string>
+    <string name="paper_enter_day">Enter %1$s attendance</string>
+    <string name="paper_enter">Enter</string>
+    <string name="paper_scanned_back">%1$s: returned</string>
+    <string name="paper_returned_count">%1$s of %2$s returned</string>
+    <string name="paper_undo_last">Undo the last one</string>
+    <string name="paper_done">Done</string>
+    <string name="paper_review_send">Review and send</string>
+    <string name="paper_print_title">Print the week’s sheets</string>
+    <string name="paper_week">Week</string>
+    <string name="paper_teachers">Teachers</string>
+    <string name="paper_all_teachers">All (%1$d)</string>
+    <string name="paper_part_attendance_hint">One sheet per class</string>
+    <plurals name="paper_print_pages">
+        <item quantity="one">Print %1$d page</item>
+        <item quantity="other">Print %1$d pages</item>
+    </plurals>
 </resources>

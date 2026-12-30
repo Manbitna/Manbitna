@@ -9,7 +9,7 @@ use axum::http::{HeaderMap, StatusCode};
 use axum::response::{IntoResponse, Response};
 use axum::routing::{get, post, put};
 use axum::{Extension, Router};
-use chrono::NaiveDate;
+use chrono::{Datelike, NaiveDate};
 use db::context::Request;
 use db::paper::{self, Filter};
 use domain::attendance::Mark;
@@ -71,6 +71,28 @@ fn summary(req: &Request<'_>, s: &Standing) -> Value {
         "state": s.state.as_str(),
         "state_label": crate::paper::web::state_label(tr, s.state),
     });
+    let today = req.actor.school.today;
+    let kind = tr.t(&format!("paper-kind-{}", s.sheet.kind.as_str()));
+    out["name"] = json!(if s.sheet.group_label.is_empty() { kind } else { format!("{kind} · {}", s.sheet.group_label) });
+    out["when"] = json!(match s.sheet.starts_on == crate::paper::week_of(today).0 {
+        true => tr.t("paper-this-week"),
+        false => format!("{} – {}", fmt.date(s.sheet.starts_on), fmt.date(s.sheet.ends_on)),
+    });
+    // The day a partly entered sheet still waits for, else the one a scan opens on.
+    let day = |d: NaiveDate| tr.t(&format!("weekday-{}", d.weekday().number_from_monday()));
+    let left = s.sessions.iter().find(|x| x.held && !x.submitted && x.date <= today);
+    let partly = left.filter(|_| s.sessions.iter().any(|x| x.submitted));
+    if let Some(x) = left {
+        out["day"] = json!(day(x.date));
+    }
+    let (chip, label) = match (s.state, partly) {
+        (Sheet::WithTeacher | Sheet::Returned, Some(x)) => ("waiting", tr.t_args("paper-chip-left", &i18n::Args::new().str("day", day(x.date)))),
+        (Sheet::Returned, None) => ("waiting", tr.t("paper-chip-to-enter")),
+        (Sheet::NotReturned, _) => ("missing", tr.t("paper-state-not-returned")),
+        (Sheet::Entered, _) => ("done", tr.t("paper-state-entered")),
+        (state, _) => ("with_teacher", crate::paper::web::state_label(tr, state)),
+    };
+    out["chip"] = json!({ "kind": chip, "label": label });
     if let Some(next) = s.sheet.replaced_by {
         out["replaced_by"] = json!(next);
     }
@@ -142,6 +164,14 @@ async fn sheet(auth: Auth, State(config): State<Config>, Extension(db): Extensio
             json!({
                 "id": s.id,
                 "label": format!("{} · {}", fmt.date(s.date), fmt.digits(&s.start.format("%H:%M").to_string())),
+                "day": ({
+                    let day = words(&req).0.t(&format!("weekday-{}", s.date.weekday().number_from_monday()));
+                    // Two sessions on one day are told apart by their time.
+                    match found.sessions.iter().filter(|o| o.date == s.date).count() {
+                        1 => day,
+                        _ => format!("{day} {}", fmt.digits(&s.start.format("%H:%M").to_string())),
+                    }
+                }),
                 "state": state,
                 "alerts": s.date == today,
                 "landing": landing == Some(s.id),

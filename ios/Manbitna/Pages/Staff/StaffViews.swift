@@ -349,6 +349,9 @@ struct StaffDetailView: View {
     let monthNames: String?
     var onOpenWeek: (() -> Void)?
     var onSavePhoto: ((String, String?) async throws(APIError) -> Void)?
+    /// 059: how a teacher works, for the office.
+    var paper: (any QueueSource)?
+    @State private var onPaper: Bool?
 
     @State private var endOpen = false
     @State private var editOpen = false
@@ -370,6 +373,11 @@ struct StaffDetailView: View {
         self.monthNames = monthNames
         self.onOpenWeek = onOpenWeek
         self.onSavePhoto = onSavePhoto
+    }
+
+    private func paperState() async throws -> Bool? {
+        guard let paper else { return nil }
+        return try await PaperCalls(source: paper).list().teachers.first { $0.staff_id == staffId }?.on_paper
     }
 
     private var back: (() -> Void)? {
@@ -419,6 +427,7 @@ struct StaffDetailView: View {
             .mbPageTitle(selfView ? l10n.t("staff-me-title") : model.detail?.name)
             .onChange(of: inviter?.revision) { Task { await load() } }
             // An unsaved week is unsent input: a pull would replace it with the school's (028 FR-037).
+            .task(id: staffId) { onPaper = try? await paperState() }
             .mbLoad(owner: model, name: "detail") {
                 if model.hasUnsavedAvailability { return true }
                 await load()
@@ -541,6 +550,14 @@ struct StaffDetailView: View {
     }
 
     @ViewBuilder private func availability(_ format: PageFormat) -> some View {
+        if let onPaper, let paper {
+            MbSwitch(label: l10n.t("paper-on-paper"), isOn: Binding(get: { onPaper }, set: { next in
+                Task {
+                    guard (try? await PaperCalls(source: paper).setWork(staffId ?? "", next)) != nil else { return }
+                    self.onPaper = next
+                }
+            }))
+        }
         MbSectionHeader(text: l10n.t("staff-availability")).padding(.horizontal, -Tokens.Space.s4)
         MbWeekAvailability(windows: model.draftAvailability, editable: !selfView, format: format) {
             model.setAvailability($0)

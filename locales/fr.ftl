@@ -5707,7 +5707,7 @@ support-col-impersonated = Au nom de
 ops-access-app-empty = Aucun accès ouvert. Ouvrez-en un depuis la console sur le web.
 
 ## 059 paper teachers
-paper-title = Feuilles
+paper-title = Suivi papier
 paper-none-on-paper = Aucun enseignant ne travaille sur papier.
 paper-print-week = Imprimer les feuilles de la semaine
 paper-week-of = Semaine du
@@ -5773,3 +5773,30 @@ paper-warning-next-week = Cette feuille est pour une semaine à venir.
 paper-warning-page-missing = Il manque une page à cette feuille.
 paper-error-unknown = Feuille inconnue.
 paper-check-in-scan = Scanner une feuille
+paper-kind-attendance = Présence
+paper-this-week = Cette semaine
+paper-next-week = La semaine prochaine
+paper-chip-left = Reste { $day }
+paper-chip-to-enter = À saisir
+paper-chip-back = Rendue
+paper-views-waiting = À saisir
+paper-views-unprinted = Non imprimées
+paper-search = Numéro de feuille ou enseignant
+paper-scan-hint = Visez une carte d’élève ou le code d’une feuille
+paper-enter-day = Saisir la présence de { $day }
+paper-enter = Saisir
+paper-scanned-back = { $name } : rendue
+paper-returned-count = { $returned } rendues sur { $expected }
+paper-undo-last = Annuler la dernière
+paper-done = Terminé
+paper-review-send = Vérifier et envoyer
+paper-print-title = Imprimer les feuilles de la semaine
+paper-week = Semaine
+paper-teachers = Enseignants
+paper-all-teachers = Tous ({ $count })
+paper-part-attendance-hint = Une feuille par groupe
+paper-print-pages =
+    { $count ->
+        [one] Imprimer { $count } page
+   *[other] Imprimer { $count } pages
+    }

@@ -41,11 +41,15 @@ enum StaffPages: PageArea {
             } else {
                 savePhoto = nil
             }
-            return AnyView(StaffDetailView(
+            var detail = StaffDetailView(
                 model: StaffModel(service: service), staffId: route.id, selfView: route.page == .OwnStaff, monthNames: monthNames,
                 onOpenWeek: weekOf.map { id in { open(SubjectWeekRoute.route(.teacher, id: id)) } },
                 onSavePhoto: savePhoto
-            ))
+            )
+            if route.page == .StaffDetail, context.app.access?.allows(.Paper) == true {
+                detail.paper = LiveQueueSource(api: context.app.api, membershipId: school.membershipId)
+            }
+            return AnyView(detail)
         case .Groups:
             return AnyView(GroupsListView(
                 model: GroupsModel(service: service), teacherMode: teacherMode, monthNames: monthNames,

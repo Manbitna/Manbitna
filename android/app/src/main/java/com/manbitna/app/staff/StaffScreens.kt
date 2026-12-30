@@ -324,10 +324,16 @@ fun StaffDetailScreen(
     modifier: Modifier = Modifier,
     today: LocalDate = LocalDate.now(),
     onOpenWeek: (() -> Unit)? = null,
+    /** 059: how a teacher works, for the office. */
+    paper: com.manbitna.app.api.PaperApi? = null,
 ) {
     val colors = LocalMbColors.current
     val space = LocalMbSpacing.current
     val scope = rememberCoroutineScope()
+    var onPaper by remember(staffId) { mutableStateOf<Boolean?>(null) }
+    LaunchedEffect(paper, staffId) {
+        onPaper = runCatching { paper?.list()?.teachers?.firstOrNull { it.staffId == staffId }?.onPaper }.getOrNull()
+    }
     var editOpen by rememberSaveable { mutableStateOf(false) }
     var endDialogOpen by rememberSaveable { mutableStateOf(false) }
     var endDate by rememberSaveable { mutableStateOf<String?>(null) }
@@ -418,6 +424,17 @@ fun StaffDetailScreen(
                 }
                 detail.insured?.takeIf { !selfView }?.let { insured ->
                     com.manbitna.app.home.InsuranceRow(insured, { mark(com.manbitna.app.home.oneForInsurance(detail.id), it) })
+                }
+                onPaper?.let { on ->
+                    com.manbitna.app.ui.components.MbSwitch(
+                        on,
+                        { next ->
+                            scope.launch {
+                                runCatching { paper!!.setWork(detail.id, next) }.onSuccess { onPaper = next }
+                            }
+                        },
+                        stringResource(R.string.paper_on_paper),
+                    )
                 }
                 MbSectionHeader(text = stringResource(R.string.staff_availability))
                 MbWeekAvailability(vm.draftAvailability, editable = !selfView, onChange = vm::setAvailability)

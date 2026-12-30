@@ -5,7 +5,7 @@ use tokio_postgres::Transaction;
 use uuid::Uuid;
 
 use super::groups::FIRST_A;
-use super::{Ids, Rows, SCHOOL};
+use super::{ANCHOR, Ids, Rows, SCHOOL};
 use crate::Result;
 
 #[derive(Default)]
@@ -26,7 +26,7 @@ pub async fn write(tx: &Transaction<'_>, data: &Data) -> Result<()> {
         "WITH taught AS ( \
              SELECT t.id AS staff_id, t.person_id, s.session_date FROM sessions s \
                JOIN staff t ON t.school_id = s.school_id AND t.id = s.teacher_id \
-              WHERE s.school_id = $1 AND s.group_id = $2 \
+              WHERE s.school_id = $1 AND s.group_id = $2 AND s.session_date >= $6 \
               ORDER BY EXISTS (SELECT 1 FROM memberships m WHERE m.school_id = t.school_id AND m.person_id = t.person_id AND m.account_id IS NOT NULL), \
                        s.session_date, s.id LIMIT 1), \
          director AS (SELECT id FROM memberships WHERE school_id = $1 AND role = 'director' ORDER BY id LIMIT 1), \
@@ -46,7 +46,7 @@ pub async fn write(tx: &Transaction<'_>, data: &Data) -> Result<()> {
                FROM taught, director) \
          INSERT INTO paper_sheet_events (id, school_id, sheet_id, kind, actor_membership_id) \
          SELECT $5, $1, $4, 'printed', director.id FROM director",
-        &[&SCHOOL, &data.group, &work, &sheet, &printed],
+        &[&SCHOOL, &data.group, &work, &sheet, &printed, &ANCHOR],
     )
     .await?;
     tx.execute(

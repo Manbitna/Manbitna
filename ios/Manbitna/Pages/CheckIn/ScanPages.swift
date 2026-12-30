@@ -24,8 +24,9 @@ private struct EntranceScanPage: View {
         if let model {
             CheckInView(
                 model: model, zone: context.app.context?.school.timezone,
-                onSheet: ["director", "administrator"].contains(context.app.context?.role ?? "")
-                    ? { context.open(SchoolRoute(.Paper, prefill: ["sheet": $0])) } : nil
+                paper: context.app.access?.allows(.Paper) == true
+                    ? context.app.context.map { LiveQueueSource(api: context.app.api, membershipId: $0.membershipId) } : nil,
+                onSheet: { context.open(SchoolRoute(.Paper, prefill: ["open": $0])) }
             )
         }
     }

@@ -803,7 +803,7 @@ private fun SignedInSchool(
                 clients.scheduling, students, membership, r, access, today, context.settings.digitSystem == "arab", open, back, insetsFor(r.page),
                 weekendDays = context.settings.weekendDays, attendance = clients.attendance, zone = zone,
                 monthNames = context.settings.monthNames, behaviour = clients.behaviour, // 040 behaviour notes
-                print = clients.directories::list,
+                print = clients.directories::list, paper = clients.paper,
             )
         }
     }
@@ -850,7 +850,8 @@ private fun SignedInSchool(
                     )
                     route.page == SchoolPage.Scan && hasDrawer -> com.manbitna.app.checkin.EntranceScanPage(
                         clients.attendance, stateKey, onSignInExpired, back, detailInsets,
-                        onSheet = if (access.allows(SchoolPage.Paper)) ({ open(SchoolRoute(SchoolPage.Paper, prefill = mapOf("sheet" to it))) }) else null,
+                        paper = clients.paper.takeIf { access.allows(SchoolPage.Paper) },
+                        onSheet = { open(SchoolRoute(SchoolPage.Paper, prefill = mapOf("open" to it))) },
                     )
                     masterDetail -> {
                         // List and detail side by side (022 FR-014): the list keeps its place while a row is open.
@@ -886,7 +887,7 @@ private fun SignedInSchool(
                         clients.scheduling, students, membership, route, access, today, context.settings.digitSystem == "arab", open, back, insetsFor(route.page),
                         weekendDays = context.settings.weekendDays, attendance = clients.attendance, zone = zone,
                         monthNames = context.settings.monthNames,
-                        print = clients.directories::list,
+                        print = clients.directories::list, paper = clients.paper,
                     )
                     route.page == SchoolPage.Register -> RegisterScreen(
                         vm = requireNotNull(registerVm), sessionId = route.requiredId,
@@ -967,7 +968,7 @@ private fun SignedInSchool(
                         onProfile = { kind, id -> open(SchoolRoute(if (kind == "staff") SchoolPage.StaffDetail else SchoolPage.GuardianRecord, id)) },
                         modifier = detailInsets,
                     )
-                    else -> SchoolFrame(route, backAction, detailInsets, bare = route.page == SchoolPage.PeopleAdmin || route.page == SchoolPage.Search || route.page == SchoolPage.Conversations || route.page == SchoolPage.Suggestions || route.page == SchoolPage.Activities || (route.page == SchoolPage.Account && route.id == AccountPage.NOTIFICATIONS)) { modifier ->
+                    else -> SchoolFrame(route, backAction, detailInsets, bare = route.page == SchoolPage.PeopleAdmin || route.page == SchoolPage.Search || route.page == SchoolPage.Conversations || route.page == SchoolPage.Suggestions || route.page == SchoolPage.Activities || route.page == SchoolPage.Paper || (route.page == SchoolPage.Account && route.id == AccountPage.NOTIFICATIONS)) { modifier ->
                         when (route.page) {
                             SchoolPage.Home -> Column(modifier.fillMaxSize()) {
                                 StaffRoleHomeScreen(
@@ -1011,7 +1012,7 @@ private fun SignedInSchool(
                                 { tuitionVersion++; back() }, modifier,
                                 initialAmount = route.prefill["amount"], // 044 FR-016
                             )
-                            SchoolPage.Paper -> com.manbitna.app.paper.PaperScreen(clients.paper, today.toString(), modifier, scanned = route.prefill["sheet"])
+                            SchoolPage.Paper -> com.manbitna.app.paper.PaperScreen(clients.paper, today, modifier, backAction, scanned = route.prefill["sheet"], opened = route.prefill["open"])
                             SchoolPage.Inventory -> InventoryScreen(clients.inventory, modifier, print = clients.directories::list)
                             SchoolPage.Activities -> com.manbitna.app.home.ActivitiesScreen(clients.activities, access.contacts, today, context.settings.monthNames, backAction, modifier, onOpenConversation = { open(SchoolRoute(SchoolPage.ConversationDetail, id = it)) }, openId = route.id)
                             SchoolPage.PresenceRequest, SchoolPage.PresenceGroup, SchoolPage.PresenceCompose ->

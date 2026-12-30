@@ -20,8 +20,12 @@ struct CheckInView: View {
     var zone: String?
     /// The register's own close; nil on a pushed page, which the navigation bar closes.
     var onBack: (() -> Void)?
-    /// 059: a paper sheet's code read here opens the sheet; nil when the person may not.
+    /// 059: the office's paper sheets, read by the same camera; nil when the person may not.
+    var paper: (any QueueSource)?
     var onSheet: ((String) -> Void)?
+
+    @State private var found: PaperSheetRow?
+    @State private var unknownSheet = false
 
     @State private var front = false
     @State private var switchable = false
@@ -38,6 +42,8 @@ struct CheckInView: View {
             VStack(alignment: .leading, spacing: Tokens.Space.s3) {
                 header
                 camera
+                if unknownSheet { MbBanner(kind: .error, text: l10n.t("paper-error-unknown")) }
+                if let found { PaperFoundCard(sheet: found) { onSheet?(found.id) } }
                 resultArea
                 recentList
             }
@@ -106,7 +112,16 @@ struct CheckInView: View {
                 CameraScanner(
                     active: active, front: front,
                     onCode: { code in
-                        if let onSheet, isSheetCode(code) { onSheet(code) } else { Task { await model.scanned(code) } }
+                        if let paper, isSheetCode(code) {
+                            Task {
+                                found = try? await PaperCalls(source: paper).resolve(code)
+                                unknownSheet = found == nil
+                            }
+                        } else {
+                            found = nil
+                            unknownSheet = false
+                            Task { await model.scanned(code) }
+                        }
                     },
                     onProblem: { model.cameraProblem($0) },
                     onSwitchable: { switchable = $0 }
@@ -125,7 +140,7 @@ struct CheckInView: View {
             }
         }
         .accessibilityElement(children: .contain)
-        .accessibilityLabel(Text(verbatim: l10n.t("scan-frame-hint")))
+        .accessibilityLabel(Text(verbatim: l10n.t(paper == nil ? "scan-frame-hint" : "paper-scan-hint")))
         .accessibilityIdentifier("scan.camera")
     }
 
@@ -180,7 +195,7 @@ struct CheckInView: View {
     }
 
     private var hint: some View {
-        Text(verbatim: l10n.t("scan-frame-hint"))
+        Text(verbatim: l10n.t(paper == nil ? "scan-frame-hint" : "paper-scan-hint"))
             .mbText(theme.type.body).foregroundStyle(theme.colors.fg)
             .frame(maxWidth: .infinity, minHeight: 56)
             .padding(.horizontal, Tokens.Space.s4)

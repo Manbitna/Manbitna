@@ -5695,7 +5695,7 @@ support-col-impersonated = Acted as
 ops-access-app-empty = No access is open. Open one from the console on the web.
 
 ## 059 paper teachers
-paper-title = Paper sheets
+paper-title = Paper follow-up
 paper-none-on-paper = No teacher works on paper.
 paper-print-week = Print the week's sheets
 paper-week-of = Week of
@@ -5761,3 +5761,30 @@ paper-warning-next-week = This sheet is for a week to come.
 paper-warning-page-missing = A page of this sheet is missing.
 paper-error-unknown = Unknown sheet.
 paper-check-in-scan = Scan a sheet
+paper-kind-attendance = Attendance
+paper-this-week = This week
+paper-next-week = Next week
+paper-chip-left = { $day } left
+paper-chip-to-enter = Waiting for entry
+paper-chip-back = Returned
+paper-views-waiting = Not entered
+paper-views-unprinted = Not printed
+paper-search = Sheet number or teacher
+paper-scan-hint = Point the camera at a student card or a sheet code
+paper-enter-day = Enter { $day } attendance
+paper-enter = Enter
+paper-scanned-back = { $name }: returned
+paper-returned-count = { $returned } of { $expected } returned
+paper-undo-last = Undo the last one
+paper-done = Done
+paper-review-send = Review and send
+paper-print-title = Print the week’s sheets
+paper-week = Week
+paper-teachers = Teachers
+paper-all-teachers = All ({ $count })
+paper-part-attendance-hint = One sheet per class
+paper-print-pages =
+    { $count ->
+        [one] Print { $count } page
+   *[other] Print { $count } pages
+    }

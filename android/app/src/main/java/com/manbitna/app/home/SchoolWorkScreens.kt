@@ -231,6 +231,7 @@ internal fun SchedulingDestination(
     monthNames: String? = null,
     behaviour: com.manbitna.app.api.BehaviourNotesApi? = null, // 040 behaviour notes
     print: suspend (path: String, body: org.json.JSONObject) -> ByteArray = { _, _ -> ByteArray(0) }, // 046
+    paper: com.manbitna.app.api.PaperApi? = null, // 059
 ) {
     val outstanding: suspend (String, String) -> List<OutstandingItemDto> = { from, to ->
         requireNotNull(attendance).listOutstandingRegisters(from, to).items
@@ -269,6 +270,7 @@ internal fun SchedulingDestination(
             val vm = rememberKept("staff-detail", api) { StaffViewModel(api) }
             StaffDetailScreen(
                 vm, route.id, route.page == SchoolPage.OwnStaff, back, modifier, today = today,
+                paper = paper.takeIf { route.page == SchoolPage.StaffDetail && access.allows(SchoolPage.Paper) },
                 onOpenWeek = route.id?.takeIf { route.page == SchoolPage.StaffDetail }?.let { id ->
                     { open(subjectWeek(SubjectKind.Teacher, id)) }
                 },

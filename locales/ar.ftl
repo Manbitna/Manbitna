@@ -5883,7 +5883,7 @@ support-col-impersonated = باسم
 ops-access-app-empty = لا يوجد وصول مفتوح. افتح وصولاً من لوحة التحكم على الويب.
 
 ## 059 paper teachers
-paper-title = الأوراق
+paper-title = المتابعة الورقية
 paper-none-on-paper = لا يوجد معلّم يعمل على الورق.
 paper-print-week = طباعة أوراق الأسبوع
 paper-week-of = أسبوع يوم
@@ -5949,3 +5949,34 @@ paper-warning-next-week = هذه الورقة لأسبوع قادم.
 paper-warning-page-missing = تنقص صفحة من هذه الورقة.
 paper-error-unknown = ورقة غير معروفة.
 paper-check-in-scan = مسح ورقة
+paper-kind-attendance = الحضور
+paper-this-week = هذا الأسبوع
+paper-next-week = الأسبوع القادم
+paper-chip-left = بقي يوم { $day }
+paper-chip-to-enter = بانتظار الإدخال
+paper-chip-back = عادت
+paper-views-waiting = لم تُدخل
+paper-views-unprinted = لم تُطبع
+paper-search = رقم الورقة أو المعلّم
+paper-scan-hint = وجّه الكاميرا إلى بطاقة طالب أو رمز ورقة
+paper-enter-day = إدخال حضور { $day }
+paper-enter = إدخال
+paper-scanned-back = { $name }: عادت
+paper-returned-count = عادت { $returned } من { $expected }
+paper-undo-last = تراجع عن الأخيرة
+paper-done = تمّ
+paper-review-send = مراجعة وإرسال
+paper-print-title = طباعة أوراق الأسبوع
+paper-week = الأسبوع
+paper-teachers = المعلّمون
+paper-all-teachers = الكل ({ $count })
+paper-part-attendance-hint = ورقة لكل مجموعة
+paper-print-pages =
+    { $count ->
+        [zero] طباعة
+        [one] طباعة صفحة واحدة
+        [two] طباعة صفحتين
+        [few] طباعة { $count } صفحات
+        [many] طباعة { $count } صفحة
+   *[other] طباعة { $count } صفحة
+    }

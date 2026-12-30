@@ -5140,7 +5140,7 @@
     <string name="problem_support_grants_removed">لم تعد المدارس تمنح دخولاً للدعم</string>
     <string name="support_col_impersonated">باسم</string>
     <string name="ops_access_app_empty">لا يوجد وصول مفتوح. افتح وصولاً من لوحة التحكم على الويب.</string>
-    <string name="paper_title">الأوراق</string>
+    <string name="paper_title">المتابعة الورقية</string>
     <string name="paper_none_on_paper">لا يوجد معلّم يعمل على الورق.</string>
     <string name="paper_print_week">طباعة أوراق الأسبوع</string>
     <string name="paper_week_of">أسبوع يوم</string>
@@ -5206,4 +5206,34 @@
     <string name="paper_warning_page_missing">تنقص صفحة من هذه الورقة.</string>
     <string name="paper_error_unknown">ورقة غير معروفة.</string>
     <string name="paper_check_in_scan">مسح ورقة</string>
+    <string name="paper_kind_attendance">الحضور</string>
+    <string name="paper_this_week">هذا الأسبوع</string>
+    <string name="paper_next_week">الأسبوع القادم</string>
+    <string name="paper_chip_left">بقي يوم %1$s</string>
+    <string name="paper_chip_to_enter">بانتظار الإدخال</string>
+    <string name="paper_chip_back">عادت</string>
+    <string name="paper_views_waiting">لم تُدخل</string>
+    <string name="paper_views_unprinted">لم تُطبع</string>
+    <string name="paper_search">رقم الورقة أو المعلّم</string>
+    <string name="paper_scan_hint">وجّه الكاميرا إلى بطاقة طالب أو رمز ورقة</string>
+    <string name="paper_enter_day">إدخال حضور %1$s</string>
+    <string name="paper_enter">إدخال</string>
+    <string name="paper_scanned_back">%1$s: عادت</string>
+    <string name="paper_returned_count">عادت %1$s من %2$s</string>
+    <string name="paper_undo_last">تراجع عن الأخيرة</string>
+    <string name="paper_done">تمّ</string>
+    <string name="paper_review_send">مراجعة وإرسال</string>
+    <string name="paper_print_title">طباعة أوراق الأسبوع</string>
+    <string name="paper_week">الأسبوع</string>
+    <string name="paper_teachers">المعلّمون</string>
+    <string name="paper_all_teachers">الكل (%1$d)</string>
+    <string name="paper_part_attendance_hint">ورقة لكل مجموعة</string>
+    <plurals name="paper_print_pages">
+        <item quantity="zero">طباعة</item>
+        <item quantity="one">طباعة صفحة واحدة</item>
+        <item quantity="two">طباعة صفحتين</item>
+        <item quantity="few">طباعة %1$d صفحات</item>
+        <item quantity="many">طباعة %1$d صفحة</item>
+        <item quantity="other">طباعة %1$d صفحة</item>
+    </plurals>
 </resources>
