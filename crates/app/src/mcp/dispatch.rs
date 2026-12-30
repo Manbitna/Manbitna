@@ -127,6 +127,9 @@ pub async fn call_tool(
     if tool.name.starts_with("pupil_absence_notice") {
         redact_absence_reason(&mut outcome.payload);
     }
+    if !outcome.is_error {
+        crate::obs::biz(crate::obs::BizEvent::McpToolCalled, None, 1);
+    }
     Ok(outcome)
 }
 

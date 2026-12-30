@@ -1,0 +1,372 @@
+# Feature 062: Grafana Cloud dashboards, email contact point, routing policy, and alert rules.
+
+locals {
+  dashboard_files = fileset("${path.module}/dashboards", "*.json")
+  dashboards = {
+    for f in local.dashboard_files :
+    trimsuffix(f, ".json") => replace(
+      replace(
+        file("${path.module}/dashboards/${f}"),
+        "__PROM_UID__",
+        var.prometheus_datasource_uid
+      ),
+      "__LOKI_UID__",
+      var.loki_datasource_uid
+    )
+  }
+}
+
+resource "grafana_folder" "manbitna" {
+  title = var.folder_title
+  uid   = "manbitna-business"
+}
+
+resource "grafana_dashboard" "this" {
+  for_each = local.dashboards
+
+  folder      = grafana_folder.manbitna.uid
+  config_json = each.value
+  overwrite   = true
+}
+
+resource "grafana_contact_point" "owner_email" {
+  name = "manbitna-owner-email"
+
+  email {
+    addresses               = [var.alert_email]
+    single_email            = true
+    disable_resolve_message = false
+  }
+}
+
+resource "grafana_notification_policy" "this" {
+  contact_point   = grafana_contact_point.owner_email.name
+  group_by        = ["alertname", "school"]
+  group_wait      = "2m"
+  group_interval  = "15m"
+  repeat_interval = "12h"
+
+  policy {
+    matcher {
+      label = "alert_team"
+      match = "="
+      value = "manbitna"
+    }
+    contact_point = grafana_contact_point.owner_email.name
+  }
+}
+
+resource "grafana_rule_group" "business_monitoring" {
+  name             = "manbitna-business-alerts"
+  folder_uid       = grafana_folder.manbitna.uid
+  interval_seconds = 600
+
+  # 1. Free-tier runway >= 70% (Workers, Hyperdrive, Queues, Emails, Browser Run)
+  rule {
+    name      = "Free-tier runway above 70 percent"
+    condition = "B"
+    for       = "10m"
+
+    data {
+      ref_id = "A"
+      relative_time_range {
+        from = 3600
+        to   = 0
+      }
+      datasource_uid = var.prometheus_datasource_uid
+      model = jsonencode({
+        expr = <<-EOT
+          max(
+            (manbitna_usage_daily_latest{dimension="worker_requests"} / 100000) or
+            (manbitna_usage_daily_latest{dimension="hyperdrive_queries"} / 100000) or
+            (manbitna_usage_daily_latest{dimension="queue_ops"} / 10000) or
+            (manbitna_usage_daily_latest{dimension="emails_sent"} / ${var.email_daily_limit}) or
+            (manbitna_usage_daily_latest{dimension="browser_ms"} / 600000)
+          )
+        EOT
+        refId = "A"
+      })
+    }
+
+    data {
+      ref_id = "B"
+      relative_time_range {
+        from = 600
+        to   = 0
+      }
+      datasource_uid = "__expr__"
+      model = jsonencode({
+        type       = "threshold"
+        expression = "A"
+        conditions = [{ evaluator = { params = [0.7], type = "gt" } }]
+        refId      = "B"
+      })
+    }
+
+    no_data_state  = "OK"
+    exec_err_state = "Alerting"
+    labels         = { alert_team = "manbitna", severity = "warning" }
+    annotations = {
+      summary     = "Manbitna free-tier usage reached 70% or higher"
+      description = "Check Reliability & Capacity dashboard in Grafana Cloud."
+    }
+  }
+
+  # 2. Quota turn-aways (emails skipped or PDFs refused)
+  rule {
+    name      = "Quota refusal detected (email skipped or PDF refused)"
+    condition = "B"
+    for       = "0s"
+
+    data {
+      ref_id = "A"
+      relative_time_range {
+        from = 3600
+        to   = 0
+      }
+      datasource_uid = var.prometheus_datasource_uid
+      model = jsonencode({
+        expr  = "sum(manbitna_usage_daily_latest{dimension=~\"emails_skipped|pdf_refused\"})"
+        refId = "A"
+      })
+    }
+
+    data {
+      ref_id = "B"
+      relative_time_range {
+        from = 600
+        to   = 0
+      }
+      datasource_uid = "__expr__"
+      model = jsonencode({
+        type       = "threshold"
+        expression = "A"
+        conditions = [{ evaluator = { params = [0], type = "gt" } }]
+        refId      = "B"
+      })
+    }
+
+    no_data_state  = "OK"
+    exec_err_state = "Alerting"
+    labels         = { alert_team = "manbitna", severity = "critical" }
+    annotations = {
+      summary     = "Manbitna skipped emails or refused PDF renders due to quota"
+      description = "A school user was turned away or a notification email was dropped."
+    }
+  }
+
+  # 3. Stuck attendance outbox rows
+  rule {
+    name      = "Attendance outbox stuck rows"
+    condition = "B"
+    for       = "20m"
+
+    data {
+      ref_id = "A"
+      relative_time_range {
+        from = 3600
+        to   = 0
+      }
+      datasource_uid = var.prometheus_datasource_uid
+      model = jsonencode({
+        expr  = "manbitna_outbox_stuck"
+        refId = "A"
+      })
+    }
+
+    data {
+      ref_id = "B"
+      relative_time_range {
+        from = 600
+        to   = 0
+      }
+      datasource_uid = "__expr__"
+      model = jsonencode({
+        type       = "threshold"
+        expression = "A"
+        conditions = [{ evaluator = { params = [0], type = "gt" } }]
+        refId      = "B"
+      })
+    }
+
+    no_data_state  = "OK"
+    exec_err_state = "Alerting"
+    labels         = { alert_team = "manbitna", severity = "critical" }
+    annotations = {
+      summary     = "Attendance outbox has stuck rows after 6 retries"
+      description = "Inspect failed delivery jobs in Grafana Loki (ev=job)."
+    }
+  }
+
+  # 4. Urgent guardian presence request overdue without escalation
+  rule {
+    name      = "Urgent presence request overdue"
+    condition = "B"
+    for       = "0s"
+
+    data {
+      ref_id = "A"
+      relative_time_range {
+        from = 3600
+        to   = 0
+      }
+      datasource_uid = var.prometheus_datasource_uid
+      model = jsonencode({
+        expr  = "manbitna_presence_urgent_overdue"
+        refId = "A"
+      })
+    }
+
+    data {
+      ref_id = "B"
+      relative_time_range {
+        from = 600
+        to   = 0
+      }
+      datasource_uid = "__expr__"
+      model = jsonencode({
+        type       = "threshold"
+        expression = "A"
+        conditions = [{ evaluator = { params = [0], type = "gt" } }]
+        refId      = "B"
+      })
+    }
+
+    no_data_state  = "OK"
+    exec_err_state = "Alerting"
+    labels         = { alert_team = "manbitna", severity = "critical" }
+    annotations = {
+      summary     = "Urgent guardian presence request overdue past escalation deadline"
+      description = "Verify presence.escalate_backstop cron job health in Loki."
+    }
+  }
+
+  # 5. Active school midday register heartbeat
+  rule {
+    name      = "Scheduled school day with zero submitted registers"
+    condition = "B"
+    for       = "3h"
+
+    data {
+      ref_id = "A"
+      relative_time_range {
+        from = 3600
+        to   = 0
+      }
+      datasource_uid = var.prometheus_datasource_uid
+      model = jsonencode({
+        expr  = "(manbitna_sessions_today_scheduled > 0) unless on(school) (manbitna_registers_today_submitted > 0)"
+        refId = "A"
+      })
+    }
+
+    data {
+      ref_id = "B"
+      relative_time_range {
+        from = 600
+        to   = 0
+      }
+      datasource_uid = "__expr__"
+      model = jsonencode({
+        type       = "threshold"
+        expression = "A"
+        conditions = [{ evaluator = { params = [0], type = "gt" } }]
+        refId      = "B"
+      })
+    }
+
+    no_data_state  = "OK"
+    exec_err_state = "Alerting"
+    labels         = { alert_team = "manbitna", severity = "warning" }
+    annotations = {
+      summary     = "Active school has scheduled sessions today but zero submitted registers"
+      description = "Check School-Day Operations dashboard for possible register or sync blockers."
+    }
+  }
+
+  # 6. Missing metrics snapshot export (> 2 hours)
+  rule {
+    name      = "Business metrics snapshot export missing"
+    condition = "B"
+    for       = "10m"
+
+    data {
+      ref_id = "A"
+      relative_time_range {
+        from = 7200
+        to   = 0
+      }
+      datasource_uid = var.prometheus_datasource_uid
+      model = jsonencode({
+        expr  = "absent(manbitna_schools_by_status)"
+        refId = "A"
+      })
+    }
+
+    data {
+      ref_id = "B"
+      relative_time_range {
+        from = 600
+        to   = 0
+      }
+      datasource_uid = "__expr__"
+      model = jsonencode({
+        type       = "threshold"
+        expression = "A"
+        conditions = [{ evaluator = { params = [0], type = "gt" } }]
+        refId      = "B"
+      })
+    }
+
+    no_data_state  = "Alerting"
+    exec_err_state = "Alerting"
+    labels         = { alert_team = "manbitna", severity = "warning" }
+    annotations = {
+      summary     = "No Manbitna business metrics received in the last 2 hours"
+      description = "Check business_metrics.hourly job logs in Loki and OTLP credentials."
+    }
+  }
+
+  # 7. Production 5xx spike from Loki request summaries
+  rule {
+    name      = "Production 5xx error spike"
+    condition = "B"
+    for       = "10m"
+
+    data {
+      ref_id = "A"
+      relative_time_range {
+        from = 900
+        to   = 0
+      }
+      datasource_uid = var.loki_datasource_uid
+      model = jsonencode({
+        expr  = "sum(count_over_time({service_name=~\"manbitna-production|manbitna\"} | json | ev=\"request\" | status >= 500 [15m]))"
+        refId = "A"
+      })
+    }
+
+    data {
+      ref_id = "B"
+      relative_time_range {
+        from = 600
+        to   = 0
+      }
+      datasource_uid = "__expr__"
+      model = jsonencode({
+        type       = "threshold"
+        expression = "A"
+        conditions = [{ evaluator = { params = [10], type = "gt" } }]
+        refId      = "B"
+      })
+    }
+
+    no_data_state  = "OK"
+    exec_err_state = "OK"
+    labels         = { alert_team = "manbitna", severity = "critical" }
+    annotations = {
+      summary     = "Production recorded more than 10 HTTP 5xx responses in 15 minutes"
+      description = "Open Reliability & Capacity dashboard and inspect ev=request status>=500 in Loki."
+    }
+  }
+}

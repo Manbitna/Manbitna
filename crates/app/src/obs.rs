@@ -59,6 +59,8 @@ pub enum Kind {
     Step,
     /// What a refused request held (FR-040): the one entry with text from the request.
     Invalid,
+    /// A real-time domain event emitted on a successful request (feature 062).
+    Biz,
 }
 
 impl Kind {
@@ -71,8 +73,175 @@ impl Kind {
             Kind::Error => "error",
             Kind::Step => "step",
             Kind::Invalid => "invalid",
+            Kind::Biz => "biz",
         }
     }
+}
+
+/// Closed-enum domain events emitted as `ev=biz` entries (feature 062).
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum BizEvent {
+    RegisterSubmitted,
+    RegisterSynced,
+    CheckInScanned,
+    TeacherAbsenceReported,
+    CoverDecided,
+    ExtraSessionCreated,
+    SessionCancelled,
+    NoticePublished,
+    NoticeAcknowledged,
+    ConversationPosted,
+    BehaviourNoteCreated,
+    ActivityPublished,
+    ActivityAnswered,
+    SuggestionSubmitted,
+    SuggestionDecided,
+    PresenceRequested,
+    PresenceAnswered,
+    PresenceEscalated,
+    PupilAbsenceAnnounced,
+    StudentEnrolled,
+    ImportApplied,
+    InvitationSent,
+    InvitationAccepted,
+    ProgressRecorded,
+    VoiceLessonStarted,
+    VoiceLessonClosed,
+    PaymentRecorded,
+    PaymentReversed,
+    ReceiptIssued,
+    PaperSheetEntered,
+    OperatorAccessOpened,
+    OperatorAccessEnded,
+    PdfPrinted,
+    McpToolCalled,
+}
+
+impl BizEvent {
+    pub const fn as_str(self) -> &'static str {
+        match self {
+            BizEvent::RegisterSubmitted => "register_submitted",
+            BizEvent::RegisterSynced => "register_synced",
+            BizEvent::CheckInScanned => "check_in_scanned",
+            BizEvent::TeacherAbsenceReported => "teacher_absence_reported",
+            BizEvent::CoverDecided => "cover_decided",
+            BizEvent::ExtraSessionCreated => "extra_session_created",
+            BizEvent::SessionCancelled => "session_cancelled",
+            BizEvent::NoticePublished => "notice_published",
+            BizEvent::NoticeAcknowledged => "notice_acknowledged",
+            BizEvent::ConversationPosted => "conversation_posted",
+            BizEvent::BehaviourNoteCreated => "behaviour_note_created",
+            BizEvent::ActivityPublished => "activity_published",
+            BizEvent::ActivityAnswered => "activity_answered",
+            BizEvent::SuggestionSubmitted => "suggestion_submitted",
+            BizEvent::SuggestionDecided => "suggestion_decided",
+            BizEvent::PresenceRequested => "presence_requested",
+            BizEvent::PresenceAnswered => "presence_answered",
+            BizEvent::PresenceEscalated => "presence_escalated",
+            BizEvent::PupilAbsenceAnnounced => "pupil_absence_announced",
+            BizEvent::StudentEnrolled => "student_enrolled",
+            BizEvent::ImportApplied => "import_applied",
+            BizEvent::InvitationSent => "invitation_sent",
+            BizEvent::InvitationAccepted => "invitation_accepted",
+            BizEvent::ProgressRecorded => "progress_recorded",
+            BizEvent::VoiceLessonStarted => "voice_lesson_started",
+            BizEvent::VoiceLessonClosed => "voice_lesson_closed",
+            BizEvent::PaymentRecorded => "payment_recorded",
+            BizEvent::PaymentReversed => "payment_reversed",
+            BizEvent::ReceiptIssued => "receipt_issued",
+            BizEvent::PaperSheetEntered => "paper_sheet_entered",
+            BizEvent::OperatorAccessOpened => "operator_access_opened",
+            BizEvent::OperatorAccessEnded => "operator_access_ended",
+            BizEvent::PdfPrinted => "pdf_printed",
+            BizEvent::McpToolCalled => "mcp_tool_called",
+        }
+    }
+}
+
+/// Entry surface for an `ev=biz` event (feature 062).
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum BizSurface {
+    Web,
+    Api,
+    Mcp,
+    System,
+}
+
+impl BizSurface {
+    pub const fn as_str(self) -> &'static str {
+        match self {
+            BizSurface::Web => "web",
+            BizSurface::Api => "api",
+            BizSurface::Mcp => "mcp",
+            BizSurface::System => "system",
+        }
+    }
+
+    pub fn of_path(path: &str) -> BizSurface {
+        if path == "/mcp" || path.starts_with("/mcp/") {
+            BizSurface::Mcp
+        } else if crate::http::Surface::of_path(path) == crate::http::Surface::Api {
+            BizSurface::Api
+        } else {
+            BizSurface::Web
+        }
+    }
+}
+
+/// Optional closed-enum qualifier for an `ev=biz` event (feature 062).
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum BizMode {
+    Online,
+    Offline,
+    Qr,
+    Paper,
+    Urgent,
+    Routine,
+    Group,
+    Direct,
+    Praise,
+    Concern,
+    Incident,
+    Payment,
+    Reversal,
+    Refund,
+    Read,
+    Act,
+    Manual,
+    Auto,
+}
+
+impl BizMode {
+    pub const fn as_str(self) -> &'static str {
+        match self {
+            BizMode::Online => "online",
+            BizMode::Offline => "offline",
+            BizMode::Qr => "qr",
+            BizMode::Paper => "paper",
+            BizMode::Urgent => "urgent",
+            BizMode::Routine => "routine",
+            BizMode::Group => "group",
+            BizMode::Direct => "direct",
+            BizMode::Praise => "praise",
+            BizMode::Concern => "concern",
+            BizMode::Incident => "incident",
+            BizMode::Payment => "payment",
+            BizMode::Reversal => "reversal",
+            BizMode::Refund => "refund",
+            BizMode::Read => "read",
+            BizMode::Act => "act",
+            BizMode::Manual => "manual",
+            BizMode::Auto => "auto",
+        }
+    }
+}
+
+/// A recorded business event queued in the request's [`Counters`] until the response succeeds.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct BizRecord {
+    pub event: BizEvent,
+    pub mode: Option<BizMode>,
+    pub count: u64,
 }
 
 /// How a request ended.
@@ -368,6 +537,27 @@ impl Entry {
 
     pub fn send(channel: Channel) -> Entry {
         Entry::new(Level::Info, Kind::Send).text("channel", channel.as_str())
+    }
+
+    /// A real-time domain event (feature 062): closed-enum fields and integer counts only.
+    pub fn biz(event: BizEvent) -> Entry {
+        Entry::new(Level::Info, Kind::Biz).text("event", event.as_str())
+    }
+
+    pub fn biz_role(self, role: &'static str) -> Entry {
+        self.text("role", role)
+    }
+
+    pub fn biz_surface(self, surface: BizSurface) -> Entry {
+        self.text("surface", surface.as_str())
+    }
+
+    pub fn biz_mode(self, mode: BizMode) -> Entry {
+        self.text("mode", mode.as_str())
+    }
+
+    pub fn count(self, count: u64) -> Entry {
+        self.number("count", count.max(1))
     }
 
     /// The detail of a 422 (FR-040), filled with [`Entry::detail`] by `invalid_log` alone.
@@ -673,6 +863,35 @@ pub fn request_summary_denied<B>(
     }
 }
 
+/// Builds `ev=biz` entries enriched with the request's verified school, actor role, and surface.
+pub fn biz_entries(
+    request_id: Uuid,
+    facts: &RequestFacts,
+    path: &str,
+    records: &[BizRecord],
+) -> Vec<Entry> {
+    let school = facts.school();
+    let role = facts.actor().map(|(_, _, r)| r);
+    let surface = BizSurface::of_path(path);
+    records
+        .iter()
+        .map(|record| {
+            let mut entry = Entry::biz(record.event)
+                .req(request_id)
+                .maybe_school(school)
+                .biz_surface(surface)
+                .count(record.count);
+            if let Some(role) = role {
+                entry = entry.biz_role(role);
+            }
+            if let Some(mode) = record.mode {
+                entry = entry.biz_mode(mode);
+            }
+            entry
+        })
+        .collect()
+}
+
 /// Where lines go. The Worker's sink calls the console; the demo's keeps a ring; tests collect.
 pub trait LogSink: Send + Sync {
     fn write(&self, level: Level, line: &str);
@@ -792,10 +1011,14 @@ struct CounterCells {
     subrequests: AtomicU32,
     denied: Mutex<Option<Refusal>>,
     access: Mutex<Vec<AccessStep>>,
+    biz: Mutex<Vec<BizRecord>>,
 }
 
 /// How many distinct policy questions one request records; further ones are not counted.
 const ACCESS_STEPS_PER_REQUEST: usize = 32;
+
+/// Maximum `ev=biz` entries kept per request (feature 062 FR-003).
+const BIZ_EVENTS_PER_REQUEST: usize = 32;
 
 /// One policy question a request asked and the answer it got (FR-030).
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -839,6 +1062,19 @@ impl Counters {
     /// Every distinct policy question of the request and its answer, in first-asked order (FR-030).
     pub fn access_steps(&self) -> Vec<AccessStep> {
         self.0.access.lock().map(|a| a.clone()).unwrap_or_default()
+    }
+
+    /// Recorded real-time domain events for this request (feature 062).
+    pub fn biz_events(&self) -> Vec<BizRecord> {
+        self.0.biz.lock().map(|b| b.clone()).unwrap_or_default()
+    }
+
+    fn record_biz(&self, event: BizEvent, mode: Option<BizMode>, count: u64) {
+        if let Ok(mut events) = self.0.biz.lock()
+            && events.len() < BIZ_EVENTS_PER_REQUEST
+        {
+            events.push(BizRecord { event, mode, count: count.max(1) });
+        }
     }
 
     fn access(&self, check: &'static str, allow: bool, reason: &'static str) {
@@ -947,6 +1183,16 @@ pub fn subrequest() {
     CURRENT.with(|c| {
         if let Some(counters) = c.borrow().as_ref() {
             counters.subrequest();
+        }
+    });
+}
+
+/// Records one domain event for the current request (feature 062). Emitted only when the request
+/// returns a 2xx or 3xx status. Outside a request it does nothing.
+pub fn biz(event: BizEvent, mode: Option<BizMode>, count: u64) {
+    CURRENT.with(|c| {
+        if let Some(counters) = c.borrow().as_ref() {
+            counters.record_biz(event, mode, count);
         }
     });
 }
@@ -1231,6 +1477,47 @@ mod tests {
                 counters.db_wait_ms()
             ),
             (2, 1, 5)
+        );
+    }
+
+    #[tokio::test]
+    async fn biz_events_isolate_cap_and_enrich() {
+        let (one, two) = (Counters::default(), Counters::default());
+        let a = WithCounters::new(one.clone(), async {
+            for _ in 0..40 {
+                biz(BizEvent::RegisterSubmitted, Some(BizMode::Offline), 1);
+            }
+        });
+        let b = WithCounters::new(two.clone(), async {
+            biz(BizEvent::PaymentRecorded, Some(BizMode::Payment), 2);
+        });
+        tokio::join!(a, b);
+        biz(BizEvent::PdfPrinted, None, 1); // outside any request: ignored
+        assert_eq!(one.biz_events().len(), BIZ_EVENTS_PER_REQUEST);
+        assert_eq!(two.biz_events().len(), 1);
+
+        let facts = RequestFacts::default();
+        facts.set_school(Uuid::from_u128(11));
+        facts.set_actor(Uuid::from_u128(12), Uuid::from_u128(13), "finance_officer");
+        let (log, sink) = logger(Level::Info);
+        for entry in biz_entries(Uuid::from_u128(14), &facts, "/api/v1/m/x/tuition/payments", &two.biz_events()) {
+            log.emit(&entry);
+        }
+        let line = parse(&sink.lines()[0]);
+        assert_eq!(line["ev"], "biz");
+        assert_eq!(line["lvl"], "info");
+        assert_eq!(line["event"], "payment_recorded");
+        assert_eq!(line["mode"], "payment");
+        assert_eq!(line["surface"], "api");
+        assert_eq!(line["role"], "finance_officer");
+        assert_eq!(line["count"], 2);
+        assert_eq!(line["school"], Uuid::from_u128(11).to_string());
+        assert_eq!(line["req"], Uuid::from_u128(14).to_string());
+        let mut keys: Vec<&str> = line.keys().map(String::as_str).collect();
+        keys.sort_unstable();
+        assert_eq!(
+            keys,
+            ["count", "env", "ev", "event", "lvl", "mode", "req", "rev", "role", "school", "surface"]
         );
     }
 }

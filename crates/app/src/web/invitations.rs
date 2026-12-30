@@ -119,6 +119,7 @@ async fn accept(
     if rows.is_empty() {
         return Err(gone(&headers));
     }
+    crate::obs::biz(crate::obs::BizEvent::InvitationAccepted, None, 1);
     let to = Role::parse(&preview.role)
         .map_or_else(|| "/choose".to_string(), |role| home_path(&preview.school_slug, role));
     let cookie = session_cookie(&session, SESSION_COOKIE_MAX_AGE_SECONDS);

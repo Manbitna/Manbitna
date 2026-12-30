@@ -42,6 +42,7 @@ mod attendance_teacher_of_record;
 mod audit_append_only;
 mod auth_functions;
 mod budget;
+mod business_metrics;
 mod calendar;
 mod check_in;
 mod context;

@@ -34,6 +34,7 @@ pub mod api;
 pub mod assets;
 pub mod auth;
 pub mod browser_telemetry;
+pub mod business_metrics;
 pub mod calendar;
 pub mod changes;
 pub mod check_in;

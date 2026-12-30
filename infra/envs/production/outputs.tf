@@ -36,13 +36,19 @@ output "events_dlq" {
 
 output "worker_secrets" {
   description = "Worker secrets, pushed with `wrangler secret bulk`."
-  value = {
-    OTP_PEPPER      = module.cloudflare.otp_pepper
-    CHECK_IN_SECRET = module.cloudflare.check_in_secret
-    REVIEW_SIGN_IN  = module.cloudflare.review_sign_in
-    EMAIL_API_KEY   = var.email_api_key
-    SENTRY_DSN_WEB  = module.sentry.dsn["manbitna-web"]
-  }
+  value = merge(
+    {
+      OTP_PEPPER      = module.cloudflare.otp_pepper
+      CHECK_IN_SECRET = module.cloudflare.check_in_secret
+      REVIEW_SIGN_IN  = module.cloudflare.review_sign_in
+      EMAIL_API_KEY   = var.email_api_key
+      SENTRY_DSN_WEB  = module.sentry.dsn["manbitna-web"]
+    },
+    local.grafana_export ? {
+      GRAFANA_OTLP_ENDPOINT      = var.grafana_otlp_endpoint
+      GRAFANA_OTLP_AUTHORIZATION = var.grafana_otlp_authorization
+    } : {}
+  )
   sensitive = true
 }
 

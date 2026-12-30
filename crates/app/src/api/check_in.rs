@@ -99,6 +99,7 @@ async fn check_in(
         Refusal::Register(r) => map_register_refusal(r, &auth),
     })?;
     req.commit().await.map_err(|e| auth.internal(e))?;
+    crate::obs::biz(crate::obs::BizEvent::CheckInScanned, Some(crate::obs::BizMode::Qr), 1);
     if let (Some(Extension(queue)), Some(id)) = (queue, receipt.outbox_id) {
         let _ = enqueue_events(&db, queue.as_ref(), school, &[id], now_ms).await;
     }
@@ -168,6 +169,7 @@ async fn entrance(
         Refusal::Register(r) => map_register_refusal(r, &auth),
     })?;
     req.commit().await.map_err(|e| auth.internal(e))?;
+    crate::obs::biz(crate::obs::BizEvent::CheckInScanned, Some(crate::obs::BizMode::Qr), 1);
     if let (Some(Extension(queue)), Some(id)) = (queue, receipt.outbox_id) {
         let _ = enqueue_events(&db, queue.as_ref(), school, &[id], now_ms).await;
     }

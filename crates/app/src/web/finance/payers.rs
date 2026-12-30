@@ -717,6 +717,10 @@ async fn record(
                 }
             };
             req.commit().await.map_err(|e| auth.internal(e))?;
+            crate::obs::biz(crate::obs::BizEvent::PaymentRecorded, Some(crate::obs::BizMode::Payment), 1);
+            if receipt_id.is_some() {
+                crate::obs::biz(crate::obs::BizEvent::ReceiptIssued, None, 1);
+            }
             crate::inbox::delivery::announce(queue.as_ref().map(|q| &q.0), school, intent).await;
             Ok(see_other(&to))
         }
@@ -811,6 +815,7 @@ async fn reverse(auth: Auth, Extension(db): Extension<Db>, Path((_, _, id)): Ids
                 format!("{b}/payers/{}?notice=reversed", p.payer_guardian_id)
             };
             req.commit().await.map_err(|e| auth.internal(e))?;
+            crate::obs::biz(crate::obs::BizEvent::PaymentReversed, Some(crate::obs::BizMode::Reversal), 1);
             Ok(see_other(&to))
         }
         Err(e) => {

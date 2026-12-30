@@ -7,7 +7,7 @@ templates. A key not in this list MUST NOT be added without changing this file a
 
 | Key | Type | Meaning |
 |---|---|---|
-| `ev` | `request`, `job`, `send`, `db_wait`, `error`, `step`, `invalid` | entry kind |
+| `ev` | `request`, `job`, `send`, `db_wait`, `error`, `step`, `invalid`, `biz` | entry kind |
 | `lvl` | `error`, `warn`, `info`, `debug` | level; `debug` is off by default |
 | `env` | `production`, `staging`, `demo`, `dev` | deployment |
 | `rev` | text | deployed revision (short commit) |
@@ -63,6 +63,18 @@ Always `lvl=debug`, with `req` and `step`:
 - `step=write`: `op` (`insert`, `update` or `delete`), `table` (a lowercase schema identifier), `stmts` (statements run) and `rows` (rows the database reported).
 
 No identifiers, values, names or SQL. A request records at most 32 distinct `access` lines and 16 distinct `write` lines.
+
+## `ev=biz` (feature 062)
+
+Always `lvl=info`, emitted only on 2xx or 3xx requests (at most 32 per request), with `req`, `school` when known, and:
+
+| Key | Type | Meaning |
+|---|---|---|
+| `event` | enum | closed-enum `BizEvent` name (`register_submitted`, `notice_published`, `payment_recorded`, ...) |
+| `role` | text | verified actor role from the request context, when known |
+| `surface` | `web`, `api`, `mcp`, `system` | where the action entered |
+| `mode` | enum | optional closed-enum `BizMode` (`online`, `offline`, `qr`, `paper`, `urgent`, ...) |
+| `count` | integer | number of items represented (`>= 1`) |
 
 ## `ev=invalid` (422 only, FR-040)
 

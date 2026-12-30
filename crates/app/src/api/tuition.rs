@@ -594,6 +594,7 @@ async fn pay(
     let school = req.actor.school_id;
     let body = one_payment(&req, &auth, created).await?;
     req.commit().await.map_err(|e| auth.internal(e))?;
+    crate::obs::biz(crate::obs::BizEvent::PaymentRecorded, Some(crate::obs::BizMode::Payment), 1);
     crate::inbox::delivery::announce(queue.as_ref().map(|q| &q.0), school, intent).await;
     Ok(reply(StatusCode::CREATED, &body))
 }
@@ -621,6 +622,7 @@ async fn reverse(auth: Auth, Extension(db): Extension<Db>, Path(p): Path<HashMap
     let b: ReasonBody = read_json(&headers, &body)?;
     let created = writes::reverse_payment(&req, payment, &b.reason).await.map_err(|e| refused(&auth, e))?;
     let body = one_payment(&req, &auth, created).await?;
+    crate::obs::biz(crate::obs::BizEvent::PaymentReversed, Some(crate::obs::BizMode::Reversal), 1);
     done(&auth, req, StatusCode::CREATED, body).await
 }
 

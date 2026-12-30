@@ -158,6 +158,7 @@ async fn end(
     operator_access::end(&*conn, access.access_id, Some(&session.token.hash()))
         .await
         .map_err(|e| session.internal(e))?;
+    crate::obs::biz(crate::obs::BizEvent::OperatorAccessEnded, None, 1);
     drop(conn);
     crate::operator_notices::send_soon(db, &services, access.school_id, (config.now_ms)()).await;
     Ok(StatusCode::NO_CONTENT.into_response())

@@ -34,6 +34,12 @@ and Arabic search later is expensive and visibly broken.
   notification and background job MUST be scoped to a single school.
 - No feature may read or combine data across schools. Cross-school reporting requires a future,
   explicit agreement and permission model and an amendment to this constitution.
+- **Aggregate business metrics (operator-only)**: anonymous aggregate operational metrics (counts,
+  ratios, durations, and currency-tagged exact integer minor-unit ledger totals) scoped by school
+  UUID or summed across the platform are permitted for platform operations, pilot scorecard review,
+  and capacity planning. These metrics carry no personal data (no names, emails, phone numbers,
+  pupil or class labels, free text, or individual person/student IDs) and are never shown to any
+  school.
 - Platform operators have no standing access to school records. An operator opens access
   themselves; the school's approval is not asked. Each access is for one operator and one school,
   is `read` (see) or `act` (also change records), has a recorded reason and stays open until the
@@ -289,6 +295,14 @@ the stack favours few moving parts, strong compile-time checks and no servers to
   founder, 2026-12-24). The export is whole: it includes the refused-request entry above, with
   children's and guardians' details, and request URLs, with invitation links. No other environment
   exports.
+- The server MAY emit fixed-schema domain event log entries (`ev=biz`, `lvl=info`) through the
+  typed logging module with closed-enum event names, the school UUID from the request context,
+  actor role, surface, mode, and numeric counts or durations only. Free text and personal data are
+  forbidden and blocked by the marker-leak test.
+- Production, and no other environment or demo build, exports periodic anonymous aggregate business
+  metrics over OTLP (`/v1/metrics`) to the founder's Grafana Cloud behind a vendor-replaceable
+  exporter port. Grafana Cloud dashboards and email alert rules are declared as OpenTofu code under
+  `infra/`.
 - The apps and the web app report crashes and errors through a thin adapter to Sentry. Reports are
   scrubbed on the device before sending and are never sent from a demo build. When someone is signed
   in, a report names them by email address, account and membership numbers, school and role (decided
@@ -365,4 +379,4 @@ the stack favours few moving parts, strong compile-time checks and no servers to
 - Compliance is reviewed at each plan's Constitution Check and at code review. Unjustified
   complexity or an unjustified principle violation blocks merge.
 
-**Version**: 2.1.0 | **Ratified**: 2026-11-30 | **Last Amended**: 2026-12-27
+**Version**: 2.2.0 | **Ratified**: 2026-11-30 | **Last Amended**: 2026-12-30

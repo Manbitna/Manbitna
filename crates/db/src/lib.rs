@@ -47,6 +47,7 @@ pub mod attendance_settings;
 pub mod audit;
 pub mod audit_trail;
 pub mod auth;
+pub mod business_metrics;
 pub mod calendar;
 pub mod changes;
 pub mod check_in;

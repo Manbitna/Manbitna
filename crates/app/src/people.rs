@@ -377,6 +377,7 @@ pub async fn invite(
     )
     .await?;
     let message = message_for(req, &record, &token, origin, now_ms).await?;
+    crate::obs::biz(crate::obs::BizEvent::InvitationSent, None, 1);
     Ok(Sent { record, message })
 }
 
@@ -440,6 +441,7 @@ pub async fn resend(
     )
     .await?;
     let message = message_for(req, &record, &token, origin, now_ms).await?;
+    crate::obs::biz(crate::obs::BizEvent::InvitationSent, None, 1);
     Ok(Sent { record, message })
 }
 
@@ -551,6 +553,9 @@ pub async fn invite_many(
         db::invitations::create_many(req, Role::Guardian, &people, invitation_expires_at(now_utc(now_ms))).await?
     };
     counts.invited = created.len();
+    if counts.invited > 0 {
+        crate::obs::biz(crate::obs::BizEvent::InvitationSent, Some(crate::obs::BizMode::Group), counts.invited as u64);
+    }
     // Someone else invited them since the plan was read.
     counts.already_sent += people.len() - created.len();
     counts.unverified = eligible.iter().filter(|(_, unverified)| *unverified).count().min(created.len());

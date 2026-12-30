@@ -48,3 +48,55 @@ resource "terraform_data" "grafana_destination" {
     EOT
   }
 }
+
+# Feature 062: Grafana Cloud dashboards, email contact point, routing policy, and alert rules.
+# All variables default to empty so validation and plans stay safe before credentials are set.
+variable "grafana_stack_url" {
+  description = "Grafana Cloud stack URL (CI variable GRAFANA_STACK_URL), e.g. https://manbitna.grafana.net."
+  type        = string
+  default     = ""
+}
+
+variable "grafana_token" {
+  description = "Grafana Cloud Service Account token (CI secret TOFU_GRAFANA_TOKEN)."
+  type        = string
+  default     = ""
+  sensitive   = true
+}
+
+variable "grafana_alert_email" {
+  description = "Founder email address for Grafana alert notifications (CI secret GRAFANA_ALERT_EMAIL)."
+  type        = string
+  default     = ""
+  sensitive   = true
+}
+
+variable "grafana_prometheus_uid" {
+  description = "UID of the Grafana Cloud Mimir/Prometheus datasource."
+  type        = string
+  default     = "grafanacloud-prom"
+}
+
+variable "grafana_loki_uid" {
+  description = "UID of the Grafana Cloud Loki logs datasource."
+  type        = string
+  default     = "grafanacloud-logs"
+}
+
+locals {
+  grafana_dashboards = nonsensitive(var.grafana_stack_url != "" && var.grafana_token != "" && var.grafana_alert_email != "")
+}
+
+provider "grafana" {
+  url  = var.grafana_stack_url != "" ? var.grafana_stack_url : null
+  auth = var.grafana_token != "" ? var.grafana_token : null
+}
+
+module "grafana" {
+  count  = local.grafana_dashboards ? 1 : 0
+  source = "../../modules/grafana"
+
+  alert_email               = var.grafana_alert_email
+  prometheus_datasource_uid = var.grafana_prometheus_uid
+  loki_datasource_uid       = var.grafana_loki_uid
+}
