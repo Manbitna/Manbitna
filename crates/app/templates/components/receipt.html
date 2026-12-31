@@ -1,25 +1,23 @@
-{# The tuition receipt (006 receipts milestone; layout approved 2026-12-15 in specs/006-family-tuition/spec.md).
+{# The tuition receipt (006 receipts milestone; unified web + PDF layout 2026-12-31).
    `v` is a tuition::receipt::ReceiptView, already formatted in the receipt's own language and digits.
    Header: the school name at the start edge, the logo centred with the address under it, the receipt
-   number at the end edge. No title line. Optional details (address, contact, legal identifiers,
-   group, reference) are left out when the school has not configured them. Print rules live in
-   static/css/print.css (A5 landscape, named page `a5l`). Marks are words in frames, never colour. #}
+   number at the end edge. No title line. Optional details (address, group, reference) are left out
+   when absent. Marks are words in frames, never colour. #}
 {% import "components/brand.html" as brand %}
 
-{% macro receipt(v) %}
-{% for s in v.sheets %}
-<article class="doc doc-receipt" data-kind="receipt" data-size="receipts" lang="{{ v.lang }}" dir="{{ v.dir }}" aria-label="{{ v.title }}" data-testid="receipt-sheet"{% if s.is_credit %} data-credit="true"{% endif %}>
+{% macro sheet_body(v, s, logo_src, extra_mark) %}
   <header class="receipt-head">
     <div class="receipt-school">
       <p class="receipt-school-name"><bdi>{{ v.school_name }}</bdi></p>
     </div>
     <div class="receipt-mark">
-      {% if !v.logo_url.is_empty() %}{% call brand::mark("logo", 56, "", v.logo_url) %}{% endcall %}{% else %}{% call brand::mark("school", 48) %}{% endcall %}{% endif %}
+      {% if !logo_src.is_empty() %}{% call brand::mark("logo", 56, "", logo_src) %}{% endcall %}{% else %}{% call brand::mark("school", 48) %}{% endcall %}{% endif %}
       {% if !v.address.is_empty() %}<p class="receipt-address">{{ v.address }}</p>{% endif %}
     </div>
     <div class="receipt-id">
       <p class="doc-number"><span class="doc-number-label">{{ v.number_label }}</span><bdi class="ltr receipt-num-val" data-testid="receipt-number">{{ s.number }}</bdi></p>
       {% for m in v.marks %}<p class="doc-reprint" data-testid="receipt-mark">{{ m }}</p>{% endfor %}
+      {% if !extra_mark.is_empty() %}<p class="doc-reprint" data-testid="receipt-copy-mark">{{ extra_mark }}</p>{% endif %}
       {% if !v.replaced_by.is_empty() %}<p class="receipt-replaced">{{ v.replaced_by }}</p>{% endif %}
     </div>
   </header>
@@ -41,16 +39,25 @@
     <div class="receipt-field"><span class="receipt-amount-label">{{ v.amount_label }}</span><bdi class="receipt-amount-val" data-testid="receipt-amount">{{ s.amount }}</bdi></div>
   </section>
 
-  {% if !s.words.is_empty() %}
-  <div class="receipt-words"><span class="receipt-words-label">{{ v.words_label }}</span><span class="receipt-words-val" data-testid="receipt-words">{{ s.words }}</span></div>
-  {% endif %}
+  <div class="receipt-words-pay">
+    {% if !s.words.is_empty() %}<div class="receipt-words"><span class="receipt-words-label">{{ v.words_label }}</span><span class="receipt-words-val" data-testid="receipt-words">{{ s.words }}</span></div>{% endif %}
+    <div class="receipt-field"><span class="receipt-amount-label">{{ v.method_label }}</span><span class="receipt-charge" data-testid="receipt-method">{{ v.method }}</span></div>
+  </div>
 
   <footer class="receipt-foot">
-    <div class="receipt-meta"><span class="receipt-meta-label">{{ v.date_label }}</span> <strong data-testid="receipt-date"><bdi>{{ v.date }}</bdi></strong></div>
-    <div class="receipt-meta receipt-meta-mid"><span class="receipt-meta-label">{{ v.method_label }}</span> <strong>{{ v.method }}{% if !v.reference.is_empty() %} · <bdi class="ltr">{{ v.reference }}</bdi>{% endif %}</strong></div>
+    <div class="receipt-foot-info">
+      <div class="receipt-meta"><span class="receipt-meta-label">{{ v.date_label }}</span> <strong data-testid="receipt-date"><bdi>{{ v.date }}</bdi></strong></div>
+      {% if !v.reference.is_empty() %}<div class="receipt-meta"><span class="receipt-meta-label">{{ v.reference_label }}</span> <strong data-testid="receipt-reference"><bdi>{{ v.reference }}</bdi></strong></div>{% endif %}
+    </div>
     <div class="receipt-sign"><span>{{ v.signature_label }}</span><span class="receipt-sign-line" aria-hidden="true"></span></div>
     <p class="doc-endorsement">{% call brand::mark("manbitna", 16) %}{% endcall %}<span>{{ v.endorsement }}</span></p>
   </footer>
+{% endmacro %}
+
+{% macro receipt(v) %}
+{% for s in v.sheets %}
+<article class="doc doc-receipt" data-kind="receipt" data-size="receipts" lang="{{ v.lang }}" dir="{{ v.dir }}" aria-label="{{ v.title }}" data-testid="receipt-sheet"{% if s.is_credit %} data-credit="true"{% endif %}>
+  {% call sheet_body(v, s, v.logo_url, "") %}{% endcall %}
 </article>
 {% endfor %}
 {% endmacro %}

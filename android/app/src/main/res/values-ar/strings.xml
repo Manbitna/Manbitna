@@ -3166,9 +3166,10 @@
     <string name="receipt_received_from">استلمنا من</string>
     <string name="receipt_tuition_month">حقوق التمدرس لشهر %1$s %2$s</string>
     <string name="receipt_tuition_month_label">حقوق التمدرس لشهر</string>
+    <string name="receipt_charge_label">البيان</string>
     <string name="receipt_amount_paid">المبلغ المدفوع</string>
     <string name="receipt_amount_words">المبلغ بالحروف</string>
-    <string name="receipt_words_phrase">%1$s فقط لا غير</string>
+    <string name="receipt_words_phrase">%1$s</string>
     <string name="receipt_payment_date">تاريخ الدفع</string>
     <string name="receipt_payment_method">طريقة الدفع</string>
     <string name="receipt_reference">المرجع</string>

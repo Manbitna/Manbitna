@@ -68,15 +68,16 @@
   text-align: center;
 }
 
-.doc-receipt .doc-number {
+.receipt-id .doc-number {
   display: grid;
   justify-items: center;
   gap: 1pt;
   margin: 0;
 }
 
-.doc-receipt .doc-number-label {
+.receipt-id .doc-number-label {
   font-size: 9.5pt;
+  color: var(--mb-fg2);
 }
 
 .receipt-num-val {
@@ -187,29 +188,52 @@
   font-size: 9pt;
 }
 
+.receipt-words-pay {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 8pt 16pt;
+}
+
+.receipt-words-pay:has(.receipt-words) {
+  grid-template-columns: minmax(0, 1.55fr) minmax(0, 0.8fr);
+}
+
 .receipt-foot {
   display: grid;
-  grid-template-columns: minmax(0, 1.35fr) minmax(0, 0.9fr) minmax(0, 1fr);
+  grid-template-columns: minmax(0, 1.55fr) minmax(0, 0.8fr);
   align-items: start;
   gap: 8pt 16pt;
   padding-block-start: 6pt;
 }
 
-.receipt-meta {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: baseline;
-  gap: 4pt 8pt;
+.receipt-foot-info {
+  display: grid;
+  gap: 4pt;
+  min-inline-size: 0;
 }
 
-.receipt-meta-mid {
-  justify-content: center;
+.receipt-meta {
+  display: flex;
+  flex-wrap: nowrap;
+  align-items: baseline;
+  gap: 4pt 8pt;
+  min-inline-size: 0;
+}
+
+.receipt-meta-label {
+  flex: 0 0 auto;
+  white-space: nowrap;
+}
+
+.receipt-meta strong {
+  min-inline-size: 0;
+  overflow-wrap: anywhere;
 }
 
 .receipt-sign {
   display: grid;
   justify-items: center;
-  gap: 16mm;
+  gap: 10mm;
 }
 
 .receipt-sign-line {
@@ -241,27 +265,27 @@
   .receipt-head,
   .receipt-pair,
   .receipt-pay,
+  .receipt-words-pay,
+  .receipt-words-pay:has(.receipt-words),
   .receipt-foot {
     grid-template-columns: minmax(0, 1fr);
   }
   .receipt-head,
   .receipt-mark,
   .receipt-id,
-  .doc-receipt .doc-number,
+  .receipt-id .doc-number,
   .receipt-sign {
     justify-items: start;
     justify-self: start;
     text-align: start;
   }
   .receipt-field,
-  .receipt-words {
+  .receipt-words,
+  .receipt-meta {
     flex-wrap: wrap;
     gap: 2pt 8pt;
   }
-  .receipt-meta-mid {
-    justify-content: start;
-  }
   .receipt-sign {
-    gap: 12mm;
+    gap: 8mm;
   }
 }

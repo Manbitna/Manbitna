@@ -1,31 +1,32 @@
 {% extends "print/base.html" %}
-{# The tuition receipt (006; layout approved 2026-12-15, restyled 045): one A4 page per sheet, with the
-   school's copy under the guardian's when the desk prints. `lang` and `dir` are the receipt's own. #}
+{# The tuition receipt (006; unified web + PDF layout 2026-12-31): shares the exact sheet markup
+   and receipt.css of the web view. Each receipt sizes naturally to its content, with the school's
+   copy under the guardian's when the desk prints. `lang` and `dir` are the receipt's own. #}
+{% import "components/receipt.html" as rc %}
 {% block title %}{{ title }}{% endblock %}
-{% block page_css %}@page{size:A4;margin:14mm 14mm}{% endblock %}
+{% block page_css %}
+@page{size:A4;margin:14mm 14mm}
+:root{--mb-main:var(--main);--mb-main-text:var(--main);--mb-second-ui:var(--second-ui);--mb-raised:#FFFFFF;--mb-fg:#221E18;--mb-fg2:#575044;--mb-line:#ECE4D6;--mb-line-strong:#DDD3C2;--mb-font-heading:'Noto Kufi Arabic','IBM Plex Sans Arabic',sans-serif;--mb-hero-weight:700;--mb-body-strong-weight:600}
+{{ receipt_css|safe }}
+.rc{display:grid;gap:11pt;inline-size:100%;padding:10mm 13mm;background-color:var(--mb-raised);color:var(--mb-fg);border:.35mm solid var(--mb-line-strong);font-size:10.5pt;line-height:1.5;font-variant-numeric:tabular-nums;break-inside:avoid}
+.doc-reprint{margin:0;padding-block:1pt;padding-inline:8pt;border:1.5pt solid var(--mb-fg);font-size:9.5pt;font-weight:var(--mb-body-strong-weight);color:var(--mb-fg)}
+.doc-endorsement{display:inline-flex;align-items:center;gap:4pt;color:var(--mb-fg2)}
+.cut{display:flex;align-items:center;gap:8pt;margin-block:8mm;color:#777064;font-size:9pt}
+.cut::before,.cut::after{content:"";flex:1 1 0;border-block-start:.3mm dashed #999}
+.mark[data-kind="school"] .mark-book{fill:var(--main)}
+.mark[data-kind="school"] .mark-pages{fill:var(--second)}
+.mark[data-kind="manbitna"] path{fill:#221E18}
+.rc .receipt-mark .mark{width:48px;height:43px}
+.rc .receipt-mark .mark-logo{width:56px;height:56px;object-fit:contain}
+.rc .doc-endorsement .mark{width:16px;height:14px}
+.ltr{direction:ltr;unicode-bidi:isolate}
+{% endblock %}
 {% block body %}
 {% for page in pages %}
 <section class="receipt" lang="{{ page.v.lang }}" dir="{{ page.v.dir }}">
   {% for mark in page.copies %}
-  {% if !loop.first %}<div class="cut">✂</div>{% endif %}
-  <article class="rc">
-    <div class="rc-head">
-      <div><div class="school"><bdi>{{ page.v.school_name }}</bdi></div>{% for m in page.v.marks %}<span class="stamp">{{ m }}</span>{% endfor %}{% if !mark.is_empty() %}<span class="stamp">{{ mark }}</span>{% endif %}</div>
-      <div class="c">{% if head.logo.is_empty() %}<svg class="mark"><use href="#school"/></svg>{% else %}<img class="mark" src="{{ head.logo }}" alt="">{% endif %}{% if !page.v.address.is_empty() %}<div class="sub">{{ page.v.address }}</div>{% endif %}</div>
-      <div class="rc-no"><span class="sub">{{ page.v.number_label }}</span><b><bdi>{{ page.sheet.number }}</bdi></b>{% if !page.v.replaced_by.is_empty() %}<span class="sub">{{ page.v.replaced_by }}</span>{% endif %}</div>
-    </div>
-    <div class="rule" style="margin:4mm 0 2mm"></div>
-    {% if !page.sheet.pupil.is_empty() %}<div class="field"><span>{{ page.v.pupil_label }}</span><b><bdi>{{ page.sheet.pupil }}</bdi></b>{% if !page.sheet.group.is_empty() %}<span class="end">{{ page.v.group_label }}</span><b><bdi>{{ page.sheet.group }}</bdi></b>{% endif %}</div>{% endif %}
-    <div class="field"><span>{{ page.v.received_from_label }}</span><b><bdi>{{ page.v.payer }}</bdi></b></div>
-    <div class="field">{% if !page.sheet.charge_label.is_empty() %}<span>{{ page.sheet.charge_label }}</span>{% endif %}<b>{{ page.sheet.charge }}</b></div>
-    <div class="field"><span>{{ page.v.amount_label }}</span><b><bdi>{{ page.sheet.amount }}</bdi></b></div>
-    {% if !page.sheet.words.is_empty() %}<div class="field"><span>{{ page.v.words_label }}</span><b>{{ page.sheet.words }}</b></div>{% endif %}
-    <div class="rc-foot">
-      <div><div class="sub">{{ page.v.date_label }}</div><b><bdi>{{ page.v.date }}</bdi></b></div>
-      <div><div class="sub">{{ page.v.method_label }}</div><b>{{ page.v.method }}{% if !page.v.reference.is_empty() %} · <bdi class="ltr">{{ page.v.reference }}</bdi>{% endif %}</b></div>
-      <div class="signature sub">{{ page.v.signature_label }}</div>
-    </div>
-  </article>
+  {% if !loop.first %}<div class="cut"><span>✂</span></div>{% endif %}
+  <article class="rc">{% call rc::sheet_body(page.v, page.sheet, head.logo, mark) %}{% endcall %}</article>
   {% endfor %}
 </section>
 {% endfor %}

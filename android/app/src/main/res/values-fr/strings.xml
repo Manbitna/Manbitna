@@ -3097,6 +3097,7 @@
     <string name="receipt_received_from">Reçu de</string>
     <string name="receipt_tuition_month">Frais de scolarité du mois de %1$s %2$s</string>
     <string name="receipt_tuition_month_label">Frais de scolarité pour</string>
+    <string name="receipt_charge_label">Objet</string>
     <string name="receipt_amount_paid">Montant payé</string>
     <string name="receipt_amount_words">Montant en lettres</string>
     <string name="receipt_words_phrase">%1$s</string>
