@@ -1,0 +1,86 @@
+<!doctype html>
+<html lang="en" dir="ltr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Manbitna · 064 · Easy timetable changes (mockup)</title>
+<link href="https://fonts.googleapis.com/css2?family=Figtree:ital,wght@0,400..700;1,400&display=swap" rel="stylesheet">
+<style>
+body{margin:0;background:#FAF9F7;color:#1C1B19;font:16px/1.6 Figtree,system-ui,sans-serif}main{max-width:1330px;margin:0 auto;padding:48px 24px 120px}
+h1{font-size:36px;line-height:1.2;margin:0;font-weight:650}h2{font-size:25px;margin:72px 0 4px;font-weight:650}h3{font-size:17px;margin:32px 0 6px}
+p{color:#57534C;max-width:86ch;margin:6px 0}nav{display:flex;flex-wrap:wrap;gap:6px 20px;margin-top:18px;padding-top:16px;border-top:1px solid #E4E0D8}a{color:inherit;text-underline-offset:4px}
+table{width:100%;border-collapse:collapse;font-size:15px;line-height:1.5;margin-top:12px}th,td{text-align:left;vertical-align:top;padding:10px 16px 10px 0;border-bottom:1px solid #E4E0D8}th{color:#57534C}td:first-child{width:22%;font-weight:600}
+.ar{font-family:'IBM Plex Sans Arabic','Geeza Pro',sans-serif}
+figure{margin:28px 0 0}figcaption{margin-bottom:10px;max-width:92ch;color:#57534C}figcaption b{color:#1C1B19}.scroll{overflow-x:auto;padding-bottom:4px}
+iframe{display:block;border:0;background:#fff}iframe.web{width:1280px;height:820px;border:1px solid #D8D2C6;border-radius:12px}
+.phones{display:flex;flex-wrap:wrap;gap:36px 28px}.phones figure{width:min-content}.two{display:flex;gap:16px}.fr{border:8px solid #1C1B19;border-radius:36px;overflow:hidden;width:390px;height:800px}.fr.ios{border-radius:52px}.fr iframe{width:390px;height:800px}
+ol.q{padding-left:22px;max-width:92ch}ol.q li{margin:0 0 12px}ol.q b{display:block}ol.q span{color:#57534C}
+</style></head><body><main>
+<h1>064 · Easy timetable changes</h1>
+<p>Tap a lesson, say what changes, choose “this time only” or “every week”, done. The product finds the times, teachers and rooms that fit, so nobody types an hour or meets an error after saving.</p>
+<p><b>Every frame is live.</b> Each one opens at the step in its caption and can be clicked on from there. Fictional demo school; today is Sunday 10 January 2027. Nothing is saved.</p>
+<p><b>New in round 6.</b> Pointing at a lesson only highlights it. <b>Round 5.</b> <a href="#spot">Two actions in Spotlight: add a one-off session, and change the timetable</a>. Escape cancels a drag.</p>
+<nav id="toc"></nav>
+<section id="why"><h2>1 · Today and proposed</h2><table><thead><tr><th></th><th>Today</th><th>Proposed</th></tr></thead><tbody>
+<tr><td>Move a lesson for good</td><td>Versions tab, create a draft (5 fields), find the lesson in it, edit it (6 fields), save, preview, publish</td><td>Tap the lesson, tap “move”, tap a place, choose “every week”, confirm</td></tr>
+<tr><td>Move it once</td><td>A different page, with typed times and a written reason. It can only move within the same day</td><td>The same five taps. “This time only” is already selected</td></tr>
+<tr><td>Something clashes</td><td>Refused after saving; the office looks for another time itself</td><td>Only places that fit can be chosen. A blocked place says why and offers a swap when one works</td></tr>
+<tr><td>A mistake</td><td>Another draft and another publication</td><td>“Undo” in the message and in the list of recent changes</td></tr>
+<tr><td>Ramadan, exams, a new term</td><td>Same draft editor, lesson by lesson</td><td>Same table and same taps on a private copy. The school’s hours are changed in one place and every lesson follows</td></tr>
+</tbody></table></section>
+<div id="m"></div>
+<section id="questions"><h2>8 · Choices to confirm</h2><p>The mockup follows the recommendation in each case. <a href="NOTES.md">NOTES.md</a> has three more, for the spec.</p><ol class="q">
+<li><b>Does a confirmed change apply at once, with no draft or publish step?</b><span>Recommended: yes for one change, because the confirmation already shows everything. Drafts stay for preparing a whole new timetable.</span></li>
+<li><b>Which answer to “when?” is selected first?</b><span>Recommended: “this time only”. If someone confirms too fast, next week is still right. The button always repeats the choice.</span></li>
+<li><b>May a lesson move to another day “this time only”?</b><span>Recommended: yes. Today a one-off change can only move the hour within the same day, so this is new work.</span></li>
+<li><b>When do the notices leave?</b><span>Recommended: five minutes after confirming, so an undo reaches nobody. At once when the lesson starts within two hours.</span></li>
+<li><b>Are families told about an “every week” change?</b><span>Recommended: yes, with the same tick box. Today publishing a timetable is silent.</span></li>
+<li><b>Is a written reason still required?</b><span>Recommended: no for moves, teachers and rooms. Cancelling once keeps its short list of reasons (038), which this mockup does not draw.</span></li>
+</ol></section>
+</main><script src="shell.js"></script><script>
+const m=document.getElementById('m'),toc=document.getElementById('toc');
+const el=(h,p)=>{const t=document.createElement('template');t.innerHTML=h.trim();return p.appendChild(t.content.firstChild)};
+const run=c=>`<script src="app.js"><\/script><script>boot(document.getElementById('app'),${JSON.stringify(c)})<\/script>`;
+const head=SHELL[0].slice(0,SHELL[0].indexOf('<body>'));
+const web=(play,p,big)=>{const f=el('<iframe class="web" title="web"></iframe>',el('<div class="scroll"></div>',p));f.srcdoc=SHELL[0]+'<div id="app" class="stack"></div>'+SHELL[1].replace('</body>',run({play,big})+'</body>')};
+const phone=(play,p,view)=>{const two=el('<div class="two"></div>',p);for(const os of ['and','ios']){const f=el(`<div class="fr ${os}"><iframe title="${os}"></iframe></div>`,two).firstChild;f.srcdoc=head+`<body class="phone ${os}">${SPRITE}<div id="app"></div>${run({os,play,view:view==='big'?'':view,big:view==='big'})}</body></html>`}};
+const X='open:g0d2',MV=[X,'move'],PUT=[...MV,'put:2:630'];
+const H='hset:540:585:600:645:660:705:750:795:810:855',PREP=['prep','prepGo','hours',H,'hoursGo'];
+const S=[
+['change','2 · Change a lesson (office, web)','The timetable page itself is the editor. There is no edit mode to find.',[
+ ['w',[],'<b>The week.</b> A calendar with the full day in view, from before the first lesson to after the last. Striped times are outside the school’s lesson hours: before, between and after them. The red line is now.'],
+ ['w',['pick:1:885:930'],'<b>Draw a new lesson.</b> Press on an empty place and drag to choose the time, to the quarter hour. A single press takes the school’s hour under the pointer.'],
+ ['w',['addAt:1:885:930'],'<b>Say what it is.</b> The time that was drawn is filled in, and so is the teacher, group or room the table shows. Everything can still be changed, and it says at once whether it fits.'],
+ ['w',[],'<b>Many lessons at once.</b> Eight lessons share an hour here. As in Google Calendar, the week is drawn to scale and lessons that overlap split the width between them. When more than two overlap, one day opens wide and every lesson in it can be read; the other days stay beside it as a preview. Today opens first.','big'],
+ ['w',['wide:2'],'<b>Another day.</b> One tap on a day opens it and folds the one before. The long card is a lesson from 08:30 to 10:00: it sits beside both hours it touches. Pointing at a card highlights it, at the same size; the full names appear in the browser’s tooltip.','big'],
+ ['w',[X],'<b>Tap a lesson.</b> Four plain choices, each saying what it is now.'],
+ ['w',['drag:g0d2:2:645'],'<b>Drag a lesson to any time.</b> It moves by quarter hours and says what would happen: fits, outside lesson hours, busy, or swap. Green is where it fits. The lessons in its way turn red and the others fade. Escape puts it back where it was; the same key drops a new lesson being drawn or a new length.'],
+ ['w',['drag:g0d2:1:555'],'<b>A place that is taken.</b> When the two lessons fit in each other’s place, dropping proposes the swap. If not, the lesson goes back and the reason is shown.'],
+ ['w',MV,'<b>Without dragging.</b> From the lesson, “move”: the same view, then one press on the new time. Works on a touch screen. «كتابة الوقت» is for typing it.'],
+ ['w',PUT,'<b>Confirm.</b> Before and after, one question, and who will be told. The button repeats the choice.'],
+ ['w',[...PUT,'commit'],'<b>Done.</b> The lesson is marked in its new place. Undo is in the message and in the list below the table.']]],
+['more','3 · The other choices (office, web)','',[
+ ['w',[X,'teacher'],'<b>Another teacher.</b> Search by name or subject above the list. People who are free come first; busy ones are marked, with who they teach and until when.','big'],
+ ['w',[X,'teacher','search:عربيه'],'<b>Search.</b> It accepts what people type: “عربيه” finds “العربية”.','big'],
+ ['w',[X,'room'],'<b>Another room.</b> Empty rooms first. Taken rooms have their own group, a lock, a grey row and the word «مشغولة», with who is inside and until when.','big'],
+ ['w',[...MV,'swap:g2d2'],'<b>Swap two lessons.</b> Offered on a blocked place when both lessons fit.'],
+ ['w',[...MV,'other','oset:2:705'],'<b>Type the time.</b> For the keyboard, or a time that is hard to point at. It answers before you continue.'],
+ ['w',['by:t:0'],'<b>One teacher.</b> The same calendar for one teacher, group or room.'],
+ ['w',['by:t:0','addAt:1:810:870'],'<b>Add from there.</b> The teacher is already filled in.']]],
+['spot','4 · From Spotlight (office)','Two actions Spotlight does not give the office today. Ctrl K or the search field opens it.',[
+ ['w',['spot'],'<b>Before typing.</b> Both actions come first in the suggestions.'],
+ ['w',['spot:حصة إضافية الثالثة أ الأربعاء 09:15'],'<b>A one-off session, in one line.</b> The group, day and time can be typed in any order. Whatever is missing is chosen in the form.'],
+ ['w',['spotAdd:g:4:3:555'],'<b>The form, filled in.</b> The same as adding from the timetable, without the question “when?”: it happens once.'],
+ ['w',['spot:تغيير جدول أمينة'],'<b>Change the timetable.</b> With a teacher or a group, or alone for the whole school.'],
+ ['w',['spotTable:t:0'],'<b>It opens ready to change.</b> The timetable of that teacher, where a lesson can be dragged or tapped.']]],
+['new','5 · Prepare Ramadan, exams or a new term (office, web)','A private copy of the current timetable, changed with the same taps. Nobody sees it before it is published.',[
+ ['w',['prep'],'<b>Start.</b> Two choices and the dates. No name, type or source to fill in.'],
+ ['w',['prep','prepGo','hours',H],'<b>Change the school’s hours once.</b> Every lesson follows, on every day. Hours that overlap are named before continuing.'],
+ ['w',PREP,'<b>Keep changing.</b> The bar counts the changes. The question “when?” is not asked here.'],
+ ['w',[...PREP,'open:g1d1','teacher','setT:7','review'],'<b>Review and publish.</b> Each change is one sentence that can be undone. Lessons outside a teacher’s recorded hours are named.']]],
+['phones','6 · Android and iPhone (office)','The same steps with one day at a time. Places become a list of times.',[
+ ['p',[],'<b>The day.</b>'],['p',[X],'<b>Tap a lesson.</b>'],['p',MV,'<b>Move it.</b> Only times that fit, the same day first, then swaps.'],['p',PUT,'<b>Confirm.</b>'],['p',[...PUT,'commit'],'<b>Done, with undo.</b>'],['p',[X,'teacher'],'<b>Another teacher.</b>','big'],['p',[X,'room'],'<b>Another room.</b>','big'],['p',['spot'],'<b>Spotlight.</b> The same two actions.'],['p',['spot:حصة إضافية الثالثة أ'],'<b>Typed with a group.</b>'],['p',['spotAdd:g:4:3:555'],'<b>The form, filled in.</b>']]],
+['reach','7 · Phones of the people it reaches','A change made “this time only”, as the teacher and a guardian see it. Read only.',[
+ ['p',[...PUT,'commit'],'<b>Teacher.</b> The new time, and what it was.','teacher'],['p',[...PUT,'commit'],'<b>Guardian.</b> A card on Home and the child’s timetable, never in <span class="ar">الرسائل</span>.','family']]]];
+el('<a href="#why">1 · Today and proposed</a>',toc);
+for(const [id,t,x,fs] of S){el(`<a href="#${id}">${t}</a>`,toc);const s=el(`<section id="${id}"><h2>${t}</h2><p>${x}</p></section>`,m),box=fs[0][0]==='p'?el('<div class="phones"></div>',s):s;
+ for(const [k,play,c,view] of fs){const g=el(`<figure><figcaption>${c}</figcaption></figure>`,box);k==='w'?web(play,g,view==='big'):phone(play,g,view)}}
+el('<a href="#questions">8 · Choices to confirm</a>',toc);
+</script></body></html>
