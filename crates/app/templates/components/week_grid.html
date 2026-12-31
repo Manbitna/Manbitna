@@ -20,10 +20,10 @@
 
 {% macro week_nav(w) %}
 <nav class="wg-week-nav" aria-label="{{ tr.t("schedule-week-nav") }}" data-testid="week-nav">
-  <a class="icon-btn" data-variant="secondary" href="{{ w.previous }}" data-testid="week-prev" aria-label="{{ tr.t("schedule-week-prev") }}">{% call actions::sym("arrow-left", "sm") %}{% endcall %}</a>
-  <bdi data-testid="week-label">{{ w.label }}</bdi>
-  <a class="icon-btn" data-variant="secondary" href="{{ w.next }}" data-testid="week-next" aria-label="{{ tr.t("schedule-week-next") }}">{% call actions::sym("arrow-right", "sm") %}{% endcall %}</a>
-  <a class="btn" data-variant="secondary" href="{{ w.current }}" data-testid="week-current">{{ tr.t("wg-current-week") }}</a>
+  <a class="wg-step" href="{{ w.previous }}" data-testid="week-prev" aria-label="{{ tr.t("schedule-week-prev") }}">{% call actions::sym("chevron-left", "sm") %}{% endcall %}</a>
+  <bdi class="t-heading wg-period" data-testid="week-label">{{ w.label }}</bdi>
+  <a class="wg-step" href="{{ w.next }}" data-testid="week-next" aria-label="{{ tr.t("schedule-week-next") }}">{% call actions::sym("chevron-right", "sm") %}{% endcall %}</a>
+  <a class="wg-step" href="{{ w.current }}" data-testid="week-current" aria-label="{{ tr.t("wg-current-week") }}" title="{{ tr.t("wg-current-week") }}">{% call actions::sym("calendar-check", "md") %}{% endcall %}</a>
 </nav>
 {% endmacro %}
 
@@ -76,7 +76,7 @@
 {% macro week_axis(a) %}
 <div class="wg-wrap" data-testid="week-axis" data-from-minute="{{ a.from_minute }}" data-minutes="{{ a.minutes }}">
   <nav class="wg-day-picker" aria-label="{{ tr.t("wg-choose-day") }}">
-  {% for d in a.days %}<a class="wg-day-link{% if d.head.shade.is_some() %} wg-day--shaded{% endif %}" href="{{ d.head.href }}"{% if d.head.weekday == a.selected_day %} aria-current="true"{% endif %}>
+  {% for d in a.days %}<a class="wg-day-link{% if d.head.shade.is_some() %} wg-day--shaded{% endif %}" href="{{ d.head.href }}"{% if d.head.weekday == a.selected_day %} aria-current="true"{% endif %} data-weekday="{{ d.head.weekday }}">
     <span>{{ d.head.name }}</span><bdi>{{ d.head.date_day }}</bdi>
   </a>{% endfor %}
   </nav>

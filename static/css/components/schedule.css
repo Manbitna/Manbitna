@@ -41,6 +41,57 @@
   padding-block: var(--mb-space-2);
 }
 
+/* The week's own bar (066), as the progress pages step through their periods. */
+/* One row: what is shown, then the period stepper at the other end. */
+.wg-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--mb-space-3);
+  margin-block: var(--mb-space-3);
+}
+
+.wg-show {
+  order: -1;
+  inline-size: 13rem;
+}
+
+.wg-show .field-wrap {
+  inline-size: 100%;
+}
+
+.wg-toolbar > .wg-week-nav {
+  margin-block: 0;
+}
+
+.wg-step {
+  display: grid;
+  place-items: center;
+  flex: none;
+  inline-size: var(--mb-control);
+  block-size: var(--mb-control);
+  border: var(--mb-hair) solid var(--mb-line);
+  border-radius: 50%;
+  color: var(--mb-fg);
+}
+
+.wg-step:hover,
+.wg-step:focus-visible {
+  border-color: var(--mb-main-text);
+  color: var(--mb-main-text);
+}
+
+.wg-period {
+  text-align: center;
+}
+
+@media (max-width: 599px) {
+  .wg-show {
+    inline-size: 100%;
+  }
+}
+
 .wg-week-nav,
 .wg-day-picker {
   display: flex;
@@ -470,7 +521,7 @@ a.wg-primary:focus-visible {
 
   .wg-week-nav {
     display: grid;
-    grid-template-columns: var(--mb-target) minmax(0, 1fr) var(--mb-target);
+    grid-template-columns: var(--mb-control) minmax(0, 1fr) var(--mb-control);
     text-align: center;
   }
 

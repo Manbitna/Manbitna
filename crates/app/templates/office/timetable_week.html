@@ -22,14 +22,14 @@
   <a class="btn" data-variant="quiet" href="{{ m.stop_href }}" data-testid="move-stop">{{ tr.t("change-move-stop") }}</a>
 </div>
 {% else %}
-<div class="cluster">
+<div class="wg-toolbar">
   {% call wg::week_nav(nav) %}{% endcall %}
-  <form method="get" action="{{ root }}/timetables" hx-get="{{ root }}/timetables" hx-trigger="change" hx-target="#main" hx-select="#main" hx-swap="outerHTML" hx-push-url="true" class="cluster">
+  <form method="get" action="{{ root }}/timetables" hx-get="{{ root }}/timetables" hx-trigger="change" hx-target="#main" hx-select="#main" hx-swap="outerHTML" hx-push-url="true" class="wg-show">
     <input type="hidden" name="week" value="{{ week }}">
     <span class="field-wrap select-wrap"><select class="field-input" name="subject" aria-label="{{ tr.t("change-show") }}" data-testid="week-subject">
       <option value="school">{{ tr.t("change-show-school") }}</option>
       {% for (label, choices) in picks %}<optgroup label="{{ label }}">{% for c in choices %}<option value="{{ c.value }}"{% if c.value == pick %} selected{% endif %}>{{ c.label }}</option>{% endfor %}</optgroup>{% endfor %}
-    </select></span>
+    </select><span class="select-chevron" aria-hidden="true">{% call actions::sym("chevron-down", "md") %}{% endcall %}</span></span>
     <noscript><button class="btn" type="submit" data-variant="secondary">{{ tr.t("change-show-button") }}</button></noscript>
   </form>
 </div>

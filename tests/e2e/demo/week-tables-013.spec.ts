@@ -42,7 +42,7 @@ for (const persona of ['teacher', 'guardian', 'director', 'student', 'adult_lear
     if (persona === 'director') {
       // 027 FR-007: a published slot opens this week's session, not the details pop-up.
       // The click lands on the middle of the block, not on its time: the whole block opens it.
-      await page.locator('.wg-slot[data-testid=session-row]:visible').first().click();
+      await page.locator('.wg-lesson:visible[href*="/register"]').first().click();
       await page.waitForURL(/\/sessions\/[0-9a-f-]+\/register\?ret=/);
       await page.goBack();
     }
