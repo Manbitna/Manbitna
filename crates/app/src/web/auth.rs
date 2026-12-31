@@ -38,21 +38,10 @@ use crate::services::Services;
 use crate::web::{client_key, device_label, no_store, problem, render, see_other, see_other_with_cookie};
 
 pub fn routes() -> Router<Config> {
-    let router = Router::new();
-    // The demo serves its own entrance at `/` (010).
-    #[cfg(not(feature = "demo"))]
-    let router = router.route("/", get(root));
-    router
+    Router::new()
         .route("/sign-in", get(sign_in_page).post(sign_in_submit))
         .route("/sign-in/code", get(code_page).post(code_submit))
         .route("/account/sign-out", get(sign_out_page).post(sign_out))
-}
-
-/// A school bookmark with a session resumes at the local role chooser.
-#[cfg(not(feature = "demo"))]
-async fn root(parts: Parts) -> Response {
-    let local_session = parts.extensions.get::<SchoolHost>().is_some() && session_token(&parts, Surface::Web).is_some();
-    no_store(see_other(if local_session { "/choose" } else { "/sign-in" }))
 }
 
 #[derive(Template)]

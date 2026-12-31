@@ -456,6 +456,12 @@ Resend asks for new records, add them there and apply production.
 as the repository secret `EMAIL_API_KEY` (until then it is `unset` and no email leaves). Then run the `infra`
 workflow for staging and for production, so each Worker receives it.
 
+**Inbound forwarding (`privacy@` and `contact@`, features 035 and 064).** Cloudflare Email Routing forwards
+`privacy@manbitna.com` and `contact@manbitna.com` in production (`infra/modules/cloudflare/email_routing.tf`).
+Set the repository secret `PRIVACY_FORWARD_TO` to the founder's mailbox and click Cloudflare's one-time
+verification link when it arrives. By default `contact@manbitna.com` forwards to that same address; set the
+optional repository secret `CONTACT_FORWARD_TO` to route onboarding enquiries to a separate mailbox.
+
 ### 5. Google Play Console listing
 
 Not manageable by a provider (store metadata can later move to code with fastlane `supply`).

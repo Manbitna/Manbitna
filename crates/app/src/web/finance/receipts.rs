@@ -55,6 +55,7 @@ struct Page {
 #[template(path = "print/receipt.html")]
 struct Document<'a> {
     head: pdf::Head,
+    receipt_css: &'static str,
     title: String,
     pages: Vec<DocumentPage<'a>>,
 }
@@ -102,7 +103,7 @@ pub(crate) async fn document(auth: &Auth, req: db::context::Request<'_>, service
         })
         .collect();
     let title = views.first().map(|v| v.title.clone()).unwrap_or_default();
-    let html = Document { head, title, pages }.render().map_err(|e| auth.internal(e))?;
+    let html = Document { head, receipt_css: pdf::RECEIPT_CSS, title, pages }.render().map_err(|e| auth.internal(e))?;
     let bytes = match pdf::render(&req, services, &html).await {
         Ok(bytes) => bytes,
         Err(error) => {
@@ -157,6 +158,157 @@ async fn show(auth: Auth, Extension(db): Extension<Db>, Path((_, _, id)): Ids, Q
     let receipt = receipts::receipt(&req.tx, id).await.map_err(|e| auth.internal(e))?.ok_or_else(|| auth.problem(ProblemCode::NotFound))?;
     let views = vec![view(&receipt, &req.actor.school, true)];
     respond_many(&auth, &req, views, back, action, true).await
+}
+
+#[cfg(test)]
+mod tests {
+    use chrono::NaiveDate;
+    use db::context::SchoolContext;
+    use db::tuition::receipts::{Receipt, ReceiptLine};
+    use serde_json::json;
+
+    use super::*;
+
+    fn test_head() -> pdf::Head {
+        let p = &design::PALETTES[0];
+        pdf::Head {
+            lang: "ar",
+            dir: "rtl",
+            start: "right",
+            end: "left",
+            school: "مدرسة السدر".into(),
+            contact: String::new(),
+            logo: String::new(),
+            main: p.light.main,
+            second: p.light.second,
+            second_ui: p.light.second_ui,
+            fonts: "",
+            running_school: "مدرسة السدر".into(),
+            footer: String::new(),
+            page_word: "صفحة".into(),
+            digits: "decimal",
+        }
+    }
+
+    fn test_school() -> SchoolContext {
+        SchoolContext {
+            slug: "sidr".into(),
+            status: "active".into(),
+            name_ar: "مدرسة السدر".into(),
+            name_latin: None,
+            timezone: "Africa/Algiers".into(),
+            today: NaiveDate::from_ymd_opt(2026, 12, 31).unwrap(),
+            currency: "DZD".into(),
+            currency_minor_units: 2,
+            weekend_days: vec![5, 6],
+            digit_system: "latn".into(),
+            month_names: "maghreb".into(),
+            calendar_display: "gregorian".into(),
+            default_language: "ar".into(),
+            enabled_languages: vec!["ar".into()],
+            attendance_mode: "daily".into(),
+            phone_region: "DZ".into(),
+            palette_id: "sidr".into(),
+            typeface: "readex_pro".into(),
+            logo_object_key: None,
+            contact_phone: None,
+            contact_email: None,
+            contact_address: None,
+        }
+    }
+
+    fn test_receipt(lines: Vec<ReceiptLine>, reference: Option<&str>, amount: i64) -> Receipt {
+        Receipt {
+            id: Uuid::nil(),
+            payment_id: Uuid::nil(),
+            number: 4,
+            payer_name: "كريم بن علي".into(),
+            credit_amount: if lines.is_empty() { amount } else { 0 },
+            backfilled: false,
+            issued_at: chrono::Utc::now(),
+            identity: json!({
+                "name_ar": "مدرسة السدر",
+                "address": "حي الأمل، الجزائر",
+                "digit_system": "latn",
+                "month_names": "maghreb",
+                "currency": "DZD",
+                "currency_minor_units": 2,
+                "language": "ar",
+                "legal_identifiers": []
+            }),
+            received_on: NaiveDate::from_ymd_opt(2026, 12, 31).unwrap(),
+            method: "cash".into(),
+            reference: reference.map(str::to_string),
+            amount,
+            reversed_on: None,
+            replacement_number: None,
+            lines,
+        }
+    }
+
+    #[test]
+    fn pdf_uses_unified_layout_for_monthly_tuition_and_two_up_copy() {
+        let r = test_receipt(
+            vec![ReceiptLine {
+                student_name: "أمين بن علي".into(),
+                group_name: Some("البراعم 2".into()),
+                description: "رسوم شهر ديسمبر".into(),
+                kind: "tuition".into(),
+                period_month: NaiveDate::from_ymd_opt(2026, 12, 1),
+                amount: 50_000,
+            }],
+            None,
+            50_000,
+        );
+        let v = view(&r, &test_school(), false);
+        let html = Document {
+            head: test_head(),
+            receipt_css: pdf::RECEIPT_CSS,
+            title: v.title.clone(),
+            pages: vec![DocumentPage { v: &v, sheet: &v.sheets[0], copies: vec![String::new(), "نسخة للمدرسة".into()] }],
+        }
+        .render()
+        .unwrap();
+
+        assert_eq!(html.matches("<article class=\"rc\">").count(), 2);
+        assert!(html.contains("نسخة للمدرسة"));
+        assert!(html.contains("✂"));
+        assert!(html.contains("receipt-pay"));
+        assert!(html.contains("receipt-words-pay"));
+        assert!(html.contains("receipt-foot-info"));
+        assert!(html.contains("receipt-diamond"));
+        assert!(html.contains("صدر عن منبتنا"));
+        assert!(html.contains("حقوق التمدرس لشهر"));
+        assert!(html.contains("ديسمبر 2026"));
+        assert!(html.contains("خمسمائة دينار جزائري"));
+        assert!(!html.contains("فقط لا غير"));
+        assert!(!html.contains("height:124mm"));
+        assert!(!html.contains("margin-top:auto"));
+        assert!(!html.contains("نقدًا ·"));
+    }
+
+    #[test]
+    fn pdf_credit_receipt_labels_unapplied_credit_and_separates_reference() {
+        let r = test_receipt(Vec::new(), Some("شهر ديسمبر"), 50_000);
+        let v = view(&r, &test_school(), false);
+        let html = Document {
+            head: test_head(),
+            receipt_css: pdf::RECEIPT_CSS,
+            title: v.title.clone(),
+            pages: vec![DocumentPage { v: &v, sheet: &v.sheets[0], copies: vec![String::new()] }],
+        }
+        .render()
+        .unwrap();
+
+        assert_eq!(html.matches("<article class=\"rc\">").count(), 1);
+        assert!(html.contains("البيان"));
+        assert!(html.contains("رصيد غير مخصّص"));
+        assert!(html.contains("data-testid=\"receipt-reference\""));
+        assert!(html.contains("المرجع"));
+        assert!(html.contains("شهر ديسمبر"));
+        assert!(!html.contains("نقدًا ·"));
+        assert!(!html.contains("فقط لا غير"));
+    }
 }
 
 async fn print(auth: Auth, Extension(db): Extension<Db>, Extension(services): Extension<Services>, Path((_, _, id)): Ids, Query(q): Query<HashMap<String, String>>) -> Result<Response, Problem> {

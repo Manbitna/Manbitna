@@ -63,7 +63,7 @@
   },
   "overrides": [
     {
-      "files": ["static/css/tokens.css", "static/css/progress-art.css"],
+      "files": ["static/css/tokens.css", "static/css/progress-art.css", "static/css/vitrine-art.css"],
       "rules": {
         "color-no-hex": null,
         "color-named": null,

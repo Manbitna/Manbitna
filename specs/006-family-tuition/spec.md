@@ -264,23 +264,15 @@ uses fictional data. The «نموذج تجريبي» mark belongs only to the sa
   out a missing address without inventing a substitute.
 - **People**. Show «اسم التلميذ ولقبه» and «الفوج» together, followed by «استلمنا من» with
   the name of the payer who made the payment, even if another payer was billed.
-- **Payment**. Highlight «حقوق التمدرس لشهر {month} {year}» alongside «المبلغ المدفوع»
-  and the currency. Use the charged month, never the payment date. For other charges use
-  their actual description and period. Show the total received again under «المبلغ بالحروف».
-  A partial payment shows only the amount received and makes no claim of full settlement.
+- **Payment**. Keep «حقوق التمدرس لشهر {month} {year}» alongside «المبلغ المدفوع» and the currency on the same row. Use the charged month, never the payment date. For other charges and for unapplied credit («رصيد غير مخصّص»), show the label «البيان» beside the description and the amount paid. Show the amount in words without «فقط لا غير», paired on the same row with «طريقة الدفع». A partial payment shows only the amount received and makes no claim of full settlement.
 - **Multiple allocations**. Issue one separately numbered receipt per student allocated in a
   payment (plus one for unapplied credit when a remainder is left), each using the exact
   single-student layout above with that student's name, applicable group, charge(s), subtotal
   and amount in words. Use the group for the billed period when identifiable; omit an unknown
   group rather than guessing. Unapplied credit gets its own receipt without assigning it a pupil
   or month. The receipts of a payment MUST sum to the single total received.
-- **Footer**. Show «تاريخ الدفع» and «طريقة الدفع» with clear space for «الإمضاء والختم».
-- **Print and copies**. Print two horizontal A5 receipts stacked vertically (2-up) per A4 portrait
-  page with a dashed cut line between them, so a two-child payment fits on one A4 sheet. Respect
-  the school's digits, dates and currency. Keep names and numbers readable in RTL and all details
-  clear in monochrome. Preserve the issued details on copies, with visible copy and reversal marks
-  as applicable. Recheck access on every view, download and reprint. Permission to view a child's
-  charges alone does not grant access to the payer's receipt.
+- **Footer**. Show «تاريخ الدفع» inline on a single line (with «المرجع» on its own inline row underneath when a reference is recorded, never appended to the payment method), beside compact space for «الإمضاء والختم», and keep «صدر عن منبتنا» at the end.
+- **Print and copies**. Both the web receipt and the server-built PDF share the same receipt markup, typography and stylesheet. Each printed receipt sizes to its content with no fixed height or empty gap above the footer, stacked two-up on A4 portrait with a dashed cut line and «نسخة للمدرسة» on the school copy. Respect the school's digits, dates and currency. Keep names and numbers readable in RTL and all details clear in monochrome. Preserve the issued details on copies, with visible copy and reversal marks as applicable. Recheck access on every view, download and reprint. Permission to view a child's charges alone does not grant access to the payer's receipt.
 
 **Statements and follow-up**
 
@@ -353,3 +345,12 @@ uses fictional data. The «نموذج تجريبي» mark belongs only to the sa
 
 Since [feature 045](../045-printable-documents/spec.md) receipts are printed from a PDF the server builds, not from
 a web page. Where this spec describes a printable web page or HTML document, 045 applies.
+
+## Amendment (2026-12-31): unified web and PDF receipt layout
+
+The web receipt and the printed PDF now render the same markup, typography and stylesheet. Fixed
+height on printed receipt halves was removed so the footer sits directly under the amount in words.
+Non-monthly charges and unapplied credit («رصيد غير مخصّص») carry the «البيان» label beside the
+amount paid, «فقط لا غير» is dropped from the amount in words, «طريقة الدفع» sits beside
+«المبلغ بالحروف», «تاريخ الدفع» renders inline on one line, and any «المرجع» prints on its own
+inline line beneath the date.

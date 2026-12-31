@@ -1,8 +1,9 @@
 //! The demo is absent from the product (feature 010 T012; FR-001, FR-002, SC-008; research R1).
 //!
 //! A build without the `demo` feature has no demo route: every address of the demo answers 404, and `/`
-//! leads to the sign-in. No database is needed, because nothing is routed that could ask for one.
-//! (`crates/app/tests/demo.rs` is the other half, built with the feature.)
+//! serves the public website (feature 064) rather than the demo entrance. No database is needed, because
+//! nothing is routed that could ask for one. (`crates/app/tests/demo.rs` is the other half, built with
+//! the feature.)
 #![cfg(not(feature = "demo"))]
 
 use app::{Config, router};
@@ -46,10 +47,13 @@ async fn every_demo_address_answers_404_in_a_build_without_the_feature() {
 }
 
 #[tokio::test]
-async fn the_front_door_leads_to_the_sign_in() {
-    let (status, headers, _) = call(Method::GET, "/").await;
-    assert_eq!(status, StatusCode::SEE_OTHER);
-    assert_eq!(headers.get("location").unwrap(), "/sign-in");
+async fn the_front_door_serves_the_public_website_not_the_demo_entrance() {
+    let (status, headers, body) = call(Method::GET, "/").await;
+    assert_eq!(status, StatusCode::OK);
+    assert!(headers.get("x-robots-tag").is_none());
+    assert!(!body.contains("noindex"));
+    assert!(!body.contains("/demo/enter"));
+    assert!(body.contains("vitrine-canvas"));
 }
 
 #[tokio::test]

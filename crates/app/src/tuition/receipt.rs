@@ -36,7 +36,7 @@ pub struct SheetView {
     pub pupil: String,
     /// Empty when the group is unknown or for an unapplied-credit sheet.
     pub group: String,
-    /// Regular-weight label («حقوق التمدرس لشهر») when all lines are monthly tuition; empty otherwise.
+    /// Regular-weight label («حقوق التمدرس لشهر» for monthly tuition, «البيان» otherwise).
     pub charge_label: String,
     /// Month(s) («أكتوبر 2026 · نوفمبر 2026»), other charge description, or unapplied credit label.
     pub charge: String,
@@ -202,7 +202,7 @@ pub fn view(r: &Receipt, school: &SchoolContext, copy: bool) -> ReceiptView {
                 .collect();
             (tr.t("receipt-tuition-month-label"), months.join(" · "))
         } else {
-            (String::new(), r.lines.iter().map(|l| charge_text(l, &fmt, &tr)).collect::<Vec<_>>().join(" · "))
+            (tr.t("receipt-charge-label"), r.lines.iter().map(|l| charge_text(l, &fmt, &tr)).collect::<Vec<_>>().join(" · "))
         };
         sheets.push(SheetView {
             pupil,
@@ -218,7 +218,7 @@ pub fn view(r: &Receipt, school: &SchoolContext, copy: bool) -> ReceiptView {
         sheets.push(SheetView {
             pupil: String::new(),
             group: String::new(),
-            charge_label: String::new(),
+            charge_label: tr.t("receipt-charge-label"),
             charge: tr.t("receipt-credit"),
             amount: money(r.amount),
             words: words.clone(),
@@ -343,7 +343,9 @@ mod tests {
         assert_eq!(v.lines[0].charge, "حقوق التمدرس لشهر نوفمبر 2026");
         assert_eq!(v.lines[0].pupil, "أمين بن علي");
         assert_eq!(v.lines[0].group, "البراعم 2");
-        assert_eq!(v.words, "ثمانية آلاف وخمسمائة دينار جزائري فقط لا غير");
+        assert_eq!(v.words, "ثمانية آلاف وخمسمائة دينار جزائري");
+        assert_eq!(v.sheets[0].charge_label, "حقوق التمدرس لشهر");
+        assert_eq!(v.sheets[0].charge, "نوفمبر 2026");
         assert!(v.amount.contains('8') && v.amount.contains("500") && !v.amount.contains(".00"), "{}", v.amount);
         assert_eq!(v.date, "3 ديسمبر 2026");
         assert_eq!(v.number, "0007");
@@ -397,7 +399,7 @@ mod tests {
         assert_eq!(v.lines.len(), 2);
         assert_eq!(v.lines[1].group, "", "an unknown group is left out");
         assert!(!v.credit.is_empty());
-        assert_eq!(v.words, "تسعة آلاف دينار جزائري فقط لا غير");
+        assert_eq!(v.words, "تسعة آلاف دينار جزائري");
     }
 
     #[test]
@@ -407,10 +409,14 @@ mod tests {
         r.lines[0].description = "النقل المدرسي".into();
         assert_eq!(view(&r, &school(), false).lines[0].charge, "النقل المدرسي · نوفمبر 2026");
         r.lines[0].period_month = None;
-        assert_eq!(view(&r, &school(), false).lines[0].charge, "النقل المدرسي");
+        let other = view(&r, &school(), false);
+        assert_eq!(other.lines[0].charge, "النقل المدرسي");
+        assert_eq!(other.sheets[0].charge_label, "البيان");
         r.lines.clear();
         r.credit_amount = r.amount;
         let v = view(&r, &school(), false);
         assert!(!v.single && v.lines.is_empty() && !v.credit.is_empty());
+        assert_eq!(v.sheets[0].charge_label, "البيان");
+        assert_eq!(v.sheets[0].charge, "رصيد غير مخصّص");
     }
 }
