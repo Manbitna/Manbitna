@@ -109,6 +109,13 @@ variable "privacy_forward_to" {
   sensitive   = true
 }
 
+variable "contact_forward_to" {
+  description = "064: optional override where contact@manbitna.com forwards. CI passes CONTACT_FORWARD_TO; empty reuses privacy_forward_to."
+  type        = string
+  default     = ""
+  sensitive   = true
+}
+
 variable "store_review_email" {
   description = "036: the store reviewer's sign-in address; empty keeps reviewer access off. Set only while a store review needs it (infra/README.md)."
   type        = string

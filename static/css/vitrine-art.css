@@ -1,0 +1,126 @@
+/* Public website palette and hardware-frame artwork tokens (feature 064, approved Waha 2 design).
+   Like progress-art.css, colour literals for the standalone public page, phone frames, and eight
+   school palette swatches live here while vitrine.css uses tokens and logical properties only. */
+
+:root {
+  --v-bg: #F6F2EA;
+  --v-surface: #FFFDF9;
+  --v-raised: #FFFFFF;
+  --v-sunken: #EFE8DB;
+  --v-fg: #221E18;
+  --v-fg2: #575044;
+  --v-muted: #6E6556;
+  --v-line: #ECE4D6;
+  --v-line-strong: #DDD3C2;
+  --v-ctrl-border: #DDD3C2;
+  --v-ink: #121417;
+  --v-ink-pressed: #0F1114;
+  --v-on-ink: #F6F2EA;
+  --v-tint: #EFE8DB;
+  --v-accent-text: #705E3B;
+  --v-focus: #0F5A50;
+  --v-scrim: #121417BB;
+  --v-tab-hover: rgba(255, 255, 255, 0.35);
+  --v-shadow-stage: 0 2px 6px rgba(74, 54, 24, 0.06), 0 20px 48px -18px rgba(74, 54, 24, 0.18);
+  --v-shadow-card: 0 1px 2px rgba(74, 54, 24, 0.04), 0 8px 24px -14px rgba(74, 54, 24, 0.12);
+  --v-sidr-tint: #DDEBE8;
+  --v-sidr-fg: #0D4F46;
+  --v-closing-bg: #121417;
+  --v-closing-fg: #F6F2EA;
+  --v-closing-border: #121417;
+  --v-closing-sub: rgba(246, 242, 234, 0.86);
+  --v-closing-btn-bg: #F6F2EA;
+  --v-closing-btn-fg: #121417;
+  --v-closing-btn-hover: #FFFFFF;
+  --v-closing-sec-fg: #F6F2EA;
+  --v-closing-sec-border: rgba(236, 228, 214, 0.26);
+  --v-badge-fg: #221E18;
+  --v-badge-bg: #FFFDF9;
+  --v-badge-border: #DDD3C2;
+  --green: #0F5A50;
+
+  --hw-iphone-bg: linear-gradient(145deg, #4B4A46 0%, #262523 38%, #1A1A1B 70%, #3A3936 100%);
+  --hw-iphone-shadow:
+    inset 0 0 0 1.5px rgba(255, 252, 245, 0.22),
+    inset 0 0 0 3px #141415,
+    0 22px 50px -16px rgba(28, 22, 14, 0.32),
+    0 4px 12px rgba(28, 22, 14, 0.14);
+  --hw-btn-bg: linear-gradient(180deg, #575550 0%, #2B2A28 50%, #4A4844 100%);
+  --hw-btn-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.25);
+  --hw-bezel: #070708;
+  --hw-android-bg: linear-gradient(155deg, #3D3F43 0%, #1E2023 48%, #2E3034 100%);
+  --hw-android-shadow:
+    inset 0 0 0 1.5px rgba(255, 255, 255, 0.18),
+    inset 0 0 0 2.5px #111214,
+    0 22px 50px -16px rgba(28, 22, 14, 0.32),
+    0 4px 12px rgba(28, 22, 14, 0.14);
+  --hw-speaker-bg: #0A0A0B;
+  --hw-speaker-shadow: inset 0 0.5px 0 rgba(255, 255, 255, 0.15);
+  --hw-tone-school-bg: #0F5A50;
+  --hw-tone-school-fg: #F6F2EA;
+  --hw-tone-light-fg: #121417;
+  --hw-island-bg: #050507;
+  --hw-island-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.08);
+  --hw-lens-bg: radial-gradient(circle at 35% 35%, #384B7A 0%, #141B2D 45%, #090A0F 100%);
+  --hw-lens-shadow: inset 0 0 0 1.5px #121318;
+  --hw-punch-bg: radial-gradient(circle at 35% 35%, #354772 0%, #111624 50%, #050507 100%);
+  --hw-punch-shadow: 0 0 0 1.5px rgba(0, 0, 0, 0.45);
+}
+
+html[data-theme="dark"],
+.vitrine-canvas[data-direction="waha"][data-theme="dark"] {
+  --v-bg: #141210;
+  --v-surface: #1C1916;
+  --v-raised: #24201C;
+  --v-sunken: #0F0D0B;
+  --v-fg: #F2EDE4;
+  --v-fg2: #C2B8A8;
+  --v-muted: #A39786;
+  --v-line: #2E2924;
+  --v-line-strong: #3E3730;
+  --v-ctrl-border: #3E3730;
+  --v-ink: #F2EDE4;
+  --v-ink-pressed: #E4DDD0;
+  --v-on-ink: #141210;
+  --v-tint: #2D2721;
+  --v-accent-text: #D7C39B;
+  --v-focus: #8BCABB;
+  --v-shadow-stage: 0 8px 32px rgba(0, 0, 0, 0.42);
+  --v-shadow-card: none;
+  --v-sidr-tint: #1B3531;
+  --v-sidr-fg: #A3E5DA;
+  --v-closing-bg: #221E1A;
+  --v-closing-fg: #F2EDE4;
+  --v-closing-border: #3E3730;
+  --green: #8BCABB;
+  --hw-tone-school-bg: #286C62;
+  --hw-tone-school-fg: #F2EDE4;
+  --hw-tone-light-fg: #F2EDE4;
+}
+
+.v-pal-swatch[data-palette="sidr"] { --sw-main: #0F5A50; --sw-second: #C4913A; }
+.v-pal-swatch[data-palette="nour"] { --sw-main: #2F3E9E; --sw-second: #E8765C; }
+.v-pal-swatch[data-palette="zaytoun"] { --sw-main: #4D5B23; --sw-second: #E3A82B; }
+.v-pal-swatch[data-palette="rumman"] { --sw-main: #8A1F3D; --sw-second: #E7A977; }
+.v-pal-swatch[data-palette="bahr"] { --sw-main: #0E6474; --sw-second: #E6C27A; }
+.v-pal-swatch[data-palette="layl"] { --sw-main: #1E2A44; --sw-second: #6BA6D9; }
+.v-pal-swatch[data-palette="teen"] { --sw-main: #8C3B23; --sw-second: #A8C47A; }
+.v-pal-swatch[data-palette="khuzama"] { --sw-main: #4B2F7A; --sw-second: #C9A0DC; }
+
+.preview-layout {
+  --panel: #FFFDF9;
+  --rail: #EFE8DB;
+  --line-strong: #DDD3C2;
+  --text: #575044;
+  --selected: #FFFFFF;
+  --ink: #0F5A50;
+}
+
+.preview-layout[data-theme="dark"] {
+  --panel: #1C1A17;
+  --rail: #0F0D0B;
+  --line-strong: #3E3730;
+  --text: #C2B8A8;
+  --selected: #24201C;
+  --ink: #69B5A8;
+}

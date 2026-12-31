@@ -51,6 +51,7 @@ pub mod subject_week;
 pub mod suggestions;
 pub mod teacher;
 pub mod privacy;
+pub mod vitrine;
 pub mod well_known;
 pub mod voice_lessons;
 // 038 guardian presence request
@@ -62,6 +63,7 @@ pub mod pupil_absences;
 /// The routes of every page of feature 001.
 pub fn routes() -> Router<Config> {
     Router::new()
+        .merge(vitrine::routes())
         .merge(auth::routes())
         .merge(context::routes())
         .merge(family::routes())

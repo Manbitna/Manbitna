@@ -215,6 +215,13 @@ variable "privacy_forward_to" {
   sensitive   = true
 }
 
+variable "contact_forward_to" {
+  description = "064: mailbox that contact@<zone> forwards to. Empty (the default): reuses privacy_forward_to when set."
+  type        = string
+  default     = ""
+  sensitive   = true
+}
+
 variable "store_review_email" {
   description = "036: the store reviewer's sign-in address. Empty (the default): reviewer access is off (REVIEW_SIGN_IN is pushed as `off:store-review`)."
   type        = string
