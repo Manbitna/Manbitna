@@ -1,0 +1,41 @@
+{% extends "layouts/base.html" %}
+{# 065: Step 3b of connect-to-school (multi-school chooser, zero cookies on manbitna.com). #}
+{% block body %}
+<div class="connect-shell" data-page="connect-schools">
+  <header class="connect-topbar">
+    <a class="connect-back" href="{{ home_href }}">
+      <svg class="icon icon-sm" aria-hidden="true" data-mirror="true"><use href="#i-arrow-left"/></svg>
+      <span>{{ back_label }}</span>
+    </a>
+  </header>
+  <main id="main" class="connect-main" tabindex="-1">
+    <div class="page page-reading auth stack">
+      <h1 class="t-title">{{ tr.t("connect-choose-title") }}</h1>
+      <p class="t-body">{{ tr.t("connect-choose-intro") }}</p>
+      <ul class="switch-list stack" data-testid="connect-schools">
+        {% for s in schools %}
+        <li>
+          <form method="post" action="/connect/handoff">
+            <input type="hidden" name="grant" value="{{ grant }}">
+            <input type="hidden" name="school" value="{{ s.slug }}">
+            <input type="hidden" name="lang" value="{{ lang }}">
+            <button type="submit" class="switch-row connect-school-btn">
+              <span class="connect-school-badge" data-pal="{{ s.palette_id }}" aria-hidden="true">
+                <svg class="icon icon-lg"><use href="#i-school"/></svg>
+              </span>
+              <span class="switch-text">
+                <span class="switch-school">{{ s.name }}</span>
+                <span class="switch-role">{{ s.summary }}</span>
+                <span class="connect-host"><bdi class="ltr">{{ s.host }}</bdi></span>
+              </span>
+              <svg class="icon icon-sm" aria-hidden="true" data-mirror="true"><use href="#i-chevron-left"/></svg>
+            </button>
+          </form>
+        </li>
+        {% endfor %}
+      </ul>
+    </div>
+  </main>
+  <p class="connect-endorse t-caption">{{ tr.t("connect-tagline") }}</p>
+</div>
+{% endblock %}

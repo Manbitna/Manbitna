@@ -296,3 +296,139 @@
 
 /* A disclosure in a button row takes the whole line once open. */
 .cluster > details[open] { flex-basis: 100%; }
+
+/* ---- Public connect-to-school flow (065) ---- */
+.connect-shell {
+  min-block-size: 100dvh;
+  display: flex;
+  flex-direction: column;
+}
+
+.connect-topbar {
+  inline-size: min(100%, 960px);
+  margin-inline: auto;
+  padding: var(--mb-space-4);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--mb-space-3);
+}
+
+.connect-back {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--mb-space-2);
+  min-block-size: var(--mb-target);
+  padding-inline: var(--mb-space-2);
+  color: var(--mb-fg2);
+  text-decoration: none;
+  font-size: var(--mb-small-size);
+  font-weight: 600;
+  border-radius: var(--mb-radius-control);
+}
+
+.connect-back:hover {
+  color: var(--mb-fg);
+  background-color: var(--mb-sunken);
+}
+
+.connect-langs {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  padding: 2px;
+  border: var(--mb-hair) solid var(--mb-line-strong);
+  border-radius: var(--mb-radius-control);
+  background-color: var(--mb-surface);
+}
+
+.connect-lang {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-block-size: 38px;
+  min-inline-size: 38px;
+  padding-inline: var(--mb-space-2);
+  border-radius: calc(var(--mb-radius-control) - 2px);
+  color: var(--mb-fg2);
+  text-decoration: none;
+  font-size: var(--mb-caption-size);
+  font-weight: 600;
+}
+
+.connect-lang[aria-current="true"] {
+  background-color: var(--mb-main-tint);
+  color: var(--mb-fg);
+}
+
+.connect-main {
+  flex: 1 0 auto;
+  display: flex;
+  align-items: center;
+}
+
+.connect-actions {
+  display: flex;
+  align-items: center;
+  gap: var(--mb-space-2);
+}
+
+.connect-actions > .btn {
+  flex: 1 1 0;
+  min-block-size: 48px;
+}
+
+.connect-submit-btn {
+  min-block-size: 48px;
+}
+
+.connect-school-btn {
+  inline-size: 100%;
+  border: var(--mb-hair) solid var(--mb-line-strong);
+  border-radius: var(--mb-radius-control);
+  background-color: var(--mb-surface);
+  text-align: start;
+  cursor: pointer;
+  font: inherit;
+}
+
+.connect-school-badge {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  inline-size: 44px;
+  block-size: 44px;
+  border-radius: var(--mb-radius-control);
+  background-color: var(--mb-main-tint);
+  color: var(--mb-main);
+  flex-shrink: 0;
+}
+
+.connect-host {
+  font-family: var(--mb-font-mono);
+  font-size: var(--mb-caption-size);
+  color: var(--mb-stone);
+}
+
+.connect-handoff {
+  display: flex;
+  align-items: center;
+  gap: var(--mb-space-3);
+  padding: var(--mb-space-4);
+  border: var(--mb-hair) solid var(--mb-line-strong);
+  border-radius: var(--mb-radius-control);
+  background-color: var(--mb-surface);
+}
+
+.connect-empty {
+  padding: var(--mb-space-4);
+  border: var(--mb-hair) solid var(--mb-line-strong);
+  border-radius: var(--mb-radius-control);
+  background-color: var(--mb-surface);
+}
+
+.connect-endorse {
+  text-align: center;
+  padding: var(--mb-space-4);
+  color: var(--mb-stone);
+}

@@ -29,14 +29,14 @@ async fn get(host: &str, uri: &str) -> (StatusCode, HeaderMap, String) {
 #[tokio::test]
 async fn localized_public_routes_render_waha_2_with_seo_and_csp_clean_markup() {
     let cases = [
-        ("/", "ar", "rtl", "https://manbitna.com/", "حفظ القرآن.", "جرّب منبتنا", "/privacy"),
-        ("/fr", "fr", "ltr", "https://manbitna.com/fr", "mémorisation du Coran.", "Essayer Manbitna", "/privacy?lang=fr"),
-        ("/en", "en", "ltr", "https://manbitna.com/en", "Qur’an memorisation.", "Try Manbitna", "/privacy?lang=en"),
+        ("/", "ar", "rtl", "https://manbitna.com/", "حفظ القرآن.", "جرّب منبتنا", "الدخول إلى مدرستي", "مدرستي", "/connect?lang=ar", "/privacy"),
+        ("/fr", "fr", "ltr", "https://manbitna.com/fr", "mémorisation du Coran.", "Essayer Manbitna", "Accéder à mon école", "Mon école", "/connect?lang=fr", "/privacy?lang=fr"),
+        ("/en", "en", "ltr", "https://manbitna.com/en", "Qur’an memorisation.", "Try Manbitna", "Sign in to school", "My school", "/connect?lang=en", "/privacy?lang=en"),
     ];
 
     let repo_root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
 
-    for (path, lang, dir, canonical, hero_em, cta_demo, privacy_href) in cases {
+    for (path, lang, dir, canonical, hero_em, cta_demo, cta_connect, cta_connect_short, connect_href, privacy_href) in cases {
         let (status, headers, html) = get("manbitna.com", path).await;
         assert_eq!(status, StatusCode::OK, "{path}");
         assert!(!html.contains(r#"name="robots" content="noindex""#), "{path}: must be indexable");
@@ -48,6 +48,13 @@ async fn localized_public_routes_render_waha_2_with_seo_and_csp_clean_markup() {
         assert!(html.contains(r#"<link rel="alternate" hreflang="x-default" href="https://manbitna.com/">"#), "{path}");
         assert!(html.contains(&format!("<em>{hero_em}</em>")), "{path}");
         assert!(html.contains(cta_demo), "{path}");
+        assert!(html.contains(cta_connect), "{path}");
+        assert!(html.contains(cta_connect_short), "{path}");
+        assert!(!html.contains("v-header-cta"), "{path}: repeated demo CTA removed from header");
+        assert!(html.contains(&format!(r#"class="v-btn v-btn--secondary v-header-connect" href="{connect_href}""#)), "{path}: desktop header connect");
+        assert!(html.contains(&format!(r#"class="v-btn v-btn--secondary v-header-connect-short" href="{connect_href}""#)), "{path}: mobile header connect");
+        assert!(html.contains(&format!(r#"class="v-nav-connect" href="{connect_href}""#)), "{path}: drawer connect");
+        assert!(html.contains(&format!(r#"class="v-footer-connect" href="{connect_href}""#)), "{path}: footer connect");
         assert!(html.contains(r#"href="https://demo.manbitna.com""#), "{path}");
         assert!(html.contains(r#"href="mailto:contact@manbitna.com"#), "{path}");
         assert!(html.contains(&format!(r#"href="{privacy_href}""#)), "{path}");

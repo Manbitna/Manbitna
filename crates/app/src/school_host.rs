@@ -227,6 +227,9 @@ pub(crate) async fn route(
         .ok_or_else(missing)?
         .to_ascii_lowercase();
     if host == zone {
+        if enabled && path == "/connect/enter" {
+            return Err(missing());
+        }
         return Ok(next.run(req).await);
     }
     if !enabled {
@@ -286,6 +289,7 @@ pub(crate) async fn route(
                 | "/account/mcp-tokens"
                 | "/support/enter"
                 | "/support/leave"
+                | "/connect/enter"
                 | "/mcp"
                 | "/.well-known/apple-app-site-association"
         ) || (read && matches!(path, "/school.webmanifest" | "/school-touch.png" | "/school-icon.svg"))
