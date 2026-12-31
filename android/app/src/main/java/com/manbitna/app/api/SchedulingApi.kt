@@ -1311,6 +1311,7 @@ internal fun parseSessionView(o: JSONObject) = SessionView(
     teacher = o.optJSONObject("teacher")?.let(::parseNamedRef),
     extra = o.optBoolean("extra", false),
     extraSession = o.optJSONObject("extra_session")?.let(::parseExtraSessionInfo),
+    movedFrom = o.optNullableString("moved_from"),
     changes = o.optJSONArray("changes")?.mapObjects { c ->
         SessionChangeMark(
             field = c.getString("field"),

@@ -15,7 +15,6 @@
   {% for n in s.notes %}<span class="wg-note"{% if !copy %} data-testid="session-note"{% endif %}><bdi>{{ n }}</bdi></span>{% endfor %}
   {% if !s.audio_href.is_empty() %}<a class="wg-mark" href="{{ s.audio_href }}" data-testid="voice-live">{% call actions::sym("phone", "sm") %}{% endcall %}<span>{{ s.audio_label }}</span></a>{% endif %}
   {% if !s.cancel_href.is_empty() %}<a class="wg-cancel" href="{{ s.cancel_href }}" aria-label="{{ tr.t("session-cancel-action") }}" title="{{ tr.t("session-cancel-action") }}" data-testid="session-cancel-link">{% call actions::sym("x", "sm") %}{% endcall %}</a>{% endif %}
-  {% if g.island && whole && !copy %}<span class="wg-grip" aria-hidden="true"></span>{% endif %}
 {% if whole %}</a>{% else %}</div>{% endif %}
 {% endmacro %}
 
@@ -42,7 +41,7 @@
 {% when None %}{% endmatch %}
 {#- The day picker lives inside the container the table's width is measured on (schedule.css): it shows
     when the table is too narrow for seven days and the table then shows the chosen day (015 FR-005). -#}
-<div class="wg-wrap"{% if g.island %} data-island="timetable-grid" data-post="{{ g.post_base }}" data-moved="{{ g.moved_text }}" data-resized="{{ g.resized_text }}" data-digits="{{ g.digits }}"{% endif %}>
+<div class="wg-wrap">
   {% call day_picker(g.days, g.selected_day) %}{% endcall %}
   <table class="wg" aria-label="{{ g.label }}" data-days="{{ g.days.len() }}" data-from="{{ g.from_hour }}" data-hours="{{ g.hours }}">
     <thead><tr>
@@ -69,14 +68,13 @@
       {% endfor %}
     </tr></tbody>
   </table>
-  {% if g.island %}<p class="wg-live" aria-live="polite" aria-atomic="true"></p>{% endif %}
 </div>
 {% endmacro %}
 
 {#- 064 FR-002 to FR-005: the week to scale, from `crate::schedule::week_axis`. Its page draws the week
     navigation with `week_nav`. A narrow preview's lessons are bars that open their day. -#}
 {% macro week_axis(a) %}
-<div class="wg-wrap" data-testid="week-axis" data-from-minute="{{ a.from_minute }}">
+<div class="wg-wrap" data-testid="week-axis" data-from-minute="{{ a.from_minute }}" data-minutes="{{ a.minutes }}">
   <nav class="wg-day-picker" aria-label="{{ tr.t("wg-choose-day") }}">
   {% for d in a.days %}<a class="wg-day-link{% if d.head.shade.is_some() %} wg-day--shaded{% endif %}" href="{{ d.head.href }}"{% if d.head.weekday == a.selected_day %} aria-current="true"{% endif %}>
     <span>{{ d.head.name }}</span><bdi>{{ d.head.date_day }}</bdi>

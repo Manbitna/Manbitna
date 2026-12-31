@@ -130,7 +130,7 @@ struct SubjectWeekView: View {
         let week = model.sessions.map(\.week)
         let lessons = FamilyWeekLogic.lessons(
             sessions: week, days: days, l10n: l10n, digits: digits, overlapping: SubjectWeekLogic.overlapping(week),
-            marksDeparted: model.office
+            marksDeparted: model.office, monthNames: monthNames
         )
         if !lessons.isEmpty {
             MbWeekTable(

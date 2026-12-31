@@ -252,6 +252,7 @@ internal fun SchedulingDestination(
             val vm = rememberKept("teacher-week", api) { com.manbitna.app.schedule.ScheduleViewModel(api) }
             com.manbitna.app.schedule.TeacherWeekScreen(
                 vm, today, weekendDays, monthNames, arabicIndic, onOpenSession = { open(sessionRoute(it)) }, modifier = modifier,
+                date = route.date?.let(java.time.LocalDate::parse),
             )
         } else LoadForRoute(
             key = api,
@@ -259,7 +260,7 @@ internal fun SchedulingDestination(
             onBack = back,
             title = R.string.nav_timetable,
         ) { choices ->
-            val vm = rememberKept("office-day", api) { LessonChangeViewModel(api) }
+            val vm = rememberKept("office-day", api) { LessonChangeViewModel(api).apply { startWith(route.prefill) } }
             OfficeDayScreen(
                 vm,
                 groups = choices.groups,
@@ -272,12 +273,13 @@ internal fun SchedulingDestination(
                     .takeIf { access.allows(SchoolPage.ReportTeacherAbsence) },
                 newLesson = { date ->
                     val id = vm.subjectId.orEmpty()
+                    val asked = vm.asked.also { vm.asked = emptyMap() }
                     LessonAddViewModel(
-                        api, date,
+                        api, asked["date"] ?: date,
                         groupId = id.takeIf { vm.subject == "group" }.orEmpty(),
                         teacherId = id.takeIf { vm.subject == "teacher" },
                         roomId = id.takeIf { vm.subject == "room" },
-                    )
+                    ).apply { asked["start"]?.let(::pickStart) }
                 },
             )
         }

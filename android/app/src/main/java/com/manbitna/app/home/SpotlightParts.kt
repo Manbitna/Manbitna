@@ -96,6 +96,7 @@ private fun PartChip(part: SpotlightPart, onRemove: () -> Unit) {
     val kind = stringResource(
         when (part.kind) {
             "date" -> R.string.spotlight_part_kind_date
+            "time" -> R.string.spotlight_part_kind_time
             "amount" -> R.string.spotlight_part_kind_amount
             else -> R.string.spotlight_part_kind_recipients
         },

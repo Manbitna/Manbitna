@@ -79,7 +79,7 @@ pub const PRODUCT_PAGES: [(&str, &str); 13] = [
     ("/office/staff/new", "crates/app/templates/office/staff_new.html"),
     ("/students/import", "crates/app/templates/students/import_index.html"),
     ("/students/import/{batchId}", "crates/app/templates/students/import_batch.html"),
-    ("/office/timetables/{id} (the editor)", "crates/app/templates/office/timetable_editor.html"),
+    ("/office/timetables/{id} (prepared week)", "crates/app/templates/office/timetable_prepared.html"),
     ("/teacher/sessions/{id}/register (004)", "crates/app/templates/attendance/teacher/register.html"),
     ("/students/{id}/contact (004)", "crates/app/templates/attendance/office/call_sheet.html"),
     ("/inbox/drafts/{id}", "crates/app/templates/inbox/compose.html"),

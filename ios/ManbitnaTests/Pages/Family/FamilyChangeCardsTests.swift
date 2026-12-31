@@ -49,5 +49,7 @@ struct FamilyChangeCardsTests {
     @Test func thePushOpensTheChildsWeekOnTheLesson() {
         let route = InboxSchemas.LinkTarget.route(destination: "family_week", id: "s1", date: "2027-01-12", noticeId: nil)
         #expect(route == SchoolRoute(.FamilyWeek, id: "s1", date: "2027-01-12"))
+        let teacher = InboxSchemas.LinkTarget.route(destination: "teacher_week", id: nil, date: "2027-01-12", noticeId: nil)
+        #expect(teacher == SchoolRoute(.Week, date: "2027-01-12"))
     }
 }

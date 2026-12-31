@@ -767,6 +767,14 @@ pub const TOOLS: &[ToolDef] = &[
         "Edit an existing slot in a draft timetable."
     ),
     write_tool!(
+        "timetable_hours_update",
+        Post,
+        "/timetables/{timetableId}/hours",
+        ["timetableId"],
+        false,
+        "Change the lesson hours of a draft timetable: `hours` is a list of {wasStart, wasEnd, start, end} (HH:MM); every lesson of an old hour takes the new one."
+    ),
+    write_tool!(
         "timetable_slots_remove",
         Post,
         "/timetable-slots/{slotId}/remove",

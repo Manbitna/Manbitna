@@ -612,7 +612,8 @@ async fn check(auth: Auth, Extension(db): Extension<Db>, body: Bytes) -> Result<
 /// `GET …/office/sessions/new` (003, extended by 039 T061).
 pub(crate) async fn new_form(auth: Auth, Extension(db): Extension<Db>, Query(query): Query<HashMap<String, String>>) -> Result<Response, Problem> {
     begin!(auth, db, conn, req, Action::ManageSessionChanges);
-    let typed = xs::Form { group_id: query.get("group").cloned().unwrap_or_default(), date: query.get("date").cloned().unwrap_or_default(), ..xs::Form::default() };
+    let of = |name: &str| query.get(name).cloned().unwrap_or_default();
+    let typed = xs::Form { group_id: of("group"), date: of("date"), start: of("start"), end: of("end"), teacher_id: of("teacher"), room_id: of("room"), ..xs::Form::default() };
     let page = form_page(&req, &auth, Mode::OfficeNew, &typed, BTreeMap::new(), None).await?;
     Ok(no_store(render(StatusCode::OK, &page, &HeaderMap::new())?))
 }

@@ -55,6 +55,16 @@ class LessonChangeViewModel(private val api: SchedulingApi) : PresenceState() {
     var added by mutableStateOf(false)
         private set
     var adding by mutableStateOf(false)
+    /** The date and time the first form of «+» starts from, when a search result named them (064 FR-043). */
+    var asked: Map<String, String> = emptyMap()
+
+    /** Starts on what a search result names: whose week, which day and, with `once`, the new lesson form. */
+    fun startWith(query: Map<String, String>) {
+        for (kind in listOf("group", "teacher")) query[kind]?.let { subject = kind; subjectId = it }
+        day = query["date"]
+        adding = "once" in query
+        asked = query
+    }
 
     private var request by mutableStateOf<LessonChange?>(null)
     /** One per confirmation, so a retry after a lost answer applies nothing twice. */
@@ -83,7 +93,7 @@ class LessonChangeViewModel(private val api: SchedulingApi) : PresenceState() {
             return if (scope == "once") cancelling || p.once.allowed else p.weekly.allowed
         }
 
-    suspend fun load(): Boolean = run { read(week?.from) }
+    suspend fun load(): Boolean = run { read(week?.from ?: day) }
 
     private suspend fun read(from: String?) {
         val next = api.getTimetableWeek(from, subject, subjectId)

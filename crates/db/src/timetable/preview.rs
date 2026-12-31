@@ -135,6 +135,22 @@ pub(crate) async fn audience_counts(tx: &impl GenericClient, groups: &[Uuid], fr
     Ok((rows[0].try_get(0)?, rows[0].try_get(1)?))
 }
 
+/// What a draft changes, against the version it would replace or, for a limited period, the regular one that
+/// governs its first day (064 FR-038, FR-040).
+pub async fn draft_changes(tx: &impl GenericClient, draft: &TimetableRow) -> Result<Vec<SlotChangeRow>> {
+    let base = match draft.kind.as_str() {
+        "regular" => {
+            let sql = format!("{} WHERE t.kind = 'regular' AND t.status = 'published' AND t.effective_to IS NULL", versions::SELECT);
+            tx.query_typed(&sql, &[]).await?.first().map(versions::row_of).transpose()?
+        }
+        _ => governing_regular(tx, draft.effective_from).await?,
+    };
+    let Some(base) = base else { return Ok(Vec::new()) };
+    let before = slots::list(tx, base.id, draft.effective_from).await?;
+    let after = slots::list(tx, draft.id, draft.effective_from).await?;
+    Ok(changes_of(&before, &after).0)
+}
+
 /// The slot diff of `new` against `base`, with the teachers and groups it concerns.
 pub(crate) fn changes_of(base: &[SlotRow], new: &[SlotRow]) -> (Vec<SlotChangeRow>, Vec<Named>, Vec<Named>) {
     let before: Vec<SlotData> = base.iter().map(SlotRow::data).collect();

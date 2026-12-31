@@ -38,7 +38,11 @@ struct OfficeDayView: View {
                 .padding(Tokens.Space.s4)
             }
             .background(theme.colors.bg)
-            .mbLoad(id: model.weekKey, owner: model, name: "office-day") { await model.load(); return model.failure == nil }
+            .mbLoad(id: model.weekKey, owner: model, name: "office-day") {
+                await model.load()
+                if let asked = model.askedLesson(extra: extra) { adding = asked }
+                return model.failure == nil
+            }
             .toolbar {
                 ToolbarItem(placement: .topBarTrailing) {
                     // FR-026: a lesson for the day shown, once (039) or every week.

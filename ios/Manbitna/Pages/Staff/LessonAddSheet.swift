@@ -21,12 +21,12 @@ final class LessonAddModel {
     /// The day shown, the lesson hour the school starts with, and what the timetable shows (FR-026).
     init(
         service: any LessonChangeService, extra: any ExtraSessionsService, day: String, hours: LessonWire.Hours?,
-        subject: LessonSubject, teacherName: String? = nil
+        subject: LessonSubject, teacherName: String? = nil, start: String? = nil
     ) {
         self.service = service
         self.subject = subject
         form = ExtraFormModel(service: extra, office: true, date: LocalDate(iso: day))
-        form.pickStart(hours?.start ?? "08:00")
+        form.pickStart(start ?? hours?.start ?? "08:00")
         if let end = hours?.end { form.pickEnd(end) }
         if case .teacher(let id) = subject { teacher = .init(id: id, name: teacherName ?? "") } else { teacher = nil }
     }

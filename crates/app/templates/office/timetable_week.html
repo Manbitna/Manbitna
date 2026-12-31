@@ -47,7 +47,7 @@
 
 {% if manage %}
 {#- What a drag sends; its words are the island's only words. #}
-<form method="post" action="{{ preview_action }}" id="wg-move" hidden data-fits="{{ tr.t("change-fits") }}" data-swap="{{ tr.t("change-swaps-title") }}" data-digits="{{ digits }}">
+<form method="post" action="{{ preview_action }}" id="wg-move" hidden data-fits="{{ tr.t("change-fits") }}" data-swap="{{ tr.t("change-swaps-title") }}" data-digits="{{ digits }}" data-add="{{ add_href }}">
   <input type="hidden" name="week" value="{{ week }}"><input type="hidden" name="subject" value="{{ pick }}">
   <input type="hidden" name="sessionId"><input type="hidden" name="place" disabled><input type="hidden" name="swap" disabled>
 </form>

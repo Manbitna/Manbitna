@@ -87,11 +87,13 @@ enum StaffPages: PageArea {
         case .Week where teacherMode:
             return AnyView(TeacherWeekPage(
                 service: service, today: SchedDates.today(zone: school.school.timezone), weekendDays: weekendDays ?? [],
-                monthNames: monthNames, open: open
+                monthNames: monthNames, date: route.date, open: open
             ))
         case .Week:
             return AnyView(OfficeDayView(
-                model: LessonChangeModel(service: service, today: SchedDates.iso(SchedDates.today(zone: school.school.timezone))),
+                model: LessonChangeModel(
+                    service: service, today: SchedDates.iso(SchedDates.today(zone: school.school.timezone)), query: route.prefill
+                ),
                 monthNames: monthNames, canReportAbsence: context.app.access?.allows(.ReportTeacherAbsence) == true,
                 extra: LiveExtraSessionsService(api: context.app.api, membershipId: school.membershipId), open: open
             ))
@@ -141,6 +143,8 @@ private struct TeacherWeekPage: View {
     let today: LocalDate
     let weekendDays: [Int]
     let monthNames: String?
+    /// 064 FR-033: the day a notification names; its week shows.
+    var date: String?
     let open: (SchoolRoute) -> Void
 
     @State private var staffId: String?
@@ -153,7 +157,7 @@ private struct TeacherWeekPage: View {
                 SubjectWeekView(
                     model: SubjectWeekModel(
                         service: service, subject: WeekSubject(kind: .teacher, id: staffId), office: false,
-                        today: today, week: nil, weekendDays: weekendDays
+                        today: today, week: date.flatMap { LocalDate(iso: $0) }, weekendDays: weekendDays
                     ),
                     monthNames: monthNames, onAddExtra: { open(SchoolRoute(.ExtraSessionForm, date: $0)) }, namesItself: false
                 ) { open(SubjectWeekRoute.route($0.kind, id: $0.id)) }

@@ -459,6 +459,64 @@ pub async fn update(req: &Request<'_>, today: NaiveDate, id: Uuid, revision: i32
     saved(req, today, id, old.timetable_id).await
 }
 
+/// A lesson hour and what it becomes.
+#[derive(Clone, Copy, Debug)]
+pub struct HourChange {
+    pub was: (NaiveTime, NaiveTime),
+    pub now: (NaiveTime, NaiveTime),
+}
+
+/// Changes the lesson hours of a draft: every lesson of an old hour takes the new one, on every day, in one
+/// statement (064 FR-039). A lesson that matches no hour is left alone. Returns how many lessons moved.
+pub async fn change_hours(req: &Request<'_>, id: Uuid, hours: &[HourChange]) -> Outcome<u64> {
+    let timetable = crate::timetable::versions::get(&req.tx, id).await?.ok_or(Refusal::NotFound)?;
+    if timetable.status != "draft" {
+        return Err(Refusal::NotADraft);
+    }
+    if hours.iter().any(|h| h.now.0 >= h.now.1) {
+        return Err(Refusal::Invalid("end_time", "timetable-error-time-order"));
+    }
+    let column = |f: fn(&HourChange) -> NaiveTime| hours.iter().map(f).collect::<Vec<_>>();
+    let by = req.actor.membership_id;
+    req.tx
+        .execute_typed(
+            "UPDATE timetable_slots x SET start_time = h.new_start, end_time = h.new_end, updated_by = $6 \
+               FROM unnest($2::time[], $3::time[], $4::time[], $5::time[]) AS h(old_start, old_end, new_start, new_end) \
+              WHERE x.timetable_id = $1 AND x.removed_at IS NULL AND x.start_time = h.old_start AND x.end_time = h.old_end \
+                AND (h.old_start, h.old_end) IS DISTINCT FROM (h.new_start, h.new_end)",
+            &[
+                (&id, Type::UUID),
+                (&column(|h| h.was.0), Type::TIME_ARRAY),
+                (&column(|h| h.was.1), Type::TIME_ARRAY),
+                (&column(|h| h.now.0), Type::TIME_ARRAY),
+                (&column(|h| h.now.1), Type::TIME_ARRAY),
+                (&by, Type::UUID),
+            ],
+        )
+        .await
+        .map_err(classify)
+}
+
+/// Puts one lesson of a draft back as the timetable it was copied from has it (064 FR-040): `was` is that row,
+/// none for a lesson the draft added.
+pub async fn reset(req: &Request<'_>, id: Uuid, slot_key: Uuid, was: Option<&SlotRow>, new_id: Uuid) -> Outcome<()> {
+    let timetable = crate::timetable::versions::get(&req.tx, id).await?.ok_or(Refusal::NotFound)?;
+    if timetable.status != "draft" {
+        return Err(Refusal::NotADraft);
+    }
+    let by = req.actor.membership_id;
+    req.tx
+        .execute_typed(
+            "UPDATE timetable_slots SET removed_at = now(), updated_by = $3 WHERE timetable_id = $1 AND slot_key = $2 AND removed_at IS NULL",
+            &[(&id, Type::UUID), (&slot_key, Type::UUID), (&by, Type::UUID)],
+        )
+        .await
+        .map_err(classify)?;
+    let Some(s) = was else { return Ok(()) };
+    let new = NewSlot { id: new_id, slot_key, timetable_id: id, group_id: s.group_id, weekday: s.weekday, start_time: s.start_time, end_time: s.end_time, teacher_id: s.teacher_id, room_id: s.room_id };
+    insert(req, &new).await
+}
+
 /// Removes a slot from a draft (`removed_at`; the row stays for the trail of who made it).
 pub async fn remove(req: &Request<'_>, id: Uuid, revision: i32) -> Outcome<()> {
     let (old, status) = current(&req.tx, id).await?;

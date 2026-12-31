@@ -28,6 +28,8 @@ use i18n::{Args, Translator};
 use serde_json::{Map, Value, json};
 use uuid::Uuid;
 
+use db::timetable::slots::HourChange;
+
 use crate::Config;
 use crate::api::staff::{allow, object, problem_of, text};
 use crate::api::{read_json, reply, validation};
@@ -49,6 +51,7 @@ pub fn routes() -> Router<Config> {
         .route(&format!("{m}/timetables/{{timetableId}}/slots"), post(add_slot))
         .route(&format!("{m}/timetable-slots/{{slotId}}"), patch(change_slot))
         .route(&format!("{m}/timetable-slots/{{slotId}}/remove"), post(remove_slot))
+        .route(&format!("{m}/timetables/{{timetableId}}/hours"), post(change_hours))
         .route(&format!("{m}/timetables/{{timetableId}}/check"), get(check))
         .route(&format!("{m}/timetables/{{timetableId}}/projection"), get(projection))
         .route(&format!("{m}/timetables/{{timetableId}}/publish-preview"), post(publish_preview))
@@ -198,6 +201,13 @@ pub(crate) fn problem_of_failed(failed: Failed, tr: Translator, auth: &Auth) -> 
         Failed::Blocked(items) => {
             let mut p = Problem::new(ProblemCode::PublicationBlocked, Surface::Api, tr);
             p.clashes = items.iter().map(blocking_json).collect();
+            p
+        }
+        Failed::HoursOverlap(a, b) => {
+            let hm = domain::timetable::format_time;
+            let span = |(s, e): (chrono::NaiveTime, chrono::NaiveTime)| format!("{}–{}", hm(s), hm(e));
+            let mut p = Problem::new(ProblemCode::ValidationFailed, Surface::Api, tr);
+            p.errors.insert("hours".into(), tr.t_args("tt-hours-overlap", &Args::new().str("first", span(a)).str("second", span(b))));
             p
         }
         Failed::Orphans(n) => {
@@ -468,6 +478,36 @@ async fn change_slot(
         Ok(saved) => {
             req.commit().await.map_err(|e| auth.internal(e))?;
             Ok(reply(StatusCode::OK, &json!({ "slot": slot_json(&saved.slot), "warnings": saved.warnings.iter().map(|w| warning_json(w, tr)).collect::<Vec<_>>() })))
+        }
+        Err(failed) => Err(problem_of_failed(failed, tr, &auth)),
+    }
+}
+
+/// The lesson hours of a draft changed once (064 FR-039): `{"hours":[{"wasStart","wasEnd","start","end"}]}`.
+async fn change_hours(
+    auth: Auth,
+    Path(params): Path<HashMap<String, String>>,
+    Extension(db): Extension<Db>,
+    headers: axum::http::HeaderMap,
+    body: Bytes,
+) -> Result<Response, Problem> {
+    let id = path_id(&params, "timetableId", &auth)?;
+    let input = object(&headers, &body)?;
+    begin!(auth, db, conn, req, Action::ManageTimetable);
+    let tr = translator_for_actor(&req.actor);
+    let time = |hour: &Value, key: &str| hour.get(key)?.as_str().and_then(|v| chrono::NaiveTime::parse_from_str(v, "%H:%M").ok());
+    let hours: Option<Vec<HourChange>> = input.get("hours").and_then(Value::as_array).and_then(|all| {
+        all.iter().map(|h| Some(HourChange { was: (time(h, "wasStart")?, time(h, "wasEnd")?), now: (time(h, "start")?, time(h, "end")?) })).collect()
+    });
+    let Some(hours) = hours else {
+        let mut problem = Problem::new(ProblemCode::ValidationFailed, Surface::Api, tr);
+        problem.errors.insert("hours".into(), tr.t("validation-required"));
+        return Err(problem);
+    };
+    match timetable::change_hours(&req, id, &hours).await {
+        Ok(()) => {
+            req.commit().await.map_err(|e| auth.internal(e))?;
+            Ok(StatusCode::NO_CONTENT.into_response())
         }
         Err(failed) => Err(problem_of_failed(failed, tr, &auth)),
     }

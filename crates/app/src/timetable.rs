@@ -42,6 +42,8 @@ pub enum Failed {
     Clash(Vec<Clash>),
     Blocked(Vec<Blocking>),
     Orphans(i64),
+    /// Two new lesson hours that would overlap, each as start and end.
+    HoursOverlap((chrono::NaiveTime, chrono::NaiveTime), (chrono::NaiveTime, chrono::NaiveTime)),
 }
 
 impl From<Refused> for Failed {
@@ -366,6 +368,22 @@ pub async fn load_editor(req: &Request<'_>, id: Uuid) -> std::result::Result<Edi
     taught.extend(slot_rows.iter().map(|s| s.weekday));
     let week_order = calendar_rules::week_order(&req.actor.school.weekend_days, &taught);
     Ok(Editor { row, slots: slot_rows, check, today, groups, teachers, rooms: room_rows, week_order })
+}
+
+use db::timetable::slots::HourChange;
+
+/// Changes the lesson hours of a draft (064 FR-039): two hours that would overlap are named and nothing changes;
+/// hours that only touch are fine.
+pub async fn change_hours(req: &Request<'_>, id: Uuid, hours: &[HourChange]) -> Outcome<()> {
+    for (i, a) in hours.iter().enumerate() {
+        // Two hours that already overlapped are the school's own.
+        let clash = hours[i + 1..].iter().find(|b| (a.was != a.now || b.was != b.now) && a.now.0 < b.now.1 && b.now.0 < a.now.1);
+        if let Some(b) = clash {
+            return Err(Failed::HoursOverlap(a.now, b.now));
+        }
+    }
+    slots::change_hours(req, id, hours).await?;
+    Ok(())
 }
 
 // ---------------------------------------------------------------------------------------------

@@ -115437,6 +115437,29 @@
         }
       }
     },
+    "spotlight-alias-add-extra-lesson" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "حصة إضافية اضافية استثنائية استدراك زيادة موعد rattrapage séance extra lesson"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "extra lesson session catch-up rattrapage séance حصة استدراك إضافية"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "séance cours rattrapage supplémentaire extra lesson حصة استدراك إضافية"
+          }
+        }
+      }
+    },
     "spotlight-alias-attendance" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -115479,6 +115502,29 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "annuler annulation séance cours cancel إلغاء الغاء حصة"
+          }
+        }
+      }
+    },
+    "spotlight-alias-change-timetable" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "تغيير تعديل جدول الجدول التوقيت استعمال الزمن emploi du temps horaire modifier timetable schedule"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "change edit timetable schedule emploi du temps تغيير الجدول"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "changer modifier emploi du temps horaire timetable schedule تغيير الجدول"
           }
         }
       }
@@ -118312,6 +118358,29 @@
         }
       }
     },
+    "spotlight-part-kind-time" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "الوقت"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Time"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Heure"
+          }
+        }
+      }
+    },
     "spotlight-part-recipients-both" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -118818,6 +118887,75 @@
         }
       }
     },
+    "spotlight-problem-time-invalid" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "هذا الوقت غير موجود."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "This time does not exist."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cette heure n'existe pas."
+          }
+        }
+      }
+    },
+    "spotlight-problem-time-two" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "اختر وقتا واحدا."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Choose one time."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Choisissez une seule heure."
+          }
+        }
+      }
+    },
+    "spotlight-problem-time-unused" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "لا مهمة تأخذ هذا الوقت."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No task takes this time."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Aucune tâche ne prend cette heure."
+          }
+        }
+      }
+    },
     "spotlight-recipients-both" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -119048,6 +119186,29 @@
         }
       }
     },
+    "spotlight-task-add-extra-lesson" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "إضافة حصة استثنائية"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Add an extra lesson"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ajouter une séance exceptionnelle"
+          }
+        }
+      }
+    },
     "spotlight-task-attendance" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -119090,6 +119251,29 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Annuler une séance"
+          }
+        }
+      }
+    },
+    "spotlight-task-change-timetable" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "تغيير الجدول"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Change the timetable"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Changer l'emploi du temps"
           }
         }
       }
@@ -119853,6 +120037,29 @@
         }
       }
     },
+    "spotlight-words-lesson" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "حصة الحصة حصص درس الدرس séance seance cours lesson class"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "حصة الحصة حصص درس الدرس séance seance cours lesson class"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "حصة الحصة حصص درس الدرس séance seance cours lesson class"
+          }
+        }
+      }
+    },
     "spotlight-words-students" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -119918,6 +120125,167 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "demain tomorrow غدا غداً غدوة"
+          }
+        }
+      }
+    },
+    "spotlight-words-weekday-1" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "الاثنين lundi monday"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "الاثنين lundi monday"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "الاثنين lundi monday"
+          }
+        }
+      }
+    },
+    "spotlight-words-weekday-2" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "الثلاثاء mardi tuesday"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "الثلاثاء mardi tuesday"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "الثلاثاء mardi tuesday"
+          }
+        }
+      }
+    },
+    "spotlight-words-weekday-3" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "الأربعاء mercredi wednesday"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "الأربعاء mercredi wednesday"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "الأربعاء mercredi wednesday"
+          }
+        }
+      }
+    },
+    "spotlight-words-weekday-4" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "الخميس jeudi thursday"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "الخميس jeudi thursday"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "الخميس jeudi thursday"
+          }
+        }
+      }
+    },
+    "spotlight-words-weekday-5" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "الجمعة vendredi friday"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "الجمعة vendredi friday"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "الجمعة vendredi friday"
+          }
+        }
+      }
+    },
+    "spotlight-words-weekday-6" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "السبت samedi saturday"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "السبت samedi saturday"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "السبت samedi saturday"
+          }
+        }
+      }
+    },
+    "spotlight-words-weekday-7" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "الأحد dimanche sunday"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "الأحد dimanche sunday"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "الأحد dimanche sunday"
           }
         }
       }
@@ -129884,52 +130252,6 @@
         }
       }
     },
-    "timetable-grid-moved" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "ar" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "نُقلت الحصة إلى"
-          }
-        },
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Slot moved to"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Créneau déplacé à"
-          }
-        }
-      }
-    },
-    "timetable-grid-resized" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "ar" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "تغيّرت مدة الحصة إلى"
-          }
-        },
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Slot length changed to"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Durée du créneau changée à"
-          }
-        }
-      }
-    },
     "timetable-kind-regular" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -132000,6 +132322,52 @@
         }
       }
     },
+    "tt-changed" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "التغييرات: %1$lld"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Changes: %1$lld"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Modifications : %1$lld"
+          }
+        }
+      }
+    },
+    "tt-changed-none" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "لم تغيّر شيئًا بعد"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nothing changed yet"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Rien n’est encore modifié"
+          }
+        }
+      }
+    },
     "tt-continue-draft" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -132148,6 +132516,75 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Historique des publications"
+          }
+        }
+      }
+    },
+    "tt-hours" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "أوقات الحصص"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Lesson hours"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Heures de cours"
+          }
+        }
+      }
+    },
+    "tt-hours-help" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "غيّر الأوقات هنا، فتتبعها كل الحصص في كل الأيام."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Change the times here and every lesson follows, on every day."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Changez les heures ici : tous les cours suivent, chaque jour."
+          }
+        }
+      }
+    },
+    "tt-hours-overlap" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "الساعتان تتداخلان: %1$@ و%2$@."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "These two hours overlap: %1$@ and %2$@."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ces deux heures se chevauchent : %1$@ et %2$@."
           }
         }
       }
@@ -132932,6 +133369,29 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "%1$@ · %2$@"
+          }
+        }
+      }
+    },
+    "tt-taken-by" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "الوقت مشغول: %1$@"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The time is taken: %1$@"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "L’heure est prise : %1$@"
           }
         }
       }

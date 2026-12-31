@@ -392,6 +392,8 @@ data class SessionView(
     /** 039 R13: the type (in the reader's language) and note of an extra session; null for any other session. */
     val extraSession: ExtraSessionInfo? = null,
     val changes: List<SessionChangeMark> = emptyList(),
+    /** 064 FR-032c: the day a moved lesson was on. */
+    val movedFrom: String? = null,
     val needsTeacher: String = "none",
     /** The substitute when the teacher shown comes from cover (004; shown with the cover word in 019). */
     val cover: NamedRef? = null,

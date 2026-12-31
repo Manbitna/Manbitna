@@ -151,6 +151,7 @@ pub(crate) fn shown(failed: Failed, tr: Translator, auth: &Auth) -> Result<Shown
             s.status = ProblemCode::SlotClash.status();
             s.banner = tr.t(ProblemCode::SlotClash.title_key());
         }
+        Failed::HoursOverlap(..) => s.banner = tr.t("problem-validation-failed"),
         Failed::Blocked(_) | Failed::Orphans(_) => {
             s.status = ProblemCode::PublicationBlocked.status();
             s.banner = tr.t(ProblemCode::PublicationBlocked.title_key());

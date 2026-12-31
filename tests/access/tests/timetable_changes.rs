@@ -957,6 +957,12 @@ async fn a_lesson_added_every_week_runs_to_the_end_tells_its_families_and_can_be
     let sent = w.send().await;
     assert_eq!(families_of(&sent), w.families().await, "{sent:?}");
 
+    // The group is busy at that time now: a second one is not allowed.
+    let req = w.db.act_as(&mut app, DIRECTOR).await;
+    let again = db::timetable_changes::add::preview(&req, &add).await.unwrap();
+    assert!(!again.weekly.allowed, "{:?}", again.weekly.findings);
+    drop(req);
+
     w.undo(done.id).await.unwrap();
     assert_eq!(w.count(lessons).await, 0);
 }

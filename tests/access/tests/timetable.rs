@@ -255,7 +255,7 @@ async fn a_teacher_a_student_and_a_guardian_get_403_on_every_draft_url_and_api_p
         vec![
             format!("/s/sidr/{role}/office/timetables"),
             format!("/s/sidr/{role}/office/timetables/{tt}"),
-            format!("/s/sidr/{role}/office/timetables/{tt}/day/7"),
+            format!("/s/sidr/{role}/office/timetables/{tt}/slots/{slot}/blocks"),
             format!("/s/sidr/{role}/office/timetables/{tt}/publish"),
             format!("/s/sidr/{role}/office/publications"),
         ]
@@ -270,6 +270,9 @@ async fn a_teacher_a_student_and_a_guardian_get_403_on_every_draft_url_and_api_p
             format!("/s/sidr/{role}/office/timetables/{tt}/discard"),
             format!("/s/sidr/{role}/office/timetables/{tt}/publish"),
             format!("/s/sidr/{role}/office/timetables/{tt}/withdraw"),
+            format!("/s/sidr/{role}/office/timetables/{tt}/move"),
+            format!("/s/sidr/{role}/office/timetables/{tt}/hours"),
+            format!("/s/sidr/{role}/office/timetables/{tt}/slots/{slot}/reset"),
         ]
     };
     let before: i64 = site.db.owner.query_one("SELECT count(*) FROM timetables", &[]).await.unwrap().get(0);
@@ -297,6 +300,7 @@ async fn a_teacher_a_student_and_a_guardian_get_403_on_every_draft_url_and_api_p
             (Method::PATCH, api(m, &format!("/timetable-slots/{slot}"))),
             (Method::POST, api(m, &format!("/timetable-slots/{slot}/remove"))),
             (Method::GET, api(m, &format!("/timetables/{tt}/check"))),
+            (Method::POST, api(m, &format!("/timetables/{tt}/hours"))),
             (Method::POST, api(m, &format!("/timetables/{tt}/publish-preview"))),
             (Method::POST, api(m, &format!("/timetables/{tt}/publish"))),
             (Method::GET, api(m, "/staff/free?date=2030-01-06&start_time=08:00&end_time=09:00")),
@@ -516,4 +520,55 @@ async fn an_untouched_slot_keeps_its_archived_room_and_departed_teacher() {
     let body = site.get(&format!("/s/sidr/director/office/timetables/{draft}?day=7"), &cookie).await.body;
     let warnings = body.split(r#"data-testid="tt-warnings""#).nth(1).expect("a warning").split("</section>").next().unwrap();
     assert!(warnings.contains(&format!("slot={slot}#slot-sheet")) && warnings.contains("الأولى أ"), "{warnings}");
+}
+
+/// 064 FR-037 to FR-040: a copy with its lesson hours changed once, one line put back, and nobody else told.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn the_hours_of_a_draft_change_at_once_and_one_line_goes_back() {
+    let Some(site) = site().await else { return };
+    let o = &site.db.owner;
+    let (draft, slot) = draft_in_sidr(&site).await;
+    // A neighbour that touches the first hour, and a lesson that matches no hour.
+    for (start, end) in [("09:00", "10:00"), ("13:10", "13:55")] {
+        o.execute(
+            &format!(
+                "INSERT INTO timetable_slots (id, school_id, timetable_id, slot_key, group_id, weekday, start_time, end_time, created_by, updated_by) \
+                 VALUES (app.uuid_v7(), $1, $2, app.uuid_v7(), $3, 7, '{start}', '{end}', $4, $4)"
+            ),
+            &[&ids::SIDR, &draft, &gid::SIDR_FIRST_A, &ids::MEMBERSHIP_SIDR_DIRECTOR],
+        )
+        .await
+        .unwrap();
+    }
+    let times = async || -> String {
+        o.query_one(
+            "SELECT string_agg(to_char(start_time, 'HH24:MI') || '-' || to_char(end_time, 'HH24:MI'), ',' ORDER BY start_time) FROM timetable_slots WHERE timetable_id = $1 AND removed_at IS NULL",
+            &[&draft],
+        )
+        .await
+        .unwrap()
+        .get(0)
+    };
+    let sent = async || -> i64 { o.query_one("SELECT count(*) FROM inbox_alert_intents", &[]).await.unwrap().get(0) };
+    let before = sent().await;
+    let at = |h, m| chrono::NaiveTime::from_hms_opt(h, m, 0).unwrap();
+    // The two hours move later together: the second takes a place the first still holds until the statement ends.
+    let hours = [
+        db::timetable::slots::HourChange { was: (at(8, 0), at(9, 0)), now: (at(9, 0), at(9, 45)) },
+        db::timetable::slots::HourChange { was: (at(9, 0), at(10, 0)), now: (at(9, 45), at(10, 30)) },
+    ];
+    let mut app = site.db.app().await;
+    let director = ids::MEMBERSHIP_SIDR_DIRECTOR;
+    let req = site.db.act_as(&mut app, director).await;
+    assert_eq!(db::timetable::slots::change_hours(&req, draft, &hours).await.unwrap(), 2);
+    let row = db::timetable::versions::get(&req.tx, draft).await.unwrap().unwrap();
+    req.commit().await.unwrap();
+    assert_eq!(times().await, "09:00-09:45,09:45-10:30,13:10-13:55");
+
+    let req = site.db.act_as(&mut app, director).await;
+    let key: Uuid = req.tx.query_one("SELECT slot_key FROM timetable_slots WHERE id = $1", &[&slot]).await.unwrap().get(0);
+    db::timetable::slots::reset(&req, row.id, key, None, new_id()).await.unwrap();
+    req.commit().await.unwrap();
+    assert_eq!(times().await, "09:45-10:30,13:10-13:55", "a line the draft added is removed");
+    assert_eq!(sent().await, before);
 }

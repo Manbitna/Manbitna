@@ -110,7 +110,7 @@ the window says who will be told, so it must be true from the first release.
 - [X] T046 [US7] Delayed queue message and sweep in `crates/app/src/inbox/`; `not_before` in `crates/db/src/outbox.rs`, used by the 038 and 039 notices, which an undo cancels (FR-030)
 - [X] T047 [US7] `crates/app/src/inbox/session_change.rs` waits for `not_before`, writes nothing for an undone change, and no longer sends its own push, so a guardian gets one. The message in «الرسائل» stays until the card replaces it in T065 (FR-030, FR-033a)
 - [X] T048 [US7] Time-sensitive event in `crates/worker/src/push.js` and `push_payload`; Android channel «تغييرات عاجلة في الحصص» in `android/app/src/main/java/com/manbitna/app/inbox/PushRegistrations.kt` (R9)
-- [ ] T049 [P] [US7] The push opens the changed lesson in the child's or the teacher's week: Android `inbox/InboxLink.kt`, iPhone `ios/Manbitna/Pages/Inbox/InboxLinkGate.swift`, web `/inbox/open` (FR-033)
+- [X] T049 [P] [US7] The push opens the changed lesson in the child's or the teacher's week: Android `inbox/InboxLink.kt`, iPhone `ios/Manbitna/Pages/Inbox/InboxLinkGate.swift`, web `/inbox/open` (FR-033)
 
 ## Phase 6: User Story 6 - Phones (P2)
 
@@ -140,8 +140,8 @@ the window says who will be told, so it must be true from the first release.
 - [X] T060 [US7] `crates/db/src/timetable_changes/family.rs`: the cards, read inside the guardian Home query, from changes, cancellations and extra sessions, and the dismissal (R10)
 - [X] T061 [US7] Card on the web in `crates/app/templates/homes/guardian.html`, in `home_json` and the two family operations of contracts/openapi.yaml in `crates/app/src/api/family.rs`
 - [X] T062 [US7] Marks «معدّلة», the old time and the moved place in the weeks of the child, the student and the teacher, and on the child's page: `crates/app/src/schedule.rs` and `crates/app/src/api/schedule.rs`; a weekly change only in its first week (FR-011, FR-032c)
-- [ ] T063 [P] [US7] Android card in `app/home/family/FamilyHomeScreen.kt` and marks in `FamilyWeek.kt`, `app/schedule/WeekTimetable.kt`, with a test in `app/home/family/`
-- [ ] T064 [P] [US7] iPhone card in `ios/Manbitna/Pages/Family/FamilyPages.swift` and marks in `FamilyWeekView.swift`, `Pages/Schedule/WeekAgendaView.swift`, with a test in `ios/ManbitnaTests/Pages/`
+- [X] T063 [P] [US7] Android card in `app/home/family/FamilyHomeScreen.kt` and marks in `FamilyWeek.kt`, `app/schedule/WeekTimetable.kt`, with a test in `app/home/family/`
+- [X] T064 [P] [US7] iPhone card in `ios/Manbitna/Pages/Family/FamilyPages.swift` and marks in `FamilyWeekView.swift`, `Pages/Schedule/WeekAgendaView.swift`, with a test in `ios/ManbitnaTests/Pages/`
 - [X] T065 [US7] Stop writing the message in «الرسائل» in `crates/app/src/inbox/session_change.rs`; messages already sent stay (FR-032)
 - [ ] T066 [US7] A card due today for a demo guardian in `tools/seed/src/demo/timetable.rs`; parity; amend 003 FR-025 for the card (FR-053, FR-054)
 
@@ -153,10 +153,10 @@ the window says who will be told, so it must be true from the first release.
 
 **Independent test**: add from the school's, a teacher's and a group's week, once and every week.
 
-- [ ] T067 [P] [US3] Tests in `tests/access/tests/timetable_changes.rs` and `tests/e2e/timetable/add-lesson.spec.ts`: what is filled in, a single press, a busy group, weekly, once as an extra session with families told, undo of both (FR-026, FR-027)
+- [X] T067 [P] [US3] Tests in `tests/access/tests/timetable_changes.rs` and `tests/e2e/timetable/add-lesson.spec.ts`: what is filled in, a single press, a busy group, weekly, once as an extra session with families told, undo of both (FR-026, FR-027)
 - [ ] T068 [US3] Weekly `add` in `crates/db/src/timetable_changes/apply.rs`; `add` once through `crates/db/src/extra_sessions/`, recorded in `timetable_changes` (FR-027)
-- [ ] T069 [US3] `crates/app/templates/office/lesson_new.html` and its route: teacher, group or room from the week, a group brings its teacher, checked at once, type and note for once (FR-026, FR-027)
-- [ ] T070 [US3] Drawing a time in `static/js/timetable-grid.js`, within its budget (FR-026)
+- [X] T069 [US3] `crates/app/templates/office/lesson_new.html` and its route: teacher, group or room from the week, a group brings its teacher, checked at once, type and note for once (FR-026, FR-027)
+- [X] T070 [US3] Drawing a time in `static/js/timetable-grid.js`, within its budget (FR-026)
 - [X] T071 [P] [US3] Android «+» and form in `app/timetable/LessonAddSheet.kt`, with a view model test (FR-045)
 - [X] T072 [P] [US3] iPhone «+» and form in `ios/Manbitna/Pages/Staff/LessonAddSheet.swift`, with a model test (FR-045)
 - [ ] T073 [US3] A weekly lesson added in `tools/seed/src/demo/timetable.rs`; amend 039 FR-006 and FR-028 (FR-053, FR-054)
@@ -167,12 +167,12 @@ the window says who will be told, so it must be true from the first release.
 
 **Independent test**: quickstart V13, as director, administrator and teacher.
 
-- [ ] T074 [P] [US4] Tests in `crates/domain/src/spotlight_values.rs`, `tests/access/tests/spotlight.rs` and `crates/app/tests/spotlight_web.rs`: typed times, any order, two similar names, everyday words in three languages, order before typing, roles, words not understood (FR-041 to FR-044)
+- [X] T074 [P] [US4] Tests in `crates/domain/src/spotlight_values.rs`, `tests/access/tests/spotlight.rs` and `crates/app/tests/spotlight_web.rs`: typed times, any order, two similar names, everyday words in three languages, order before typing, roles, words not understood (FR-041 to FR-044)
 - [X] T075 [US4] Read a time of day in `crates/domain/src/spotlight_values.rs` (FR-042)
-- [ ] T076 [US4] `add-extra-lesson` and `change-timetable` in `crates/app/src/spotlight.rs`, their words in `locales/`, their place before typing (FR-041, FR-043, FR-044)
-- [ ] T077 [P] [US4] Open both from Android `app/home/SearchScreen.kt`, `SpotlightParts.kt`, with a case in `SpotlightRolesTest.kt`
-- [ ] T078 [P] [US4] Open both from iPhone `ios/Manbitna/Pages/Search/LiveSpotlightService.swift` and `SearchPages.swift`, with a test
-- [ ] T079 [US4] Parity; amend 044 FR-005 and FR-011 (FR-054)
+- [X] T076 [US4] `add-extra-lesson` and `change-timetable` in `crates/app/src/spotlight.rs`, their words in `locales/`, their place before typing (FR-041, FR-043, FR-044)
+- [X] T077 [P] [US4] Open both from Android `app/home/SearchScreen.kt`, `SpotlightParts.kt`, with a case in `SpotlightRolesTest.kt`
+- [X] T078 [P] [US4] Open both from iPhone `ios/Manbitna/Pages/Search/LiveSpotlightService.swift` and `SearchPages.swift`, with a test
+- [X] T079 [US4] Parity; amend 044 FR-005 and FR-011 (FR-054)
 
 **Checkpoint**: commit.
 
@@ -182,13 +182,13 @@ the window says who will be told, so it must be true from the first release.
 
 **Independent test**: quickstart V14.
 
-- [ ] T080 [P] [US5] Tests in `tests/access/tests/timetable.rs`: the copy on its first day, all hours at once, neighbours that touch, hours that overlap, a lesson that matches no hour, undoing one line, nobody else sees it, publishing stays silent (FR-037 to FR-040)
+- [X] T080 [P] [US5] Tests in `tests/access/tests/timetable.rs`: the copy on its first day, all hours at once, neighbours that touch, hours that overlap, a lesson that matches no hour, undoing one line, nobody else sees it, publishing stays silent (FR-037 to FR-040)
 - [ ] T081 [P] [US5] `tests/e2e/timetable/prepare.spec.ts`: from «الجدول» to publishing, and the return of the regular timetable
-- [ ] T082 [US5] «إعداد جدول جديد» with period, dates and a name from the dates, in `crates/app/src/web/office/timetable.rs`; the clone reads the rows valid on the first day in `crates/db/src/timetable/clone.rs` (FR-037)
-- [ ] T083 [US5] The prepared week in `timetable_week.rs`: same gestures, no «متى؟», the bar that counts changes (FR-038)
-- [ ] T084 [US5] The hours window: one statement in `crates/db/src/timetable/slots.rs`, `POST timetables/{id}/hours`, and the assistant tool `timetable_hours_update` (FR-039, SC-007)
-- [ ] T085 [US5] The review as sentences from `diff_slots`, with clashes, hours outside a teacher's, who will see it, and undoing a line, in `crates/app/templates/office/publish_preview.html` (FR-040)
-- [ ] T086 [US5] Remove the old drag editor `crates/app/templates/office/timetable_editor.html` and what only it uses; move its budget entry and `tests/e2e/timetable/editor.spec.ts` to the new page
+- [X] T082 [US5] «إعداد جدول جديد» with period, dates and a name from the dates, in `crates/app/src/web/office/timetable.rs`; the clone reads the rows valid on the first day in `crates/db/src/timetable/clone.rs` (FR-037)
+- [X] T083 [US5] The prepared week in `timetable_week.rs`: same gestures, no «متى؟», the bar that counts changes (FR-038)
+- [X] T084 [US5] The hours window: one statement in `crates/db/src/timetable/slots.rs`, `POST timetables/{id}/hours`, and the assistant tool `timetable_hours_update` (FR-039, SC-007)
+- [X] T085 [US5] The review as sentences from `diff_slots`, with clashes, hours outside a teacher's, who will see it, and undoing a line, in `crates/app/templates/office/publish_preview.html` (FR-040)
+- [X] T086 [US5] Remove the old drag editor `crates/app/templates/office/timetable_editor.html` and what only it uses; move its budget entry and `tests/e2e/timetable/editor.spec.ts` to the new page
 - [ ] T087 [US5] A Ramadan draft with three changes in `tools/seed/src/demo/timetable.rs`; amend 013 FR-026 and FR-028 (FR-053, FR-054)
 
 ## Phase 11: Polish

@@ -27,7 +27,7 @@
   {% if c.once || c.weekly %}
   <button class="btn" data-variant="{% if c.danger %}danger-fill{% else %}primary{% endif %}" type="submit" data-testid="btn-confirm-change">
     {% if c.once %}<span class="btn-label" data-for="once">{{ tr.t("change-confirm-once") }}</span>{% endif %}
-    {% if c.weekly %}<span class="btn-label" data-for="weekly">{{ tr.t("change-confirm-weekly") }}</span>{% endif %}
+    {% if c.weekly %}<span class="btn-label" data-for="weekly">{% if c.added %}{{ tr.t("change-add-confirm-weekly") }}{% else %}{{ tr.t("change-confirm-weekly") }}{% endif %}</span>{% endif %}
   </button>
   {% endif %}
 </form>

@@ -145,9 +145,17 @@ final class LessonChangeModel {
     private let service: any LessonChangeService
     private let today: String
 
-    init(service: any LessonChangeService, today: String) {
+    /// The new lesson a search result asked for (064 FR-043), taken once by the page.
+    private var asked: [String: String]?
+
+    init(service: any LessonChangeService, today: String, query: [String: String] = [:]) {
         self.service = service
         self.today = today
+        for kind in ["group", "teacher"] {
+            if let id = query[kind] { subject = LessonSubject(optionId: "\(kind):\(id)") }
+        }
+        selectedDay = query["date"]
+        asked = query["once"] == nil ? nil : query
     }
 
     // MARK: The week
@@ -202,10 +210,17 @@ final class LessonChangeModel {
     // MARK: Adding
 
     /// The form of «+», filled in with what the timetable shows.
-    func newLesson(extra: any ExtraSessionsService, day: String) -> LessonAddModel {
+    func askedLesson(extra: any ExtraSessionsService) -> LessonAddModel? {
+        guard let asked, let day = asked["date"] ?? day else { return nil }
+        self.asked = nil
+        return newLesson(extra: extra, day: day, start: asked["start"])
+    }
+
+    func newLesson(extra: any ExtraSessionsService, day: String, start: String? = nil) -> LessonAddModel {
         let teacher = choices.teachers.first { $0.id == subject.subjectId }
         return LessonAddModel(
-            service: service, extra: extra, day: day, hours: week?.hours.first, subject: subject, teacherName: teacher?.name
+            service: service, extra: extra, day: day, hours: start == nil ? week?.hours.first : nil, subject: subject,
+            teacherName: teacher?.name, start: start
         )
     }
 

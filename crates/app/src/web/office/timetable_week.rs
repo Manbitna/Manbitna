@@ -11,8 +11,9 @@ use axum::http::{HeaderMap, StatusCode, header};
 use axum::response::{IntoResponse, Response};
 use axum::routing::{get, post};
 use axum::{Extension, Json, Router};
-use chrono::{Days, NaiveDate, NaiveTime};
+use chrono::{Days, NaiveDate, NaiveTime, TimeDelta};
 use db::context::Request;
+use db::timetable_changes::add::{self, AddRequest};
 use db::timetable_changes::apply::{self, Confirm};
 use db::timetable_changes::facts::{self, Context, Lesson};
 use db::timetable_changes::preview::{self, ChangeRequest, Preview, ScopePreview};
@@ -44,6 +45,7 @@ pub fn routes() -> Router<Config> {
     let o = "/s/{slug}/{role}/office";
     Router::new()
         .route(&format!("{o}/timetables"), get(week))
+        .route(&format!("{o}/timetable-lessons/new"), get(new_lesson))
         .route(&format!("{o}/timetable-lessons/{{id}}"), get(lesson))
         .route(&format!("{o}/timetable-lessons/{{id}}/blocks"), get(blocks))
         .route(&format!("{o}/timetable-changes/preview"), post(preview_change))
@@ -108,6 +110,30 @@ struct Ask<'a> {
     problem: Option<String>,
     notice: Option<(&'static str, String)>,
     done: Option<Uuid>,
+    /// The window of a new lesson, and what the address already says of it.
+    new: Option<&'a HashMap<String, String>>,
+}
+
+struct NewForm {
+    action: String,
+    /// 039's form, for «هذه المرة فقط».
+    once_action: String,
+    preview_action: String,
+    dates: Vec<Choice>,
+    date: String,
+    start: String,
+    end: String,
+    groups: Vec<Choice>,
+    group: String,
+    teachers: Vec<Choice>,
+    teacher: String,
+    /// The teacher the group brought; another group replaces it.
+    auto: String,
+    rooms: Vec<Choice>,
+    room: String,
+    findings: Vec<(&'static str, String)>,
+    weekly: bool,
+    once: bool,
 }
 
 struct Recent {
@@ -170,6 +196,7 @@ struct ConfirmView {
     once: bool,
     weekly: bool,
     danger: bool,
+    added: bool,
 }
 
 enum Body {
@@ -187,6 +214,7 @@ enum Body {
     },
     People { find: String, field: &'static str, sections: Vec<Section>, absence_href: String },
     Typed { dates: Vec<Choice>, date: String, start: String, end: String },
+    New(Box<NewForm>),
     Confirm(Box<ConfirmView>),
 }
 
@@ -222,6 +250,8 @@ struct WeekPage {
     moving: Option<Moving>,
     /// Where a drag or a chosen place is sent.
     preview_action: String,
+    /// Where a lesson drawn on the week is asked for.
+    add_href: String,
     digits: &'static str,
     recent: Vec<Recent>,
     /// The change just made: its undo, empty when it can no longer be undone.
@@ -532,7 +562,10 @@ async fn page(req: &Request<'_>, auth: &Auth, now_ms: u64, at: At, ask: Ask<'_>)
             let back_href = if matches!(body, Body::Choices { .. }) { String::new() } else { here };
             Some(Window { title, sub, close_href: week_url.clone(), back_href, session: l.id.to_string(), body })
         }
-        _ => None,
+        _ => match ask.new {
+            Some(asked) if manage => Some(new_window(req, auth, &at, from, &ctx, &week_url, asked).await?),
+            _ => None,
+        },
     };
 
     let moving = match &open {
@@ -554,9 +587,18 @@ async fn page(req: &Request<'_>, auth: &Auth, now_ms: u64, at: At, ask: Ask<'_>)
         (tr.t("calendar-tab-rooms"), ctx.rooms.iter().map(|r| Choice::new(format!("room:{}", r.id), r.name.clone())).collect()),
     ];
 
+    let mut actions = Vec::new();
+    if manage {
+        actions.push(HeaderAction { icon: "plus".into(), label: tr.t("change-add-title"), href: format!("{root}/timetable-lessons/new?{}", at.to_query(from)) });
+    }
+    if may(actor, May::ManageTimetable) {
+        actions.push(HeaderAction { icon: "calendar-clock".into(), label: tr.t("tt-prepare"), href: format!("{root}/timetables/versions?prepare=1") });
+    }
+    actions.push(HeaderAction { icon: "calendar-days".into(), label: tr.t("change-regular-link"), href: format!("{root}/timetables/regular") });
+
     Ok(WeekPage {
         title,
-        no_actions: vec![HeaderAction { icon: "calendar-days".into(), label: tr.t("change-regular-link"), href: format!("{root}/timetables/regular") }],
+        no_actions: actions,
         back_href: String::new(),
         notice: ask.notice,
         problem: ask.problem,
@@ -569,6 +611,7 @@ async fn page(req: &Request<'_>, auth: &Auth, now_ms: u64, at: At, ask: Ask<'_>)
         manage,
         moving,
         preview_action: format!("{root}/timetable-changes/preview"),
+        add_href: format!("{root}/timetable-lessons/new?{}", at.to_query(from)),
         digits: if actor.school.digit_system == "arab" { "arab" } else { "latn" },
         recent,
         done: done_change.map(|c| if c.can_undo { undo_action(c.id) } else { String::new() }),
@@ -581,16 +624,99 @@ async fn page(req: &Request<'_>, auth: &Auth, now_ms: u64, at: At, ask: Ask<'_>)
     })
 }
 
+/// The window of a new lesson (FR-026, FR-027): what the drawing and the week already say is filled in, and the
+/// time is checked at once.
+async fn new_window(req: &Request<'_>, auth: &Auth, at: &At, from: NaiveDate, ctx: &Context, week_url: &str, asked: &HashMap<String, String>) -> Result<Window, Problem> {
+    let tr = translator_for_actor(&req.actor);
+    let fmt = SchoolFormat::new(&req.actor.school, tr);
+    let get = |name: &str| asked.get(name).map(String::as_str).unwrap_or_default();
+    let id_or = |name: &str, shown: Option<Uuid>| Uuid::parse_str(get(name)).ok().or(shown.filter(|_| !asked.contains_key(name)));
+    let group = id_or("group", match at.subject { Subject::Group(id) => Some(id), _ => None });
+    let room = id_or("room", match at.subject { Subject::Room(id) => Some(id), _ => None });
+    let mut teacher = id_or("teacher", match at.subject { Subject::Teacher(id) => Some(id), _ => None });
+    // A group brings its teacher, until another is chosen.
+    let brought = group.and_then(|g| ctx.groups.get(&g)).and_then(|g| g.assigned.first().copied());
+    let mut auto = get("auto").to_string();
+    if teacher.is_none() || teacher.is_some_and(|t| t.to_string() == auto) {
+        teacher = brought;
+        auto = brought.map(|t| t.to_string()).unwrap_or_default();
+    }
+    let date: NaiveDate = get("date").parse().ok().unwrap_or_else(|| req.actor.school.today.max(from));
+    let time = |name: &str| NaiveTime::parse_from_str(get(name), "%H:%M").ok();
+    let hour = time("start").and_then(|s| ctx.hours.iter().find(|(a, b)| *a <= s && s < *b));
+    // A single press takes the school's lesson hour there; without one, an hour from the press.
+    let (start, end) = match (time("start"), time("end"), hour) {
+        (Some(s), Some(e), _) => (Some(s), Some(e)),
+        (Some(_), None, Some((a, b))) => (Some(*a), Some(*b)),
+        (Some(s), None, None) => (Some(s), Some(s + TimeDelta::hours(1))),
+        _ => (None, None),
+    };
+
+    let (mut findings, mut weekly, mut once) = (Vec::new(), true, true);
+    if let (Some(group_id), Some(start), Some(end)) = (group, start, end) {
+        match add::preview(req, &AddRequest { group_id, date, start, end, teacher_id: teacher, room_id: room }).await {
+            Ok(p) => {
+                findings = p.weekly.findings.iter().map(|f| (if f.code.blocks() { "no" } else { "warn" }, words::finding_text(tr, f))).collect();
+                weekly = p.weekly.allowed;
+                // Taken on the asked day itself: not once either.
+                once = p.weekly.clash_week != Some(date);
+            }
+            Err(e) => {
+                findings = vec![("no", refused(auth, tr, e)?.1)];
+                (weekly, once) = (false, false);
+            }
+        }
+    }
+
+    let none = |key: &str| Choice::new("", tr.t(key));
+    let mut groups: Vec<Choice> = ctx.groups.iter().map(|(id, g)| Choice::new(id.to_string(), g.name.clone())).collect();
+    groups.sort_by(|a, b| a.label.cmp(&b.label));
+    groups.insert(0, none("timetable-choose"));
+    let mut teachers: Vec<Choice> = ctx.staff.iter().filter(|s| s.teaching || Some(s.id) == teacher).map(|s| Choice::new(s.id.to_string(), s.name.clone())).collect();
+    teachers.insert(0, none("timetable-none"));
+    let mut rooms: Vec<Choice> = ctx.rooms.iter().map(|r| Choice::new(r.id.to_string(), r.name.clone())).collect();
+    rooms.insert(0, none("timetable-none"));
+    let text = |v: Option<Uuid>| v.map(|v| v.to_string()).unwrap_or_default();
+    let root = office_root(req);
+    let form = NewForm {
+        action: format!("{root}/timetable-lessons/new"),
+        once_action: format!("{root}/sessions/new"),
+        preview_action: format!("{root}/timetable-changes/preview"),
+        dates: (0..7).map(|i| from + Days::new(i)).map(|d| Choice::new(d.to_string(), fmt.session_day(d))).collect(),
+        date: date.to_string(),
+        start: start.map(hm).unwrap_or_default(),
+        end: end.map(hm).unwrap_or_default(),
+        groups,
+        group: text(group),
+        teachers,
+        teacher: text(teacher),
+        auto,
+        rooms,
+        room: text(room),
+        findings,
+        weekly,
+        once,
+    };
+    Ok(Window { title: tr.t("change-add-title"), sub: String::new(), close_href: week_url.to_string(), back_href: String::new(), session: String::new(), body: Body::New(Box::new(form)) })
+}
+
 #[allow(clippy::too_many_arguments)]
 fn confirm_window(req: &Request<'_>, tr: Translator, fmt: &SchoolFormat, ctx: &Context, week_url: &str, now_ms: u64, change: &ChangeRequest, p: &Preview) -> Window {
-    let first = &p.before[0];
     let root = office_root(req);
     let action = change.action;
+    let adding = action == Action::Add;
+    // A new lesson has nothing before it.
+    let day = p.before.first().map(|l| l.date).or_else(|| change.date).unwrap_or(ctx.today);
     let weekly_lesson = p.before.iter().all(|l| l.slot_key.is_some());
     let teacher = change.teacher_id.and_then(|t| ctx.member(t)).map(|s| s.name.clone());
 
     let mut lines = Vec::new();
     let mut moved_room = String::new();
+    if let (true, Some(after)) = (adding, p.after.first()) {
+        let who = p.teachers.first().map_or_else(|| tr.t("schedule-no-teacher"), |t| t.name.clone());
+        let room = after.room.as_ref().map_or_else(|| tr.t("change-no-room"), |r| r.name.clone());
+        lines.push(Line { label: tr.t("change-after"), text: stacked(fmt, after.date, after.start, after.end, &who, &room), new: true });
+    }
     for (i, before) in p.before.iter().enumerate() {
         let label = |key: &str| if p.before.len() > 1 { before.group.name.clone() } else { tr.t(key) };
         if action == Action::Cancel {
@@ -615,15 +741,17 @@ fn confirm_window(req: &Request<'_>, tr: Translator, fmt: &SchoolFormat, ctx: &C
     let mut whens = Vec::new();
     // Cancelling once is 038's window, which checks it (FR-013).
     let once_allowed = action == Action::Cancel || p.once.allowed;
-    whens.push(When {
-        value: "once",
-        title: tr.t("change-once"),
-        hint: t1(tr, "change-once-date", "date", fmt.session_day(p.after.first().map_or(first.date, |a| a.date))),
-        allowed: once_allowed,
-        checked: once_allowed,
-        findings: findings(&p.once),
-        notes: Vec::new(),
-    });
+    if !adding {
+        whens.push(When {
+            value: "once",
+            title: tr.t("change-once"),
+            hint: t1(tr, "change-once-date", "date", fmt.session_day(p.after.first().map_or(day, |a| a.date))),
+            allowed: once_allowed,
+            checked: once_allowed,
+            findings: findings(&p.once),
+            notes: Vec::new(),
+        });
+    }
     let mut singles = Vec::new();
     if weekly_lesson {
         let w = &p.weekly;
@@ -644,7 +772,7 @@ fn confirm_window(req: &Request<'_>, tr: Translator, fmt: &SchoolFormat, ctx: &C
             _ => {}
         }
         singles = w.single_changes.iter().map(|l| format!("{} · {}", l.group.name, when(fmt, l.date, l.start, l.end))).collect();
-        whens.push(When { value: "weekly", title: tr.t("change-weekly"), hint, allowed: w.allowed, checked: w.allowed && !once_allowed, findings: findings(w), notes });
+        whens.push(When { value: "weekly", title: tr.t("change-weekly"), hint, allowed: w.allowed, checked: w.allowed && (adding || !once_allowed), findings: findings(w), notes });
     }
 
     let mut hidden: Vec<(String, String)> = vec![("action".into(), action.as_str().into())];
@@ -660,7 +788,8 @@ fn confirm_window(req: &Request<'_>, tr: Translator, fmt: &SchoolFormat, ctx: &C
     put("end", change.end.map(hm));
     put("teacherId", change.teacher_id.map(|v| v.to_string()));
     put("roomId", change.room_id.map(|v| v.map_or_else(String::new, |r| r.to_string())));
-    put("on", Some(first.date.to_string()));
+    put("groupId", p.groups.first().filter(|_| adding).map(|g| g.id.to_string()));
+    put("on", Some(day.to_string()));
     put("clientId", Some(uuid_v7(now_ms).to_string()));
     for (id, fingerprint) in &p.fingerprints {
         put(&format!("fp.{id}"), Some(fingerprint.clone()));
@@ -679,20 +808,36 @@ fn confirm_window(req: &Request<'_>, tr: Translator, fmt: &SchoolFormat, ctx: &C
         told: if p.teachers.is_empty() { String::new() } else { t1(tr, "change-teachers-told", "names", names(&p.teachers)) },
         delay: tr.t(if p.leaves_at_once { "change-notice-now" } else { "change-notice-delay" }),
         danger: action == Action::Cancel,
+        added: adding,
     };
-    let here = format!("{root}/timetable-lessons/{}?week={}", first.id, ctx.week_of(first.date));
+    let here = match p.before.first() {
+        Some(first) => format!("{root}/timetable-lessons/{}?week={}", first.id, ctx.week_of(first.date)),
+        None => {
+            let id = |v: Option<Uuid>| v.map_or_else(String::new, |v| v.to_string());
+            format!(
+                "{root}/timetable-lessons/new?week={}&date={day}&start={}&end={}&group={}&teacher={}&room={}",
+                ctx.week_of(day),
+                change.start.map(hm).unwrap_or_default(),
+                change.end.map(hm).unwrap_or_default(),
+                id(p.groups.first().map(|g| g.id)),
+                id(change.teacher_id),
+                id(change.room_id.flatten()),
+            )
+        }
+    };
     Window {
         title: tr.t(match action {
             Action::Teacher => "change-teacher",
             Action::Room => "change-room",
             Action::Cancel => "change-cancel",
             Action::Swap => "change-swaps-title",
+            Action::Add => "change-add-title",
             _ => "change-time",
         }),
-        sub: first.group.name.clone(),
+        sub: p.groups.first().map(|g| g.name.clone()).unwrap_or_default(),
         close_href: week_url.to_string(),
         back_href: here,
-        session: first.id.to_string(),
+        session: p.before.first().map(|l| l.id.to_string()).unwrap_or_default(),
         body: Body::Confirm(Box::new(view)),
     }
 }
@@ -707,7 +852,7 @@ fn change_of(form: &Form) -> Option<ChangeRequest> {
     }
     let time = |v: &str| NaiveTime::parse_from_str(v, "%H:%M").ok();
     let action = match form.optional("action") {
-        Some(a) => Action::parse(&a).filter(|a| !matches!(a, Action::Add | Action::Undo))?,
+        Some(a) => Action::parse(&a).filter(|a| *a != Action::Undo)?,
         None if form.get("swap").is_some() => Action::Swap,
         None if form.get("teacherId").is_some() => Action::Teacher,
         None if form.get("roomId").is_some() => Action::Room,
@@ -721,9 +866,29 @@ fn change_of(form: &Form) -> Option<ChangeRequest> {
         date: date.parse().ok(),
         start: time(&start),
         end: time(&end),
-        teacher_id: id("teacherId"),
-        room_id: form.get("roomId").map(|v| Uuid::parse_str(v).ok()),
+        // The window of a new lesson names them as its address does.
+        teacher_id: id("teacherId").or_else(|| id("teacher")),
+        room_id: form.get("roomId").or_else(|| form.get("room")).map(|v| Uuid::parse_str(v).ok()),
     })
+}
+
+/// `add` has no lesson to start from: the group and the place come with the form.
+fn add_of(form: &Form, change: &ChangeRequest) -> Option<AddRequest> {
+    Some(AddRequest {
+        group_id: form.optional("groupId").or_else(|| form.optional("group")).and_then(|v| Uuid::parse_str(&v).ok())?,
+        date: change.date?,
+        start: change.start?,
+        end: change.end?,
+        teacher_id: change.teacher_id,
+        room_id: change.room_id.flatten(),
+    })
+}
+
+async fn preview_of(req: &Request<'_>, change: &ChangeRequest, added: Option<&AddRequest>) -> Result<Preview, Refusal> {
+    match added {
+        Some(added) => add::preview(req, added).await,
+        None => preview::preview(req, change).await,
+    }
 }
 
 fn html(status: StatusCode, page: &WeekPage) -> Result<Response, Problem> {
@@ -758,6 +923,17 @@ async fn lesson(
     html(StatusCode::OK, &page(&req, &auth, (config.now_ms)(), At::query(&query), ask).await?)
 }
 
+async fn new_lesson(auth: Auth, State(config): State<Config>, Extension(db): Extension<Db>, Query(query): Query<HashMap<String, String>>) -> Result<Response, Problem> {
+    begin!(auth, db, conn, req, May::ManageSessionChanges);
+    // «هذه المرة فقط» asked for in the address is 039's form.
+    if query.get("once").is_some_and(|v| v == "1") {
+        let given: Vec<String> = ["group", "date", "start", "end", "teacher", "room"].iter().filter_map(|k| Some(format!("{k}={}", url_encode(query.get(*k)?)))).collect();
+        return Ok(see_other(&format!("{}/sessions/new?{}", office_root(&req), given.join("&"))));
+    }
+    let ask = Ask { new: Some(&query), ..Ask::default() };
+    html(StatusCode::OK, &page(&req, &auth, (config.now_ms)(), At::query(&query), ask).await?)
+}
+
 /// Where the lesson cannot go, or goes with a warning: what the island paints while dragging (FR-008).
 async fn blocks(auth: Auth, Extension(db): Extension<Db>, Path(params): Path<HashMap<String, String>>, Query(query): Query<HashMap<String, String>>) -> Result<Response, Problem> {
     let id = crate::web::office::sessions::id_of(&params, "id", &auth)?;
@@ -771,11 +947,11 @@ async fn blocks(auth: Auth, Extension(db): Extension<Db>, Path(params): Path<Has
 }
 
 /// The page again, with why a change was refused and, when it still can be shown, what it would do now.
-async fn again(req: &Request<'_>, auth: &Auth, now_ms: u64, at: At, change: ChangeRequest, refusal: Refusal) -> Result<Response, Problem> {
+async fn again(req: &Request<'_>, auth: &Auth, now_ms: u64, at: At, change: ChangeRequest, added: Option<AddRequest>, refusal: Refusal) -> Result<Response, Problem> {
     let tr = translator_for_actor(&req.actor);
     let (status, problem) = refused(auth, tr, refusal)?;
     let lesson = change.session_id;
-    let confirm = preview::preview(req, &change).await.ok().map(|p| (change, p));
+    let confirm = preview_of(req, &change, added.as_ref()).await.ok().map(|p| (change, p));
     let ask = Ask { lesson, confirm, problem: Some(problem), ..Ask::default() };
     html(status, &page(req, auth, now_ms, at, ask).await?)
 }
@@ -785,7 +961,11 @@ async fn preview_change(auth: Auth, State(config): State<Config>, Extension(db):
     let form = Form::parse(&body);
     let change = change_of(&form).ok_or_else(|| auth.problem(ProblemCode::ValidationFailed))?;
     let (at, now_ms) = (At::form(&form), (config.now_ms)());
-    match preview::preview(&req, &change).await {
+    let added = match change.action {
+        Action::Add => Some(add_of(&form, &change).ok_or_else(|| auth.problem(ProblemCode::ValidationFailed))?),
+        _ => None,
+    };
+    match preview_of(&req, &change, added.as_ref()).await {
         Ok(shown) => {
             let ask = Ask { lesson: change.session_id, confirm: Some((change, shown)), ..Ask::default() };
             html(StatusCode::OK, &page(&req, &auth, now_ms, at, ask).await?)
@@ -849,7 +1029,15 @@ async fn apply_change(
         publication_id: uuid_v7(now_ms),
         assignment_id: uuid_v7(now_ms),
     };
-    match apply::apply(&req, &change, &confirm).await {
+    let added = match change.action {
+        Action::Add => Some(add_of(&form, &change).ok_or_else(invalid)?),
+        _ => None,
+    };
+    let applied = match &added {
+        Some(added) => add::apply(&req, added, &confirm).await,
+        None => apply::apply(&req, &change, &confirm).await,
+    };
+    match applied {
         Ok(done) => {
             let made = list::get(&req, done.id).await.map_err(|e| auth.internal(e))?.ok_or_else(|| auth.problem(ProblemCode::NotFound))?;
             let week_start = domain::calendar::week_start(&req.actor.school.weekend_days);
@@ -864,7 +1052,7 @@ async fn apply_change(
         Err(e) => {
             req.rollback().await.map_err(|e| auth.internal(e))?;
             let req = auth.begin(&mut conn).await?;
-            again(&req, &auth, now_ms, at, change, e).await
+            again(&req, &auth, now_ms, at, change, added, e).await
         }
     }
 }

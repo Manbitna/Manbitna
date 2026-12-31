@@ -47,7 +47,7 @@ fn tree(name: &str) -> PathBuf {
     // Every product page with an island: the timetable editor loads its grid, the others no script of
     // their own (their real islands are measured in the repository's own tree).
     for (_, page) in budget::PRODUCT_PAGES {
-        let island = if page.ends_with("timetable_editor.html") { "<script src=\"/js/timetable-grid.js\" defer></script>" } else { "" };
+        let island = if page.ends_with("timetable_prepared.html") { "<script src=\"/js/timetable-grid.js\" defer></script>" } else { "" };
         write(&root, page, &format!("{{% extends \"layouts/app.html\" %}}{{% block page_head %}}{island}{{% endblock %}}"));
     }
     write(&root, "static/js/ui.js", "var u = 1;\n");
@@ -86,7 +86,7 @@ fn a_small_tree_is_within_every_budget() {
     // The product pages that load an island are measured too, with the app layout's scripts, and the island alone.
     let product: Vec<&str> = report.lines.iter().filter(|l| l.group.starts_with("Page JS (product")).map(|l| l.name.as_str()).collect();
     assert_eq!(product.len(), budget::PRODUCT_PAGES.len() + 1, "{product:?}");
-    let editor = report.lines.iter().find(|l| l.name.contains("(the editor)")).unwrap();
+    let editor = report.lines.iter().find(|l| l.name.contains("(prepared week)")).unwrap();
     assert!(editor.note.contains("ui.js") && editor.note.contains("timetable-grid.js"), "{}", editor.note);
     let date = report.lines.iter().find(|l| l.name == "/design/components/date").unwrap();
     assert!(date.bytes > 0 && date.note.contains("big.js"));

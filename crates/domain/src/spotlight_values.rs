@@ -34,6 +34,8 @@ pub struct Words {
     pub message: String,
     /// Words that make a time count; empty when the person has no task that takes one.
     pub lesson: String,
+    /// The names of each day of the week, Monday first; read only beside a lesson word.
+    pub weekdays: Vec<String>,
     pub guardians: String,
     pub students: String,
 }
@@ -136,6 +138,10 @@ fn read_date(tokens: &[&str], norm: &[String], today: NaiveDate, words: &Words, 
     let relative = [(set(&words.yesterday), -1), (set(&words.today), 0), (set(&words.tomorrow), 1)];
     let months: Vec<Vec<Vec<String>>> =
         words.months.iter().map(|names| names.iter().map(|n| normalise(n).split_whitespace().map(str::to_owned).collect()).collect()).collect();
+    // «الأربعاء» is a day only beside a lesson word, as a time is: it may be a name.
+    let lesson = set(&words.lesson);
+    let weekdays: Vec<HashSet<String>> = if norm.iter().any(|w| lesson.contains(w)) { words.weekdays.iter().map(|d| set(d)).collect() } else { Vec::new() };
+    let mut named_days: Vec<(usize, u32)> = Vec::new();
     let mut found: Vec<(Range<usize>, Date)> = Vec::new();
     let mut i = 0;
     while i < norm.len() {
@@ -148,9 +154,27 @@ fn read_date(tokens: &[&str], norm: &[String], today: NaiveDate, words: &Words, 
             found.push((i..end, date));
             i = end;
             continue;
+        } else if let Some(day) = weekdays.iter().position(|s| s.contains(w)) {
+            named_days.push((i, day as u32));
         }
         i += 1;
     }
+    // A day name that agrees with a date typed beside it says the same thing; one that does not is asked.
+    let mut same: Vec<usize> = Vec::new();
+    let typed_days: Vec<(usize, NaiveDate)> = found.iter().enumerate().filter_map(|(k, (_, d))| if let Date::On(d) = d { Some((k, *d)) } else { None }).collect();
+    for (at, day) in named_days {
+        match typed_days.iter().find(|(_, d)| d.weekday().num_days_from_monday() == day) {
+            Some((k, _)) if found[*k].0.end == at => found[*k].0.end += 1,
+            Some((k, _)) if found[*k].0.start == at + 1 => found[*k].0.start -= 1,
+            Some(_) => same.push(at),
+            None => {
+                let ahead = (day + 7 - today.weekday().num_days_from_monday()) % 7;
+                found.push((at..at + 1, Date::On(today + Duration::days(ahead.into()))));
+            }
+        }
+    }
+    found.sort_by_key(|(r, _)| r.start);
+    taken.extend(&same);
     let spans: Vec<Vec<usize>> = found.iter().map(|(r, _)| r.clone().collect()).collect();
     let all: Vec<usize> = spans.concat();
     taken.extend(&all);
@@ -501,6 +525,7 @@ mod tests {
             payment: "دفعة دفع خلاص paiement".into(),
             message: "إعلان رسالة تبليغ ولي".into(),
             lesson: "حصة الحصة séance lesson".into(),
+            weekdays: ["الاثنين lundi monday", "الثلاثاء mardi", "الأربعاء mercredi wednesday", "الخميس jeudi", "الجمعة vendredi", "السبت samedi", "الأحد dimanche"].map(String::from).to_vec(),
             guardians: "أولياء اولياء الأولياء ولي الولي parents".into(),
             students: "تلاميذ التلاميذ طلاب élèves".into(),
         }
@@ -600,6 +625,22 @@ mod tests {
             assert_eq!(read.date.unwrap().value, Date::On(day(2026, 12, 23)), "{q}");
             assert!(read.rest == "حصة أحمد" || read.rest == "أحمد حصة", "{q}: {}", read.rest);
         }
+    }
+
+    #[test]
+    fn a_day_name_beside_a_lesson_word_is_the_next_such_day() {
+        // TODAY is a Tuesday (FR-042).
+        let read = on("حصة الثالثة أ الأربعاء 09:15");
+        assert_eq!((read.date.unwrap().value, read.time.unwrap().value), (Date::On(day(2026, 12, 23)), Time::At(hm(9, 15))));
+        assert_eq!(read.rest, "حصة الثالثة أ");
+        assert_eq!(date("séance mardi"), Date::On(day(2026, 12, 22)));
+        assert_eq!(date("lesson monday"), Date::On(day(2026, 12, 28)));
+        // Without a lesson word it may be a name.
+        assert_eq!(on("أحمد الخميس").date, None);
+        // Agreeing with a typed date it says nothing new; disagreeing, the person is asked.
+        let agree = on("حصة الأربعاء 23/12");
+        assert_eq!((agree.date.unwrap().value, agree.rest.as_str()), (Date::On(day(2026, 12, 23)), "حصة"));
+        assert!(matches!(date("حصة الخميس 23/12"), Date::Two(_)));
     }
 
     #[test]

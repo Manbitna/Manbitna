@@ -43,6 +43,8 @@ func spotlightRoute(_ target: SpotlightTarget, role: String) -> SchoolRoute? {
     case "enrol_student": return SchoolRoute(.Enrol)
     case "presence_compose": return with(.PresenceCompose)
     case "presence_group": return with(.PresenceGroup)
+    // 064: the office's day, on the group or teacher named; a new lesson also opens its form.
+    case "new_lesson", "office_week": return SchoolRoute(.Week, date: date, prefill: query)
     case "extra_session_form": return SchoolRoute(.ExtraSessionForm, relatedId: id)
     case "paper_print": return SchoolRoute(.Paper, prefill: ["print": "1"])
     case "paper_sheets": return SchoolRoute(.Paper)

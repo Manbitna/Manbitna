@@ -290,6 +290,8 @@ pub struct WeekAxis {
     pub label: String,
     /// The minute of the day at the top, for a script that turns a point into a time.
     pub from_minute: u32,
+    /// The minutes the axis covers, for a lesson drawn on it.
+    pub minutes: u32,
     /// The height of the axis (`wg-lh… wg-lm…`).
     pub height: String,
     /// The offset of the first hour line (`wg-m…`).
@@ -413,6 +415,7 @@ pub fn week_axis(input: AxisInput<'_>, tr: Translator, fmt: &SchoolFormat) -> We
     let mut axis = WeekAxis {
         label: tr.t("timetable-grid-label"),
         from_minute: lo,
+        minutes: hi - lo,
         height: tall(hi - lo),
         lines: format!("wg-m{}", (60 - lo % 60) % 60 / 5),
         ticks: (lo.div_ceil(60)..hi.div_ceil(60)).map(|h| GridTick { label: fmt.digits(&format!("{h:02}:00")), classes: top(h * 60) }).collect(),

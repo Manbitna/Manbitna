@@ -103,6 +103,7 @@ const TABLE: &[(&str, &[(&str, Kind)])] = &[
     ("students_update", &[("adult_learner", Boolean), ("confirmations", Object)]),
     ("timetable_slots_add", &[("weekday", Integer)]),
     ("timetable_slots_remove", &[("revision", Integer)]),
+    ("timetable_hours_update", &[("hours", Array)]),
     ("timetable_slots_update", &[("revision", Integer), ("weekday", Integer)]),
     ("timetables_publish", &[("confirm_withdrawn_one_offs", Boolean)]),
     ("timetables_publish_preview", &[("confirm_withdrawn_one_offs", Boolean)]),

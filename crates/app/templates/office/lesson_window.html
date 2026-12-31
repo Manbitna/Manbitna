@@ -7,7 +7,7 @@
     <a class="sheet-close" href="{{ w.close_href }}" data-sheet-close aria-label="{{ tr.t("action-close") }}">{% call actions::sym("x", "lg") %}{% endcall %}</a>
   </div>
   <div class="sheet-body stack">
-    <p class="t-small">{{ w.sub }}</p>
+    {% if !w.sub.is_empty() %}<p class="t-small">{{ w.sub }}</p>{% endif %}
     {% match w.body %}
     {% when Body::Choices { note, open, teacher, room, time_href, teacher_href, room_href, cancel_href, lesson_href } %}
       {% if !note.is_empty() %}{{ fb::banner("info", note) }}{% endif %}
@@ -44,6 +44,8 @@
         <div class="field"><label class="field-label" for="lw-end">{{ tr.t("change-field-end") }}</label><div class="field-wrap"><input class="field-input" id="lw-end" name="end" type="time" value="{{ end }}" required></div></div>
         {% call actions::button(tr.t("change-continue"), "primary", "submit") %}{% endcall %}
       </form>
+    {% when Body::New(f) %}
+      {% include "office/lesson_new.html" %}
     {% when Body::Confirm(c) %}
       {% include "office/change_confirm.html" %}
     {% endmatch %}

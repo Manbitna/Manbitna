@@ -45,7 +45,7 @@ components:
       type: object
       required: [kind, label, without, choices]
       properties:
-        kind: {type: string, enum: [date, amount, recipients]}
+        kind: {type: string, enum: [date, time, amount, recipients]}
         label: {type: string, description: "Display text, e.g. weekday and date, or amount with currency"}
         problem: {type: [string, "null"], description: Translated reason the value cannot be used as typed}
         without: {type: string, description: The query with this value removed}
@@ -89,6 +89,8 @@ components:
                 students or both), staff and staffName (with report_absence: a coordinator may
                 not read the staff record), absence (with cover_options, which always carries the
                 desk's date).
+                064: new_lesson (query: group or teacher, date, start as HH:MM, once) and office_week
+                (query: group or teacher, date); neither has an id.
                 Guardians (issue 168): enquiry (id: the child; writing to the school about them) and
                 statement (no id; the payer's statement).
             id: {type: [string, "null"], format: uuid}

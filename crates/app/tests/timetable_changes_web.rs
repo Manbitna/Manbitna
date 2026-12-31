@@ -252,3 +252,130 @@ async fn the_office_changes_a_lesson_from_the_week_and_undoes_it() {
     let other = site.get(&format!("/s/nour/director/office/timetable-lessons/{lesson}"), &nour).await;
     assert_eq!(other.status, StatusCode::NOT_FOUND);
 }
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn a_lesson_is_added_from_a_drawn_time() {
+    let Some(site) = site().await else { return };
+    let (_, keys, sunday, _) = published_sidr_week(&site.db, 7).await;
+    let director = site.cookie_for(ids::MEMBERSHIP_SIDR_DIRECTOR).await;
+    let office = "/s/sidr/director/office";
+    let group: Uuid = site.db.owner.query_one("SELECT group_id FROM sessions WHERE slot_key = $1 LIMIT 1", &[&keys["first_sun"]]).await.unwrap().get(0);
+    let new = format!("{office}/timetable-lessons/new?week={sunday}");
+
+    let week = site.page(&format!("{office}/timetables?week={sunday}"), &director).await;
+    assert!(week.contains("timetable-lessons/new?") && week.contains("data-add="), "{week}");
+
+    // A single press inside a lesson hour takes that hour, and the group brings its teacher.
+    let pressed = site.page(&format!("{new}&date={sunday}&start=08:15&group={group}"), &director).await;
+    assert!(pressed.contains(r#"name="start" type="time" value="08:00""#), "{pressed}");
+    assert!(pressed.contains(&format!(r#"name="auto" value="{}""#, staff::STAFF_SIDR_AMINA)), "{pressed}");
+    // The group is busy then: said at once, and neither button works.
+    assert!(pressed.contains(r#"data-testid="new-finding""#), "{pressed}");
+    assert!(pressed.contains(r#"data-testid="add-once" disabled"#) && pressed.contains(r#"data-testid="add-weekly" disabled"#), "{pressed}");
+
+    // A free time, every week: confirmed, then in the recent changes.
+    let fields = [field("action", "add"), field("groupId", group), field("date", sunday), field("start", "15:00"), field("end", "15:45"), field("week", sunday)];
+    let asked = site.post(&format!("{office}/timetable-changes/preview"), &director, &fields).await;
+    assert_eq!(asked.status, StatusCode::OK, "{}", asked.body);
+    assert!(asked.body.contains(r#"value="weekly" checked"#) && !asked.body.contains(r#"value="once""#), "{}", asked.body);
+    let mut confirm = hidden(&asked.body, "change-confirm");
+    confirm.push(field("scope", "weekly"));
+    let done = site.post(&format!("{office}/timetable-changes"), &director, &confirm).await;
+    assert_eq!(done.status, StatusCode::SEE_OTHER, "{}", done.body);
+    let added = "SELECT count(*) FROM sessions WHERE group_id = $1 AND start_time = '15:00' AND status = 'scheduled'";
+    assert!(site.db.owner.query_one(added, &[&group]).await.unwrap().get::<_, i64>(0) > 0);
+    let after = site.page(&done.location, &director).await;
+    let undo = after.split_once(r#"data-testid="change-done""#).unwrap().1.split_once(r#"action=""#).unwrap().1.split_once('"').unwrap().0.to_string();
+    let undone = site.post(&undo, &director, &[field("clientId", access_tests::new_id()), field("week", sunday)]).await;
+    assert_eq!(undone.status, StatusCode::SEE_OTHER, "{}", undone.body);
+    assert_eq!(site.db.owner.query_one(added, &[&group]).await.unwrap().get::<_, i64>(0), 0);
+
+    // Once is 039's form, filled in.
+    let once = site.get(&format!("{new}&once=1&group={group}&date={sunday}&start=15:00&end=15:45"), &director).await;
+    assert_eq!(once.status, StatusCode::SEE_OTHER);
+    assert!(once.location.starts_with(&format!("{office}/sessions/new?group={group}")), "{}", once.location);
+    let form = site.page(&once.location, &director).await;
+    assert!(form.contains(r#"value="15:00""#) && form.contains(r#"value="15:45""#), "{form}");
+
+    let teacher = site.cookie_for(ids::MEMBERSHIP_SIDR_AMINA_TEACHER).await;
+    let refused = site.get("/s/sidr/teacher/office/timetable-lessons/new", &teacher).await;
+    assert_eq!(refused.status, StatusCode::FORBIDDEN);
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn a_timetable_is_prepared_with_the_weeks_gestures_and_reviewed() {
+    let Some(site) = site().await else { return };
+    let (regular, _, sunday, _) = published_sidr_week(&site.db, 7).await;
+    let director = site.cookie_for(ids::MEMBERSHIP_SIDR_DIRECTOR).await;
+    let office = "/s/sidr/director/office";
+    let from = sunday + chrono::Days::new(14);
+    let to = sunday + chrono::Days::new(41);
+
+    // Named from its dates, a copy of the current one.
+    let made = site
+        .post(
+            &format!("{office}/timetables"),
+            &director,
+            &[field("create_kind", "special"), field("create_label", ""), field("create_effective_from", from), field("create_effective_to", to), field("create_clone_from_id", regular)],
+        )
+        .await;
+    assert_eq!(made.status, StatusCode::SEE_OTHER, "{}", made.body);
+    let draft = made.location.split_once("/timetables/").unwrap().1.split('?').next().unwrap().to_string();
+    let page = format!("{office}/timetables/{draft}");
+    let prepared = site.page(&page, &director).await;
+    assert!(prepared.contains(r#"data-testid="week-axis""#) && prepared.contains(r#"id="wg-move""#) && prepared.contains(r#"data-testid="tt-changed""#), "{prepared}");
+
+    // Drawn on a day: the slot's form, filled in.
+    let drawn = site.page(&format!("{page}?new=1&date={from}&start=15:00&end=15:45"), &director).await;
+    assert!(drawn.contains(r#"value="15:00""#) && drawn.contains(r#"value="15:45""#), "{drawn}");
+
+    let count = |sql: &'static str| {
+        let site = &site;
+        let id: Uuid = draft.parse().unwrap();
+        async move { site.db.owner.query_one(sql, &[&id]).await.unwrap().get::<_, i64>(0) }
+    };
+    let at_eight = "SELECT count(*) FROM timetable_slots WHERE timetable_id = $1 AND removed_at IS NULL AND start_time = '08:00'";
+    let early = count(at_eight).await;
+    assert!(early > 0);
+
+    // New hours that overlap are named, and nothing changes.
+    let hours = site.page(&format!("{page}?hours=1"), &director).await;
+    let was: Vec<&str> = hours.split(r#"name="was" value=""#).skip(1).map(|s| s.split_once('"').unwrap().0).collect();
+    assert!(was.len() > 1, "{hours}");
+    let form = |first: (&str, &str)| {
+        let mut fields = Vec::new();
+        for (i, old) in was.iter().enumerate() {
+            let (a, b) = old.split_once('|').unwrap();
+            let (a, b) = if i == 0 { first } else { (a, b) };
+            fields.extend([field("was", old), field("start", a), field("end", b)]);
+        }
+        fields
+    };
+    let second = was[1].split_once('|').unwrap();
+    let refused = site.post(&format!("{page}/hours"), &director, &form(second)).await;
+    assert_eq!(refused.status, StatusCode::UNPROCESSABLE_ENTITY, "{}", refused.body);
+    assert_eq!(count(at_eight).await, early);
+
+    // All of them at once.
+    let saved = site.post(&format!("{page}/hours"), &director, &form(("07:30", "08:00"))).await;
+    assert_eq!(saved.status, StatusCode::SEE_OTHER, "{}", saved.body);
+    assert_eq!(count(at_eight).await, 0);
+
+    // A lesson dragged to a free time; the blocks name what is taken.
+    let slot: Uuid = site.db.owner.query_one("SELECT id FROM timetable_slots WHERE timetable_id = $1 AND removed_at IS NULL ORDER BY weekday, start_time LIMIT 1", &[&draft.parse::<Uuid>().unwrap()]).await.unwrap().get(0);
+    assert!(site.page(&format!("{page}/slots/{slot}/blocks"), &director).await.starts_with(r#"{"blocks":["#));
+    let moved = site.post(&format!("{page}/move"), &director, &[field("sessionId", slot), field("place", format!("{from}|16:00|16:45"))]).await;
+    assert_eq!(moved.status, StatusCode::SEE_OTHER, "{}", moved.body);
+
+    // The review offers to undo each line; one is undone.
+    let review = site.page(&format!("{page}/publish"), &director).await;
+    let lines = |page: &str| page.matches(r#"data-testid="pv-change""#).count();
+    let action = review.split_once("/reset\"").expect("a line to undo").0.rsplit_once(r#"action=""#).unwrap().1.to_string() + "/reset";
+    let undone = site.post(&action, &director, &[]).await;
+    assert_eq!(undone.status, StatusCode::SEE_OTHER, "{}", undone.body);
+    assert_eq!(lines(&site.page(&undone.location, &director).await), lines(&review) - 1);
+
+    let teacher = site.cookie_for(ids::MEMBERSHIP_SIDR_AMINA_TEACHER).await;
+    let r = site.post(&format!("/s/sidr/teacher/office/timetables/{draft}/hours"), &teacher, &[]).await;
+    assert_eq!(r.status, StatusCode::FORBIDDEN);
+}
