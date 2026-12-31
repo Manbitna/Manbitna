@@ -61,6 +61,9 @@ resource "grafana_rule_group" "business_monitoring" {
   folder_uid       = grafana_folder.manbitna.uid
   interval_seconds = 600
 
+  # Every query is instant: a threshold needs one value per series, not a time series. The metrics are exported
+  # once an hour and an instant query looks back 5 minutes, so those queries read the last value of 90 minutes.
+
   # 1. Free-tier runway >= 70% (Workers, Hyperdrive, Queues, Emails, Browser Run)
   rule {
     name      = "Free-tier runway above 70 percent"
@@ -75,16 +78,17 @@ resource "grafana_rule_group" "business_monitoring" {
       }
       datasource_uid = var.prometheus_datasource_uid
       model = jsonencode({
-        expr  = <<-EOT
+        expr    = <<-EOT
           max(
-            (manbitna_usage_daily_latest{dimension="worker_requests"} / 100000) or
-            (manbitna_usage_daily_latest{dimension="hyperdrive_queries"} / 100000) or
-            (manbitna_usage_daily_latest{dimension="queue_ops"} / 10000) or
-            (manbitna_usage_daily_latest{dimension="emails_sent"} / ${var.email_daily_limit}) or
-            (manbitna_usage_daily_latest{dimension="browser_ms"} / 600000)
+            (last_over_time(manbitna_usage_daily_latest{dimension="worker_requests"}[90m]) / 100000) or
+            (last_over_time(manbitna_usage_daily_latest{dimension="hyperdrive_queries"}[90m]) / 100000) or
+            (last_over_time(manbitna_usage_daily_latest{dimension="queue_ops"}[90m]) / 10000) or
+            (last_over_time(manbitna_usage_daily_latest{dimension="emails_sent"}[90m]) / ${var.email_daily_limit}) or
+            (last_over_time(manbitna_usage_daily_latest{dimension="browser_ms"}[90m]) / 600000)
           )
         EOT
-        refId = "A"
+        instant = true
+        refId   = "A"
       })
     }
 
@@ -126,8 +130,9 @@ resource "grafana_rule_group" "business_monitoring" {
       }
       datasource_uid = var.prometheus_datasource_uid
       model = jsonencode({
-        expr  = "sum(manbitna_usage_daily_latest{dimension=~\"emails_skipped|pdf_refused\"})"
-        refId = "A"
+        expr    = "sum(last_over_time(manbitna_usage_daily_latest{dimension=~\"emails_skipped|pdf_refused\"}[90m]))"
+        instant = true
+        refId   = "A"
       })
     }
 
@@ -169,8 +174,9 @@ resource "grafana_rule_group" "business_monitoring" {
       }
       datasource_uid = var.prometheus_datasource_uid
       model = jsonencode({
-        expr  = "manbitna_outbox_stuck"
-        refId = "A"
+        expr    = "last_over_time(manbitna_outbox_stuck[90m])"
+        instant = true
+        refId   = "A"
       })
     }
 
@@ -212,8 +218,9 @@ resource "grafana_rule_group" "business_monitoring" {
       }
       datasource_uid = var.prometheus_datasource_uid
       model = jsonencode({
-        expr  = "manbitna_presence_urgent_overdue"
-        refId = "A"
+        expr    = "last_over_time(manbitna_presence_urgent_overdue[90m])"
+        instant = true
+        refId   = "A"
       })
     }
 
@@ -255,8 +262,9 @@ resource "grafana_rule_group" "business_monitoring" {
       }
       datasource_uid = var.prometheus_datasource_uid
       model = jsonencode({
-        expr  = "(manbitna_sessions_today_scheduled > 0) unless on(school) (manbitna_registers_today_submitted > 0)"
-        refId = "A"
+        expr    = "(last_over_time(manbitna_sessions_today_scheduled[90m]) > 0) unless on(school) (last_over_time(manbitna_registers_today_submitted[90m]) > 0)"
+        instant = true
+        refId   = "A"
       })
     }
 
@@ -298,8 +306,9 @@ resource "grafana_rule_group" "business_monitoring" {
       }
       datasource_uid = var.prometheus_datasource_uid
       model = jsonencode({
-        expr  = "absent(manbitna_schools_by_status)"
-        refId = "A"
+        expr    = "absent_over_time(manbitna_schools_by_status[2h])"
+        instant = true
+        refId   = "A"
       })
     }
 
@@ -341,8 +350,9 @@ resource "grafana_rule_group" "business_monitoring" {
       }
       datasource_uid = var.loki_datasource_uid
       model = jsonencode({
-        expr  = "sum(count_over_time({service_name=~\"manbitna-production|manbitna\"} | json | ev=\"request\" | status >= 500 [15m]))"
-        refId = "A"
+        expr      = "sum(count_over_time({service_name=~\"manbitna-production|manbitna\"} | json | ev=\"request\" | status >= 500 [15m]))"
+        queryType = "instant"
+        refId     = "A"
       })
     }
 
@@ -390,8 +400,9 @@ resource "grafana_rule_group" "push_monitoring" {
       }
       datasource_uid = var.loki_datasource_uid
       model = jsonencode({
-        expr  = "sum(count_over_time({service_name=~\"manbitna-production|manbitna\"} | json | ev=\"send\" | channel=~\"fcm|apns|web_push\" | class=\"provider_refused\" [5m]))"
-        refId = "A"
+        expr      = "sum(count_over_time({service_name=~\"manbitna-production|manbitna\"} | json | ev=\"send\" | channel=~\"fcm|apns|web_push\" | class=\"provider_refused\" [5m]))"
+        queryType = "instant"
+        refId     = "A"
       })
     }
 
@@ -433,8 +444,9 @@ resource "grafana_rule_group" "push_monitoring" {
       }
       datasource_uid = var.loki_datasource_uid
       model = jsonencode({
-        expr  = "max_over_time({service_name=~\"manbitna-production|manbitna\"} | json | ev=\"send\" | category=\"urgent_presence_requests\" | unwrap lag_ms [5m])"
-        refId = "A"
+        expr      = "max_over_time({service_name=~\"manbitna-production|manbitna\"} | json | ev=\"send\" | category=\"urgent_presence_requests\" | unwrap lag_ms [5m])"
+        queryType = "instant"
+        refId     = "A"
       })
     }
 
@@ -476,8 +488,9 @@ resource "grafana_rule_group" "push_monitoring" {
       }
       datasource_uid = var.loki_datasource_uid
       model = jsonencode({
-        expr  = "sum(count_over_time({service_name=~\"manbitna-production|manbitna\"} | json | ev=\"push_open\" | resolve_outcome!=\"ok\" [15m]))"
-        refId = "A"
+        expr      = "sum(count_over_time({service_name=~\"manbitna-production|manbitna\"} | json | ev=\"push_open\" | resolve_outcome!=\"ok\" [15m]))"
+        queryType = "instant"
+        refId     = "A"
       })
     }
 
@@ -519,8 +532,9 @@ resource "grafana_rule_group" "push_monitoring" {
       }
       datasource_uid = var.prometheus_datasource_uid
       model = jsonencode({
-        expr  = "sum(manbitna_push_stuck)"
-        refId = "A"
+        expr    = "sum(last_over_time(manbitna_push_stuck[90m]))"
+        instant = true
+        refId   = "A"
       })
     }
 
@@ -562,8 +576,9 @@ resource "grafana_rule_group" "push_monitoring" {
       }
       datasource_uid = var.loki_datasource_uid
       model = jsonencode({
-        expr  = "sum(count_over_time({service_name=~\"manbitna-production|manbitna\"} | json | ev=\"send\" | channel=~\"fcm|apns|web_push\" | class=\"destination_expired\" [1h]))"
-        refId = "A"
+        expr      = "sum(count_over_time({service_name=~\"manbitna-production|manbitna\"} | json | ev=\"send\" | channel=~\"fcm|apns|web_push\" | class=\"destination_expired\" [1h]))"
+        queryType = "instant"
+        refId     = "A"
       })
     }
 
