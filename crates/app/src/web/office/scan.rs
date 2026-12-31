@@ -80,6 +80,11 @@ struct ScanPage {
     /// The scanner's own endpoints.
     post_href: String,
     recent_href: String,
+    /// Sheet photo reading endpoints (063): populated only when the actor holds `ManagePaper`.
+    can_read_sheets: bool,
+    sheet_resolve_href: String,
+    sheets_base_href: String,
+    photo_i18n: String,
     /// Why the camera cannot start (class scanner outside its window); empty when it can.
     blocked: String,
     /// The late context of a scan after the class ended (028 FR-027); empty inside the window.
@@ -211,6 +216,10 @@ async fn entrance_page(auth: Auth, Extension(db): Extension<Db>, State(config): 
     let now = now_utc(&config);
     let recent = entrance_now(&req, now, tr, &fmt).await.map_err(internal)?;
     let root = school_path(&actor.school.slug, format_args!("/{}/office/scan", actor.role.as_str()));
+    let can_read_sheets = crate::web::attendance_ui::allow_action(&req, domain::Action::ManagePaper, &domain::Resource::School(actor.school_id), actor.school.today).await;
+    let sheets_base = if can_read_sheets { crate::paper::web::base(&req) } else { String::new() };
+    let sheet_resolve_href = if can_read_sheets { format!("{sheets_base}/resolve") } else { String::new() };
+    let photo_i18n = if can_read_sheets { crate::paper::web::photo_i18n_json(tr) } else { String::new() };
     let page = ScanPage {
         layout, tr, shell,
         title: tr.t("scan-entrance-title"),
@@ -219,6 +228,10 @@ async fn entrance_page(auth: Auth, Extension(db): Extension<Db>, State(config): 
         back_href: home_path(actor),
         post_href: root.clone(),
         recent_href: format!("{root}/recent"),
+        can_read_sheets,
+        sheet_resolve_href,
+        sheets_base_href: sheets_base,
+        photo_i18n,
         blocked: String::new(),
         late: String::new(),
         manual_href: String::new(),
@@ -400,6 +413,10 @@ async fn session_page(
         back_href: register.clone(),
         post_href: root.clone(),
         recent_href: format!("{root}/recent"),
+        can_read_sheets: false,
+        sheet_resolve_href: String::new(),
+        sheets_base_href: String::new(),
+        photo_i18n: String::new(),
         manual_href: if blocked.is_empty() { String::new() } else { register },
         manual_label: tr.t("scan-manual-fallback"),
         blocked,

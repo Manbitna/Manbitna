@@ -1,0 +1,260 @@
+{
+  "version": 1,
+  "units": "mm",
+  "origin": "top_left",
+  "direction": "rtl",
+  "qr_corner_rtl": "top_left",
+  "qr_corner_ltr": "top_right",
+  "canonical_px_per_mm": 4,
+  "corner_marks": {
+    "size_mm": 5.0,
+    "inset_mm": 5.0,
+    "center_from_edge_mm": 7.5
+  },
+  "sheets": {
+    "attendance": {
+      "slice": 1,
+      "orientation": "portrait",
+      "page_width_mm": 210.0,
+      "page_height_mm": 297.0,
+      "canonical_width_px": 840,
+      "canonical_height_px": 1188,
+      "padding": {
+        "top_mm": 11.0,
+        "right_mm": 13.0,
+        "bottom_mm": 10.0,
+        "left_mm": 13.0
+      },
+      "table": {
+        "top_mm": 64.0,
+        "right_mm": 197.0,
+        "left_mm": 13.0,
+        "width_mm": 184.0,
+        "header_height_mm": 18.0,
+        "row_height_mm": 9.2,
+        "rows_per_page": 20,
+        "has_taken_row": true,
+        "taken_row_height_mm": 9.2,
+        "fixed_columns_from_right_mm": {
+          "number": 8.0,
+          "name": 42.0
+        },
+        "day_area_width_mm": 134.0,
+        "day_area_right_mm": 147.0,
+        "day_count_min": 1,
+        "day_count_max": 7,
+        "subcolumns_rtl": ["absent", "late", "excused"],
+        "circle_diameter_mm": 6.0,
+        "circle_center_formula": {
+          "day_width_mm": "day_area_width_mm / day_count",
+          "subcol_width_mm": "day_width_mm / 3.0",
+          "cx_mm": "day_area_right_mm - day_index * day_width_mm - (subcol_index + 0.5) * subcol_width_mm",
+          "cy_mm": "table.top_mm + table.header_height_mm + (row_index + 0.5) * table.row_height_mm",
+          "taken_cx_mm": "day_area_right_mm - (day_index + 0.5) * day_width_mm",
+          "taken_cy_mm": "table.top_mm + table.header_height_mm + (rows_per_page + 0.5) * table.row_height_mm"
+        }
+      }
+    },
+    "recitation": {
+      "slice": 2,
+      "orientation": "landscape",
+      "page_width_mm": 297.0,
+      "page_height_mm": 210.0,
+      "canonical_width_px": 1188,
+      "canonical_height_px": 840,
+      "padding": {
+        "top_mm": 11.0,
+        "right_mm": 13.0,
+        "bottom_mm": 10.0,
+        "left_mm": 13.0
+      },
+      "table": {
+        "top_mm": 60.0,
+        "right_mm": 284.0,
+        "left_mm": 13.0,
+        "width_mm": 271.0,
+        "header_height_mm": 18.0,
+        "row_height_mm": 9.6,
+        "rows_per_page": 12,
+        "circle_diameter_mm": 6.0,
+        "columns_rtl": [
+          { "key": "number", "kind": "meta", "width_mm": 8.0 },
+          { "key": "name", "kind": "meta", "width_mm": 35.0 },
+          { "key": "owed_asked", "kind": "printed", "width_mm": 12.0 },
+          { "key": "owed_all", "kind": "circle", "group": "owed", "width_mm": 11.0 },
+          { "key": "owed_half", "kind": "circle", "group": "owed", "width_mm": 11.0 },
+          { "key": "new_passage", "kind": "printed", "width_mm": 26.0 },
+          { "key": "new_mastered", "kind": "circle", "group": "new_grade", "width_mm": 12.0 },
+          { "key": "new_memorized", "kind": "circle", "group": "new_grade", "width_mm": 12.0 },
+          { "key": "new_revision", "kind": "circle", "group": "new_grade", "width_mm": 14.0 },
+          { "key": "review_passage", "kind": "printed", "width_mm": 26.0 },
+          { "key": "review_mastered", "kind": "circle", "group": "review_grade", "width_mm": 12.0 },
+          { "key": "review_memorized", "kind": "circle", "group": "review_grade", "width_mm": 12.0 },
+          { "key": "review_revision", "kind": "circle", "group": "review_grade", "width_mm": 14.0 },
+          { "key": "next_5", "kind": "circle", "group": "next_repeat", "width_mm": 10.0 },
+          { "key": "next_10", "kind": "circle", "group": "next_repeat", "width_mm": 10.0 },
+          { "key": "next_20", "kind": "circle", "group": "next_repeat", "width_mm": 10.0 },
+          { "key": "other_passage", "kind": "handwriting", "width_mm": 36.0 }
+        ]
+      }
+    },
+    "start": {
+      "slice": 2,
+      "orientation": "landscape",
+      "page_width_mm": 297.0,
+      "page_height_mm": 210.0,
+      "canonical_width_px": 1188,
+      "canonical_height_px": 840,
+      "padding": {
+        "top_mm": 11.0,
+        "right_mm": 13.0,
+        "bottom_mm": 10.0,
+        "left_mm": 13.0
+      },
+      "table": {
+        "top_mm": 60.0,
+        "right_mm": 284.0,
+        "left_mm": 13.0,
+        "width_mm": 271.0,
+        "header_height_mm": 18.0,
+        "row_height_mm": 6.0,
+        "rows_per_page": 20,
+        "circle_diameter_mm": 5.2,
+        "note": "Exact start row height and circle width must be verified when Slice 2 pins attendance.html start CSS; bump LAYOUT if changed after printing begins.",
+        "columns_rtl": [
+          { "key": "number", "kind": "meta", "width_mm": 8.0 },
+          { "key": "name", "kind": "meta", "width_mm": 40.0 },
+          { "key": "unit_surah", "kind": "circle", "group": "unit", "width_mm": 19.0 },
+          { "key": "unit_verses", "kind": "circle", "group": "unit", "width_mm": 19.0 },
+          { "key": "unit_page", "kind": "circle", "group": "unit", "width_mm": 19.0 },
+          { "key": "unit_eighth", "kind": "circle", "group": "unit", "width_mm": 19.0 },
+          { "key": "unit_quarter", "kind": "circle", "group": "unit", "width_mm": 19.0 },
+          { "key": "unit_half", "kind": "circle", "group": "unit", "width_mm": 19.0 },
+          { "key": "unit_hizb", "kind": "circle", "group": "unit", "width_mm": 19.0 },
+          { "key": "unit_size", "kind": "handwriting", "width_mm": 20.0 },
+          { "key": "start_surah", "kind": "handwriting", "width_mm": 44.0 },
+          { "key": "start_verse", "kind": "handwriting", "width_mm": 26.0 }
+        ]
+      }
+    },
+    "exercises": {
+      "slice": 3,
+      "orientation": "landscape",
+      "page_width_mm": 297.0,
+      "page_height_mm": 210.0,
+      "canonical_width_px": 1188,
+      "canonical_height_px": 840,
+      "padding": {
+        "top_mm": 11.0,
+        "right_mm": 13.0,
+        "bottom_mm": 10.0,
+        "left_mm": 13.0
+      },
+      "table": {
+        "top_mm": 60.0,
+        "right_mm": 284.0,
+        "left_mm": 13.0,
+        "width_mm": 271.0,
+        "header_height_mm": 18.0,
+        "row_height_mm": 8.5,
+        "rows_per_page": 12,
+        "circle_diameter_mm": 6.0,
+        "bottom_handwriting_box": {
+          "key": "new_exercises",
+          "left_mm": 13.0,
+          "top_mm": 188.5,
+          "width_mm": 271.0,
+          "height_mm": 16.5
+        },
+        "columns_rtl": [
+          { "key": "number", "kind": "meta", "width_mm": 8.0 },
+          { "key": "name", "kind": "meta", "width_mm": 43.0 },
+          { "key": "ex_0", "kind": "circle", "group": "ex_0", "width_mm": 44.0 },
+          { "key": "ex_1", "kind": "circle", "group": "ex_1", "width_mm": 44.0 },
+          { "key": "ex_2", "kind": "circle", "group": "ex_2", "width_mm": 44.0 },
+          { "key": "ex_3", "kind": "circle", "group": "ex_3", "width_mm": 44.0 },
+          { "key": "ex_4", "kind": "circle", "group": "ex_4", "width_mm": 44.0 }
+        ]
+      }
+    },
+    "term": {
+      "slice": 3,
+      "orientation": "portrait",
+      "page_width_mm": 210.0,
+      "page_height_mm": 297.0,
+      "canonical_width_px": 840,
+      "canonical_height_px": 1188,
+      "padding": {
+        "top_mm": 11.0,
+        "right_mm": 13.0,
+        "bottom_mm": 10.0,
+        "left_mm": 13.0
+      },
+      "table": {
+        "top_mm": 64.0,
+        "right_mm": 197.0,
+        "left_mm": 13.0,
+        "width_mm": 184.0,
+        "header_height_mm": 24.0,
+        "row_height_mm": 28.0,
+        "rows_per_page": 6,
+        "circle_diameter_mm": 5.6,
+        "columns_rtl": [
+          { "key": "number", "kind": "meta", "width_mm": 8.0 },
+          { "key": "name", "kind": "meta", "width_mm": 34.0 },
+          { "key": "ch_0", "kind": "circle", "group": "ch_0", "width_mm": 11.0 },
+          { "key": "ch_1", "kind": "circle", "group": "ch_1", "width_mm": 11.0 },
+          { "key": "ch_2", "kind": "circle", "group": "ch_2", "width_mm": 11.0 },
+          { "key": "ch_3", "kind": "circle", "group": "ch_3", "width_mm": 11.0 },
+          { "key": "ch_4", "kind": "circle", "group": "ch_4", "width_mm": 11.0 },
+          { "key": "ch_5", "kind": "circle", "group": "ch_5", "width_mm": 11.0 },
+          { "key": "ch_6", "kind": "circle", "group": "ch_6", "width_mm": 11.0 },
+          { "key": "ch_7", "kind": "circle", "group": "ch_7", "width_mm": 11.0 },
+          { "key": "ch_8", "kind": "circle", "group": "ch_8", "width_mm": 11.0 },
+          { "key": "goal_new", "kind": "handwriting", "width_mm": 14.0 },
+          { "key": "goal_review", "kind": "handwriting", "width_mm": 14.0 },
+          { "key": "back_note", "kind": "circle", "group": "back_note", "width_mm": 15.0 }
+        ]
+      }
+    },
+    "availability": {
+      "slice": 3,
+      "orientation": "portrait",
+      "page_width_mm": 210.0,
+      "page_height_mm": 297.0,
+      "canonical_width_px": 840,
+      "canonical_height_px": 1188,
+      "padding": {
+        "top_mm": 11.0,
+        "right_mm": 13.0,
+        "bottom_mm": 10.0,
+        "left_mm": 13.0
+      },
+      "table": {
+        "top_mm": 64.0,
+        "right_mm": 197.0,
+        "left_mm": 13.0,
+        "width_mm": 184.0,
+        "header_height_mm": 16.0,
+        "row_height_mm": 16.0,
+        "rows_per_page": 7,
+        "circle_diameter_mm": 6.0,
+        "columns_rtl": [
+          { "key": "day", "kind": "meta", "width_mm": 28.0 },
+          { "key": "h_08", "kind": "circle", "group": "h_08", "width_mm": 13.0 },
+          { "key": "h_09", "kind": "circle", "group": "h_09", "width_mm": 13.0 },
+          { "key": "h_10", "kind": "circle", "group": "h_10", "width_mm": 13.0 },
+          { "key": "h_11", "kind": "circle", "group": "h_11", "width_mm": 13.0 },
+          { "key": "h_12", "kind": "circle", "group": "h_12", "width_mm": 13.0 },
+          { "key": "h_13", "kind": "circle", "group": "h_13", "width_mm": 13.0 },
+          { "key": "h_14", "kind": "circle", "group": "h_14", "width_mm": 13.0 },
+          { "key": "h_15", "kind": "circle", "group": "h_15", "width_mm": 13.0 },
+          { "key": "h_16", "kind": "circle", "group": "h_16", "width_mm": 13.0 },
+          { "key": "h_17", "kind": "circle", "group": "h_17", "width_mm": 13.0 },
+          { "key": "h_18", "kind": "circle", "group": "h_18", "width_mm": 13.0 },
+          { "key": "h_19", "kind": "circle", "group": "h_19", "width_mm": 13.0 }
+        ]
+      }
+    }
+  }
+}

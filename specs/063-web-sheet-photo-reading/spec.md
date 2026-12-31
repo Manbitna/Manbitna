@@ -1,6 +1,6 @@
 # Feature Specification: Read a sheet from a photo on the web
 
-**Feature Branch**: `062-web-sheet-photo-reading` (not created yet)
+**Feature Branch**: `063-web-sheet-photo-reading` (worktree branch: `worktree/web-sheet-photo-reading`)
 
 **Created**: 2026-12-30
 

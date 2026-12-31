@@ -808,3 +808,86 @@ async fn paper_phase5_choices_exercises_term_and_availability() {
     let wins: i64 = o.query_one("SELECT count(*) FROM staff_availability WHERE staff_id = $1 AND removed_at IS NULL", &[&staff::STAFF_SIDR_AMINA]).await.unwrap().get(0);
     assert_eq!(wins, 1);
 }
+
+/// 063: cookie-authenticated web JSON endpoints reuse 060 logic, enforce access boundaries
+/// (including foreign-school `nour` codes), and persist `from_photo` through HTML form submission.
+#[tokio::test]
+async fn web_photo_reading_routes_provenance_and_school_isolation() {
+    let Some(site) = site().await else { return };
+    let o = &site.db.owner;
+    let director_cookie = site.cookie_for(ids::MEMBERSHIP_SIDR_DIRECTOR).await;
+    let admin_cookie = site.cookie_for(ids::MEMBERSHIP_SIDR_YUSUF).await;
+    let teacher_cookie = site.cookie_for(sids::MEMBERSHIP_SIDR_TEACHER2).await;
+    let base = "/s/sidr/director/office/sheets";
+    let today: chrono::NaiveDate = o.query_one("SELECT (now() AT TIME ZONE 'Africa/Algiers')::date", &[]).await.unwrap().get(0);
+    let session = new_id();
+    o.execute(
+        "INSERT INTO sessions (id, school_id, group_id, session_date, start_time, end_time, teacher_id, status, source) \
+         VALUES ($1, $2, $3, $4, TIME '00:00', TIME '00:30', $5, 'scheduled', 'one_off')",
+        &[&session, &ids::SIDR, &gid::SIDR_FIRST_A, &today, &staff::STAFF_SIDR_AMINA],
+    )
+    .await
+    .unwrap();
+    let person: Uuid = o.query_one("SELECT person_id FROM staff WHERE id = $1", &[&staff::STAFF_SIDR_AMINA]).await.unwrap().get(0);
+    site.form(&format!("{base}/work"), &director_cookie, &[("person", &person.to_string()), ("paper", "1")]).await;
+    let staff_id = staff::STAFF_SIDR_AMINA.to_string();
+    let week = today.to_string();
+    assert_eq!(site.form(&format!("{base}/print"), &director_cookie, &[("week", &week), ("teacher", &staff_id)]).await.status, StatusCode::OK);
+    let sheet: Uuid = o.query_one("SELECT id FROM paper_sheets WHERE kind = 'attendance' ORDER BY number DESC LIMIT 1", &[]).await.unwrap().get(0);
+
+    let post_json = |uri: String, cookie: &str, body: serde_json::Value| {
+        Request::builder()
+            .method(Method::POST)
+            .uri(uri)
+            .header("cookie", cookie)
+            .header("sec-fetch-site", "same-origin")
+            .header("content-type", "application/json")
+            .body(Body::from(body.to_string()))
+            .unwrap()
+    };
+    let code = app::paper::code::payload("fictional-check-in-secret", ids::SIDR, app::paper::code::Target::Sheet { id: sheet, layout: 1, page: 1 });
+    let link = format!("http://localhost:8787/p/{code}");
+
+    // Office resolves sheet with include_entry + web entry_url.
+    let res = site.send(post_json(format!("{base}/resolve"), &director_cookie, serde_json::json!({ "code": link, "include_entry": true }))).await;
+    assert_eq!(res.status, StatusCode::OK, "{}", res.body);
+    let rb: serde_json::Value = serde_json::from_str(&res.body).unwrap();
+    assert_eq!(rb["entry_url"].as_str(), Some(format!("{base}/{sheet}").as_str()));
+    assert_eq!(rb["entry"]["page_size"].as_i64(), Some(20));
+
+    // Teacher and foreign-school (`nour`) codes answer 404.
+    assert_eq!(site.send(post_json("/s/sidr/teacher/office/sheets/resolve".into(), &teacher_cookie, serde_json::json!({ "code": link }))).await.status, StatusCode::NOT_FOUND);
+    let foreign = app::paper::code::payload("fictional-check-in-secret", ids::NOUR, app::paper::code::Target::Sheet { id: sheet, layout: 1, page: 1 });
+    assert_eq!(site.send(post_json(format!("{base}/resolve"), &director_cookie, serde_json::json!({ "code": format!("http://localhost:8787/p/{foreign}") }))).await.status, StatusCode::NOT_FOUND);
+
+    // Administrator cannot resolve behaviour slip, but can resolve request form.
+    let slip = app::paper::code::payload("fictional-check-in-secret", ids::SIDR, app::paper::code::Target::Form { staff: staff::STAFF_SIDR_AMINA, form: 1 });
+    assert_eq!(site.send(post_json("/s/sidr/administrator/office/sheets/resolve".into(), &admin_cookie, serde_json::json!({ "code": format!("http://localhost:8787/p/{slip}") }))).await.status, StatusCode::NOT_FOUND);
+    let req_form = app::paper::code::payload("fictional-check-in-secret", ids::SIDR, app::paper::code::Target::Form { staff: staff::STAFF_SIDR_AMINA, form: 2 });
+    assert_eq!(site.send(post_json("/s/sidr/administrator/office/sheets/resolve".into(), &admin_cookie, serde_json::json!({ "code": format!("http://localhost:8787/p/{req_form}") }))).await.status, StatusCode::OK);
+
+    // Entry page and check-in page load only tiny sheet-entry.js lazily and carry form/pile markers.
+    let page = site.get(&format!("{base}/{sheet}"), &director_cookie).await;
+    assert_eq!(page.status, StatusCode::OK, "{}", page.body);
+    assert!(page.body.contains("/js/sheet-entry.js"));
+    assert!(!page.body.contains("/js/sheet-reader.js"));
+    assert!(page.body.contains("name=\"from_photo\""));
+
+    let check_in_page = site.get(&format!("{base}/check-in"), &director_cookie).await;
+    assert_eq!(check_in_page.status, StatusCode::OK);
+    assert!(check_in_page.body.contains("data-pile-checkin"));
+
+    // HTML form submit with from_photo=1 persists provenance on register and sheet event.
+    let batch = field(&page.body, &format!("batch_{session}"));
+    let pupil = field(&page.body, &format!("pupil_{session}"));
+    let (day, batch_k, taken_k, pupil_k, mark_k) =
+        (session.to_string(), format!("batch_{session}"), format!("taken_{session}"), format!("pupil_{session}"), format!("mark_{session}_{pupil}"));
+    let enter = format!("{base}/{sheet}/enter");
+    let review = site.form(&enter, &director_cookie, &[("day", &day), (&batch_k, &batch), (taken_k.as_str(), "1"), (&pupil_k, &pupil), (&mark_k, "absent"), ("from_photo", "1")]).await;
+    assert_eq!(review.status, StatusCode::OK, "{}", review.body);
+    assert!(review.body.contains("name=\"from_photo\" value=\"1\""), "{}", review.body);
+    let sent = site.form(&enter, &director_cookie, &[("day", &day), (&batch_k, &batch), (taken_k.as_str(), "1"), (&pupil_k, &pupil), (&mark_k, "absent"), ("from_photo", "1"), ("confirm", "1")]).await;
+    assert_eq!(sent.status, StatusCode::SEE_OTHER, "{}", sent.body);
+    let reg_photo: bool = o.query_one("SELECT from_photo FROM registers WHERE session_id = $1", &[&session]).await.unwrap().get(0);
+    assert!(reg_photo, "web HTML confirm with from_photo=1 records provenance");
+}

@@ -328,6 +328,8 @@ fn every_message_without_arguments_or_with_standard_ones_formats() {
         .str("choice", "3")
         .str("clear", "3")
         .str("teacher", "3")
+        .str("pages", "3")
+        .str("title", "3")
         .gender(Gender::Female);
     for lang in Lang::ALL {
         for id in Catalog::message_ids(lang) {

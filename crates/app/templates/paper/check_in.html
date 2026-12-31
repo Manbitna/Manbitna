@@ -4,12 +4,26 @@
 {% import "components/actions.html" as actions %}
 {% import "components/feedback.html" as fb %}
 {% import "components/inputs.html" as inputs %}
+{% block browser_telemetry_options %} data-skip-replay{% endblock %}
+{% block page_head %}<link rel="stylesheet" href="/css/scan.css"><script nonce="{{ layout.nonce }}" src="/js/sheet-entry.js" defer></script>{% endblock %}
 {% block page %}
 <div class="stack">
 {{ nav::page_header(title, actions, back_href, tr.t("action-back"), "", false, true) }}
 {% if !said.is_empty() %}{{ fb::banner("success", said, "", "", tr.t("action-close")) }}{% endif %}
 {% for w in warnings %}{{ fb::banner("warning", w, "", "", tr.t("action-close")) }}{% endfor %}
 {% if !error.is_empty() %}{{ fb::banner("danger", error, "", "", tr.t("action-close")) }}{% endif %}
+<section class="stack" data-pile-checkin data-sheets-base="{{ sheets_base }}">
+  <div class="sr-entry-bar">
+    <button type="button" class="btn" data-variant="secondary" data-pile-camera><svg class="icon" aria-hidden="true"><use href="#i-camera"/></svg> {{ tr.t("paper-photo-check-in-camera") }}</button>
+    <label class="btn scan-file-label" data-variant="secondary"><input class="scan-file-input" type="file" accept="image/*" data-pile-file><svg class="icon" aria-hidden="true"><use href="#i-upload"/></svg> {{ tr.t("paper-photo-choose-image") }}</label>
+    <button type="button" class="btn" data-variant="quiet" data-pile-stop hidden>{{ tr.t("scan-stop") }}</button>
+  </div>
+  <p class="sr-note t-small">{{ tr.t("paper-photo-queue-private-web") }}</p>
+  <video class="scan-video" data-pile-video playsinline muted hidden></video>
+  <div class="sr-mount" data-pile-queue aria-live="polite"></div>
+  <div class="sr-mount" data-pile-review aria-live="polite"></div>
+  <script type="application/json" data-sr-i18n>{{ photo_i18n|safe }}</script>
+</section>
 <form class="card stack" method="post" action="{{ action }}">
   <label>{{ tr.t("paper-check-in-field") }} <input name="sheet" autofocus required maxlength="200" autocomplete="off" dir="ltr"></label>
   <div>{% call actions::button(tr.t("paper-check-in-add"), "primary", "submit") %}{% endcall %}</div>

@@ -78224,6 +78224,52 @@
         }
       }
     },
+    "paper-photo-apply-to-form" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "تعبئة النموذج للمراجعة"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Fill form for review"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Remplir le formulaire pour vérification"
+          }
+        }
+      }
+    },
+    "paper-photo-back-to-form" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "العودة إلى النموذج"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Back to form"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Retour au formulaire"
+          }
+        }
+      }
+    },
     "paper-photo-blurry" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -78243,6 +78289,121 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Image floue : stabilisez le téléphone"
+          }
+        }
+      }
+    },
+    "paper-photo-change-answer" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "تغيير الجواب"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Change answer"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Modifier la réponse"
+          }
+        }
+      }
+    },
+    "paper-photo-check-in-camera" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "بدء كاميرا الاستلام"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Start check-in camera"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Démarrer la caméra de réception"
+          }
+        }
+      }
+    },
+    "paper-photo-check-in-only-code" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "سُجّل الاستلام دون قراءة لأن زوايا الورقة لم تظهر كلها."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Checked in without reading because not all corner marks were visible."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Réception enregistrée sans lecture car les coins n’étaient pas tous visibles."
+          }
+        }
+      }
+    },
+    "paper-photo-choose-image" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "التقاط صورة أو اختيار ملف"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Take a photo or choose a file"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Prendre une photo ou choisir un fichier"
+          }
+        }
+      }
+    },
+    "paper-photo-choose-option" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "اختر الجواب الصحيح"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Choose the right answer"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Choisissez la bonne réponse"
           }
         }
       }
@@ -78270,6 +78431,29 @@
         }
       }
     },
+    "paper-photo-clear-empty" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "فارغ"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Blank"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Vide"
+          }
+        }
+      }
+    },
     "paper-photo-clear-of-total" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -78293,6 +78477,29 @@
         }
       }
     },
+    "paper-photo-clear-rows" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "الصفوف الواضحة (%1$lld)"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Clear rows (%1$lld)"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Lignes claires (%1$lld)"
+          }
+        }
+      }
+    },
     "paper-photo-confirm-choice" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -78312,6 +78519,29 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Confirmer : %1$@"
+          }
+        }
+      }
+    },
+    "paper-photo-conflict-sent" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "سبق إرسال هذا السجل من جهة أخرى. يُعتمد الإرسال الأسبق."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "This register was already submitted elsewhere. The earlier submission stands."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ce registre a déjà été envoyé ailleurs. Le premier envoi fait foi."
           }
         }
       }
@@ -78431,6 +78661,167 @@
         }
       }
     },
+    "paper-photo-day-sent-locked" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "سبق إرسال هذا اليوم، وتُجاهل عند القراءة."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "This day was already sent and is ignored by reading."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ce jour a déjà été envoyé et est ignoré par la lecture."
+          }
+        }
+      }
+    },
+    "paper-photo-drop-reading" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "إلغاء القراءة"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Discard reading"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Annuler la lecture"
+          }
+        }
+      }
+    },
+    "paper-photo-file-blurry" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "الصورة غير واضحة. اختر صورة أثبت، أو جرّب الكاميرا، أو أدخل يدويًا."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The image is blurry. Pick a sharper photo, try the camera, or enter by hand."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "L’image est floue. Choisissez une photo plus nette, essayez la caméra ou saisissez manuellement."
+          }
+        }
+      }
+    },
+    "paper-photo-file-missing-corners" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "لم تظهر زوايا الورقة الأربع كاملة. ابتعد قليلًا أو اختر صورة كاملة للورقة، أو أدخل يدويًا."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Not all four corner marks are visible. Move back, choose a full photo, or enter by hand."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Les quatre coins de la feuille ne sont pas tous visibles. Reculez ou choisissez une photo complète, ou saisissez manuellement."
+          }
+        }
+      }
+    },
+    "paper-photo-file-too-dark" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "الصورة معتمة جدًا. اختر صورة أوضح، أو جرّب الكاميرا، أو أدخل يدويًا."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The image is too dark. Pick a brighter photo, try the camera, or enter by hand."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "L’image est trop sombre. Choisissez une photo plus claire, essayez la caméra ou saisissez manuellement."
+          }
+        }
+      }
+    },
+    "paper-photo-file-unreadable" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "تعذّر قراءة هذه الصورة. اختر صورة أخرى، أو جرّب الكاميرا، أو أدخل يدويًا."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Could not read this image. Choose another photo, try the camera, or enter by hand."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Impossible de lire cette image. Choisissez une autre image, essayez la caméra ou saisissez manuellement."
+          }
+        }
+      }
+    },
+    "paper-photo-file-unsupported" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "هذا الملف ليس صورة مدعومة. اختر صورة JPG أو PNG أو WebP، أو أدخل الورقة يدويًا."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "This file is not a supported image. Choose a JPG, PNG, or WebP image, or enter the sheet by hand."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ce fichier n’est pas une image prise en charge. Choisissez un JPG, PNG ou WebP, ou saisissez la feuille manuellement."
+          }
+        }
+      }
+    },
     "paper-photo-fold-note" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -78473,6 +78864,29 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Texte manuscrit : %1$lld"
+          }
+        }
+      }
+    },
+    "paper-photo-handwriting-empty" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "اكتب ما في الصورة"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Type what is in the image"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Recopiez ce qui apparaît sur l’image"
           }
         }
       }
@@ -78615,6 +79029,75 @@
         }
       }
     },
+    "paper-photo-layout-new-web" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "هذه الورقة أحدث من هذه النسخة. حدّث الصفحة أو انتظر التحديث، ويمكنك الإدخال يدويًا الآن."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "This sheet layout is newer than this page. Refresh or wait for an update; manual entry works now."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cette feuille est plus récente que cette version. Rechargez la page ou attendez la mise à jour ; la saisie manuelle fonctionne maintenant."
+          }
+        }
+      }
+    },
+    "paper-photo-layout-old-web" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "تخطيط هذه الورقة قديم ولا يمكن قراءته تلقائيًا. يمكنك الإدخال يدويًا الآن."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "This sheet layout is older and cannot be read automatically. Manual entry works now."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Le modèle de cette feuille est ancien et ne peut pas être lu automatiquement. Vous pouvez saisir manuellement maintenant."
+          }
+        }
+      }
+    },
+    "paper-photo-load-failed" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "تعذّر تحميل أداة القراءة. تحقّق من الاتصال أو أدخل يدويًا."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Could not load the sheet reader. Check your connection or enter by hand."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Impossible de charger le lecteur. Vérifiez la connexion ou saisissez manuellement."
+          }
+        }
+      }
+    },
     "paper-photo-manual-entry" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -78707,6 +79190,29 @@
         }
       }
     },
+    "paper-photo-missing-pages" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "صفحات لم تُقرأ بعد: %1$@"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Missing pages: %1$@"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pages non lues : %1$@"
+          }
+        }
+      }
+    },
     "paper-photo-mostly-doubtful-body" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -78772,6 +79278,52 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Reculez le téléphone pour montrer toute la feuille"
+          }
+        }
+      }
+    },
+    "paper-photo-network-kept" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "انقطع الاتصال. بقيت القراءة في هذه الصفحة حتى يعود الاتصال أو يُغلق التبويب."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Connection lost. The reading stays in this tab until the connection returns or the tab closes."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Connexion perdue. La lecture reste sur cette page jusqu’au retour du réseau ou à la fermeture de l’onglet."
+          }
+        }
+      }
+    },
+    "paper-photo-next-missing-page" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "أضف الصفحة %1$@"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Add page %1$@"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ajouter la page %1$@"
           }
         }
       }
@@ -78845,6 +79397,29 @@
         }
       }
     },
+    "paper-photo-nocam-none" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "لم يُعثر على كاميرا متصلة. يمكنك التقاط صورة أو اختيار ملف، أو الإدخال يدويًا."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No camera was found. You can take a photo, choose a file, or enter by hand."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Aucune caméra détectée. Vous pouvez prendre une photo, choisir un fichier ou saisir manuellement."
+          }
+        }
+      }
+    },
     "paper-photo-nocam-title" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -78868,6 +79443,29 @@
         }
       }
     },
+    "paper-photo-nocam-web" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "الكاميرا غير مسموح بها. اسمح لها من إعدادات المتصفح بجانب عنوان الموقع، أو التقط صورة، أو اختر ملفًا."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Camera permission is blocked. Allow it in your browser settings next to the site address, or take a photo or choose a file."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "La caméra n’est pas autorisée. Autorisez-la dans les réglages du navigateur à côté de l’adresse du site, ou prenez une photo ou choisissez un fichier."
+          }
+        }
+      }
+    },
     "paper-photo-open-form" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -78887,6 +79485,29 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Ouvrir le formulaire"
+          }
+        }
+      }
+    },
+    "paper-photo-open-register" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "فتح السجل"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Open register"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ouvrir le registre"
           }
         }
       }
@@ -78933,6 +79554,29 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Ouvrir la feuille %1$@"
+          }
+        }
+      }
+    },
+    "paper-photo-other-pages" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "اختر صورة أخرى"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Choose another image"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Choisir une autre image"
           }
         }
       }
@@ -79025,6 +79669,29 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Page %1$@"
+          }
+        }
+      }
+    },
+    "paper-photo-pages-progress" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "الصفحات المقروءة: %1$@ من %2$@"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pages read: %1$@ of %2$@"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pages lues : %1$@ sur %2$@"
           }
         }
       }
@@ -79166,6 +79833,29 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "La photo est lue sur ce téléphone et n’est pas enregistrée."
+          }
+        }
+      }
+    },
+    "paper-photo-private-note-web" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "تُقرأ الصورة في هذا المتصفح فقط ولا تُرفع أو تُحفظ."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The image is read in this browser only and is never uploaded or saved."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "L’image est lue dans ce navigateur uniquement et n’est ni envoyée ni enregistrée."
           }
         }
       }
@@ -79383,6 +80073,29 @@
         }
       }
     },
+    "paper-photo-queue-private-web" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "لا يُحفظ شيء قبل تأكيدك. إغلاق التبويب أو تحديثه يمسح القراءات غير المؤكّدة ويبقي تسجيل الوصول."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nothing is saved before you confirm. Closing or reloading this tab discards unconfirmed readings while keeping check-in recorded."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Rien n’est enregistré avant votre confirmation. Fermer ou recharger l’onglet efface les lectures non confirmées tout en conservant le pointage."
+          }
+        }
+      }
+    },
     "paper-photo-queue-ready" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -79471,6 +80184,52 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Toute la feuille est lue"
+          }
+        }
+      }
+    },
+    "paper-photo-read-from-image" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "قراءة من صورة أو ملف"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Read from photo or file"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Lire depuis une photo ou un fichier"
+          }
+        }
+      }
+    },
+    "paper-photo-reading-error" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "تعذّرت القراءة الآن. أعد المحاولة أو أدخل الورقة يدويًا."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Reading failed right now. Try again or enter by hand."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Lecture impossible pour le moment. Réessayez ou saisissez manuellement."
           }
         }
       }
@@ -79800,6 +80559,29 @@
         }
       }
     },
+    "paper-photo-rescan-missing" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "قراءة جديدة للصفوف الناقصة"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Read again for missing rows"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Relire les lignes manquantes"
+          }
+        }
+      }
+    },
     "paper-photo-review" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -79823,6 +80605,75 @@
         }
       }
     },
+    "paper-photo-review-day" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "مراجعة قبل الإرسال"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Review before sending"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Vérifier avant envoi"
+          }
+        }
+      }
+    },
+    "paper-photo-save-confirm" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "تأكيد وحفظ"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Confirm and save"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Confirmer et enregistrer"
+          }
+        }
+      }
+    },
+    "paper-photo-send-day" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "تأكيد وإرسال اليوم"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Confirm and send day"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Confirmer et envoyer la journée"
+          }
+        }
+      }
+    },
     "paper-photo-sent-next" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -79842,6 +80693,75 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Suivante"
+          }
+        }
+      }
+    },
+    "paper-photo-sheet-named" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ورقة %1$@ · %2$@ · %3$@"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sheet %1$@ · %2$@ · %3$@"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Feuille %1$@ · %2$@ · %3$@"
+          }
+        }
+      }
+    },
+    "paper-photo-sheet-progress" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "جارٍ قراءة الورقة…"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Reading sheet…"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Lecture de la feuille en cours…"
+          }
+        }
+      }
+    },
+    "paper-photo-skip-sheet" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "إزالة من القائمة"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Remove from queue"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Retirer de la file"
           }
         }
       }
@@ -79892,6 +80812,29 @@
         }
       }
     },
+    "paper-photo-taken-unconfirmed" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "الصف الأخير غير مشطوب. أكّد أن الحصة سُجّلت قبل الإرسال."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The bottom row is not crossed. Confirm the session was taken before sending."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "La dernière ligne n’est pas cochée. Confirmez que la séance a eu lieu avant l’envoi."
+          }
+        }
+      }
+    },
     "paper-photo-to-confirm-count" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -79938,6 +80881,29 @@
         }
       }
     },
+    "paper-photo-try-camera" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "تجربة الكاميرا"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Try camera"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Essayer la caméra"
+          }
+        }
+      }
+    },
     "paper-photo-two-sheets" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -79957,6 +80923,29 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Deux feuilles visibles : montrez une seule feuille"
+          }
+        }
+      }
+    },
+    "paper-photo-unknown-sheet" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "لم يُعثر على ورقة بهذا الرمز."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No sheet was found for that code."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Aucune feuille trouvée pour ce code."
           }
         }
       }
@@ -80003,6 +80992,29 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Mettre à jour"
+          }
+        }
+      }
+    },
+    "paper-photo-zoom-row" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "تكبير الصف مع الصفّين المجاورين"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Enlarge row with neighbouring rows"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Agrandir la ligne avec ses voisines"
           }
         }
       }

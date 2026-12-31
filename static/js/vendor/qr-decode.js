@@ -10103,3 +10103,4 @@ function findAlignmentPattern(matrix, alignmentPatternQuads, topRight, topLeft, 
 });
 /* Manbitna shim: the scanner calls this with the ImageData of a camera frame and gets the QR text or null. */
 window.MBQrDecode = function (img) { var r = self.jsQR(img.data, img.width, img.height, { inversionAttempts: "dontInvert" }); return r ? r.data : null; };
+window.MBQrDecodeWithLocation = function (img) { var r = self.jsQR(img.data, img.width, img.height, { inversionAttempts: "dontInvert" }); return r ? { data: r.data, corners: [r.location.topLeftCorner, r.location.topRightCorner, r.location.bottomRightCorner, r.location.bottomLeftCorner] } : null; };

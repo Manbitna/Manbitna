@@ -76,6 +76,10 @@ pub(super) struct ExtrasView {
     actions: Vec<crate::ui::HeaderAction>,
     back_href: String,
     action: String,
+    sheet_id: Uuid,
+    sheets_base: String,
+    photo_i18n: String,
+    from_photo: bool,
     subtitle: String,
     state: String,
     kind: &'static str,
@@ -299,6 +303,10 @@ pub(super) async fn view(
         state: state_label(tr, found.state),
         back_href: base(req),
         action: format!("{}/{}/enter", base(req), sheet.id),
+        sheet_id: sheet.id,
+        sheets_base: base(req),
+        photo_i18n: super::photo_i18n_json(tr),
+        from_photo: typed.text("from_photo") == "1",
         kind: kind_str,
         saved,
         errors: errors.iter().filter(|(who, _)| who.is_none()).map(|(_, k)| tr.t(k)).collect(),
@@ -331,6 +339,7 @@ fn opt_u32(form: &Form, name: &str) -> Result<Option<u32>, &'static str> {
 pub(super) async fn save(req: &db::context::Request<'_>, found: &Standing, form: &Form, uuid: impl Fn() -> Uuid) -> Result<(), Refused> {
     let batch = Uuid::parse_str(&form.text("batch")).map_err(|_| Refused::Rows(vec![(None, "paper-error-not-allowed")]))?;
     let keep = form.text("keep") == "1";
+    let from_photo = form.text("from_photo") == "1";
     match found.sheet.kind {
         Kind::Exercises => {
             let students = students_of(&found.sheet);
@@ -354,7 +363,7 @@ pub(super) async fn save(req: &db::context::Request<'_>, found: &Standing, form:
                 };
                 new_ex.push(NewExerciseInput { title, subject, due_on });
             }
-            extras::save_exercises(req, found, &rows, &new_ex, batch, keep, false, uuid).await
+            extras::save_exercises(req, found, &rows, &new_ex, batch, keep, from_photo, uuid).await
         }
         Kind::Term => {
             let tr = crate::page::translator_for_actor(&req.actor);
@@ -389,7 +398,7 @@ pub(super) async fn save(req: &db::context::Request<'_>, found: &Standing, form:
             if !errors.is_empty() {
                 return Err(Refused::Rows(errors));
             }
-            extras::save_term(req, found, [&prefixes[0], &prefixes[1]], &rows, batch, keep, false, uuid).await
+            extras::save_term(req, found, [&prefixes[0], &prefixes[1]], &rows, batch, keep, from_photo, uuid).await
         }
         Kind::Availability => {
             let slots: Vec<(i16, u32)> = form
@@ -401,7 +410,7 @@ pub(super) async fn save(req: &db::context::Request<'_>, found: &Standing, form:
                 })
                 .collect();
             let windows = extras::slots_to_windows(&slots);
-            extras::save_availability(req, found, &windows, keep, false, uuid).await
+            extras::save_availability(req, found, &windows, keep, from_photo, uuid).await
         }
         _ => Err(Refused::Rows(vec![(None, "paper-error-not-allowed")])),
     }

@@ -419,6 +419,9 @@ async fn the_web_scanner_serves_staff_with_authority_and_nobody_else() {
     let shown = f.site.web(Who::Director, Method::GET, page, None).await;
     assert_eq!(shown.status, StatusCode::OK, "{}", shown.body);
     assert!(shown.body.contains("/js/scan.js"), "scanner script is loaded");
+    assert!(shown.body.contains("data-sheet-resolve"), "office scanner enables sheet reading (063 FR-001)");
+    assert!(shown.body.contains("data-scan-file"), "office scanner offers image file input (063 FR-002)");
+    assert!(!shown.body.contains("/js/sheet-reader.js"), "sheet reader loads lazily (063 FR-025)");
     let id = new_id();
     let first = f.site.web_with(Who::Director, Method::POST, page, &SAME, Some(&form(id, &code, None))).await;
     assert_eq!(first.status, StatusCode::OK, "{}", first.body);
@@ -448,7 +451,14 @@ async fn the_web_scanner_serves_staff_with_authority_and_nobody_else() {
     let desk = "/s/sidr/finance_officer/office/scan";
     assert_eq!(f.site.web(Who::DeskAdmin, Method::GET, desk, None).await.status, StatusCode::NOT_FOUND);
     f.grant_scanning("NULL").await;
-    assert_eq!(f.site.web(Who::DeskAdmin, Method::GET, desk, None).await.status, StatusCode::OK);
+    let desk_page = f.site.web(Who::DeskAdmin, Method::GET, desk, None).await;
+    assert_eq!(desk_page.status, StatusCode::OK);
+    // Gatekeeper without ManagePaper learns nothing about sheets (063 FR-024).
+    assert!(!desk_page.body.contains("data-sheet-resolve"), "{}", desk_page.body);
+    assert!(!desk_page.body.contains("data-scan-file"), "{}", desk_page.body);
+    let sheet_code = format!("https://sidr.manbitna.com/p/{}", "A".repeat(47));
+    let sheet_scan = f.site.web_with(Who::DeskAdmin, Method::POST, desk, &SAME, Some(&form(new_id(), &sheet_code, None))).await;
+    assert!(sheet_scan.body.contains(r#"data-outcome="invalid""#), "{}", sheet_scan.body);
     let sess = format!("/s/sidr/finance_officer/sessions/{session}/scan");
     assert_eq!(f.site.web(Who::DeskAdmin, Method::GET, &sess, None).await.status, StatusCode::NOT_FOUND);
     assert_eq!(f.site.web_with(Who::DeskAdmin, Method::POST, &sess, &SAME, Some(&form(new_id(), &code, None))).await.status, StatusCode::NOT_FOUND);

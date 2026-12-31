@@ -64,3 +64,12 @@ test('027 scanner page stays within the page budget; the decoder loads lazily an
   const decoder = gzipSize('static/js/vendor/qr-decode.js');
   expect(decoder, 'lazy decoder <= 60 KB gzip').toBeLessThanOrEqual(60 * KB);
 });
+
+test('063 sheet entry loader stays within 3 KB and page budget; reader loads lazily', () => {
+  const entry = gzipSize('static/js/sheet-entry.js');
+  const baseScripts = ['static/js/ui.js', 'static/js/forms.js', 'static/js/browser-telemetry.js']
+    .map(gzipSize)
+    .reduce((a, b) => a + b, 0);
+  expect(entry, 'static/js/sheet-entry.js <= 3 KB gzip').toBeLessThanOrEqual(3 * KB);
+  expect(baseScripts + entry, 'sheet entry page total JS <= 30 KB gzip').toBeLessThanOrEqual(30 * KB);
+});
