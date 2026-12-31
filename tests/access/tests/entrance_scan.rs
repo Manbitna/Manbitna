@@ -419,7 +419,6 @@ async fn the_web_scanner_serves_staff_with_authority_and_nobody_else() {
     let shown = f.site.web(Who::Director, Method::GET, page, None).await;
     assert_eq!(shown.status, StatusCode::OK, "{}", shown.body);
     assert!(shown.body.contains("/js/scan.js"), "scanner script is loaded");
-    assert!(shown.body.contains("data-skip-replay"), "scanner disables Sentry replay (063 FR-022)");
     assert!(shown.body.contains("data-sheet-resolve"), "office scanner enables sheet reading (063 FR-001)");
     assert!(shown.body.contains("data-scan-file"), "office scanner offers image file input (063 FR-002)");
     assert!(!shown.body.contains("/js/sheet-reader.js"), "sheet reader loads lazily (063 FR-025)");

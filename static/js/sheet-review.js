@@ -975,6 +975,344 @@
     }
   }
 
+  function captureStreamFrame(video, reader) {
+    const w = video.videoWidth;
+    const h = video.videoHeight;
+    if (!w || !h) return null;
+    const c = document.createElement('canvas');
+    c.width = w;
+    c.height = h;
+    const ctx = c.getContext('2d', { willReadFrequently: true });
+    ctx.drawImage(video, 0, 0, w, h);
+    const img = ctx.getImageData(0, 0, w, h);
+    c.width = 0;
+    c.height = 0;
+    return { imageData: img, frame: { width: w, height: h, y: reader.rgbaToLuma(img.data, w, h) } };
+  }
+
+  function initEntry(entryRoot, initial) {
+    if (!entryRoot || entryRoot._mbSheetInit) return;
+    entryRoot._mbSheetInit = true;
+    const sheetId = entryRoot.dataset.sheetId;
+    const sheetsBase = entryRoot.dataset.sheetsBase;
+    const fileIn = entryRoot.querySelector('[data-se-file]');
+    const camBtn = entryRoot.querySelector('[data-se-camera]');
+    const stopBtn = entryRoot.querySelector('[data-se-stop]');
+    const video = entryRoot.querySelector('[data-se-video]');
+    const mount = entryRoot.querySelector('[data-sr-mount]');
+    const form = document.querySelector('form[action$="/enter"]') || document.querySelector('main form[method="post"]');
+    let stream = null;
+    let timer = 0;
+    let reading = null;
+    let cachedEntry = null;
+
+    function clearEntry() {
+      if (timer) { clearTimeout(timer); timer = 0; }
+      if (stream) { stream.getTracks().forEach((tr) => tr.stop()); stream = null; }
+      if (video) { video.srcObject = null; video.hidden = true; }
+      if (stopBtn) stopBtn.hidden = true;
+    }
+    function dispose() {
+      clearEntry();
+      if (reading && window.MBSheetReader) window.MBSheetReader.disposeReading(reading);
+      reading = null;
+      if (mount) { clearCanvases(mount); mount.replaceChildren(); }
+      if (form) clearCanvases(form);
+    }
+    function fetchEntry() {
+      if (cachedEntry) return Promise.resolve(cachedEntry);
+      return fetch(`${sheetsBase}/${sheetId}/entry`, { credentials: 'same-origin' })
+        .then((r) => { if (!r.ok) throw new Error('entry'); return r.json(); })
+        .then((d) => { cachedEntry = d; return d; });
+    }
+    function runRead(ctx, qrData, frame, qrCorners, source) {
+      return Promise.all([
+        fetchEntry(),
+        fetch(`${sheetsBase}/resolve`, {
+          method: 'POST',
+          credentials: 'same-origin',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ code: qrData }),
+        }).then((r) => (r.ok ? r.json() : {})).catch(() => ({})),
+      ]).then((pair) => {
+        const entry = pair[0];
+        const resolved = pair[1];
+        const sheet = entry.sheet;
+        const rd = ctx.reader;
+        const tr = readStrings();
+        if (resolved.sheet && resolved.sheet.id !== sheet.id) { stopForError(mount, 'unknown', source, { t: tr }); return false; }
+        if (sheet.layout > rd.SUPPORTED_MAX_LAYOUT) { stopForError(mount, 'layout_new', source, { t: tr }); return false; }
+        const dayCount = sheet.kind === 'attendance' ? (entry.sessions || []).length : 1;
+        const printed = entry.printed_students || [];
+        const pageSize = entry.page_size || printed.length || 20;
+        const pageNum = resolved.page || 1;
+        const pupilCount = sheet.kind === 'availability' ? 7 : Math.min(pageSize, Math.max(0, printed.length - (pageNum - 1) * pageSize));
+        const out = rd.readSheet(sheet.kind, frame, qrCorners || [], ctx.layout, {
+          dayCount,
+          pupilCount,
+          pageNumber: pageNum,
+          printedStudents: printed,
+          sessionIds: (entry.sessions || []).map((s) => s.id),
+          extractCrops: true,
+        });
+        if (!out.ok) {
+          stopForError(mount, out.error, source, { t: tr, onPickFile: fileIn ? () => fileIn.click() : null });
+          return false;
+        }
+        clearEntry();
+        let duplicate = null;
+        if (reading && reading.sheetId === sheet.id) {
+          if (reading.pages[pageNum] && !reading.pages[pageNum].answers.some((a) => a.status === 'unread')) duplicate = pageNum;
+          rd.rescanMerge(reading, out.page);
+        } else {
+          reading = { sheetId: sheet.id, number: sheet.number, kind: sheet.kind, layout: sheet.layout, totalPages: sheet.pages || 1, pages: {}, createdAtMs: Date.now() };
+          reading.pages[pageNum] = out.page;
+        }
+        mountReview(mount, {
+          reading,
+          entry,
+          sheetsBase,
+          duplicatePage: duplicate,
+          mode: 'review',
+          t: tr,
+          onRescan: fileIn ? () => fileIn.click() : null,
+          onDrop: dispose,
+          onApplyToForm(payload) {
+            if (form) applyReadingToForm(form, payload, tr);
+            rd.disposeReading(reading);
+            reading = null;
+            clearCanvases(mount);
+            mount.replaceChildren();
+            if (form) form.scrollIntoView({ behavior: 'smooth', block: 'start' });
+          },
+        });
+        return true;
+      });
+    }
+    function readFile(f) {
+      if (!f) return;
+      ensureReader().then((ctx) => ctx.reader.decodeImageFile(f).then((dec) => {
+        if (!dec.ok) { stopForError(mount, dec.error, 'file', { onPickFile: fileIn ? () => fileIn.click() : null }); return; }
+        return detectQr(dec.imageData, null).then((qr) => {
+          if (!qr || !qr.data) { stopForError(mount, 'missing_corners', 'file', { onPickFile: fileIn ? () => fileIn.click() : null }); return; }
+          return runRead(ctx, qr.data, dec.frame, qr.corners, 'file');
+        });
+      })).catch(() => {
+        stopForError(mount, 'load_failed', 'file', {});
+      });
+    }
+    function startCamera() {
+      if (!video || !navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) return;
+      ensureReader().then((ctx) => navigator.mediaDevices.getUserMedia({ video: { facingMode: { ideal: 'environment' } }, audio: false }).then((s) => {
+        stream = s;
+        video.srcObject = s;
+        video.hidden = false;
+        if (stopBtn) stopBtn.hidden = false;
+        return video.play();
+      }).then(() => {
+        const tick = () => {
+          if (!stream) return;
+          timer = setTimeout(tick, 250);
+          if (video.readyState < 2) return;
+          const cap = captureStreamFrame(video, ctx.reader);
+          if (!cap) return;
+          detectQr(cap.imageData, null).then((qr) => {
+            if (!qr || !qr.data) return;
+            runRead(ctx, qr.data, cap.frame, qr.corners, 'camera');
+          });
+        };
+        tick();
+      }).catch((e) => {
+        const n = e && e.name;
+        stopForError(mount, (n === 'NotAllowedError' || n === 'SecurityError') ? 'nocam_denied' : 'nocam_none', 'camera', {
+          onPickFile: fileIn ? () => fileIn.click() : null,
+        });
+      }));
+    }
+    if (fileIn) fileIn.addEventListener('change', () => {
+      const f = fileIn.files && fileIn.files[0];
+      fileIn.value = '';
+      readFile(f);
+    });
+    if (camBtn) camBtn.addEventListener('click', startCamera);
+    if (stopBtn) stopBtn.addEventListener('click', clearEntry);
+    if (form) form.addEventListener('submit', () => clearCanvases(form));
+    document.addEventListener('visibilitychange', () => { if (document.hidden) clearEntry(); });
+    window.addEventListener('pagehide', dispose);
+    window.addEventListener('beforeunload', dispose);
+    if (initial && initial.file) readFile(initial.file);
+    else if (initial && initial.camera) startCamera();
+  }
+
+  function initPile(pileRoot, initial) {
+    if (!pileRoot || pileRoot._mbPileInit) return;
+    pileRoot._mbPileInit = true;
+    const pBase = pileRoot.dataset.sheetsBase;
+    const pFile = pileRoot.querySelector('[data-pile-file]');
+    const pCam = pileRoot.querySelector('[data-pile-camera]');
+    const pStop = pileRoot.querySelector('[data-pile-stop]');
+    const pVideo = pileRoot.querySelector('[data-pile-video]');
+    const qMount = pileRoot.querySelector('[data-pile-queue]');
+    const rMount = pileRoot.querySelector('[data-pile-review]');
+    let pStream = null;
+    let pTimer = 0;
+    let queue = null;
+    let lastCode = '';
+    let lastAt = 0;
+
+    function stopCam() {
+      if (pTimer) { clearTimeout(pTimer); pTimer = 0; }
+      if (pStream) { pStream.getTracks().forEach((tr) => tr.stop()); pStream = null; }
+      if (pVideo) { pVideo.srcObject = null; pVideo.hidden = true; }
+      if (pStop) pStop.hidden = true;
+    }
+    function wipeAll() {
+      stopCam();
+      if (queue) queue.clear();
+      if (rMount) { clearCanvases(rMount); rMount.replaceChildren(); }
+      if (qMount) qMount.replaceChildren();
+    }
+    function openItem(ctx, id) {
+      const item = queue.find(id);
+      if (!item || !item.reading) return;
+      mountReview(rMount, {
+        reading: item.reading,
+        entry: item.entry,
+        sheetsBase: pBase,
+        mode: 'review',
+        onDrop() { queue.remove(id); refreshQueue(ctx); },
+        onSaved() { queue.markSaved(id); refreshQueue(ctx); },
+        onFailed() { queue.markFailed(id); refreshQueue(ctx); },
+        onNext() {
+          const next = queue.nextUnconfirmed(id);
+          if (next) openItem(ctx, next.sheet.id);
+          else { rMount.replaceChildren(); refreshQueue(ctx); }
+        },
+      });
+    }
+    function refreshQueue(ctx) {
+      renderPileQueue(qMount, queue, {
+        onOpen(id) { openItem(ctx, id); },
+        onRemove(id) { queue.remove(id); refreshQueue(ctx); },
+      });
+    }
+    function handlePileCode(ctx, code, frame, qrCorners, source) {
+      queue = queue || new ctx.reader.PileQueue();
+      const tr = readStrings();
+      return fetch(`${pBase}/resolve`, {
+        method: 'POST',
+        credentials: 'same-origin',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ code, include_entry: true }),
+      }).then((r) => {
+        if (r.status === 404) { stopForError(rMount, 'unknown', source, { t: tr }); return null; }
+        if (!r.ok) throw new Error('resolve');
+        return r.json();
+      }).then((data) => {
+        if (!data) return;
+        if (data.form) {
+          const isSlip = data.form.kind === 'behaviour_slip';
+          showStopCard(rMount, {
+            code: data.form.kind,
+            t: tr,
+            title: tr[isSlip ? 'paper-photo-slip-title' : 'paper-photo-request-title'],
+            body: fmt(tr[isSlip ? 'paper-photo-slip-body' : 'paper-photo-request-body'], { teacher: data.form.teacher || '' }),
+            linkHref: data.form_url,
+            linkLabel: tr['paper-photo-open-form'],
+          });
+          return;
+        }
+        if (!data.sheet || !data.entry) return;
+        const sh = data.sheet;
+        const entry = data.entry;
+        const pageNum = data.page || 1;
+        if (sh.layout > ctx.reader.SUPPORTED_MAX_LAYOUT) { stopForError(rMount, 'layout_new', source, { t: tr, manualHref: data.entry_url }); return; }
+        return fetch(`${pBase}/check-in.json`, {
+          method: 'POST',
+          credentials: 'same-origin',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ code }),
+        }).then((r) => { if (!r.ok) throw new Error('checkin'); return r.json(); }).then(() => {
+          const printed = entry.printed_students || [];
+          const pageSize = entry.page_size || printed.length || 20;
+          const pupilCount = sh.kind === 'availability' ? 7 : Math.min(pageSize, Math.max(0, printed.length - (pageNum - 1) * pageSize));
+          const out = ctx.reader.readSheet(sh.kind, frame, qrCorners || [], ctx.layout, {
+            dayCount: sh.kind === 'attendance' ? (entry.sessions || []).length : 1,
+            pupilCount,
+            pageNumber: pageNum,
+            printedStudents: printed,
+            sessionIds: (entry.sessions || []).map((s) => s.id),
+            extractCrops: true,
+          });
+          if (!out.ok) {
+            showStopCard(rMount, { code: out.error, body: tr['paper-photo-check-in-only-code'], t: tr });
+            return;
+          }
+          const reading = { sheetId: sh.id, number: sh.number, kind: sh.kind, layout: sh.layout, totalPages: sh.pages || 1, pages: {}, createdAtMs: Date.now() };
+          reading.pages[pageNum] = out.page;
+          const pending = out.page.answers.filter((a) => !a.confirmed).length;
+          const hw = Object.keys(out.page.handwritingCrops || {}).length;
+          queue.addOrUpdate({ sheet: sh, entry, reading, pendingCount: pending, handwritingCount: hw, state: queue.stateFor(pending, hw) });
+          refreshQueue(ctx);
+          if (source === 'file') showStopCard(rMount, { code: 'next', body: tr['paper-photo-pile-next'], t: tr });
+        });
+      }).catch(() => {
+        stopForError(rMount, navigator.onLine ? 'reading_error' : 'offline', source, { t: tr });
+      });
+    }
+    function readFile(f) {
+      if (!f) return;
+      ensureReader().then((ctx) => ctx.reader.decodeImageFile(f).then((dec) => {
+        if (!dec.ok) { stopForError(rMount, dec.error, 'file', {}); return; }
+        return detectQr(dec.imageData, null).then((qr) => {
+          if (!qr || !qr.data) { stopForError(rMount, 'missing_corners', 'file', {}); return; }
+          return handlePileCode(ctx, qr.data, dec.frame, qr.corners, 'file');
+        });
+      })).catch(() => {
+        stopForError(rMount, 'load_failed', 'file', {});
+      });
+    }
+    function startCamera() {
+      if (!pVideo || !navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) return;
+      ensureReader().then((ctx) => navigator.mediaDevices.getUserMedia({ video: { facingMode: { ideal: 'environment' } }, audio: false }).then((s) => {
+        pStream = s;
+        pVideo.srcObject = s;
+        pVideo.hidden = false;
+        if (pStop) pStop.hidden = false;
+        return pVideo.play();
+      }).then(() => {
+        const tick = () => {
+          if (!pStream) return;
+          pTimer = setTimeout(tick, 250);
+          if (pVideo.readyState < 2) return;
+          const cap = captureStreamFrame(pVideo, ctx.reader);
+          if (!cap) return;
+          detectQr(cap.imageData, null).then((qr) => {
+            if (!qr || !qr.data) return;
+            const now = Date.now();
+            if (qr.data === lastCode && now - lastAt < 4000) return;
+            lastCode = qr.data;
+            lastAt = now;
+            handlePileCode(ctx, qr.data, cap.frame, qr.corners, 'camera');
+          });
+        };
+        tick();
+      }).catch(() => stopForError(rMount, 'nocam_denied', 'camera', {})));
+    }
+    if (pFile) pFile.addEventListener('change', () => {
+      const f = pFile.files && pFile.files[0];
+      pFile.value = '';
+      readFile(f);
+    });
+    if (pCam) pCam.addEventListener('click', startCamera);
+    if (pStop) pStop.addEventListener('click', stopCam);
+    document.addEventListener('visibilitychange', () => { if (document.hidden) stopCam(); });
+    window.addEventListener('pagehide', wipeAll);
+    window.addEventListener('beforeunload', wipeAll);
+    if (initial && initial.file) readFile(initial.file);
+    else if (initial && initial.camera) startCamera();
+  }
+
   const api = {
     loadScript,
     ensureReader,
@@ -990,6 +1328,8 @@
     mountReview,
     renderPileQueue,
     applyReadingToForm,
+    initEntry,
+    initPile,
   };
   if (root) root.MBSheetReview = api;
 })(typeof window !== 'undefined' ? window : globalThis);

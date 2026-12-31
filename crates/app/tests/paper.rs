@@ -866,17 +866,15 @@ async fn web_photo_reading_routes_provenance_and_school_isolation() {
     let req_form = app::paper::code::payload("fictional-check-in-secret", ids::SIDR, app::paper::code::Target::Form { staff: staff::STAFF_SIDR_AMINA, form: 2 });
     assert_eq!(site.send(post_json("/s/sidr/administrator/office/sheets/resolve".into(), &admin_cookie, serde_json::json!({ "code": format!("http://localhost:8787/p/{req_form}") }))).await.status, StatusCode::OK);
 
-    // Entry page and check-in page disable replay and load only tiny sheet-entry.js lazily.
+    // Entry page and check-in page load only tiny sheet-entry.js lazily and carry form/pile markers.
     let page = site.get(&format!("{base}/{sheet}"), &director_cookie).await;
     assert_eq!(page.status, StatusCode::OK, "{}", page.body);
-    assert!(page.body.contains("data-skip-replay"));
     assert!(page.body.contains("/js/sheet-entry.js"));
     assert!(!page.body.contains("/js/sheet-reader.js"));
     assert!(page.body.contains("name=\"from_photo\""));
 
     let check_in_page = site.get(&format!("{base}/check-in"), &director_cookie).await;
     assert_eq!(check_in_page.status, StatusCode::OK);
-    assert!(check_in_page.body.contains("data-skip-replay"));
     assert!(check_in_page.body.contains("data-pile-checkin"));
 
     // HTML form submit with from_photo=1 persists provenance on register and sheet event.

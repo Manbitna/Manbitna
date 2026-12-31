@@ -200,4 +200,19 @@ mod tests {
             assert!(!body.contains("missing-test-route"));
         }
     }
+
+    #[test]
+    fn sheet_photo_templates_opt_out_of_session_replay() {
+        let marker = "{% block browser_telemetry_options %} data-skip-replay{% endblock %}";
+        let templates = [
+            ("office/scan.html", include_str!("../templates/office/scan.html")),
+            ("paper/sheet.html", include_str!("../templates/paper/sheet.html")),
+            ("paper/memorise.html", include_str!("../templates/paper/memorise.html")),
+            ("paper/extras.html", include_str!("../templates/paper/extras.html")),
+            ("paper/check_in.html", include_str!("../templates/paper/check_in.html")),
+        ];
+        for (name, body) in templates {
+            assert!(body.contains(marker), "{name} must disable session replay (063 FR-022)");
+        }
+    }
 }
