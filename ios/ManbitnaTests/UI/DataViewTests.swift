@@ -60,28 +60,61 @@ struct DataViewStateTests {
     }
 }
 
+/// Serializes tests that attach a key `UIWindow` to the shared simulator scene so parallel Swift Testing
+/// suites do not steal first-responder focus or starve each other's runloop.
+@MainActor enum TestWindowLock {
+    private static var busy = false
+    private static var waiters: [CheckedContinuation<Void, Never>] = []
+
+    static func withWindow<T>(_ body: @MainActor () async throws -> T) async rethrows -> T {
+        if busy {
+            await withCheckedContinuation { waiters.append($0) }
+        }
+        busy = true
+        defer {
+            if !waiters.isEmpty {
+                waiters.removeFirst().resume()
+            } else {
+                busy = false
+            }
+        }
+        return try await body()
+    }
+
+    static func waitUntil(timeout: Duration = .seconds(10), _ condition: @MainActor () -> Bool) async throws -> Bool {
+        let deadline = ContinuousClock.now + timeout
+        while !condition() {
+            if ContinuousClock.now >= deadline { return false }
+            try await Task.sleep(for: .milliseconds(50))
+        }
+        return true
+    }
+}
+
 /// 046 T012: every state drawn in a window, right to left, at the default and the largest text size.
 /// The pictures are written to `MB_SHOTS_DIR` when it is set, for looking at beside the mockup.
 @MainActor
 struct DataViewGalleryTests {
     private func draw(_ view: some View, name: String, size: DynamicTypeSize) async throws {
-        let root = view
-            .mbTheme(paletteId: nil, styleId: nil, appearance: .light)
-            .appLanguage(.ar)
-            .dynamicTypeSize(size)
-        let scene = try #require(UIApplication.shared.connectedScenes.first as? UIWindowScene)
-        let window = UIWindow(windowScene: scene)
-        window.frame = CGRect(x: 0, y: 0, width: 390, height: 844)
-        window.rootViewController = UIHostingController(rootView: root)
-        window.makeKeyAndVisible()
-        try await Task.sleep(for: .milliseconds(400))
-        let image = UIGraphicsImageRenderer(bounds: window.bounds).image { _ in
-            window.drawHierarchy(in: window.bounds, afterScreenUpdates: true)
-        }
-        window.isHidden = true
-        #expect(image.size.width == 390)
-        if let dir = ProcessInfo.processInfo.environment["MB_SHOTS_DIR"] {
-            try image.pngData()?.write(to: URL(filePath: dir).appending(path: "\(name).png"))
+        try await TestWindowLock.withWindow {
+            let root = view
+                .mbTheme(paletteId: nil, styleId: nil, appearance: .light)
+                .appLanguage(.ar)
+                .dynamicTypeSize(size)
+            let scene = try #require(UIApplication.shared.connectedScenes.first as? UIWindowScene)
+            let window = UIWindow(windowScene: scene)
+            window.frame = CGRect(x: 0, y: 0, width: 390, height: 844)
+            window.rootViewController = UIHostingController(rootView: root)
+            window.makeKeyAndVisible()
+            defer { window.isHidden = true }
+            try await Task.sleep(for: .milliseconds(400))
+            let image = UIGraphicsImageRenderer(bounds: window.bounds).image { _ in
+                window.drawHierarchy(in: window.bounds, afterScreenUpdates: true)
+            }
+            #expect(image.size.width == 390)
+            if let dir = ProcessInfo.processInfo.environment["MB_SHOTS_DIR"] {
+                try image.pngData()?.write(to: URL(filePath: dir).appending(path: "\(name).png"))
+            }
         }
     }
 
