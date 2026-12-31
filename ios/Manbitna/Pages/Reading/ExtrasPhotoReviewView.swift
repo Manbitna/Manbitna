@@ -139,27 +139,30 @@ struct ExtrasPhotoReviewView: View {
                 Text(verbatim: digits.format(l10n.t("paper-photo-to-confirm-count", unresolved.count)))
                     .mbText(theme.type.bodyStrong).foregroundStyle(theme.colors.fg)
                 ForEach(Array(unresolved.enumerated()), id: \.offset) { _, pair in
-                    let (pageNo, ans) = pair
-                    let who = (extras.students ?? []).first { $0.id == ans.studentId }?.name
-                        ?? (extras.days ?? []).dropFirst(ans.row).first?.label
-                        ?? digits.format(String(ans.row + 1))
-                    VStack(alignment: .leading, spacing: Tokens.Space.s1) {
-                        Text(verbatim: "\(who) · \(ans.field)").mbText(theme.type.bodyStrong).foregroundStyle(theme.colors.fg)
-                        HStack(spacing: Tokens.Space.s1) {
-                            ForEach(Array(ans.circleCrops.enumerated()), id: \.offset) { _, crop in
-                                if let ui = crop.uiImage() {
-                                    Image(uiImage: ui).resizable().scaledToFit().frame(maxHeight: 40).clipShape(RoundedRectangle(cornerRadius: 4))
-                                }
-                            }
-                        }
-                        HStack(spacing: Tokens.Space.s2) {
-                            MbButton(l10n.t("paper-photo-confirm-choice", "✓"), variant: .secondary, size: .wide) { resolveAnswer(pageNo, ans, "1") }
-                            MbButton(l10n.t("action-cancel"), variant: .secondary, size: .wide) { resolveAnswer(pageNo, ans, "") }
-                        }
-                    }
+                    unresolvedRow(pageNo: pair.0, ans: pair.1)
                 }
             }
             .padding(Tokens.Space.s3)
+        }
+    }
+
+    private func unresolvedRow(pageNo: Int, ans: AnswerReading) -> some View {
+        let who = (extras.students ?? []).first { $0.id == ans.studentId }?.name
+            ?? (extras.days ?? []).dropFirst(ans.row).first?.label
+            ?? digits.format(String(ans.row + 1))
+        return VStack(alignment: .leading, spacing: Tokens.Space.s1) {
+            Text(verbatim: "\(who) · \(ans.field)").mbText(theme.type.bodyStrong).foregroundStyle(theme.colors.fg)
+            HStack(spacing: Tokens.Space.s1) {
+                ForEach(Array(ans.circleCrops.enumerated()), id: \.offset) { _, crop in
+                    if let cg = crop.makeCGImage() {
+                        Image(decorative: cg, scale: 1).resizable().scaledToFit().frame(maxHeight: 40).clipShape(RoundedRectangle(cornerRadius: 4))
+                    }
+                }
+            }
+            HStack(spacing: Tokens.Space.s2) {
+                MbButton(l10n.t("paper-photo-confirm-choice", "✓"), variant: .secondary, size: .wide) { resolveAnswer(pageNo, ans, "1") }
+                MbButton(l10n.t("action-cancel"), variant: .secondary, size: .wide) { resolveAnswer(pageNo, ans, "") }
+            }
         }
     }
 
@@ -192,8 +195,8 @@ struct ExtrasPhotoReviewView: View {
             MbListCard {
                 VStack(alignment: .leading, spacing: Tokens.Space.s2) {
                     Text(verbatim: l10n.t("paper-exercises-new")).mbText(theme.type.bodyStrong).foregroundStyle(theme.colors.fg)
-                    if let ui = boxCrop?.uiImage() {
-                        Image(uiImage: ui).resizable().scaledToFit().frame(maxHeight: 120).clipShape(RoundedRectangle(cornerRadius: 4))
+                    if let cg = boxCrop?.makeCGImage() {
+                        Image(decorative: cg, scale: 1).resizable().scaledToFit().frame(maxHeight: 120).clipShape(RoundedRectangle(cornerRadius: 4))
                     }
                     MbTextField(label: l10n.t("paper-exercises-title"), text: $newTitle)
                     MbTextField(label: l10n.t("paper-exercises-subject"), text: $newSubject)
@@ -244,14 +247,14 @@ struct ExtrasPhotoReviewView: View {
                         MbTextField(label: l10n.t("paper-term-home-activity"), text: Binding(
                             get: { row.homeActivity }, set: { var u = row; u.homeActivity = $0; termRows[pupil.id] = u }
                         ))
-                        if let ui = goalNewCrop?.uiImage() {
-                            Image(uiImage: ui).resizable().scaledToFit().frame(maxHeight: 80).clipShape(RoundedRectangle(cornerRadius: 4))
+                        if let cg = goalNewCrop?.makeCGImage() {
+                            Image(decorative: cg, scale: 1).resizable().scaledToFit().frame(maxHeight: 80).clipShape(RoundedRectangle(cornerRadius: 4))
                         }
                         MbTextField(label: l10n.t("paper-term-goal-new"), text: Binding(
                             get: { row.goalNew }, set: { var u = row; u.goalNew = $0; termRows[pupil.id] = u }
                         ))
-                        if let ui = goalRevCrop?.uiImage() {
-                            Image(uiImage: ui).resizable().scaledToFit().frame(maxHeight: 80).clipShape(RoundedRectangle(cornerRadius: 4))
+                        if let cg = goalRevCrop?.makeCGImage() {
+                            Image(decorative: cg, scale: 1).resizable().scaledToFit().frame(maxHeight: 80).clipShape(RoundedRectangle(cornerRadius: 4))
                         }
                         MbTextField(label: l10n.t("paper-term-goal-review"), text: Binding(
                             get: { row.goalReview }, set: { var u = row; u.goalReview = $0; termRows[pupil.id] = u }
@@ -259,7 +262,8 @@ struct ExtrasPhotoReviewView: View {
                         if let preview = composeTermNote(labels: labels, prefixWell: pWell, prefixImprove: pImprove, chosen: row.choices, feedbackTyped: row.feedback, homeTyped: row.homeActivity) {
                             let combined = [preview.feedback, preview.home].filter { !$0.isEmpty }.joined(separator: " / ")
                             if !combined.isEmpty {
-                                Text(verbatim: "\(l10n.t("paper-term-preview")): \(combined)")
+                                let previewLine = "\(l10n.t("paper-term-preview")): \(combined)"
+                                Text(verbatim: previewLine)
                                     .mbText(theme.type.small).foregroundStyle(theme.colors.fg2)
                             }
                         } else {

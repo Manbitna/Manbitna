@@ -7,7 +7,53 @@ import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import java.io.File
-import javax.imageio.ImageIO
+
+internal fun loadFixtureLuma(file: File): LumaFrame {
+    // AGP compiles Android unit tests without java.desktop on the compile classpath,
+    // though javax.imageio.ImageIO is present on the host JVM at test runtime.
+    // Read single-band grayscale PNGs directly from the raster because BufferedImage.getRGB
+    // applies a linear-gray to sRGB gamma curve that washes out dark strokes.
+    val imageIo = Class.forName("javax.imageio.ImageIO")
+    val img = imageIo.getMethod("read", File::class.java).invoke(null, file)
+        ?: error("Failed to read image: $file")
+    val cls = img.javaClass
+    val w = cls.getMethod("getWidth").invoke(img) as Int
+    val h = cls.getMethod("getHeight").invoke(img) as Int
+    val raster = cls.getMethod("getRaster").invoke(img)
+    val rasterCls = Class.forName("java.awt.image.Raster")
+    val numBands = rasterCls.getMethod("getNumBands").invoke(raster) as Int
+    val y = if (numBands == 1) {
+        val getSample = rasterCls.getMethod(
+            "getSample",
+            Int::class.javaPrimitiveType,
+            Int::class.javaPrimitiveType,
+            Int::class.javaPrimitiveType,
+        )
+        ByteArray(w * h) { i ->
+            (getSample.invoke(raster, i % w, i / w, 0) as Int).toByte()
+        }
+    } else {
+        val pixels = IntArray(w * h)
+        cls.getMethod(
+            "getRGB",
+            Int::class.javaPrimitiveType,
+            Int::class.javaPrimitiveType,
+            Int::class.javaPrimitiveType,
+            Int::class.javaPrimitiveType,
+            IntArray::class.java,
+            Int::class.javaPrimitiveType,
+            Int::class.javaPrimitiveType,
+        ).invoke(img, 0, 0, w, h, pixels, 0, w)
+        ByteArray(w * h) { i ->
+            val rgb = pixels[i]
+            val r = (rgb shr 16) and 0xFF
+            val g = (rgb shr 8) and 0xFF
+            val b = rgb and 0xFF
+            ((r * 299 + g * 587 + b * 114) / 1000).toByte()
+        }
+    }
+    return LumaFrame(w, h, y)
+}
 
 class SheetReaderTest {
     private fun repoRoot(): File {
@@ -21,21 +67,7 @@ class SheetReaderTest {
     private fun loadSpec(): LayoutSpec =
         LayoutSpec.fromJson(File(repoRoot(), "specs/060-sheet-photo-reading/contracts/layout_v1.json").readText())
 
-    private fun loadLuma(file: File): LumaFrame {
-        val img = ImageIO.read(file) ?: error("Failed to read image: $file")
-        val w = img.width
-        val h = img.height
-        val pixels = IntArray(w * h)
-        img.getRGB(0, 0, w, h, pixels, 0, w)
-        val y = ByteArray(w * h) { i ->
-            val rgb = pixels[i]
-            val r = (rgb shr 16) and 0xFF
-            val g = (rgb shr 8) and 0xFF
-            val b = rgb and 0xFF
-            ((r * 299 + g * 587 + b * 114) / 1000).toByte()
-        }
-        return LumaFrame(w, h, y)
-    }
+    private fun loadLuma(file: File): LumaFrame = loadFixtureLuma(file)
 
     @Test
     fun readsAllThirteenSharedFixturesMatchingGroundTruth() {

@@ -5445,6 +5445,8 @@
     <string name="audit_action_paper_entered">إدخال ورقة</string>
     <string name="audit_action_paper_choices_changed">اختيارات ورقية</string>
     <string name="audit_field_on_paper">على الورق</string>
+    <string name="audit_field_from_photo">من صورة</string>
+    <string name="audit_field_labels">اختيارات التقرير الفصلي</string>
     <string name="spotlight_alias_page_sheets">أوراق المعلمين على الورق</string>
     <string name="paper_check_in">استلام الأوراق</string>
     <string name="paper_check_in_field">رقم الورقة أو رابطها</string>

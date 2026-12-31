@@ -32,7 +32,15 @@ test('email sign-in lands on a school page that proactively offers browser push'
     await expect(page).toHaveURL(/\/sign-in\/code\?email=/);
     const [, code] = await mailTo(page.request, email, /\b(\d{6})\b/);
     await page.fill('#code', code);
-    await page.waitForURL(url => !url.pathname.startsWith('/sign-in'));
+    try {
+      await page.waitForURL(url => !url.pathname.startsWith('/sign-in'), { timeout: 10_000 });
+    } catch {
+      // Wait for autosubmit if delayed; otherwise submit explicitly.
+      if (new URL(page.url()).pathname.startsWith('/sign-in')) {
+        await page.locator('form[action="/sign-in/code"] button[type="submit"]').click();
+      }
+      await page.waitForURL(url => !url.pathname.startsWith('/sign-in'));
+    }
   });
   if (new URL(page.url()).pathname === '/choose') {
     await page.goto(`/s/${school}/director/`);

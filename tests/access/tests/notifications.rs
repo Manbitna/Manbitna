@@ -157,7 +157,8 @@ async fn categories_038_040_urgent_is_mandatory_optional_ones_stay_per_membershi
     assert!(Category::UrgentPresenceRequests.reaches(Role::Guardian));
     // 050 FR-002: register reminders are not offered to families.
     assert!(!Category::RegisterReminders.in_settings(Role::Guardian) && !Category::RegisterReminders.in_settings(Role::Student));
-    assert!(Category::RegisterReminders.in_settings(Role::Teacher) && !Category::Attendance.in_settings(Role::Teacher));
+    // 037 amendment (2026-12-30): teachers receive 059 announced pupil absences under Attendance.
+    assert!(Category::RegisterReminders.in_settings(Role::Teacher) && Category::Attendance.in_settings(Role::Teacher));
     for role in Role::ALL {
         assert_eq!(Category::ExtraSessions.in_settings(role), Category::ExtraSessions.reaches(role));
     }

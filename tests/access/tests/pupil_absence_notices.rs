@@ -343,9 +343,12 @@ async fn a_guardians_report_tells_the_direction_without_saying_what() {
     // The office's own record alerts nobody (FR-011).
     report(&site, Who::Director, AMINE, today, today).await;
     let direction = count(&site, "SELECT count(*) FROM memberships WHERE school_id = (SELECT id FROM schools WHERE slug = 'sidr') AND role IN ('director', 'administrator') AND status = 'active'").await;
-    let alerts = site.db.owner.query("SELECT event, count(*), bool_and(category = 'attendance' AND route = 'pupil_absence' AND target_id = $1) FROM staff_alerts GROUP BY event ORDER BY event", &[&AMINE]).await.unwrap();
+    let alerts = site.db.owner.query("SELECT a.event, count(*), bool_and(a.category = 'attendance' AND a.route = 'pupil_absence' AND a.target_id = $1) FROM staff_alerts a JOIN memberships m ON m.id = a.membership_id WHERE m.role IN ('director', 'administrator') GROUP BY a.event ORDER BY a.event", &[&AMINE]).await.unwrap();
     let alerts: Vec<(String, i64, bool)> = alerts.iter().map(|r| (r.get(0), r.get(1), r.get(2))).collect();
     assert_eq!(alerts, [("pupil_absence_cancelled".into(), direction, true), ("pupil_absence_reported".into(), direction, true)]);
+    let teacher_alerts = site.db.owner.query("SELECT a.event, count(*), bool_and(a.category = 'attendance' AND a.route IN ('session_cancel', 'student')) FROM staff_alerts a JOIN memberships m ON m.id = a.membership_id WHERE m.role = 'teacher' GROUP BY a.event ORDER BY a.event", &[]).await.unwrap();
+    let teacher_alerts: Vec<(String, i64, bool)> = teacher_alerts.iter().map(|r| (r.get(0), r.get(1), r.get(2))).collect();
+    assert!(teacher_alerts.iter().all(|(_, n, ok)| *n > 0 && *ok), "{teacher_alerts:?}");
     let center = site.api(Who::Director, Method::GET, "/notifications", None).await;
     no_reason("the notification center", &center.body);
     let entries: Vec<Value> = center.json()["items"].as_array().unwrap().iter().filter(|e| e["kind"] == "pupil_absence").cloned().collect();

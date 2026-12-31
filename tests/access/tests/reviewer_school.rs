@@ -7,7 +7,7 @@ use uuid::Uuid;
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn reviewer_school_is_idempotent_even_when_demo_ids_shift() {
-    let Some(mut db) = TestDb::start().await else { return };
+    let Some(mut db) = TestDb::start_product().await else { return };
 
     let initial = reviewer_school(&mut db.owner, "store-reviewer@example.test").await.unwrap();
     assert_eq!(initial, ReviewerOutcome::Written);

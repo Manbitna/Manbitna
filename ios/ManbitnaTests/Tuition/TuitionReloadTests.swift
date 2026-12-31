@@ -53,45 +53,47 @@ import UIKit
     }
 
     @Test func theAccountAndTheListAreReadAgainAfterACorrection() async throws {
-        var account = TuitionAccount(
-            payerId: "p", payerName: "ولي", charged: 0, paid: 0, outstanding: 0, overdue: 0, credit: 0, charges: [], payments: [payment("old")]
-        )
-        let (shell, desk) = (Shell(), Desk())
-        let school = ScriptedTuition(account: account, recordResult: .success(payment("new")))
-        let scene = try #require(UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }.first)
-        let window = UIWindow(windowScene: scene)
-        window.rootViewController = UIHostingController(rootView: Root(shell: shell, desk: desk, school: school))
-        window.makeKeyAndVisible()
-        defer { window.isHidden = true }
-        try await settle()
-        #expect(school.accountReads.last == ["old"])
+        try await TestWindowLock.withWindow {
+            var account = TuitionAccount(
+                payerId: "p", payerName: "ولي", charged: 0, paid: 0, outstanding: 0, overdue: 0, credit: 0, charges: [], payments: [payment("old")]
+            )
+            let (shell, desk) = (Shell(), Desk())
+            let school = ScriptedTuition(account: account, recordResult: .success(payment("new")))
+            let scene = try #require(UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }.first)
+            let window = UIWindow(windowScene: scene)
+            window.rootViewController = UIHostingController(rootView: Root(shell: shell, desk: desk, school: school))
+            window.makeKeyAndVisible()
+            defer { window.isHidden = true }
+            _ = try await TestWindowLock.waitUntil { school.accountReads.last == ["old"] }
+            #expect(school.accountReads.last == ["old"])
 
-        shell.navigation = shell.navigation.push(SchoolRoute(.ReversePayment, id: "old", relatedId: "p"))
-        try await settle()
-        // «إلغاء وتسجيل الدفعة الصحيحة»: the reversal is accepted, and its screen gives way to the payment's.
-        let reversal = ReversePaymentModel(service: school, payerId: "p", paymentId: "old")
-        reversal.reason = "خطأ في المبلغ"
-        account.payments = [payment("reversal", kind: "reversal", reverses: "old"), payment("old")]
-        school.account = account
-        await reversal.reverse()
-        shell.navigation = shell.navigation.pop()
-        shell.navigation = shell.navigation.push(SchoolRoute(.RecordPayment, id: "p", relatedId: "old"))
-        try await settle()
+            shell.navigation = shell.navigation.push(SchoolRoute(.ReversePayment, id: "old", relatedId: "p"))
+            try await settle()
+            // «إلغاء وتسجيل الدفعة الصحيحة»: the reversal is accepted, and its screen gives way to the payment's.
+            let reversal = ReversePaymentModel(service: school, payerId: "p", paymentId: "old")
+            reversal.reason = "خطأ في المبلغ"
+            account.payments = [payment("reversal", kind: "reversal", reverses: "old"), payment("old")]
+            school.account = account
+            await reversal.reverse()
+            shell.navigation = shell.navigation.pop()
+            shell.navigation = shell.navigation.push(SchoolRoute(.RecordPayment, id: "p", relatedId: "old"))
+            try await settle()
 
-        let form = RecordPaymentModel(
-            service: ScriptedTuition(account: account, recordResult: .success(payment("new"))), payerId: "p", replacesId: "old",
-            money: SchoolMoney(minorUnits: 2, currency: "DZD", digits: SchoolDigits(arabicIndic: false)), today: LocalDate(year: 2026, month: 12, day: 12)!
-        )
-        await form.load()
-        let listReads = desk.reads
-        account.payments.insert(payment("new"), at: 0)
-        school.account = account
-        await form.save()
-        shell.navigation = shell.navigation.pop()
-        try await settle()
-        #expect(school.accountReads.last == ["new", "reversal", "old"], "the account shows the new payment")
-        shell.navigation = shell.navigation.pop()
-        try await settle()
-        #expect(desk.reads > listReads, "so does the overdue list")
+            let form = RecordPaymentModel(
+                service: ScriptedTuition(account: account, recordResult: .success(payment("new"))), payerId: "p", replacesId: "old",
+                money: SchoolMoney(minorUnits: 2, currency: "DZD", digits: SchoolDigits(arabicIndic: false)), today: LocalDate(year: 2026, month: 12, day: 12)!
+            )
+            await form.load()
+            let listReads = desk.reads
+            account.payments.insert(payment("new"), at: 0)
+            school.account = account
+            await form.save()
+            shell.navigation = shell.navigation.pop()
+            _ = try await TestWindowLock.waitUntil { school.accountReads.last == ["new", "reversal", "old"] }
+            #expect(school.accountReads.last == ["new", "reversal", "old"], "the account shows the new payment")
+            shell.navigation = shell.navigation.pop()
+            _ = try await TestWindowLock.waitUntil { desk.reads > listReads }
+            #expect(desk.reads > listReads, "so does the overdue list")
+        }
     }
 }

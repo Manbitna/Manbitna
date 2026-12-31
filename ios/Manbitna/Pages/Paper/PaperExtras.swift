@@ -330,7 +330,8 @@ struct PaperExtrasView: View {
                         if let preview = composeTermNote(labels: labels, prefixWell: pWell, prefixImprove: pImprove, chosen: row.choices, feedbackTyped: row.feedback, homeTyped: row.homeActivity) {
                             let combined = [preview.feedback, preview.home].filter { !$0.isEmpty }.joined(separator: " / ")
                             if !combined.isEmpty {
-                                Text(verbatim: "\(l10n.t("paper-term-preview")): \(combined)")
+                                let previewLine = "\(l10n.t("paper-term-preview")): \(combined)"
+                                Text(verbatim: previewLine)
                                     .mbText(theme.type.small).foregroundStyle(theme.colors.fg2)
                             }
                         } else {

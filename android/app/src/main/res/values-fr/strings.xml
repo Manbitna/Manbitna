@@ -5317,6 +5317,8 @@
     <string name="audit_action_paper_entered">Saisie d’une feuille</string>
     <string name="audit_action_paper_choices_changed">Choix saisis depuis une feuille</string>
     <string name="audit_field_on_paper">Sur papier</string>
+    <string name="audit_field_from_photo">Depuis une photo</string>
+    <string name="audit_field_labels">Choix du bilan trimestriel</string>
     <string name="spotlight_alias_page_sheets">feuilles imprimées papier</string>
     <string name="paper_check_in">Réception des feuilles</string>
     <string name="paper_check_in_field">Numéro ou lien de la feuille</string>

@@ -190,7 +190,7 @@ pub async fn create_from_sheet(req: &Request<'_>, sheet_id: Uuid, from_photo: bo
             "INSERT INTO progress_exercises (school_id, id, root_id, group_id, title, subject, due_on, sheet_id, from_photo, actor_membership_id) \
              SELECT $1, t.id, t.id, $2, t.title, t.subject, t.due_on, $3, $4, $5 \
                FROM unnest($6::uuid[], $7::text[], $8::text[], $9::date[]) AS t(id, title, subject, due_on) \
-             ON CONFLICT (id) DO NOTHING",
+             ON CONFLICT (school_id, id) DO NOTHING",
             &[
                 (&req.actor.school_id, Type::UUID),
                 (&group, Type::UUID),
@@ -231,7 +231,7 @@ pub async fn hand_in_many(req: &Request<'_>, sheet_id: Uuid, from_photo: bool, g
                         AND en.starts_on <= e.due_on AND (en.ends_on IS NULL OR e.due_on < en.ends_on)) \
                 AND NOT coalesce((SELECT received FROM progress_handins \
                         WHERE exercise_root_id = e.root_id AND student_id = t.student_id ORDER BY position DESC LIMIT 1), false) \
-             ON CONFLICT (id) DO NOTHING",
+             ON CONFLICT (school_id, id) DO NOTHING",
             &[
                 (&req.actor.school_id, Type::UUID),
                 (&group, Type::UUID),
