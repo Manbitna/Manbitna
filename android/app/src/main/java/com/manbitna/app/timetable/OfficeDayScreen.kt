@@ -14,6 +14,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicText
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -25,6 +26,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import com.manbitna.app.R
+import com.manbitna.app.api.GroupRef
 import com.manbitna.app.api.TimetableLesson
 import com.manbitna.app.home.LoadEffect
 import com.manbitna.app.presence.PresenceUnloaded
@@ -56,17 +58,16 @@ import kotlinx.coroutines.launch
 @Composable
 internal fun OfficeDayScreen(
     vm: LessonChangeViewModel,
-    groups: List<MbOption>,
-    teachers: List<MbOption>,
-    rooms: List<MbOption>,
+    groups: List<GroupRef>,
+    staff: SlotChoices,
     onOpenLesson: (TimetableLesson) -> Unit,
     onCancelOnce: (sessionId: String) -> Unit,
     modifier: Modifier = Modifier,
     onBack: (() -> Unit)? = null,
     /** 004: replacing an absent teacher stays there (FR-015). */
     onReportAbsence: ((teacherId: String) -> Unit)? = null,
-    /** «+»: the extra-session form, on the day shown (039). */
-    onAdd: ((LocalDate) -> Unit)? = null,
+    /** 039: the scheduling calls behind «+»; the add form is its own view model. */
+    newLesson: ((date: String) -> LessonAddViewModel)? = null,
 ) {
     val colors = LocalMbColors.current
     val space = LocalMbSpacing.current
@@ -80,8 +81,8 @@ internal fun OfficeDayScreen(
     Column(modifier.fillMaxSize().background(colors.bg)) {
         MbTopBar(
             title = stringResource(R.string.nav_timetable), onBack = onBack, backLabel = stringResource(R.string.action_back),
-            actions = onAdd?.let { add ->
-                { MbIconButton(R.drawable.ic_plus, stringResource(R.string.extra_add_action), { vm.day?.let { add(LocalDate.parse(it)) } }) }
+            actions = newLesson?.let {
+                { MbIconButton(R.drawable.ic_plus, stringResource(R.string.change_add_title), { vm.adding = true }) }
             },
         )
         val week = vm.week
@@ -96,9 +97,9 @@ internal fun OfficeDayScreen(
             val school = stringResource(R.string.conversations_audience_school)
             MbSelect(
                 options = listOf(MbOption("school", school))
-                    .grouped(stringResource(R.string.groups_title), groups)
-                    .grouped(stringResource(R.string.teachers_directory_title), teachers)
-                    .grouped(stringResource(R.string.calendar_tab_rooms), rooms),
+                    .grouped(stringResource(R.string.groups_title), groups.map { MbOption("group:${it.id}", it.label) })
+                    .grouped(stringResource(R.string.teachers_directory_title), staff.teachers.map { MbOption("teacher:${it.id}", it.name) })
+                    .grouped(stringResource(R.string.calendar_tab_rooms), staff.rooms.map { MbOption("room:${it.id}", it.name) }),
                 selectedId = vm.subjectId?.let { "${vm.subject}:$it" } ?: "school",
                 onSelect = { id -> scope.launch { vm.show(id.substringBefore(':'), id.substringAfter(':', "").ifEmpty { null }) } },
                 label = stringResource(R.string.change_show),
@@ -173,10 +174,19 @@ internal fun OfficeDayScreen(
         }
         val made = vm.made
         if (made != null) MbToastBar(
-            stringResource(R.string.change_done),
+            stringResource(if (vm.added) R.string.change_add_done else R.string.change_done),
             actionLabel = stringResource(R.string.change_undo).takeIf { made.canUndo },
             onAction = { scope.launch { vm.undo(made.id) } },
-        ) else if (vm.undone) MbToastBar(stringResource(R.string.change_undone))
+        ) else if (vm.added) MbToastBar(stringResource(R.string.change_add_done))
+        else if (vm.undone) MbToastBar(stringResource(R.string.change_undone))
     }
     LessonChangeSheets(vm, onOpenLesson, onCancelOnce, onReportAbsence)
+    val day = vm.day
+    if (vm.adding && newLesson != null && day != null) {
+        // The form starts from what the timetable shows (FR-026).
+        val form = remember(vm) { newLesson(day) }
+        LessonAddSheet(form, groups, staff, onDismiss = { vm.adding = false }) { added ->
+            scope.launch { vm.added(added.date, added.change) }
+        }
+    }
 }

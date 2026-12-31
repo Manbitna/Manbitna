@@ -165,6 +165,8 @@ fun GuardianHomeScreen(
     onOpenSearch: (() -> Unit)? = null,
     /** 047: a guardian who supervises an activity. */
     onOpenSupervision: (String) -> Unit = {},
+    /** 064: the child's timetable, from a change card. */
+    onOpenWeek: (studentId: String) -> Unit = {},
 ) {
     val canMessage = com.manbitna.app.home.rememberCanMessageSchool(api, context.membershipId, context.role)
     val childItems = rememberOpenChildItems(api.inbox.withSession(session).forMembership(context.membershipId), context.membershipId)
@@ -179,6 +181,8 @@ fun GuardianHomeScreen(
         loadAttendance = { id, from, to -> clients.attendance.getChildAttendance(id, from, to).entries },
     )
     val data = load.data
+    val changes = rememberKept("family-change-cards", context.membershipId) { FamilyChangeCardsModel(clients.scheduling) }
+    LoadEffect("family-change-cards", context.membershipId) { if (!changes.load()) markFailed() }
     val dial = rememberSchoolDialer()
     FamilyHomeContent(
         logo = { SchoolLogo(api, context.school) },
@@ -202,6 +206,8 @@ fun GuardianHomeScreen(
         onOpenSupervision = onOpenSupervision,
         mayAsk = askable == null || selectedChild?.studentId in askable,
         absences = clients.absenceNotices,
+        changes = changes,
+        onOpenChangedWeek = onOpenWeek,
         modifier = modifier,
     )
 }
@@ -440,6 +446,9 @@ fun FamilyHomeContent(
     mayAsk: Boolean = true,
     /** 059: «إبلاغ عن غياب» for the selected child. */
     absences: com.manbitna.app.api.AbsenceNoticesApi? = null,
+    /** 064: the changed lessons of the guardian's children. */
+    changes: FamilyChangeCardsModel? = null,
+    onOpenChangedWeek: (studentId: String) -> Unit = {},
 ) {
     val colors = LocalMbColors.current
     val type = LocalMbType.current
@@ -515,6 +524,9 @@ fun FamilyHomeContent(
         val (requests, notes) = childItems.partition { it.itemType == com.manbitna.app.presence.PRESENCE_ITEM_TYPE }
         val (urgent, waiting) = requests.partition { it.urgent }
         items(urgent, key = { "child-item-${it.noticeId}" }) { card(it, Modifier.padding(horizontal = space.s4)) }
+        items(changes?.cards.orEmpty(), key = { "change-${it.studentId}" }) {
+            FamilyChangeCard(requireNotNull(changes), it, onOpenChangedWeek, Modifier.padding(horizontal = space.s4))
+        }
         item(key = "today") { FamilyTodayCard(data, onOpenAttendance, Modifier.padding(horizontal = space.s4)) }
         item(key = "actions") {
             Column(Modifier.padding(horizontal = space.s4), verticalArrangement = Arrangement.spacedBy(space.s3)) {

@@ -51,6 +51,11 @@ class LessonChangeViewModel(private val api: SchedulingApi) : PresenceState() {
     var undone by mutableStateOf(false)
         private set
 
+    /** The last thing done was adding a lesson, which says so instead of «تغيّرت». */
+    var added by mutableStateOf(false)
+        private set
+    var adding by mutableStateOf(false)
+
     private var request by mutableStateOf<LessonChange?>(null)
     /** One per confirmation, so a retry after a lost answer applies nothing twice. */
     private var clientId = ""
@@ -103,7 +108,18 @@ class LessonChangeViewModel(private val api: SchedulingApi) : PresenceState() {
         run { read(week?.from) }
     }
 
+    /** A lesson was added from the form: its day opens, and a weekly one can be undone. */
+    suspend fun added(date: String, change: TimetableChange?) {
+        adding = false
+        made = change
+        added = true
+        undone = false
+        day = date
+        run { read(week?.from) }
+    }
+
     fun open(lesson: TimetableLesson) {
+        added = false
         this.lesson = lesson
         options = null
         problem = null
@@ -175,6 +191,7 @@ class LessonChangeViewModel(private val api: SchedulingApi) : PresenceState() {
         var applied: TimetableChange? = null
         if (run { applied = api.applyTimetableChange(input) }) {
             made = applied
+            added = false
             step = null
             // FR-004: the day of the changed lesson opens.
             p.after.firstOrNull()?.date?.let { day = it }
@@ -197,6 +214,7 @@ class LessonChangeViewModel(private val api: SchedulingApi) : PresenceState() {
         if (!run { api.undoTimetableChange(changeId, id) }) return
         undoIds.remove(changeId)
         made = null
+        added = false
         undone = true
         run { read(week?.from) }
     }

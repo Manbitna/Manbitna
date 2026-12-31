@@ -6098,4 +6098,19 @@
     <string name="change_error_register_marked">Les présences de cette séance sont notées.</string>
     <string name="change_error_already_undone">Ce changement a déjà été annulé.</string>
     <string name="change_show">Emploi du temps affiché</string>
+    <string name="change_add_title">Ajouter un cours</string>
+    <string name="change_add_once_hint">Une seule fois. L’emploi du temps hebdomadaire ne change pas et les familles sont prévenues.</string>
+    <string name="change_add_confirm_once">Ajouter : cette fois seulement</string>
+    <string name="change_add_confirm_weekly">Ajouter : chaque semaine</string>
+    <string name="change_add_done">Cours ajouté.</string>
+    <string name="change_card_title">L’emploi du temps de %1$s a changé</string>
+    <string name="change_card_moved">%1$s : %2$s au lieu de %3$s</string>
+    <string name="change_card_new">%1$s : %2$s</string>
+    <string name="change_card_room">Salle : %1$s</string>
+    <string name="change_card_once">Cette fois seulement</string>
+    <string name="change_card_weekly">Chaque semaine, à partir du %1$s</string>
+    <string name="change_card_more">Autres changements : %1$d</string>
+    <string name="change_card_open">Emploi du temps de %1$s</string>
+    <string name="change_card_seen">J’ai compris</string>
+    <string name="change_channel_urgent">Changements de cours urgents</string>
 </resources>

@@ -6278,4 +6278,19 @@
     <string name="change_error_register_marked">سُجّل الحضور في هذه الحصة.</string>
     <string name="change_error_already_undone">سبق التراجع عن هذا التغيير.</string>
     <string name="change_show">عرض جدول</string>
+    <string name="change_add_title">إضافة حصة</string>
+    <string name="change_add_once_hint">مرة واحدة، ولا يتغيّر الجدول الأسبوعي. يُبلَّغ أولياء الأمور.</string>
+    <string name="change_add_confirm_once">إضافة: هذه المرة فقط</string>
+    <string name="change_add_confirm_weekly">إضافة: كل أسبوع</string>
+    <string name="change_add_done">أُضيفت الحصة.</string>
+    <string name="change_card_title">تغيّر في جدول %1$s</string>
+    <string name="change_card_moved">حصة %1$s: %2$s بدل %3$s</string>
+    <string name="change_card_new">حصة %1$s: %2$s</string>
+    <string name="change_card_room">الغرفة: %1$s</string>
+    <string name="change_card_once">هذه المرة فقط</string>
+    <string name="change_card_weekly">كل أسبوع، ابتداءً من %1$s</string>
+    <string name="change_card_more">تغييرات أخرى: %1$d</string>
+    <string name="change_card_open">جدول %1$s</string>
+    <string name="change_card_seen">فهمت</string>
+    <string name="change_channel_urgent">تغييرات عاجلة في الحصص</string>
 </resources>

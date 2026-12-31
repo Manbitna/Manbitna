@@ -61,7 +61,7 @@ class LessonChangeScreenTest {
         val vm = LessonChangeViewModel(api)
         rule.setContent {
             MbTheme(paletteId = "sidr", appearance = MbAppearance.Light, reducedMotion = true) {
-                OfficeDayScreen(vm, emptyList(), emptyList(), emptyList(), {}, {})
+                OfficeDayScreen(vm, emptyList(), SlotChoices(), {}, {})
             }
         }
         rule.onNodeWithText("الأولى أ", substring = true).performClick()

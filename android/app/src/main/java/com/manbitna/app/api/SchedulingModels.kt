@@ -593,13 +593,15 @@ data class LessonOptions(
 /** openapi `ChangeRequest`: [action] is move, teacher, room, swap, cancel or add. */
 data class LessonChange(
     val action: String,
-    val sessionId: String,
+    /** The lesson changed; none for `add`. */
+    val sessionId: String? = null,
     val withSessionId: String? = null,
     val date: String? = null,
     val start: String? = null,
     val end: String? = null,
     val teacherId: String? = null,
     val roomId: String? = null,
+    val groupId: String? = null,
 )
 
 data class ScopePreview(
@@ -647,3 +649,18 @@ data class TimetableChange(
     val canUndo: Boolean,
     val undone: Boolean = false,
 )
+
+data class FamilyCardItem(
+    /** timetable_change, session_cancellation or extra_session. */
+    val source: String,
+    val id: String,
+    val group: String,
+    val now: String,
+    /** once or weekly. */
+    val scope: String,
+    val before: String? = null,
+    val room: String? = null,
+    val from: String? = null,
+)
+
+data class FamilyCard(val studentId: String, val childName: String, val items: List<FamilyCardItem>, val more: Int)

@@ -93,6 +93,7 @@ import com.manbitna.app.staff.StaffDirectoryScreen
 import com.manbitna.app.staff.StaffViewModel
 import com.manbitna.app.api.StaffDirectory
 import com.manbitna.app.timetable.SlotChoices
+import com.manbitna.app.timetable.LessonAddViewModel
 import com.manbitna.app.timetable.LessonChangeViewModel
 import com.manbitna.app.timetable.OfficeDayScreen
 import com.manbitna.app.timetable.TimetableEditorScreen
@@ -102,7 +103,6 @@ import com.manbitna.app.ui.components.Needs
 import com.manbitna.app.ui.components.MbButton
 import com.manbitna.app.ui.components.MbButtonVariant
 import com.manbitna.app.ui.components.MbEmptyState
-import com.manbitna.app.ui.components.MbOption
 import com.manbitna.app.ui.components.MbSectionHeader
 import com.manbitna.app.ui.components.MbTopBar
 import java.time.LocalDate
@@ -262,17 +262,23 @@ internal fun SchedulingDestination(
             val vm = rememberKept("office-day", api) { LessonChangeViewModel(api) }
             OfficeDayScreen(
                 vm,
-                groups = choices.groups.map { MbOption("group:${it.id}", it.label) },
-                teachers = choices.staff.teachers.map { MbOption("teacher:${it.id}", it.name) },
-                rooms = choices.staff.rooms.map { MbOption("room:${it.id}", it.name) },
+                groups = choices.groups,
+                staff = choices.staff,
                 onOpenLesson = { open(SchoolRoute(SchoolPage.Register, it.sessionId, it.group.id, it.date)) },
                 onCancelOnce = { open(SchoolRoute(SchoolPage.SessionCancellation, it)) },
                 modifier = modifier,
                 onBack = back,
                 onReportAbsence = { id: String -> open(SchoolRoute(SchoolPage.ReportTeacherAbsence, id)) }
                     .takeIf { access.allows(SchoolPage.ReportTeacherAbsence) },
-                onAdd = { day: LocalDate -> open(com.manbitna.app.extrasessions.extraSessionAddRoute(date = day.toString())) }
-                    .takeIf { access.allows(SchoolPage.ExtraSessionForm) },
+                newLesson = { date ->
+                    val id = vm.subjectId.orEmpty()
+                    LessonAddViewModel(
+                        api, date,
+                        groupId = id.takeIf { vm.subject == "group" }.orEmpty(),
+                        teacherId = id.takeIf { vm.subject == "teacher" },
+                        roomId = id.takeIf { vm.subject == "room" },
+                    )
+                },
             )
         }
         SchoolPage.Staff, SchoolPage.Employees -> {

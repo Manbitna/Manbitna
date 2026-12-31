@@ -31,6 +31,10 @@ interface SchedulingApi : com.manbitna.app.followup.QueueSource {
     suspend fun listTimetableChanges(): List<TimetableChange> = error("no week")
     suspend fun undoTimetableChange(changeId: String, clientId: String): TimetableChange = error("no week")
 
+    suspend fun listFamilyChangeCards(): List<FamilyCard> = error("no cards")
+    /** «فهمت», for the items the card showed. */
+    suspend fun dismissFamilyChangeCard(card: FamilyCard): Unit = error("no cards")
+
     // US1: Calendar
     suspend fun listAcademicYears(): List<AcademicYear>
     suspend fun createAcademicYear(label: String, startsOn: String, endsOn: String): AcademicYear
@@ -242,6 +246,14 @@ class HttpSchedulingApi(
 
     override suspend fun undoTimetableChange(changeId: String, clientId: String): TimetableChange =
         parseTimetableChange(JSONObject(request("POST", "/timetable/changes/$changeId/undo", JSONObject().put("clientId", clientId))))
+
+    override suspend fun listFamilyChangeCards(): List<FamilyCard> =
+        JSONObject(request("GET", "/family/timetable-changes")).getJSONArray("cards").mapObjects(::parseFamilyCard)
+
+    // 204: there is no body to read.
+    override suspend fun dismissFamilyChangeCard(card: FamilyCard) {
+        request("POST", "/family/timetable-changes/dismiss", familyDismissJson(card))
+    }
 
     // ── US1 ──
     override suspend fun listAcademicYears(): List<AcademicYear> =
@@ -908,7 +920,7 @@ internal fun extraSessionEditBody(input: ExtraSessionInput): JSONObject = JSONOb
     .apply { if (input.teacherId != null) put("teacher_id", input.teacherId) }
 
 internal fun lessonChangeJson(c: LessonChange): JSONObject = JSONObject()
-    .put("action", c.action).put("sessionId", c.sessionId)
+    .put("action", c.action).putOpt("sessionId", c.sessionId).putOpt("groupId", c.groupId)
     .putOpt("withSessionId", c.withSessionId).putOpt("date", c.date).putOpt("start", c.start).putOpt("end", c.end)
     .putOpt("teacherId", c.teacherId).putOpt("roomId", c.roomId)
 
@@ -967,6 +979,21 @@ internal fun parseTimetableChange(o: JSONObject) = TimetableChange(
     o.getString("id"), o.getString("action"), o.getString("scope"), o.getString("sentence"), o.getString("byName"), o.getString("at"),
     o.getBoolean("canUndo"), o.optBoolean("undone"),
 )
+
+internal fun parseFamilyCard(o: JSONObject) = FamilyCard(
+    o.getString("studentId"), o.getString("childName"),
+    o.list("items") {
+        FamilyCardItem(
+            it.getString("source"), it.getString("id"), it.getString("group"), it.getString("now"), it.getString("scope"),
+            it.str("before"), it.str("room"), it.str("from"),
+        )
+    },
+    o.optInt("more"),
+)
+
+internal fun familyDismissJson(card: FamilyCard): JSONObject = JSONObject()
+    .put("studentId", card.studentId)
+    .put("items", JSONArray(card.items.map { JSONObject().put("source", it.source).put("id", it.id) }))
 
 // ── JSON parsers ─────────────────────────────────────────────────────────────
 

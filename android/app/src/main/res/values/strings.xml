@@ -6098,4 +6098,19 @@
     <string name="change_error_register_marked">The register of this lesson has a mark.</string>
     <string name="change_error_already_undone">This change was already undone.</string>
     <string name="change_show">Timetable shown</string>
+    <string name="change_add_title">Add a lesson</string>
+    <string name="change_add_once_hint">Once only. The weekly timetable does not change, and families are told.</string>
+    <string name="change_add_confirm_once">Add: this time only</string>
+    <string name="change_add_confirm_weekly">Add: every week</string>
+    <string name="change_add_done">Lesson added.</string>
+    <string name="change_card_title">%1$s’s timetable changed</string>
+    <string name="change_card_moved">%1$s: %2$s instead of %3$s</string>
+    <string name="change_card_new">%1$s: %2$s</string>
+    <string name="change_card_room">Room: %1$s</string>
+    <string name="change_card_once">This time only</string>
+    <string name="change_card_weekly">Every week, from %1$s</string>
+    <string name="change_card_more">Other changes: %1$d</string>
+    <string name="change_card_open">%1$s’s timetable</string>
+    <string name="change_card_seen">Got it</string>
+    <string name="change_channel_urgent">Urgent lesson changes</string>
 </resources>
