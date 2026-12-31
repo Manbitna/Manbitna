@@ -6063,9 +6063,18 @@ border-block-start: 2px solid var(--mb-absent);
 inset-inline: calc(var(--wg-i) / var(--wg-n) * 100% + 1px) auto;
 inline-size: calc(var(--wg-w) / var(--wg-n) * 100% - 2px);
 min-block-size: 0;
-padding-block: 0;
-padding-inline: var(--mb-space-1);
+padding-block: var(--mb-space-1);
+padding-inline: var(--mb-space-2);
 line-height: var(--mb-caption-line);
+}
+.wg-lesson[data-move] {
+cursor: grab;
+}
+.wg-lesson[data-dragging] {
+cursor: grabbing;
+}
+body:has(#wg-move[data-add]) .wg-col[data-date] {
+cursor: crosshair;
 }
 .wg-lesson > * {
 flex: none;
@@ -6094,7 +6103,7 @@ overflow: auto;
 }
 @container wg (min-width: 56rem) {
 .wg.wg-cal {
---wg-row: max(0.26rem, calc((100dvh - 17rem) / (var(--wg-lh) * 12 + var(--wg-lm))));
+--wg-row: max(0.31rem, calc((100dvh - 17rem) / (var(--wg-lh) * 12 + var(--wg-lm))));
 }
 .wg-cal .wg-head[data-narrow] {
 inline-size: 4.5rem;

@@ -597,9 +597,22 @@ dialog.sheet:not([open]):target {
   inset-inline: calc(var(--wg-i) / var(--wg-n) * 100% + 1px) auto;
   inline-size: calc(var(--wg-w) / var(--wg-n) * 100% - 2px);
   min-block-size: 0;
-  padding-block: 0;
-  padding-inline: var(--mb-space-1);
+  padding-block: var(--mb-space-1);
+  padding-inline: var(--mb-space-2);
   line-height: var(--mb-caption-line);
+}
+
+/* What the pointer can do (066): move a lesson that has not started, or draw a new one on an empty place. */
+.wg-lesson[data-move] {
+  cursor: grab;
+}
+
+.wg-lesson[data-dragging] {
+  cursor: grabbing;
+}
+
+body:has(#wg-move[data-add]) .wg-col[data-date] {
+  cursor: crosshair;
 }
 
 .wg-lesson > * {
@@ -636,7 +649,7 @@ dialog.sheet:not([open]):target {
 @container wg (min-width: 56rem) {
   /* The whole day fits the window, down to a readable row. */
   .wg.wg-cal {
-    --wg-row: max(0.26rem, calc((100dvh - 17rem) / (var(--wg-lh) * 12 + var(--wg-lm))));
+    --wg-row: max(0.31rem, calc((100dvh - 17rem) / (var(--wg-lh) * 12 + var(--wg-lm))));
   }
 
   .wg-cal .wg-head[data-narrow] {

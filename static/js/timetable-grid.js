@@ -128,6 +128,21 @@
     f.requestSubmit();
   };
 
+  // A started lesson stays where it is: say so instead of doing nothing.
+  let k;
+  document.addEventListener("pointerdown", (e) => {
+    const el = form()?.dataset.locked && !lesson(e) && e.target.closest(".wg-lesson");
+    k = el && !el.matches("[data-cancelled]") && !e.button && e.pointerType !== "touch" ? e : null;
+  });
+  document.addEventListener("pointermove", (e) => {
+    if (!k || !e.buttons || Math.hypot(e.clientX - k.clientX, e.clientY - k.clientY) < 5) return;
+    k = null;
+    quiet = true;
+    addEventListener("pointerup", () => setTimeout(() => (quiet = false)), { once: true });
+    $("#wg-live").textContent = form().dataset.locked;
+    window.mbToast?.(form().dataset.locked);
+  });
+
   document.addEventListener("pointerdown", (e) => {
     const el = lesson(e);
     if (!el || e.button || e.pointerType === "touch") return;
