@@ -351,7 +351,8 @@ impl From<db::Error> for LoadError {
 pub async fn load_editor(req: &Request<'_>, id: Uuid) -> std::result::Result<Editor, LoadError> {
     let today = timetable::today(req).await?;
     let row = versions::get(&req.tx, id).await?.ok_or(LoadError::NotFound)?;
-    let slot_rows = slots::list(&req.tx, id).await?;
+    // A published version shows its lessons of today, or of its first day when it has not started.
+    let slot_rows = slots::list(&req.tx, id, row.effective_from.max(today)).await?;
     let check = check::check(&req.tx, id, today).await?.ok_or(LoadError::NotFound)?;
     let groups = db::groups::list(&req.tx, &GroupQuery { limit: 300, ..GroupQuery::default() }, today).await?;
     let teachers = db::staff::directory::list(
@@ -498,7 +499,7 @@ pub fn project_week(rows: &[TimetableRow], draft: Option<Uuid>, slots: &[slots::
         out.extend(
             slots
                 .iter()
-                .filter(|s| s.slot.timetable_id == version.id && s.slot.weekday == date.weekday().number_from_monday() as i16 && s.term_from <= date && date < s.term_to && !closed(s.programme_id) && keep(&s.slot))
+                .filter(|s| s.slot.timetable_id == version.id && s.slot.weekday == date.weekday().number_from_monday() as i16 && s.term_from <= date && date < s.term_to && s.valid_from.is_none_or(|f| f <= date) && s.valid_to.is_none_or(|t| date < t) && !closed(s.programme_id) && keep(&s.slot))
                 .map(|s| (date, s.slot.clone())),
         );
     }
@@ -568,6 +569,8 @@ mod projection_tests {
             programme_id: Uuid::from_u128(7),
             term_from: date(1),
             term_to: date(31),
+            valid_from: None,
+            valid_to: None,
         }
     }
     /// (day of month, version) per projected slot.

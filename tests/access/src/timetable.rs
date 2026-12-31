@@ -214,3 +214,18 @@ pub async fn published_sidr_week(db: &crate::TestDb, from_offset: i64) -> (Uuid,
     run_windows(db, ids::SIDR, from, end).await;
     (tt.id, keys, from, today_)
 }
+
+/// A weekly change record written by the owner, for the tests that add or close slot rows of a published
+/// timetable (064).
+pub async fn owner_change(owner: &Client, school: Uuid, membership: Uuid) -> Uuid {
+    let id = new_id();
+    owner
+        .execute(
+            "INSERT INTO timetable_changes (id, school_id, client_id, action, scope, effective_from, notify_families, notices_at, created_by, created_role, channel) \
+             VALUES ($1, $2, app.uuid_v7(), 'move', 'weekly', current_date, false, now(), $3, 'director', 'web')",
+            &[&id, &school, &membership],
+        )
+        .await
+        .expect("a change record");
+    id
+}

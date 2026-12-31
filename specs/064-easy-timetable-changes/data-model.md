@@ -73,7 +73,8 @@ revoked from `PUBLIC`.
 `SELECT` and `INSERT` only. Read by the office of the school. Guardians and teachers get it through their own reads, which
 name the columns they may have. An audit event is written with each row.
 
-A `cancel` once and an `add` once are carried out by 038 and 039. The row points to them for the recent list and undo.
+A `cancel` once and an `add` once are carried out by 038 and 039. The row points to them for the recent list and undo,
+without a foreign key: one would close a cycle that the demo copy cannot order.
 
 **Undoing a weekly change**: a closed row is never reopened. The row the change added gets `valid_to` equal to its `valid_from`,
 and a new row with the values before takes its place from the same date, up to the next planned change if there is one.

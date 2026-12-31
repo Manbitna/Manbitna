@@ -51,7 +51,7 @@ async fn world(db: &TestDb) -> World {
 /// R2: cloned from R1, effective two weeks later, with one slot moved, one removed and one added.
 async fn second(req: &db::context::Request<'_>, w: &World) -> Uuid {
     let draft = draft(req, w.today, Kind::Regular, "الأسبوع الجديد", w.next, None, Some(w.first)).await;
-    let cloned = slots::list(&req.tx, draft.id).await.unwrap();
+    let cloned = slots::list(&req.tx, draft.id, draft.effective_from).await.unwrap();
     let moved = cloned.iter().find(|s| s.slot_key == w.keys[0]).unwrap();
     slots::update(req, w.today, moved.id, moved.revision, &SlotChange { start_time: Some(t("09:00")), end_time: Some(t("10:00")), ..Default::default() }, (new_id(), new_id())).await.unwrap();
     let dropped = cloned.iter().find(|s| s.slot_key == w.keys[1]).unwrap();

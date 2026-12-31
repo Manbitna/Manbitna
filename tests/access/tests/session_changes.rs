@@ -118,7 +118,7 @@ async fn a_published_room_change_pins_only_the_room_and_a_later_regular_timetabl
     let req = db.act_as(&mut app, ids::MEMBERSHIP_SIDR_DIRECTOR).await;
     let from2 = from + Duration::days(7);
     let second = draft(&req, today_, TtKind::Regular, "الجدول الجديد", from2, None, Some(regular)).await;
-    let slot = slots::list(&req.tx, second.id).await.unwrap().into_iter().find(|s| s.slot_key == keys["first_mon"]).unwrap();
+    let slot = slots::list(&req.tx, second.id, second.effective_from).await.unwrap().into_iter().find(|s| s.slot_key == keys["first_mon"]).unwrap();
     slots::update(
         &req,
         today_,

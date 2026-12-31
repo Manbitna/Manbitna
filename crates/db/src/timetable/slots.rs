@@ -81,9 +81,11 @@ pub(crate) fn slot_of(r: &tokio_postgres::Row) -> Result<SlotRow> {
     })
 }
 
-/// The slots of a version (not removed), by day and time.
-pub async fn list(tx: &impl GenericClient, timetable_id: Uuid) -> Result<Vec<SlotRow>> {
-    let rows = tx.query_typed(&format!("SELECT {SLOT_COLUMNS} {SLOT_FROM} WHERE sl.timetable_id = $1 AND sl.removed_at IS NULL ORDER BY sl.weekday, sl.start_time, g.label, sl.id"), &[(&timetable_id, Type::UUID)]).await?;
+/// The slots of a version (not removed) that hold on `on`, by day and time. A weekly change (064) leaves the
+/// earlier row of a slot in the version, so every reader says which day it means.
+pub async fn list(tx: &impl GenericClient, timetable_id: Uuid, on: NaiveDate) -> Result<Vec<SlotRow>> {
+    let rows = tx.query_typed(&format!("SELECT {SLOT_COLUMNS} {SLOT_FROM} WHERE sl.timetable_id = $1 AND sl.removed_at IS NULL \
+        AND (sl.valid_from IS NULL OR sl.valid_from <= $2) AND (sl.valid_to IS NULL OR $2 < sl.valid_to) ORDER BY sl.weekday, sl.start_time, g.label, sl.id"), &[(&timetable_id, Type::UUID), (&on, Type::DATE)]).await?;
     rows.iter().map(slot_of).collect()
 }
 
@@ -93,6 +95,9 @@ pub struct PreviewSlot {
     pub programme_id: Uuid,
     pub term_from: NaiveDate,
     pub term_to: NaiveDate,
+    /// The days this row of the slot holds (064).
+    pub valid_from: Option<NaiveDate>,
+    pub valid_to: Option<NaiveDate>,
 }
 
 /// All preview slots in one round trip, retaining the term and programme for dated-day filtering.
@@ -100,14 +105,14 @@ pub async fn list_many(tx: &impl GenericClient, ids: &[Uuid]) -> Result<Vec<Prev
     let rows = tx
         .query_typed(
             &format!(
-                "SELECT {SLOT_COLUMNS}, g.programme_id, g.active_from, g.active_until {SLOT_FROM} \
+                "SELECT {SLOT_COLUMNS}, g.programme_id, g.active_from, g.active_until, sl.valid_from, sl.valid_to {SLOT_FROM} \
            WHERE sl.school_id = (SELECT app.current_school_id()) AND sl.timetable_id = ANY($1::uuid[]) AND sl.removed_at IS NULL \
            ORDER BY sl.timetable_id, sl.weekday, sl.start_time, g.label, sl.id"
             ),
             &[(&ids, Type::UUID_ARRAY)],
         )
         .await?;
-    rows.iter().map(|r| Ok(PreviewSlot { slot: slot_of(r)?, programme_id: r.try_get(14)?, term_from: r.try_get(15)?, term_to: r.try_get(16)? })).collect()
+    rows.iter().map(|r| Ok(PreviewSlot { slot: slot_of(r)?, programme_id: r.try_get(14)?, term_from: r.try_get(15)?, term_to: r.try_get(16)?, valid_from: r.try_get(17)?, valid_to: r.try_get(18)? })).collect()
 }
 
 /// One slot that has not been removed.

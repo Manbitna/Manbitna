@@ -103,7 +103,7 @@ tests/access/tests/timetable_changes.rs      rules, access, races, notices, card
 
 ## Delivery slices
 
-Each slice is a pull request to `main` that leaves the product complete.
+The slices are the order of work inside one pull request to `main` (founder, 2026-12-31). Each leaves the product complete.
 
 | Slice | Contains | Stories |
 |---|---|---|

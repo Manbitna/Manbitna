@@ -6,6 +6,7 @@
 //! function and `domain::timetable::desired_sessions` must return the same sessions. The generator is a
 //! small deterministic linear congruential sequence, so a failure names its seed and repeats.
 
+use access_tests::timetable::owner_change;
 use access_tests::{TestDb, new_id};
 use chrono::{Duration, NaiveDate, NaiveTime};
 use db::timetable::today;
@@ -44,18 +45,24 @@ async fn draft_with_slots(db: &TestDb, rng: &mut Lcg, kind: &str, label: &str, f
         )
         .await
         .unwrap();
+    let change = owner_change(&db.owner, ids::SIDR, ids::MEMBERSHIP_SIDR_DIRECTOR).await;
     for _ in 0..n {
         let group = GROUPS[rng.below(5) as usize];
         let weekday = rng.range(1, 8) as i16;
         let hour = rng.range(7, 16) as u32;
         let (start, end) = (NaiveTime::from_hms_opt(hour, 0, 0).unwrap(), NaiveTime::from_hms_opt(hour + 1, 0, 0).unwrap());
         let removed = rng.below(6) == 0;
+        // Some rows hold only for a while, as after a weekly change (064): from a date, to a date, or both.
+        let valid_from = (rng.below(3) == 0).then(|| from + Duration::days(rng.range(-10, 60)));
+        let valid_to = valid_from.filter(|_| rng.below(2) == 0).map(|f| f + Duration::days(rng.range(0, 30)));
         let _ = db
             .owner
             .execute(
-                "INSERT INTO timetable_slots (id, school_id, timetable_id, slot_key, group_id, weekday, start_time, end_time, removed_at, created_by, updated_by) \
-                 VALUES (app.uuid_v7(), $1, $2, app.uuid_v7(), $3, $4, $5, $6, CASE WHEN $7 THEN now() END, $8, $8)",
-                &[&ids::SIDR, &id, &group, &weekday, &start, &end, &removed, &ids::MEMBERSHIP_SIDR_DIRECTOR],
+                "INSERT INTO timetable_slots (id, school_id, timetable_id, slot_key, group_id, weekday, start_time, end_time, removed_at, created_by, updated_by, \
+                                              valid_from, valid_to, change_id, closed_by_change_id) \
+                 VALUES (app.uuid_v7(), $1, $2, app.uuid_v7(), $3, $4, $5, $6, CASE WHEN $7 THEN now() END, $8, $8, $9, $10, \
+                         CASE WHEN $9::date IS NOT NULL THEN $11::uuid END, CASE WHEN $10::date IS NOT NULL THEN $11::uuid END)",
+                &[&ids::SIDR, &id, &group, &weekday, &start, &end, &removed, &ids::MEMBERSHIP_SIDR_DIRECTOR, &valid_from, &valid_to, &change],
             )
             .await;
     }
@@ -178,7 +185,7 @@ async fn the_sql_function_equals_the_pure_reference_over_generated_timetables() 
         let slots: Vec<VersionSlot> = db
             .owner
             .query(
-                "SELECT id, timetable_id, slot_key, group_id, weekday, start_time, end_time, teacher_id, room_id FROM timetable_slots WHERE school_id = $1 AND removed_at IS NULL",
+                "SELECT id, timetable_id, slot_key, group_id, weekday, start_time, end_time, teacher_id, room_id, valid_from, valid_to FROM timetable_slots WHERE school_id = $1 AND removed_at IS NULL",
                 &[&ids::SIDR],
             )
             .await
@@ -186,6 +193,8 @@ async fn the_sql_function_equals_the_pure_reference_over_generated_timetables() 
             .iter()
             .map(|r| VersionSlot {
                 timetable_id: r.get(1),
+                valid_from: r.get(9),
+                valid_to: r.get(10),
                 data: SlotData { id: r.get(0), slot_key: r.get(2), group_id: r.get(3), weekday: r.get(4), start: r.get(5), end: r.get(6), teacher_id: r.get(7), room_id: r.get(8) },
             })
             .collect();

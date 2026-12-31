@@ -205,7 +205,7 @@ pub(crate) async fn plan(req: &Request<'_>, id: Uuid, publication_id: Uuid, toda
     }
 
     // The check reads the draft's slots; it does not depend on the flip.
-    let slot_rows = slots::list(tx, id).await?;
+    let slot_rows = slots::list(tx, id, timetable.effective_from).await?;
     let blocking = check::blocking(tx, id, &slot_rows).await?;
     let warnings = check::warnings(tx, id, None, today).await?;
 
@@ -217,7 +217,7 @@ pub(crate) async fn plan(req: &Request<'_>, id: Uuid, publication_id: Uuid, toda
         (None, Kind::Regular) => None,
     };
     let base_slots = match &base {
-        Some(b) => slots::list(tx, b.id).await?,
+        Some(b) => slots::list(tx, b.id, timetable.effective_from).await?,
         None => Vec::new(),
     };
 

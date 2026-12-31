@@ -4,7 +4,7 @@
 //! [`reconcile_window`] is one statement that does the two idempotent steps of research R4:
 //!
 //! 1. every desired session that does not exist is inserted (`ON CONFLICT (school_id, slot_key,
-//!    session_date) DO NOTHING`, so a retried or concurrent message is harmless), and every one that
+//!    slot_date) DO NOTHING`, so a retried or concurrent message is harmless), and every one that
 //!    exists and differs is updated, touching only the fields no published one-off change pinned
 //!    (`overridden`: room, time, teacher);
 //! 2. every timetable-sourced session of the window that is no longer desired is marked `withdrawn`.
@@ -20,6 +20,7 @@
 use chrono::NaiveDate;
 use tokio_postgres::GenericClient;
 use tokio_postgres::types::Type;
+use uuid::Uuid;
 
 use crate::Result;
 
@@ -28,7 +29,7 @@ use crate::Result;
 /// `same` or `skip`) and the values an update would write (`n_*`). `$1` and `$2` are the window.
 macro_rules! diff_clause {
     () => {
-        "d AS MATERIALIZED (SELECT * FROM app.desired_sessions($1::date, $2::date)), \
+        "d AS MATERIALIZED (SELECT * FROM app.desired_sessions($1::date, $2::date) WHERE $3::uuid[] IS NULL OR slot_key = ANY ($3)), \
          clock AS (SELECT (now() AT TIME ZONE sc.timezone) AS ts FROM schools sc WHERE sc.id = (SELECT app.current_school_id())), \
          diff AS MATERIALIZED ( \
            SELECT x.*, \
@@ -51,13 +52,24 @@ macro_rules! diff_clause {
                       CASE WHEN 'time' = ANY (s.overridden) THEN s.end_time ELSE d.end_time END AS n_end, \
                       CASE WHEN 'teacher' = ANY (s.overridden) THEN s.teacher_id ELSE d.teacher_id END AS n_teacher, \
                       CASE WHEN 'room' = ANY (s.overridden) THEN s.room_id ELSE d.room_id END AS n_room, \
-                      CASE WHEN d.status = 'cancelled' THEN 'cancelled'::session_status \
+                      CASE WHEN e.cancelled THEN 'cancelled'::session_status \
                            WHEN s.status IN ('scheduled', 'changed') THEN s.status \
                            ELSE 'scheduled'::session_status END AS n_status, \
-                      CASE WHEN d.status = 'cancelled' THEN d.cancel_reason END AS n_reason, \
-                      CASE WHEN d.status = 'cancelled' THEN d.cancel_exception_id END AS n_exception \
+                      CASE WHEN e.cancelled THEN e.reason END AS n_reason, \
+                      CASE WHEN e.cancelled THEN e.exception_id END AS n_exception \
                  FROM d \
-                 LEFT JOIN sessions s ON s.school_id = d.school_id AND s.slot_key = d.slot_key AND s.session_date = d.session_date \
+                 LEFT JOIN sessions s ON s.school_id = d.school_id AND s.slot_key = d.slot_key AND s.slot_date = d.session_date \
+                 LEFT JOIN LATERAL ( \
+                      SELECT c.id, c.kind FROM calendar_exceptions c \
+                        JOIN groups g ON g.school_id = c.school_id AND g.id = d.group_id \
+                       WHERE 'date' = ANY (s.overridden) AND c.school_id = d.school_id AND c.status = 'published' \
+                         AND c.starts_on <= s.session_date AND s.session_date < c.ends_on \
+                         AND (c.programme_id IS NULL OR c.programme_id = g.programme_id) \
+                       ORDER BY c.starts_on, c.id LIMIT 1) moved ON true \
+                 CROSS JOIN LATERAL ( \
+                      SELECT CASE WHEN 'date' = ANY (s.overridden) THEN moved.id IS NOT NULL ELSE d.status = 'cancelled' END AS cancelled, \
+                             CASE WHEN 'date' = ANY (s.overridden) THEN moved.kind::text::cancel_reason ELSE d.cancel_reason END AS reason, \
+                             CASE WHEN 'date' = ANY (s.overridden) THEN moved.id ELSE d.cancel_exception_id END AS exception_id) e \
              ) x \
          )"
     };
@@ -67,11 +79,12 @@ macro_rules! diff_clause {
 /// reconcilable, and not started. `s` is `sessions`; `d` and `clock` come from [`diff_clause`].
 macro_rules! withdraw_where {
     () => {
-        "s.school_id = (SELECT app.current_school_id()) AND s.session_date >= $1::date AND s.session_date < $2::date AND s.source = 'timetable' \
+        "s.school_id = (SELECT app.current_school_id()) AND s.slot_date >= $1::date AND s.slot_date < $2::date AND s.source = 'timetable' \
+         AND ($3::uuid[] IS NULL OR s.slot_key = ANY ($3)) \
          AND (s.status IN ('scheduled', 'changed') OR (s.status = 'cancelled' AND s.cancel_reason IN ('holiday', 'closure'))) \
          AND s.locked_at IS NULL AND s.taught_at IS NULL \
          AND (s.session_date + s.start_time) > (SELECT ts FROM clock) \
-         AND NOT EXISTS (SELECT 1 FROM d WHERE d.slot_key = s.slot_key AND d.session_date = s.session_date)"
+         AND NOT EXISTS (SELECT 1 FROM d WHERE d.slot_key = s.slot_key AND d.session_date = s.slot_date)"
     };
 }
 
@@ -97,6 +110,16 @@ impl std::ops::AddAssign for Counts {
 /// Reconciles the sessions of `[from, to)` with `app.desired_sessions`, in the caller's transaction (a
 /// request's or a job's school). Idempotent: running it again changes nothing.
 pub async fn reconcile_window(tx: &impl GenericClient, from: NaiveDate, to: NaiveDate) -> Result<Counts> {
+    reconcile(tx, from, to, None).await
+}
+
+/// [`reconcile_window`] for some slots only, in one statement whatever the range: what a weekly change
+/// applies to the end of the year (064, research R2).
+pub async fn reconcile_slots(tx: &impl GenericClient, from: NaiveDate, to: NaiveDate, slot_keys: &[Uuid]) -> Result<Counts> {
+    reconcile(tx, from, to, Some(slot_keys)).await
+}
+
+async fn reconcile(tx: &impl GenericClient, from: NaiveDate, to: NaiveDate, slot_keys: Option<&[Uuid]>) -> Result<Counts> {
     let rows = tx
         .query_typed(
             concat!(
@@ -108,7 +131,7 @@ pub async fn reconcile_window(tx: &impl GenericClient, from: NaiveDate, to: Naiv
                      SELECT app.uuid_v7(), school_id, group_id, session_date, start_time, end_time, teacher_id, room_id, 'timetable', slot_key, \
                             timetable_slot_id, status, cancel_reason, cancel_exception_id \
                        FROM diff WHERE action = 'create' \
-                     ON CONFLICT (school_id, slot_key, session_date) WHERE slot_key IS NOT NULL DO NOTHING \
+                     ON CONFLICT (school_id, slot_key, slot_date) WHERE slot_key IS NOT NULL DO NOTHING \
                      RETURNING status \
                  ), upd AS ( \
                      UPDATE sessions s \
@@ -127,7 +150,7 @@ pub async fn reconcile_window(tx: &impl GenericClient, from: NaiveDate, to: Naiv
                  SELECT (SELECT count(*) FROM ins), (SELECT count(*) FROM upd), (SELECT count(*) FROM wd), \
                         (SELECT count(*) FROM ins WHERE status = 'cancelled') + (SELECT count(*) FROM upd WHERE status = 'cancelled')"
             ),
-            &[(&from, Type::DATE), (&to, Type::DATE)],
+            &[(&from, Type::DATE), (&to, Type::DATE), (&slot_keys, Type::UUID_ARRAY)],
         )
         .await?;
     let r = &rows[0];
@@ -163,7 +186,7 @@ pub async fn dry_run(tx: &impl GenericClient, from: NaiveDate, to: NaiveDate) ->
                 " AND s.overridden <> '{}') \
                     FROM diff"
             ),
-            &[(&from, Type::DATE), (&to, Type::DATE)],
+            &[(&from, Type::DATE), (&to, Type::DATE), (&None::<&[Uuid]>, Type::UUID_ARRAY)],
         )
         .await?;
     let r = &rows[0];

@@ -11,13 +11,7 @@ migrations take the next free number when they are written; 0149 to 0152 are the
 
 **Screens**: built from the [mockup](../../design/mockups/064-easy-timetable-changes/index.html), after reading `DESIGN.md`.
 
-| Pull request | Phases |
-|---|---|
-| 1. Ground | 1, 2 |
-| 2. Change a lesson | 3 to 6 |
-| 3. Family card and marks | 7 |
-| 4. Add and Spotlight | 8, 9 |
-| 5. Prepare | 10, 11 |
+One pull request holds all the phases (founder, 2026-12-31). Each phase ends with a commit that leaves the product working.
 
 ## Phase 1: Setup
 
@@ -31,28 +25,28 @@ migrations take the next free number when they are written; 0149 to 0152 are the
 
 ### Tests
 
-- [ ] T002 [P] Unit tests of the rules in `crates/domain/src/timetable_change.rs`: what fits, warnings, swaps, first date (R3, both examples), undo reasons, card window (FR-016, FR-021 to FR-024, FR-032a, FR-035)
-- [ ] T003 [P] Generate validity ranges in `tests/access/tests/desired_sessions_diff.rs`, and check that SQL and Rust agree
-- [ ] T004 [P] Constraint and guard tests in `tests/access/tests/timetable_constraints.rs`: two rows of one slot on the same day, a double booking that starts in a later week, an edit or delete of a published row, an end date in the past (FR-021, SC-004)
-- [ ] T005 [P] Tests in `tests/access/tests/reconcile.rs`: only the chosen slots change, a lesson moved to another day is not created again, taught and marked lessons stay as they are (R2, R4, SC-009)
+- [X] T002 [P] Unit tests of the rules in `crates/domain/src/timetable_change.rs`: what fits, warnings, swaps, first date (R3, both examples), undo reasons, card window (FR-016, FR-021 to FR-024, FR-032a, FR-035)
+- [X] T003 [P] Generate validity ranges in `tests/access/tests/desired_sessions_diff.rs`, and check that SQL and Rust agree
+- [X] T004 [P] Constraint and guard tests in `tests/access/tests/timetable_constraints.rs`: two rows of one slot on the same day, a double booking that starts in a later week, an edit or delete of a published row, an end date in the past (FR-021, SC-004)
+- [X] T005 [P] Tests in `tests/access/tests/reconcile.rs`: only the chosen slots change, a lesson moved to another day is not created again, taught and marked lessons stay as they are (R2, R4, SC-009)
 
 ### Database
 
-- [ ] T006 `migrations/0149_timetable_change_types.sql`: the enum types of data-model.md `timetable_changes.action` and `timetable_changes.scope`, and the value `date` of `sessions.override_field`, alone in its file because a new enum value cannot be used in the transaction that adds it
-- [ ] T007 `migrations/0150_timetable_changes.sql`, slots: data-model.md `timetable_slots.valid_from`, `timetable_slots.valid_to`, `timetable_slots.change_id`, `timetable_slots.closed_by_change_id`, the constraints and the guard described there
-- [ ] T008 The same migration, sessions: data-model.md `sessions.slot_date` with its backfill and unique index, `session_changes.change_id` with the optional reason and the date of a `time` change, `attendance_outbox.not_before`; `app.desired_sessions` reads the rows valid on each day
-- [ ] T009 The same migration, changes: data-model.md `timetable_changes.id`, `timetable_changes.client_id`, `timetable_changes.effective_from`, `timetable_changes.timetable_id`, `timetable_changes.publication_id`, `timetable_changes.undoes_id`, `timetable_changes.replaced`, `timetable_changes.assignment_id`, `timetable_changes.cancellation_id`, `timetable_changes.extra_session_id`, `timetable_changes.notify_families`, `timetable_changes.notices_at`, `timetable_changes.created_by`, `timetable_changes.created_role`, `timetable_changes.channel`, `timetable_changes.created_at`; tenant RLS, grants, audit (FR-036)
-- [ ] T010 Add `timetable_changes` to the tenant lists, the school erase and the demo copy (`migrations/0150_timetable_changes.sql`, following `0027_school_maintenance.sql`), and any new function to `APP_CALLABLE_FUNCTIONS` only when the app calls it
+- [X] T006 `migrations/0149_timetable_change_types.sql`: the enum types of data-model.md `timetable_changes.action` and `timetable_changes.scope`, and the value `date` of `sessions.override_field`, alone in its file because a new enum value cannot be used in the transaction that adds it
+- [X] T007 `migrations/0150_timetable_changes.sql`, slots: data-model.md `timetable_slots.valid_from`, `timetable_slots.valid_to`, `timetable_slots.change_id`, `timetable_slots.closed_by_change_id`, the constraints and the guard described there
+- [X] T008 The same migration, sessions: data-model.md `sessions.slot_date` with its backfill and unique index, `session_changes.change_id` with the optional reason and the date of a `time` change, `attendance_outbox.not_before`; `app.desired_sessions` reads the rows valid on each day
+- [X] T009 The same migration, changes: data-model.md `timetable_changes.id`, `timetable_changes.client_id`, `timetable_changes.effective_from`, `timetable_changes.timetable_id`, `timetable_changes.publication_id`, `timetable_changes.undoes_id`, `timetable_changes.replaced`, `timetable_changes.assignment_id`, `timetable_changes.cancellation_id`, `timetable_changes.extra_session_id`, `timetable_changes.notify_families`, `timetable_changes.notices_at`, `timetable_changes.created_by`, `timetable_changes.created_role`, `timetable_changes.channel`, `timetable_changes.created_at`; tenant RLS, grants, audit (FR-036)
+- [X] T010 Add `timetable_changes` to the tenant lists, the school erase and the demo copy (`migrations/0150_timetable_changes.sql`, following `0027_school_maintenance.sql`), and any new function to `APP_CALLABLE_FUNCTIONS` only when the app calls it
 
 ### Code
 
-- [ ] T011 The rules in `crates/domain/src/timetable_change.rs`: blocks and warnings with their codes from contracts/openapi.yaml `Finding`, swaps, first date, undo reasons, card window (R3, R6)
-- [ ] T012 Validity in `desired_sessions` in `crates/domain/src/timetable.rs`
-- [ ] T013 `crates/db/src/timetable/slots.rs`: `list` takes a date. Update its callers in `check.rs`, `clone.rs`, `preview.rs`, `publish.rs`, `versions.rs` and `reads.rs`, `crates/db/src/session_cancel/mod.rs` and `crates/app/src/web/office/timetable.rs`; search for every other reader of `timetable_slots`
-- [ ] T014 `crates/db/src/timetable/reconcile.rs`: match by `slot_date`, take an optional list of slot keys, set `slot_date` in the seeds (`tools/seed/src/demo/timetable.rs`, `tools/seed/src/scheduling/timetable.rs`)
-- [ ] T015 Measure a swap over a full year on 200 slots in `tests/access/tests/budget.rs`, and stop here if it does not fit one request (FR-052)
+- [X] T011 The rules in `crates/domain/src/timetable_change.rs`: blocks and warnings with their codes from contracts/openapi.yaml `Finding`, swaps, first date, undo reasons, card window (R3, R6)
+- [X] T012 Validity in `desired_sessions` in `crates/domain/src/timetable.rs`
+- [X] T013 `crates/db/src/timetable/slots.rs`: `list` takes a date. Update its callers in `check.rs`, `clone.rs`, `preview.rs`, `publish.rs`, `versions.rs` and `reads.rs`, `crates/db/src/session_cancel/mod.rs` and `crates/app/src/web/office/timetable.rs`; search for every other reader of `timetable_slots`
+- [X] T014 `crates/db/src/timetable/reconcile.rs`: match by `slot_date`, take an optional list of slot keys, set `slot_date` in the seeds (`tools/seed/src/demo/timetable.rs`, `tools/seed/src/scheduling/timetable.rs`)
+- [X] T015 Measure a swap over a full year on 200 slots in `tests/access/tests/budget.rs`, and stop here if it does not fit one request (FR-052)
 
-**Checkpoint**: pull request 1.
+**Checkpoint**: commit.
 
 ## Phase 3: User Story 1 - Move a lesson (P1)
 
@@ -120,7 +114,7 @@ the window says who will be told, so it must be true from the first release.
 
 ## Phase 6: User Story 6 - Phones (P2)
 
-**Goal**: stories 1 and 2 on both phones, in the same pull request (017 FR-003).
+**Goal**: stories 1 and 2 on both phones, in the same change (017 FR-003).
 
 **Independent test**: quickstart V8 on both phones, and confirm with no connection.
 
@@ -132,7 +126,7 @@ the window says who will be told, so it must be true from the first release.
 - [ ] T055 [US6] Demo data in `tools/seed/src/demo/timetable.rs`: a recent change of each kind so far, an undone one, eight lessons at one hour; `demo_template::` (FR-053)
 - [ ] T056 [US6] Amend 003, 013 FR-006, FR-007 and FR-026, 019, 038 and 037/050 for what this pull request changes (FR-054)
 
-**Checkpoint**: pull request 2, the first the office can use.
+**Checkpoint**: commit, the first state the office can use.
 
 ## Phase 7: User Story 7, part 2 - Family card and marks (P2)
 
@@ -151,7 +145,7 @@ the window says who will be told, so it must be true from the first release.
 - [ ] T065 [US7] Stop writing the message in «الرسائل» in `crates/app/src/inbox/session_change.rs`; messages already sent stay (FR-032)
 - [ ] T066 [US7] A card due today for a demo guardian in `tools/seed/src/demo/timetable.rs`; parity; amend 003 FR-025 for the card (FR-053, FR-054)
 
-**Checkpoint**: pull request 3.
+**Checkpoint**: commit.
 
 ## Phase 8: User Story 3 - Add a lesson (P2)
 
@@ -180,7 +174,7 @@ the window says who will be told, so it must be true from the first release.
 - [ ] T078 [P] [US4] Open both from iPhone `ios/Manbitna/Pages/Search/LiveSpotlightService.swift` and `SearchPages.swift`, with a test
 - [ ] T079 [US4] Parity; amend 044 FR-005 and FR-011 (FR-054)
 
-**Checkpoint**: pull request 4.
+**Checkpoint**: commit.
 
 ## Phase 10: User Story 5 - Prepare a timetable (P2)
 
@@ -215,7 +209,7 @@ Phase 2 ──> US1 ──> US2 ──> US7 notices ──> US6 phones ──> U
 ```
 
 - US2 fills in the window of US1. US4 opens the window of US3.
-- US7's card, US3 and US5 do not need each other after pull request 2.
+- US7's card, US3 and US5 do not need each other after phase 6.
 - In a phase, tests come first, then `crates/db`, then `crates/app`, then the screens.
 
 ## Running in parallel
@@ -228,5 +222,5 @@ Phase 2 ──> US1 ──> US2 ──> US7 notices ──> US6 phones ──> U
 
 ## Strategy
 
-Pull request 2 is the first useful release: moving, changing and cancelling, with notices, on the web and both phones. The
-story alone (US1) can be shown to the founder on the demo build before the rest of that pull request is done.
+Phases 3 to 6 are the first useful state: moving, changing and cancelling, with notices, on the web and both phones. The
+story alone (US1) can be shown to the founder on the demo build before the rest is done.

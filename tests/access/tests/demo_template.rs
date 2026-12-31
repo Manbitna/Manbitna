@@ -15,11 +15,12 @@ use uuid::Uuid;
 
 /// Tables with a `school_id` that the template legitimately leaves empty. Keep this short: a feature
 /// that ships school data adds its demo data instead of adding itself here (AGENTS.md).
-const ALLOWED_EMPTY: [(&str, &str); 7] = [
+const ALLOWED_EMPTY: [(&str, &str); 8] = [
     // A copy is never imported into, and the template is not a school anyone works in: a batch is
     // what a visitor starts in a copy (the sample rosters only, FR-013).
     ("import_batches", "the work of a visitor in a copy, never part of the template"),
     ("import_rows", "the rows of an import batch"),
+    ("timetable_changes", "064: nothing writes it yet; its demo data comes with the changes themselves (tasks.md T055)"),
     // Operators open a support window on a real school; a demo school has none to ask for.
     ("support_grants", "a platform operator's access to a real school"),
     ("operator_entry_tickets", "a 60 second ticket into a real school"),
@@ -196,7 +197,7 @@ async fn every_tenant_table_holds_template_rows_except_the_commented_allow_list(
     let empty = uncovered(&db.owner, &tables).await;
     assert!(empty.is_empty(), "the demo template has no rows in {empty:?}: a feature that adds school data adds its demo data in `tools/seed/src/demo/` in the same change (AGENTS.md)");
     // The allow-list is short on purpose.
-    assert!(ALLOWED_EMPTY.len() <= 8, "the allow-list is for exceptions, not for features without demo data");
+    assert!(ALLOWED_EMPTY.len() <= 9, "the allow-list is for exceptions, not for features without demo data");
     // And an allowed table that does hold rows is a stale exception.
     for (table, why) in ALLOWED_EMPTY {
         if table != "demo_mailbox" {

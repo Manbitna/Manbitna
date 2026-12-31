@@ -22,10 +22,11 @@ use uuid::Uuid;
 
 /// Uuid columns whose value names no row: a request id, and the key a slot hands its sessions.
 /// They are mapped like every uuid, so they must not equal the template's either.
-const IDENTITIES: [(&str, &str); 12] = [
+const IDENTITIES: [(&str, &str); 13] = [
     ("audit_events", "request_id"),
     ("timetable_slots", "slot_key"),
     ("sessions", "slot_key"),
+    ("timetable_changes", "client_id"),
     ("register_syncs", "batch_id"),
     ("registers", "submitted_batch_id"),
     ("attendance_marks", "batch_id"),

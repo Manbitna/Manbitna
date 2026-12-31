@@ -405,7 +405,7 @@ async fn reconcile_and_hot_reads_stay_within_r14_budgets() {
     // 7. Timetable editor load (one version): R14 ≤ 4 round trips, ≤ 250 slots.
     wire.reset();
     let req = begin_request(&mut wire.client, &director_hash, ids::MEMBERSHIP_SIDR_DIRECTOR, new_id()).await.unwrap().unwrap();
-    let editor_slots = slots::list(&req.tx, fx.timetable_id).await.unwrap();
+    let editor_slots = slots::list(&req.tx, fx.timetable_id, fx.window_from).await.unwrap();
     req.commit().await.unwrap();
     assert_eq!(editor_slots.len(), 200, "editor loaded all 200 slots");
     assert!(editor_slots.len() <= 250, "editor load returned {} slots (budget ≤ 250)", editor_slots.len());
@@ -422,4 +422,70 @@ fn editor_page_javascript_stays_within_30kb_compressed_budget() {
 
     let island = report.lines.iter().find(|l| l.name.contains(tokens::budget::GRID_ISLAND)).expect("timetable-grid.js island budget line");
     assert!(island.bytes <= tokens::budget::GRID_ISLAND_GZIP_MAX, "timetable-grid.js is {} bytes compressed (budget ≤ {} bytes)", island.bytes, tokens::budget::GRID_ISLAND_GZIP_MAX);
+}
+
+/// 064 T015 (FR-052): a weekly swap reconciles its two slots to the end of the year in one statement.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn a_weekly_swap_reconciles_to_the_end_of_the_year_in_one_statement() {
+    let Some(db) = TestDb::start().await else {
+        return;
+    };
+    let fx = seed_200_slot_fixture(&db).await;
+    let to = fx.window_from + Duration::days(365);
+    // The fixture's term is short: the two lessons' groups run for a whole year. A group's period is fixed, so the
+    // guard is off for this one write.
+    db.owner.batch_execute("ALTER TABLE groups DISABLE TRIGGER USER").await.unwrap();
+    db.owner
+        .execute(
+            "UPDATE groups SET active_until = $2 WHERE id IN (SELECT group_id FROM timetable_slots WHERE timetable_id = $1 AND weekday = 7 AND room_id = \
+                 (SELECT room_id FROM timetable_slots WHERE timetable_id = $1 AND weekday = 7 AND start_time = '08:00' ORDER BY id LIMIT 1))",
+            &[&fx.timetable_id, &to],
+        )
+        .await
+        .unwrap();
+    db.owner.batch_execute("ALTER TABLE groups ENABLE TRIGGER USER").await.unwrap();
+    let mut wire = WireCounter::connect(db.app_config()).await;
+    for (from, end) in domain::timetable::windows(fx.window_from, to) {
+        let job = begin_job(&mut wire.client, ids::SIDR, new_id()).await.unwrap();
+        reconcile::reconcile_window(&job.tx, from, end).await.unwrap();
+        job.commit().await.unwrap();
+    }
+
+    // Two lessons of one teacher and room, 08:00 and 09:00, swap their times from the third week.
+    let day = fx.window_from + Duration::days(14);
+    let change = access_tests::timetable::owner_change(&db.owner, ids::SIDR, ids::MEMBERSHIP_SIDR_DIRECTOR).await;
+    let pair = db
+        .owner
+        .query(
+            "SELECT a.id, b.id, a.slot_key, b.slot_key FROM timetable_slots a JOIN timetable_slots b \
+                 ON b.timetable_id = a.timetable_id AND b.weekday = a.weekday AND b.room_id = a.room_id AND b.teacher_id = a.teacher_id \
+              WHERE a.timetable_id = $1 AND a.weekday = 7 AND a.start_time = '08:00' AND b.start_time = '09:00' ORDER BY a.id LIMIT 1",
+            &[&fx.timetable_id],
+        )
+        .await
+        .unwrap();
+    let (a, b): (Uuid, Uuid) = (pair[0].get(0), pair[0].get(1));
+    let keys: [Uuid; 2] = [pair[0].get(2), pair[0].get(3)];
+    db.owner.execute("UPDATE timetable_slots SET valid_to = $3, closed_by_change_id = $4 WHERE id IN ($1, $2)", &[&a, &b, &day, &change]).await.unwrap();
+    for (of, times_of) in [(a, b), (b, a)] {
+        db.owner
+            .execute(
+                "INSERT INTO timetable_slots (id, school_id, timetable_id, slot_key, group_id, weekday, start_time, end_time, teacher_id, room_id, created_by, updated_by, valid_from, change_id) \
+                 SELECT app.uuid_v7(), x.school_id, x.timetable_id, x.slot_key, x.group_id, x.weekday, y.start_time, y.end_time, x.teacher_id, x.room_id, x.created_by, x.updated_by, $3, $4 \
+                   FROM timetable_slots x, timetable_slots y WHERE x.id = $1 AND y.id = $2",
+                &[&of, &times_of, &day, &change],
+            )
+            .await
+            .unwrap();
+    }
+
+    wire.reset();
+    let job = begin_job(&mut wire.client, ids::SIDR, new_id()).await.unwrap();
+    let started = std::time::Instant::now();
+    let counts = reconcile::reconcile_slots(&job.tx, day, to, &keys).await.unwrap();
+    let elapsed = started.elapsed();
+    job.commit().await.unwrap();
+    println!("weekly swap: {} sessions updated in {elapsed:?}, {} round trips", counts.updated, wire.count());
+    assert!(counts.updated >= 90 && counts.created == 0 && counts.withdrawn == 0, "{counts:?}");
+    assert!(wire.count() <= 5, "{} round trips", wire.count());
 }
