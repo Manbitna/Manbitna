@@ -908,7 +908,15 @@ fn axis_of(tr: Translator, fmt: &SchoolFormat, actor: &Actor, editor: &Editor, a
     // Nothing of a weekly pattern is past, so the clock is before the week.
     let now = (from - chrono::Days::new(1)).and_time(NaiveTime::MIN);
     let open = asked_day.map(String::from).or_else(|| (!live.is_empty()).then(|| editor.today.weekday().number_from_monday().to_string()));
-    let axis = week_axis(AxisInput { from, now, open: open.as_deref(), base: &base, calendar: &[], hours: &hours, lessons: &lessons, places: &[] }, tr, fmt);
+    // A weekly pattern has no holidays, but its rest days say why they are empty (FR-003).
+    let calendar: Vec<_> = (0..7)
+        .map(|n| from + chrono::Days::new(n))
+        .map(|date| {
+            let rest = actor.school.weekend_days.contains(&(date.weekday().number_from_monday() as i16));
+            db::timetable::reads::CalendarDay { date, rest, ..Default::default() }
+        })
+        .collect();
+    let axis = week_axis(AxisInput { from, now, open: open.as_deref(), base: &base, calendar: &calendar, hours: &hours, lessons: &lessons, places: &[] }, tr, fmt);
     (from, axis)
 }
 
