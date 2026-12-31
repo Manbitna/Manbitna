@@ -128,7 +128,8 @@ test.describe('066 US1: changing a lesson from the week', () => {
       await expect(done).toBeVisible();
       await expect(lessonOf(page, t)).toHaveAttribute('data-start', start);
       await done.locator('button').click();
-      await expect(page).toHaveURL(/notice=undone/);
+      // The address drops `notice=` once the page has loaded, so the message is what says it was undone.
+      await expect(page.locator(".banner").first()).toContainText("تم التراجع");
       await expect(lessonOf(page, t)).toHaveAttribute('data-start', new RegExp(`^${String((t.start / 60) | 0).padStart(2, '0')}:`));
     });
   });
