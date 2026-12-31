@@ -6097,4 +6097,5 @@
     <string name="change_error_lesson_started">La séance a commencé, elle ne peut plus être modifiée ici.</string>
     <string name="change_error_register_marked">Les présences de cette séance sont notées.</string>
     <string name="change_error_already_undone">Ce changement a déjà été annulé.</string>
+    <string name="change_show">Emploi du temps affiché</string>
 </resources>

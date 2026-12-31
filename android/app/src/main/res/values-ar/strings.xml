@@ -6277,4 +6277,5 @@
     <string name="change_error_lesson_started">بدأت الحصة، ولا يمكن تغييرها من هنا.</string>
     <string name="change_error_register_marked">سُجّل الحضور في هذه الحصة.</string>
     <string name="change_error_already_undone">سبق التراجع عن هذا التغيير.</string>
+    <string name="change_show">عرض جدول</string>
 </resources>

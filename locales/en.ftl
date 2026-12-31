@@ -6828,3 +6828,4 @@ change-error-place-taken = The place is no longer free.
 change-error-lesson-started = The lesson has started and cannot be changed here.
 change-error-register-marked = The register of this lesson has a mark.
 change-error-already-undone = This change was already undone.
+change-show = Timetable shown

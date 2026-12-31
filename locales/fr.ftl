@@ -6840,3 +6840,4 @@ change-error-place-taken = La place n’est plus libre.
 change-error-lesson-started = La séance a commencé, elle ne peut plus être modifiée ici.
 change-error-register-marked = Les présences de cette séance sont notées.
 change-error-already-undone = Ce changement a déjà été annulé.
+change-show = Emploi du temps affiché

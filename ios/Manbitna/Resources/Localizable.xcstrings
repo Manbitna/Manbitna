@@ -28354,6 +28354,29 @@
         }
       }
     },
+    "change-show" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "عرض جدول"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Timetable shown"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Emploi du temps affiché"
+          }
+        }
+      }
+    },
     "change-single-keep" : {
       "extractionState" : "manual",
       "localizations" : {

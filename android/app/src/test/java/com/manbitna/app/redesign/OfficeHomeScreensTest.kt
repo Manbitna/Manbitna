@@ -2,9 +2,6 @@ package com.manbitna.app.redesign
 
 import java.time.LocalDateTime
 import java.time.LocalDate
-import com.manbitna.app.schedule.WeekAgendaData
-import com.manbitna.app.schedule.WeekAgendaContent
-import com.manbitna.app.schedule.PlanningWarning
 import com.manbitna.app.home.lateRegisters
 import com.manbitna.app.followup.CoverDeskList
 import com.manbitna.app.followup.LateRegistersScreen
@@ -127,19 +124,6 @@ class OfficeHomeScreensTest {
                 ),
             )
         }
-    }
-
-    @Test fun weekLight() = snap("office_week_390_light", SchoolPage.Week, MbAppearance.Light, height = 3200) {
-        WeekAgendaContent(
-            data = WeekAgendaData(
-                OfficeFixtures.sessions, OfficeFixtures.outstanding, yearLabel = "2026/2027",
-                publishedOn = LocalDate.of(2026, 12, 14), timetableId = "t1",
-                warnings = listOf(PlanningWarning("طلاب في مجموعتين تلتقيان في الوقت نفسه: 1", listOf("الفجر · الأربعاء · 18:00"))),
-            ),
-            days = (14..20).map { LocalDate.of(2026, 12, it) },
-            selected = now.toLocalDate(), now = now, monthNames = "maghreb", failure = null,
-            onRetry = {}, onSelect = {}, onToday = {}, onOpenSession = {}, onOpenTimetable = {},
-        )
     }
 
     @Test fun outstandingLight() = snap("office_outstanding_390_light", SchoolPage.School, MbAppearance.Light) {

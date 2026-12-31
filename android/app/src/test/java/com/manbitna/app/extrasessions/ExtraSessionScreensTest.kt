@@ -24,8 +24,6 @@ import com.manbitna.app.api.SessionView
 import com.manbitna.app.attendance.UpcomingLesson
 import com.manbitna.app.attendance.UpcomingLessonContent
 import com.manbitna.app.schedule.SessionWeekTable
-import com.manbitna.app.schedule.WeekAgendaContent
-import com.manbitna.app.schedule.WeekAgendaData
 import com.manbitna.app.ui.MbDigits
 import com.manbitna.app.ui.theme.LocalMbColors
 import com.manbitna.app.ui.theme.MbAppearance
@@ -78,16 +76,6 @@ class ExtraSessionScreensTest {
         SessionWeekTable(
             sessions = week, days = (13..19).map { LocalDate.of(2026, 12, it) }, today = LocalDate.of(2026, 12, 16),
             weekendDays = listOf(5, 6), monthNames = "maghreb", digits = MbDigits(), modifier = Modifier.padding(16.dp),
-        )
-    }
-
-    @Test fun directorAgenda() = snap("extra_agenda_390_light") {
-        val now = LocalDateTime.of(2026, 12, 16, 10, 41)
-        WeekAgendaContent(
-            data = WeekAgendaData(week, timetableId = "t1"),
-            days = (13..19).map { LocalDate.of(2026, 12, it) },
-            selected = now.toLocalDate(), now = now, monthNames = "maghreb", failure = null,
-            onRetry = {}, onSelect = {}, onToday = {}, onOpenSession = {}, onOpenTimetable = {}, onAddExtra = {},
         )
     }
 

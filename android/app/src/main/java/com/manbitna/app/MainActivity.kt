@@ -836,7 +836,7 @@ private fun SignedInSchool(
         } else {
             SchedulingDestination(
                 clients.scheduling, students, membership, r, access, today, context.settings.digitSystem == "arab", open, back, insetsFor(r.page),
-                weekendDays = context.settings.weekendDays, attendance = clients.attendance, zone = zone,
+                weekendDays = context.settings.weekendDays, attendance = clients.attendance,
                 monthNames = context.settings.monthNames, behaviour = clients.behaviour, // 040 behaviour notes
                 print = clients.directories::list, paper = clients.paper,
             )
@@ -926,7 +926,7 @@ private fun SignedInSchool(
                     )
                     route.page in schedulingPages -> SchedulingDestination(
                         clients.scheduling, students, membership, route, access, today, context.settings.digitSystem == "arab", open, back, insetsFor(route.page),
-                        weekendDays = context.settings.weekendDays, attendance = clients.attendance, zone = zone,
+                        weekendDays = context.settings.weekendDays, attendance = clients.attendance,
                         monthNames = context.settings.monthNames,
                         print = clients.directories::list,
                         campuses = {

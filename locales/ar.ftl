@@ -7084,3 +7084,4 @@ change-error-place-taken = لم يعد المكان متاحًا.
 change-error-lesson-started = بدأت الحصة، ولا يمكن تغييرها من هنا.
 change-error-register-marked = سُجّل الحضور في هذه الحصة.
 change-error-already-undone = سبق التراجع عن هذا التغيير.
+change-show = عرض جدول

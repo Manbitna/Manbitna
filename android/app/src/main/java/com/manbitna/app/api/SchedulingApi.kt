@@ -23,6 +23,14 @@ interface SchedulingApi : com.manbitna.app.followup.QueueSource {
     override suspend fun print(path: String, body: JSONObject): ByteArray = error("no list")
     override suspend fun act(path: String, body: JSONObject): Unit = error("no list")
 
+    // 064: the week the office can change. Fakes that show no lessons leave them.
+    suspend fun getTimetableWeek(week: String?, subject: String, subjectId: String?): TimetableWeek = error("no week")
+    suspend fun getLessonOptions(sessionId: String, week: String): LessonOptions = error("no week")
+    suspend fun previewTimetableChange(change: LessonChange): ChangePreview = error("no week")
+    suspend fun applyTimetableChange(change: ConfirmChange): TimetableChange = error("no week")
+    suspend fun listTimetableChanges(): List<TimetableChange> = error("no week")
+    suspend fun undoTimetableChange(changeId: String, clientId: String): TimetableChange = error("no week")
+
     // US1: Calendar
     suspend fun listAcademicYears(): List<AcademicYear>
     suspend fun createAcademicYear(label: String, startsOn: String, endsOn: String): AcademicYear
@@ -212,6 +220,28 @@ class HttpSchedulingApi(
                 }
             }
         }
+
+    // ── 064 ──
+    override suspend fun getTimetableWeek(week: String?, subject: String, subjectId: String?): TimetableWeek {
+        val query = listOfNotNull(week?.let { "week=${enc(it)}" }, "subject=$subject", subjectId?.let { "subjectId=${enc(it)}" })
+        return parseTimetableWeek(JSONObject(request("GET", "/timetable/week?${query.joinToString("&")}")))
+    }
+
+    override suspend fun getLessonOptions(sessionId: String, week: String): LessonOptions =
+        parseLessonOptions(JSONObject(request("GET", "/timetable/lessons/$sessionId/options?week=${enc(week)}")))
+
+    override suspend fun previewTimetableChange(change: LessonChange): ChangePreview =
+        parseChangePreview(JSONObject(request("POST", "/timetable/changes/preview", lessonChangeJson(change))))
+
+    override suspend fun applyTimetableChange(change: ConfirmChange): TimetableChange =
+        parseTimetableChange(JSONObject(request("POST", "/timetable/changes", confirmChangeJson(change))))
+
+    // Only the first page: the lessons that have not started are few.
+    override suspend fun listTimetableChanges(): List<TimetableChange> =
+        JSONObject(request("GET", "/timetable/changes")).getJSONArray("items").mapObjects(::parseTimetableChange)
+
+    override suspend fun undoTimetableChange(changeId: String, clientId: String): TimetableChange =
+        parseTimetableChange(JSONObject(request("POST", "/timetable/changes/$changeId/undo", JSONObject().put("clientId", clientId))))
 
     // ── US1 ──
     override suspend fun listAcademicYears(): List<AcademicYear> =
@@ -876,6 +906,67 @@ internal fun extraSessionEditBody(input: ExtraSessionInput): JSONObject = JSONOb
     .put("note", input.note?.trim()?.ifEmpty { null } ?: JSONObject.NULL)
     .put("reason", input.reason?.trim()?.ifEmpty { null } ?: JSONObject.NULL)
     .apply { if (input.teacherId != null) put("teacher_id", input.teacherId) }
+
+internal fun lessonChangeJson(c: LessonChange): JSONObject = JSONObject()
+    .put("action", c.action).put("sessionId", c.sessionId)
+    .putOpt("withSessionId", c.withSessionId).putOpt("date", c.date).putOpt("start", c.start).putOpt("end", c.end)
+    .putOpt("teacherId", c.teacherId).putOpt("roomId", c.roomId)
+
+internal fun confirmChangeJson(c: ConfirmChange): JSONObject = lessonChangeJson(c.change)
+    .put("clientId", c.clientId).put("scope", c.scope).put("notifyFamilies", c.notifyFamilies)
+    .put("singleChanges", c.singleChanges).put("fingerprints", JSONObject(c.fingerprints))
+
+private fun <T> JSONObject.list(key: String, parse: (JSONObject) -> T): List<T> = optJSONArray(key)?.mapObjects(parse).orEmpty()
+
+private fun parseNamed(o: JSONObject) = NamedRef(o.getString("id"), o.getString("name"))
+
+private fun parseTimetableLesson(o: JSONObject) = TimetableLesson(
+    o.getString("sessionId"), o.getString("date"), o.getString("start"), o.getString("end"), parseNamed(o.getJSONObject("group")),
+    o.obj("teacher")?.let(::parseNamed), o.obj("room")?.let(::parseNamed),
+    o.getString("status"), o.getBoolean("canChange"), o.getString("fingerprint"), o.str("mark"), o.str("movedFrom"),
+)
+
+internal fun parseTimetableWeek(o: JSONObject) = TimetableWeek(
+    o.getString("from"), o.str("openDay"), o.list("days") { WeekDay(it.getString("date"), it.getString("name"), it.str("off")) },
+    o.list("lessons", ::parseTimetableLesson), o.list("movedAway", ::parseTimetableLesson), o.optBoolean("preparing"),
+)
+
+private fun parseLessonFinding(o: JSONObject) = LessonFinding(o.getString("code"), o.getString("severity"), o.getString("text"))
+
+private fun parseLessonPlace(o: JSONObject) = LessonPlace(
+    o.getString("date"), o.getString("start"), o.getString("end"), o.obj("room")?.let(::parseNamed), o.optBoolean("roomChanged"),
+    o.list("warnings", ::parseLessonFinding), o.obj("swapWith")?.let(::parseTimetableLesson),
+)
+
+private fun parseLessonChoice(o: JSONObject) = LessonChoice(
+    o.getString("id"), o.getString("name"), o.getString("section"), o.str("subject"), o.str("busyWith"), o.str("busyUntil"),
+)
+
+internal fun parseLessonOptions(o: JSONObject) = LessonOptions(
+    parseTimetableLesson(o.getJSONObject("lesson")), o.list("times", ::parseLessonPlace), o.list("swaps", ::parseLessonPlace),
+    o.list("teachers", ::parseLessonChoice), o.list("rooms", ::parseLessonChoice),
+)
+
+private fun parseScopePreview(o: JSONObject) = ScopePreview(
+    o.getBoolean("allowed"), o.getString("from"), o.str("until"), o.list("findings", ::parseLessonFinding),
+    o.list("singleChanges", ::parseTimetableLesson), o.optBoolean("teacherJoinsGroup"), o.str("prepared") ?: "none", o.str("clashWeek"),
+)
+
+internal fun parseChangePreview(o: JSONObject): ChangePreview {
+    val audience = o.getJSONObject("audience")
+    val prints = o.getJSONObject("fingerprints")
+    return ChangePreview(
+        o.list("before", ::parseTimetableLesson), o.list("after", ::parseLessonPlace),
+        parseScopePreview(o.getJSONObject("once")), parseScopePreview(o.getJSONObject("weekly")),
+        audience.list("teachers", ::parseNamed), audience.list("groups", ::parseNamed), audience.optInt("pupils"),
+        prints.keys().asSequence().associateWith(prints::getString),
+    )
+}
+
+internal fun parseTimetableChange(o: JSONObject) = TimetableChange(
+    o.getString("id"), o.getString("action"), o.getString("scope"), o.getString("sentence"), o.getString("byName"), o.getString("at"),
+    o.getBoolean("canUndo"), o.optBoolean("undone"),
+)
 
 // ── JSON parsers ─────────────────────────────────────────────────────────────
 

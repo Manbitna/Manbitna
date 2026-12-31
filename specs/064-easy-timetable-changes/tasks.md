@@ -118,9 +118,9 @@ the window says who will be told, so it must be true from the first release.
 
 **Independent test**: quickstart V8 on both phones, and confirm with no connection.
 
-- [ ] T050 [P] [US6] Android tests `android/app/src/test/java/com/manbitna/app/timetable/LessonChangeViewModelTest.kt`: list of times, swap, typed time, confirm, refusal, no connection, undo
+- [X] T050 [P] [US6] Android tests `android/app/src/test/java/com/manbitna/app/timetable/LessonChangeViewModelTest.kt`: list of times, swap, typed time, confirm, refusal, no connection, undo
 - [ ] T051 [P] [US6] iPhone tests `ios/ManbitnaTests/Pages/Staff/LessonChangeModelTests.swift`, the same cases
-- [ ] T052 [US6] Android `app/timetable/LessonChangeViewModel.kt`, `LessonChangeSheets.kt` and `OfficeDayScreen.kt`, calls in `app/api/SchedulingApi.kt`: a day at a time, the four choices, the confirmation, recent changes, a line when a timetable is being prepared (FR-045, FR-046)
+- [X] T052 [US6] Android `app/timetable/LessonChangeViewModel.kt`, `LessonChangeSheets.kt` and `OfficeDayScreen.kt`, calls in `app/api/SchedulingApi.kt`: a day at a time, the four choices, the confirmation, recent changes, a line when a timetable is being prepared (FR-045, FR-046)
 - [ ] T053 [US6] iPhone `ios/Manbitna/Pages/Staff/LessonChangeModel.swift`, `LessonChangeSheets.swift` and `OfficeDayView.swift`, the same
 - [ ] T054 [US6] Run `cargo run -p tokens -- parity`
 - [ ] T055 [US6] Demo data in `tools/seed/src/demo/timetable.rs`: a recent change of each kind so far, an undone one, eight lessons at one hour; `demo_template::` (FR-053)
