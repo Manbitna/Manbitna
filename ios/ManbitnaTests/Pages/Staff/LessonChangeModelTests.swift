@@ -247,4 +247,66 @@ struct LessonChangeModelTests {
     ) -> LessonWire.Choice {
         .init(value1: .init(id: id, name: name), value2: .init(section: section, subject: subject))
     }
+
+    // MARK: Adding (story 3)
+
+    private final class Extras: ExtraSessionsService, @unchecked Sendable {
+        private(set) var added: [Extra.Input] = []
+        private var unused: APIError { .transport(.unrecognized) }
+
+        func check(_ input: Extra.Input) async throws(APIError) -> Extra.Check { .init(findings: [], freeRooms: []) }
+        func add(_ input: Extra.Input) async throws(APIError) -> Extra.Added {
+            added.append(input)
+            return .draft(changeId: nil)
+        }
+        func detail(id: String) async throws(APIError) -> Extra.Detail { throw unused }
+        func edit(id: String, _ input: Extra.Input) async throws(APIError) -> Extra.Session { throw unused }
+        func markSeen(id: String) async throws(APIError) {}
+        func markAllSeen() async throws(APIError) {}
+        func types(all: Bool) async throws(APIError) -> [Extra.SessionType] { [.init(id: "t1", label: "T", active: true)] }
+        func addType(label: String) async throws(APIError) -> Extra.SessionType { throw unused }
+        func changeType(id: String, label: String?, active: Bool?) async throws(APIError) -> Extra.SessionType { throw unused }
+        func groups() async throws(APIError) -> [Sched.Ref] { [.init(id: "g1", name: "G"), .init(id: "g2", name: "H")] }
+        func rooms() async throws(APIError) -> [Sched.Ref] { [.init(id: "r1", name: "R")] }
+    }
+
+    private func adding(_ subject: LessonSubject, _ script: Script, _ extras: Extras) async -> LessonAddModel {
+        let model = LessonAddModel(
+            service: script, extra: extras, day: "2027-01-12", hours: .init(start: "10:00", end: "10:45"),
+            subject: subject, teacherName: "A"
+        )
+        await model.load()
+        return model
+    }
+
+    @Test func aNewLessonTakesWhatTheTimetableShows() async {
+        let group = await adding(.group("g2"), Script(), Extras())
+        #expect(group.form.groupId == "g2" && group.form.start == "10:00" && group.form.end == "10:45")
+        #expect(group.form.date == LocalDate(iso: "2027-01-12"))
+        #expect(await adding(.teacher("p1"), Script(), Extras()).form.teacherId == "p1")
+        #expect(await adding(.room("r1"), Script(), Extras()).form.roomId == "r1")
+    }
+
+    @Test func onceIsAnExtraSession() async {
+        let script = Script(), extras = Extras()
+        let model = await adding(.teacher("p1"), script, extras)
+        #expect(!model.canContinue)
+        model.form.groupId = "g1"
+        #expect(await model.addOnce())
+        #expect(extras.added.first?.typeId == "t1" && extras.added.first?.teacherId == "p1")
+        #expect(script.applied.isEmpty)
+    }
+
+    @Test func everyWeekIsPreviewedThenApplied() async {
+        let script = Script(), extras = Extras()
+        let model = await adding(.group("g1"), script, extras)
+        model.weekly = true
+        model.notifyFamilies = false
+        await model.showPreview()
+        #expect(script.previews == [.init(action: .add, groupId: "g1", date: "2027-01-12", start: "10:00", end: "10:45")])
+        #expect(script.applied.isEmpty)
+        #expect(await model.confirm() == "c1")
+        #expect(script.applied.first?.value2.scope == .weekly && script.applied.first?.value2.notifyFamilies == false)
+        #expect(extras.added.isEmpty)
+    }
 }

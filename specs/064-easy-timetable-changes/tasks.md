@@ -158,7 +158,7 @@ the window says who will be told, so it must be true from the first release.
 - [ ] T069 [US3] `crates/app/templates/office/lesson_new.html` and its route: teacher, group or room from the week, a group brings its teacher, checked at once, type and note for once (FR-026, FR-027)
 - [ ] T070 [US3] Drawing a time in `static/js/timetable-grid.js`, within its budget (FR-026)
 - [X] T071 [P] [US3] Android «+» and form in `app/timetable/LessonAddSheet.kt`, with a view model test (FR-045)
-- [ ] T072 [P] [US3] iPhone «+» and form in `ios/Manbitna/Pages/Staff/LessonAddSheet.swift`, with a model test (FR-045)
+- [X] T072 [P] [US3] iPhone «+» and form in `ios/Manbitna/Pages/Staff/LessonAddSheet.swift`, with a model test (FR-045)
 - [ ] T073 [US3] A weekly lesson added in `tools/seed/src/demo/timetable.rs`; amend 039 FR-006 and FR-028 (FR-053, FR-054)
 
 ## Phase 9: User Story 4 - Spotlight (P2)

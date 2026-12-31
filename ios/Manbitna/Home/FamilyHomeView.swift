@@ -18,6 +18,8 @@ struct FamilyHomeView: View {
     @State private var childItems: ChildItemsModel
     /// 038: the state of each open presence request on Home.
     @State private var presence: PresenceItemStates
+    /// 064: the changed lessons of the guardian's children.
+    @State private var changes: FamilyChangeCardsModel
     /// 047 FR-009: the invitations to come.
     @State private var activities: FamilyActivitiesModel
     @State private var supervisions: SupervisionsModel
@@ -39,6 +41,9 @@ struct FamilyHomeView: View {
         ))
         _presence = State(initialValue: PresenceItemStates(
             service: LivePresenceService(api: app.api, membershipId: context?.membershipId ?? "")
+        ))
+        _changes = State(initialValue: FamilyChangeCardsModel(
+            service: LiveFamilyChangeService(api: app.api, membershipId: context?.membershipId ?? "")
         ))
         _activities = State(initialValue: FamilyActivitiesModel(
             service: LiveActivitiesService(client: app.api.activities, membershipId: context?.membershipId ?? ""), studentId: nil, openOnly: true
@@ -111,7 +116,10 @@ struct FamilyHomeView: View {
                     todayCard
                     actions
                 }
-                if model.isGuardian { waiting }
+                if model.isGuardian {
+                    FamilyChangeCards(model: changes, monthNames: monthNames, open: open)
+                    waiting
+                }
                 if model.subject != nil {
                     if let notice = model.notice { noticeCard(notice) }
                     nextCard
@@ -172,6 +180,7 @@ struct FamilyHomeView: View {
             await presence.load(childItems.items)
             await activities.load()
             await supervisions.load()
+            if model.isGuardian { await changes.load() }
         }
     }
 

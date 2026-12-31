@@ -103,6 +103,8 @@ final class LessonChangeModel {
     enum Toast: Equatable {
         /// The change to undo.
         case done(String)
+        /// A lesson added; the change to undo, none for an extra session.
+        case added(String?)
         case undone
     }
 
@@ -196,6 +198,21 @@ final class LessonChangeModel {
     }
 
     func select(_ subject: LessonSubject) { self.subject = subject }
+
+    // MARK: Adding
+
+    /// The form of «+», filled in with what the timetable shows.
+    func newLesson(extra: any ExtraSessionsService, day: String) -> LessonAddModel {
+        let teacher = choices.teachers.first { $0.id == subject.subjectId }
+        return LessonAddModel(
+            service: service, extra: extra, day: day, hours: week?.hours.first, subject: subject, teacherName: teacher?.name
+        )
+    }
+
+    func added(_ change: String?) async {
+        toast = .added(change)
+        await load()
+    }
 
     // MARK: Choosing
 

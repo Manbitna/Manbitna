@@ -6,9 +6,11 @@ struct OfficeDayView: View {
     @State var model: LessonChangeModel
     let monthNames: String?
     var canReportAbsence = false
+    let extra: any ExtraSessionsService
     let open: (SchoolRoute) -> Void
 
     @State private var toasts = MbToastState()
+    @State private var adding: LessonAddModel?
     @Environment(\.mbTheme) private var theme
     @Environment(\.l10n) private var l10n
     @Environment(\.schoolDigits) private var digits
@@ -39,14 +41,27 @@ struct OfficeDayView: View {
             .mbLoad(id: model.weekKey, owner: model, name: "office-day") { await model.load(); return model.failure == nil }
             .toolbar {
                 ToolbarItem(placement: .topBarTrailing) {
-                    // 039 FR-002: the direction adds an extra session from its «الجدول», on the day shown.
-                    MbIconButton(icon: "plus", label: l10n.t("extra-add-action")) {
-                        open(SchoolRoute(.ExtraSessionForm, date: SchedDates.iso(day)))
+                    // FR-026: a lesson for the day shown, once (039) or every week.
+                    MbIconButton(icon: "plus", label: l10n.t("change-add-title")) {
+                        adding = model.newLesson(extra: extra, day: SchedDates.iso(day))
                     }
                     .accessibilityIdentifier("week.extra.add")
                 }
             }
             .lessonChangeSheet(model: model, format: format, l10n: l10n, canReportAbsence: canReportAbsence, open: open)
+            // On its own view: two sheets of one view fight each other.
+            .background {
+                Color.clear.mbBottomSheet(
+                    isPresented: Binding(get: { adding != nil }, set: { if !$0 { adding = nil } }), title: l10n.t("change-add-title")
+                ) {
+                    if let adding {
+                        LessonAddSheet(model: adding, teachers: model.choices.teachers, format: format) { change in
+                            self.adding = nil
+                            Task { await model.added(change) }
+                        }
+                    }
+                }
+            }
             .overlay(alignment: .bottom) { MbToastHost(state: toasts) }
             .onChange(of: model.toast) { _, toast in
                 guard let toast else { return }
@@ -54,6 +69,12 @@ struct OfficeDayView: View {
                 switch toast {
                 case .done(let change):
                     toasts.show(l10n.t("change-done"), actionLabel: l10n.t("change-undo")) { Task { await model.undo(change) } }
+                case .added(let change):
+                    if let change {
+                        toasts.show(l10n.t("change-add-done"), actionLabel: l10n.t("change-undo")) { Task { await model.undo(change) } }
+                    } else {
+                        toasts.show(l10n.t("change-add-done"))
+                    }
                 case .undone:
                     toasts.show(l10n.t("change-undone"))
                 }
