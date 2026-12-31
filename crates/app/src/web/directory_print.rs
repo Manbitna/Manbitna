@@ -190,6 +190,7 @@ pub(crate) fn product_document(tr: i18n::Translator, fmt: &SchoolFormat, table: 
         logo: String::new(),
         main: palette.light.main,
         second: palette.light.second,
+        second_ui: palette.light.second_ui,
         fonts: pdf::fonts(),
         running_school: String::new(),
         footer: pdf::css_string(&footer),

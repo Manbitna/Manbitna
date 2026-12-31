@@ -3509,6 +3509,7 @@ receipt-group = Group
 receipt-received-from = Received from
 receipt-tuition-month = Tuition for { $month } { $year }
 receipt-tuition-month-label = Tuition for
+receipt-charge-label = Description
 receipt-amount-paid = Amount paid
 receipt-amount-words = Amount in words
 receipt-words-phrase = { $words }

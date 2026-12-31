@@ -50,6 +50,9 @@ metric is in alert.
   certificate, tuition receipt (desk and guardian).
 - **FR-002**: Documents MUST carry the school's letterhead (mark or logo, name, contact, palette) and
   a footer with who printed it, when, and the page number. Cards and receipts keep their own layouts.
+  The tuition receipt PDF reuses the exact layout, typography and stylesheet of the web receipt
+  (006), sized naturally to its content with no fixed box height pushing the footer down, stacked
+  two-up on A4 portrait for desk prints.
 - **FR-003**: Documents MUST be Arabic and right-to-left, honour the school's digit and date settings,
   and stay legible in greyscale. A receipt keeps its own language setting (006).
 - **FR-004**: Each document MUST apply the same access check, audit entry and school isolation as the

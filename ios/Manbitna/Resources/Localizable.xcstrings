@@ -99292,6 +99292,29 @@
         }
       }
     },
+    "receipt-charge-label" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "البيان"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Description"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Objet"
+          }
+        }
+      }
+    },
     "receipt-col-amount" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -99942,7 +99965,7 @@
         "ar" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "%1$@ فقط لا غير"
+            "value" : "%1$@"
           }
         },
         "en" : {

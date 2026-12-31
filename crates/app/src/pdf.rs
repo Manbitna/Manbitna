@@ -41,6 +41,9 @@ impl PdfRenderer for FakePdf {
     }
 }
 
+/// Shared receipt stylesheet embedded directly into the receipt PDF document.
+pub(crate) const RECEIPT_CSS: &str = include_str!("../../../static/css/receipt.css");
+
 /// The product's fonts as CSS, built once per isolate.
 pub(crate) fn fonts() -> &'static str {
     static FONTS: OnceLock<String> = OnceLock::new();
@@ -85,6 +88,7 @@ pub struct Head {
     pub logo: String,
     pub main: &'static str,
     pub second: &'static str,
+    pub second_ui: &'static str,
     pub fonts: &'static str,
     /// Already escaped for a CSS string.
     pub running_school: String,
@@ -124,6 +128,7 @@ pub async fn head(req: &Request<'_>, services: &Services) -> Head {
         contact,
         main: palette.light.main,
         second: palette.light.second,
+        second_ui: palette.light.second_ui,
         fonts: fonts(),
         footer: footer(actor, tr, "pdf-footer"),
         page_word: css_string(&tr.t("pdf-page")),

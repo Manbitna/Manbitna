@@ -5,7 +5,7 @@
 <title>{% block title %}{% endblock %}</title>
 <style>
 {{ head.fonts|safe }}
-:root{--main:{{ head.main }};--second:{{ head.second }}}
+:root{--main:{{ head.main }};--second:{{ head.second }};--second-ui:{{ head.second_ui }}}
 {% include "print/doc.css" %}
 {% block page_css %}
 @page{size:A4;margin:14mm 14mm 16mm;font-family:'IBM Plex Sans Arabic';

@@ -3131,6 +3131,7 @@
     <string name="receipt_received_from">Received from</string>
     <string name="receipt_tuition_month">Tuition for %1$s %2$s</string>
     <string name="receipt_tuition_month_label">Tuition for</string>
+    <string name="receipt_charge_label">Description</string>
     <string name="receipt_amount_paid">Amount paid</string>
     <string name="receipt_amount_words">Amount in words</string>
     <string name="receipt_words_phrase">%1$s</string>
