@@ -124,7 +124,7 @@ the window says who will be told, so it must be true from the first release.
 - [X] T053 [US6] iPhone `ios/Manbitna/Pages/Staff/LessonChangeModel.swift`, `LessonChangeSheets.swift` and `OfficeDayView.swift`, the same
 - [X] T054 [US6] Run `cargo run -p tokens -- parity`
 - [X] T055 [US6] Demo data in `tools/seed/src/demo/timetable.rs`: a recent change of each kind so far, an undone one, eight lessons at one hour; `demo_template::` (FR-053)
-- [ ] T056 [US6] Amend 003, 013 FR-006, FR-007 and FR-026, 019, 038 and 037/050 for what this pull request changes (FR-054)
+- [X] T056 [US6] Amend 003, 013 FR-006, FR-007 and FR-026, 019, 038 and 037/050 for what this pull request changes (FR-054)
 
 **Checkpoint**: commit, the first state the office can use.
 

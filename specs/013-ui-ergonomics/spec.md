@@ -296,12 +296,14 @@ card stays visible while the navigation scrolls.
 - **FR-006**: Overlapping sessions MUST sit side by side as in 011 FR-020, for every timetable;
   when more overlap than fit, or sessions are too short to keep a 44 px target, each MUST stay
   selectable and the cell MUST show how many there are.
+  *Amended 2026-12-31 by 064: the timetable week draws overlapping lessons side by side with one open day (064 FR-004).*
 - **FR-007**: Below 600 px, week tables MUST show one day on the time axis with a switcher of the
   seven days, each with its full day name (and its date in dated weeks); today MUST be selected by
   default in dated weeks, and a shaded day MUST look shaded in the switcher.
   When the navigation rail leaves a tablet's timetable too narrow for the week, the same
   day view may be used. In the full week, use FR-006's count and selection rather than clipping
   lesson details in narrow overlap lanes (015 FR-005).
+  *Amended 2026-12-31 by 064: the timetable week follows 064 FR-002 to FR-004.*
 - **FR-008**: Whether a recurring slot may be created on a weekly rest day stays governed by 003;
   showing a day MUST NOT make it a teaching day.
 - **FR-009**: The demo school MUST include a programme that teaches on a weekly rest day, with a
@@ -356,11 +358,13 @@ card stays visible while the navigation scrolls.
   offer to prepare one.
 - **FR-026**: An open draft MUST show its source (copy of which timetable, or blank), its intended
   start and a link to its preview; publishing MUST happen from the preview only.
+  *Amended 2026-12-31 by 064: preparing starts from «الجدول», and the drag editor became the week of 064 FR-002 (064 FR-037, FR-038).*
 - **FR-027**: Special-period timetables MUST be shown on a timeline of the academic year with
   their dates and state.
 - **FR-028**: Preparing a new timetable MUST be the page's single primary action, with "copy of the
   timetable in force" preselected and labelled and "blank" available; while a regular draft is open
   (003 allows one), the form says so, links to it and still offers special-period timetables.
+  *Amended 2026-12-31 by 064: preparing a new timetable starts from «الجدول» (064 FR-037).*
 - **FR-029**: Empty sections MUST be one line with their action, without large illustrations.
 - **FR-030**: Past timetables and the publication log MUST be folded by default and distinctly
   named.
