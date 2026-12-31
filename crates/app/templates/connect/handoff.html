@@ -1,0 +1,36 @@
+{% extends "layouts/base.html" %}
+{# 065: Step 3a of connect-to-school (single-use 60-second POST handoff to the school subdomain).
+   A POST keeps the ticket out of URLs, browser history, Referer, and Grafana URL exports. #}
+{% block body %}
+<div class="connect-shell" data-page="connect-handoff">
+  <header class="connect-topbar">
+    <a class="connect-back" href="{{ home_href }}">
+      <svg class="icon icon-sm" aria-hidden="true" data-mirror="true"><use href="#i-arrow-left"/></svg>
+      <span>{{ back_label }}</span>
+    </a>
+  </header>
+  <main id="main" class="connect-main" tabindex="-1">
+    <div class="page page-reading auth stack">
+      <h1 class="t-title">{{ tr.t("connect-handoff-title") }}</h1>
+      <div class="connect-handoff">
+        <span class="connect-school-badge" data-pal="{{ palette_id }}" aria-hidden="true">
+          <svg class="icon icon-lg"><use href="#i-school"/></svg>
+        </span>
+        <span class="switch-text">
+          <span class="switch-school">{{ school_name }}</span>
+          <span class="connect-host"><bdi class="ltr">{{ school_host }}</bdi></span>
+        </span>
+      </div>
+      <p class="t-body">{{ message }}</p>
+      <form method="post" action="{{ action }}" id="connect-enter" class="stack">
+        <input type="hidden" name="ticket" value="{{ ticket }}">
+        <input type="hidden" name="school" value="{{ school_slug }}">
+        <button type="submit" class="btn connect-submit-btn" data-variant="secondary" data-size="wide"><span class="btn-label">{{ tr.t("connect-handoff-go") }}</span></button>
+      </form>
+      <p class="t-small">{{ tr.t("connect-handoff-note") }}</p>
+    </div>
+  </main>
+  <p class="connect-endorse t-caption">{{ tr.t("connect-tagline") }}</p>
+</div>
+<script nonce="{{ layout.nonce }}">document.getElementById("connect-enter").submit();</script>
+{% endblock %}

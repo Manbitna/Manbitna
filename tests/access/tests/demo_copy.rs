@@ -227,7 +227,7 @@ async fn dates_move_by_exactly_the_week_shift_and_times_do_not() {
             // `tuition_settings` is the same: one row keyed by the school, with only `updated_at`. 030's
             // `suggestion_events` is keyed by suggestion and version.
             if [
-                "operator_entry_tickets", "student_number_counters", "attendance_settings", "register_syncs", "tuition_settings",
+                "connect_handoffs", "operator_entry_tickets", "student_number_counters", "attendance_settings", "register_syncs", "tuition_settings",
                 "suggestion_events", "conversation_settings", "conversation_member_windows",
                 "conversation_votes", "conversation_changes", "conversation_participation",
                 "conversation_write_receipts",

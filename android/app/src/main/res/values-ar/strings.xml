@@ -6378,6 +6378,8 @@
     <string name="vitrine_nav_start">كيف نبدأ؟</string>
     <string name="vitrine_nav_faq">الأسئلة</string>
     <string name="vitrine_cta_demo">جرّب منبتنا</string>
+    <string name="vitrine_cta_connect">الدخول إلى مدرستي</string>
+    <string name="vitrine_cta_connect_short">مدرستي</string>
     <string name="vitrine_cta_contact">راسلنا لفتح مدرسة</string>
     <string name="vitrine_hero_line1">مدرستك الإسلامية،</string>
     <string name="vitrine_hero_line2">من الحضور إلى</string>
@@ -6472,7 +6474,7 @@
     <string name="vitrine_faq_3_a">لا يوجد تسجيل دخول على الصفحة الرئيسية manbitna.com. تحصل كل مدرسة على عنوانها الخاص (مثل nour.manbitna.com) ويدخل أعضاؤها برمز يصل إلى البريد الإلكتروني، أو عبر تطبيق الهاتف.</string>
     <string name="vitrine_closing_h2">استكشف المدرسة التجريبية</string>
     <string name="vitrine_closing_sub">تحتوي المدرسة التجريبية على هذه البيانات التخيلية نفسها، لتتصفّحها كمدير أو معلّم أو وليّ أمر دون إنشاء حساب.</string>
-    <string name="vitrine_footer_member_note">لديك حساب في مدرسة تستعمل منبتنا؟ افتح رابط مدرستك مباشرة (مثل nour.manbitna.com) أو افتح التطبيق على هاتفك.</string>
+    <string name="vitrine_footer_member_note">لديك حساب في مدرسة تستعمل منبتنا؟</string>
     <string name="vitrine_footer_tagline">مَنبِتنا · «وَأَنبَتَهَا نَبَاتًا حَسَنًا»</string>
     <string name="vitrine_footer_demo">المدرسة التجريبية</string>
     <string name="vitrine_footer_privacy">سياسة الخصوصية</string>
@@ -6490,4 +6492,20 @@
     <string name="vitrine_ov_teacher">المعلّم</string>
     <string name="vitrine_ov_room">القاعة</string>
     <string name="vitrine_ov_status">الحالة</string>
+    <string name="connect_title">الدخول إلى مدرستك</string>
+    <string name="connect_back_home">العودة إلى الرئيسية</string>
+    <string name="connect_intro">أدخل بريدك الإلكتروني ليصلك رمز الدخول ونفتح مدرستك مباشرة.</string>
+    <string name="connect_code_title">إدخال الرمز</string>
+    <string name="connect_code_intro">إن كان بريدك مسجّلًا فقد أرسلنا إليه رمزًا من ستة أرقام. يصلح لمدة %1$d دقائق.</string>
+    <string name="connect_choose_title">اختر مدرستك</string>
+    <string name="connect_choose_intro">حسابك مرتبط بأكثر من مدرسة. اختر المدرسة التي تريد فتحها.</string>
+    <string name="connect_handoff_title">جارٍ فتح مدرستك</string>
+    <string name="connect_handoff_body">جارٍ فتح %1$s…</string>
+    <string name="connect_handoff_go">افتح المدرسة الآن</string>
+    <string name="connect_handoff_note">لا يُحفظ أي ملف تعريف ارتباط على manbitna.com؛ تبقى جلستك داخل نطاق مدرستك فقط.</string>
+    <string name="connect_empty_title">لا يوجد دور نشِط</string>
+    <string name="connect_expired_title">انتهت صلاحية الجلسة</string>
+    <string name="connect_expired_body">انتهت صلاحية اختيار المدرسة أو استُعمل من قبل. ابدأ من جديد.</string>
+    <string name="connect_start_again">البدء من جديد</string>
+    <string name="connect_tagline">مَنبِتنا · «وَأَنبَتَهَا نَبَاتًا حَسَنًا»</string>
 </resources>

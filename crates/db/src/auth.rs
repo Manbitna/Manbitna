@@ -218,3 +218,146 @@ pub async fn purge_sign_in_codes(client: &impl GenericClient) -> Result<u64> {
     let removed: i64 = rows[0].try_get(0)?;
     Ok(u64::try_from(removed).unwrap_or(0))
 }
+
+/// School metadata returned by the 065 connect handoff functions.
+#[derive(Clone, Debug)]
+pub struct ConnectSchool {
+    pub school_id: uuid::Uuid,
+    pub school_slug: String,
+    pub school_name_ar: String,
+    pub school_name_latin: Option<String>,
+    pub palette_id: String,
+}
+
+/// One active non-support membership row returned by `app.verify_connect_code`.
+#[derive(Clone, Debug)]
+pub struct ConnectMembership {
+    pub school: ConnectSchool,
+    pub role: String,
+    pub person_name_ar: Option<String>,
+    pub person_name_latin: Option<String>,
+    pub person_form_of_address: Option<String>,
+}
+
+/// Outcome of `app.verify_connect_code`.
+#[derive(Clone, Debug)]
+pub enum ConnectVerification {
+    /// Code was wrong, expired, locked, consumed, or the account is disabled.
+    Rejected,
+    /// Valid code, but the account holds zero active non-support school memberships.
+    Empty,
+    /// Valid code for a single school; `token_hash` was persisted as a 60-second entry ticket.
+    Ticket {
+        school: ConnectSchool,
+        memberships: Vec<ConnectMembership>,
+    },
+    /// Valid code across two or more schools; `token_hash` was persisted as a 5-minute choice grant.
+    Grant {
+        memberships: Vec<ConnectMembership>,
+    },
+}
+
+/// `app.verify_connect_code` (feature 065): verifies the six-digit code without starting a session
+/// on `manbitna.com`. Mints either a 60-second ticket (1 school) or a 5-minute choice grant (2+
+/// schools) under `token_hash`.
+pub async fn verify_connect_code(
+    client: &impl GenericClient,
+    email: &str,
+    code_hmac: &[u8],
+    token_hash: &[u8],
+) -> Result<ConnectVerification> {
+    let rows = client
+        .query_typed(
+            "SELECT * FROM app.verify_connect_code($1::text::citext, $2, $3)",
+            &[(&email, Type::TEXT), (&code_hmac, Type::BYTEA), (&token_hash, Type::BYTEA)],
+        )
+        .await?;
+    let Some(first) = rows.first() else {
+        return Ok(ConnectVerification::Rejected);
+    };
+    let outcome: String = first.try_get("outcome")?;
+    if outcome == "empty" {
+        return Ok(ConnectVerification::Empty);
+    }
+    let memberships: Vec<ConnectMembership> = rows
+        .iter()
+        .map(|r| {
+            Ok(ConnectMembership {
+                school: ConnectSchool {
+                    school_id: r.try_get("school_id")?,
+                    school_slug: r.try_get("school_slug")?,
+                    school_name_ar: r.try_get("school_name_ar")?,
+                    school_name_latin: r.try_get("school_name_latin")?,
+                    palette_id: r.try_get("palette_id")?,
+                },
+                role: r.try_get("role")?,
+                person_name_ar: r.try_get("person_name_ar")?,
+                person_name_latin: r.try_get("person_name_latin")?,
+                person_form_of_address: r.try_get("person_form_of_address")?,
+            })
+        })
+        .collect::<Result<_>>()?;
+    match outcome.as_str() {
+        "ticket" => Ok(ConnectVerification::Ticket {
+            school: memberships[0].school.clone(),
+            memberships,
+        }),
+        "grant" => Ok(ConnectVerification::Grant { memberships }),
+        other => Err(crate::Error::Data(format!("unknown connect outcome `{other}`"))),
+    }
+}
+
+/// `app.exchange_connect_grant` (feature 065): atomically consumes a 5-minute school-choice grant
+/// and mints a 60-second ticket bound to `school_slug`. Returns `None` if invalid, expired, used,
+/// or unauthorized.
+pub async fn exchange_connect_grant(
+    client: &impl GenericClient,
+    grant_hash: &[u8],
+    school_slug: &str,
+    ticket_hash: &[u8],
+) -> Result<Option<ConnectSchool>> {
+    let rows = client
+        .query_typed(
+            "SELECT * FROM app.exchange_connect_grant($1, $2, $3)",
+            &[(&grant_hash, Type::BYTEA), (&school_slug, Type::TEXT), (&ticket_hash, Type::BYTEA)],
+        )
+        .await?;
+    rows.first()
+        .map(|r| {
+            Ok(ConnectSchool {
+                school_id: r.try_get("school_id")?,
+                school_slug: r.try_get("school_slug")?,
+                school_name_ar: r.try_get("school_name_ar")?,
+                school_name_latin: r.try_get("school_name_latin")?,
+                palette_id: r.try_get("palette_id")?,
+            })
+        })
+        .transpose()
+}
+
+/// `app.redeem_connect_ticket` (feature 065): atomically consumes a 60-second school-entry ticket
+/// bound to `school_slug`, starts a session, and returns only that school's active non-support
+/// memberships.
+pub async fn redeem_connect_ticket(
+    client: &impl GenericClient,
+    ticket_hash: &[u8],
+    school_slug: &str,
+    session_token_hash: &[u8],
+    kind: ClientKind,
+    device_label: Option<&str>,
+) -> Result<Vec<MembershipChoice>> {
+    let kind = kind.as_str();
+    let rows = client
+        .query_typed(
+            "SELECT * FROM app.redeem_connect_ticket($1, $2, $3, $4::text::public.client_kind, $5)",
+            &[
+                (&ticket_hash, Type::BYTEA),
+                (&school_slug, Type::TEXT),
+                (&session_token_hash, Type::BYTEA),
+                (&kind, Type::TEXT),
+                (&device_label, Type::TEXT),
+            ],
+        )
+        .await?;
+    rows.iter().map(MembershipChoice::from_row).collect()
+}

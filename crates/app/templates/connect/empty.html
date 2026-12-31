@@ -1,0 +1,23 @@
+{% extends "layouts/base.html" %}
+{# 065: Step 3c of connect-to-school (verified account holds zero active school roles). #}
+{% block body %}
+<div class="connect-shell" data-page="connect-empty">
+  <header class="connect-topbar">
+    <a class="connect-back" href="{{ home_href }}">
+      <svg class="icon icon-sm" aria-hidden="true" data-mirror="true"><use href="#i-arrow-left"/></svg>
+      <span>{{ back_label }}</span>
+    </a>
+  </header>
+  <main id="main" class="connect-main" tabindex="-1">
+    <div class="page page-reading auth stack">
+      <h1 class="t-title">{{ tr.t("connect-empty-title") }}</h1>
+      <div class="connect-empty stack">
+        <p class="t-body">{{ tr.t("choose-empty") }}</p>
+        <p class="t-small"><bdi class="ltr">{{ email }}</bdi></p>
+      </div>
+      <a class="btn connect-submit-btn" href="{{ connect_href }}" data-variant="secondary" data-size="wide"><span class="btn-label">{{ tr.t("sign-in-change-email") }}</span></a>
+    </div>
+  </main>
+  <p class="connect-endorse t-caption">{{ tr.t("connect-tagline") }}</p>
+</div>
+{% endblock %}

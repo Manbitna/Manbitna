@@ -170,6 +170,7 @@ mod presence;
 mod behaviour_notes;
 
 mod notification_center;
+mod connect;
 mod push_monitoring;
 mod releases;
 mod voice_lessons;

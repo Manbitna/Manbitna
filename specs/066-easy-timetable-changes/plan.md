@@ -17,7 +17,7 @@ small change. Each confirmed change is one record, which feeds the recent list, 
 
 **Primary Dependencies**: none new
 
-**Storage**: PostgreSQL, forward-only migrations from `0149` (the next free number when each one is written)
+**Storage**: PostgreSQL, forward-only migrations from `0150` (the next free number when each one is written)
 
 **Testing**: `cargo test -p domain`, access modules, `cargo test -p app`, Playwright, Android and iPhone test classes
 

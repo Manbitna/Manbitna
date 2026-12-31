@@ -84,7 +84,7 @@ async fn copy_body(request: Request) -> Result<(Request, Option<Bytes>), ()> {
 /// Whether a field or header of this name holds a credential.
 fn secret(name: &str) -> bool {
     let name = name.to_ascii_lowercase();
-    matches!(name.as_str(), "code" | "otp" | "auth" | "p256dh" | "endpoint" | "keys")
+    matches!(name.as_str(), "code" | "otp" | "auth" | "p256dh" | "endpoint" | "keys" | "ticket" | "grant")
         || ["token", "secret", "password", "verifier", "cookie", "authorization", "assertion", "jwt", "signature", "apikey", "api-key", "api_key"].iter().any(|word| name.contains(word))
 }
 
@@ -292,7 +292,7 @@ mod tests {
         (sink.lines(), String::from_utf8(answer.to_vec()).unwrap())
     }
 
-    const FORM: &str = "name_ar=marker-name&phone=0555000000&phone=0666000000&code=marker-code&password=marker-password&auth=marker-push";
+    const FORM: &str = "name_ar=marker-name&phone=0555000000&phone=0666000000&code=marker-code&ticket=marker-ticket&grant=marker-grant&password=marker-password&auth=marker-push";
 
     #[tokio::test]
     async fn a_refused_form_is_logged_with_its_values_and_without_credentials() {
@@ -307,7 +307,7 @@ mod tests {
         assert_eq!(entry["query"]["q"], "marker-query");
         assert_eq!(entry["path"], "/i/[redacted]");
         assert_eq!(entry["answer"], json!([{"id": "name_ar-error", "message": "الاسم مطلوب"}]));
-        for credential in ["marker-token", "marker-code", "marker-password", "marker-push", "marker-cookie", "marker-bearer"] {
+        for credential in ["marker-token", "marker-code", "marker-ticket", "marker-grant", "marker-password", "marker-push", "marker-cookie", "marker-bearer"] {
             assert!(!lines[0].contains(credential), "{credential}: {}", lines[0]);
         }
     }

@@ -25,6 +25,8 @@ const ALLOWED_EMPTY: [(&str, &str); 8] = [
     ("support_grants", "a platform operator's access to a real school"),
     ("operator_entry_tickets", "a 60 second ticket into a real school"),
     ("operator_access_notices", "waiting to be sent, about an access to a real school"),
+    // 065: single-use connect handoff tokens into a real school; demo builds exclude /connect.
+    ("connect_handoffs", "a 60 second ticket into a real school"),
     // The mailbox fills when a copy invites someone (FR-012); the template sends nothing.
     ("demo_mailbox", "filled by what a copy would send"),
     // Platform daily push rollup populated by the daily cron job.

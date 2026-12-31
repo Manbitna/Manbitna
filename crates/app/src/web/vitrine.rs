@@ -136,6 +136,7 @@ pub struct VitrinePage {
     pub alt_fr_url: String,
     pub alt_en_url: String,
     pub demo_url: String,
+    pub connect_href: &'static str,
     pub privacy_href: &'static str,
     pub meta_title: String,
     pub meta_description: String,
@@ -154,6 +155,8 @@ pub struct VitrinePage {
     pub nav_start: String,
     pub nav_faq: String,
     pub cta_demo: String,
+    pub cta_connect: String,
+    pub cta_connect_short: String,
     pub cta_contact: String,
     pub hero_line1: String,
     pub hero_line2: String,
@@ -226,6 +229,11 @@ fn serve_page(config: Config, parts: &Parts, lang: Lang, suffix: &str) -> Result
         Lang::Ar => "/privacy",
         Lang::Fr => "/privacy?lang=fr",
         Lang::En => "/privacy?lang=en",
+    };
+    let connect_href = match lang {
+        Lang::Ar => "/connect?lang=ar",
+        Lang::Fr => "/connect?lang=fr",
+        Lang::En => "/connect?lang=en",
     };
 
     let ld_json = serde_json::json!({
@@ -403,6 +411,7 @@ fn serve_page(config: Config, parts: &Parts, lang: Lang, suffix: &str) -> Result
         alt_fr_url,
         alt_en_url,
         demo_url,
+        connect_href,
         privacy_href,
         meta_title: tr.t("vitrine-meta-title"),
         meta_description: tr.t("vitrine-meta-description"),
@@ -421,6 +430,8 @@ fn serve_page(config: Config, parts: &Parts, lang: Lang, suffix: &str) -> Result
         nav_start: tr.t("vitrine-nav-start"),
         nav_faq: tr.t("vitrine-nav-faq"),
         cta_demo: tr.t("vitrine-cta-demo"),
+        cta_connect: tr.t("vitrine-cta-connect"),
+        cta_connect_short: tr.t("vitrine-cta-connect-short"),
         cta_contact: tr.t("vitrine-cta-contact"),
         hero_line1: tr.t("vitrine-hero-line1"),
         hero_line2: tr.t("vitrine-hero-line2"),

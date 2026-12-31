@@ -25,6 +25,7 @@ pub mod admin;
 pub mod behaviour;
 pub mod attendance_ui;
 pub mod auth;
+pub mod connect;
 pub mod context;
 pub mod conversations;
 pub(crate) mod directory_print;
@@ -64,6 +65,7 @@ pub mod pupil_absences;
 pub fn routes() -> Router<Config> {
     Router::new()
         .merge(vitrine::routes())
+        .merge(connect::routes())
         .merge(auth::routes())
         .merge(context::routes())
         .merge(family::routes())

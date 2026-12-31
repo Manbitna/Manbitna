@@ -1,0 +1,2148 @@
+<!doctype html>
+<html lang="ar" dir="rtl" data-theme="light">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>065 · Connect to your school (mockup, round 2)</title>
+  <link rel="stylesheet" href="../../../static/css/vitrine-art.css">
+  <link rel="stylesheet" href="../../../static/css/vitrine.css">
+  <style>
+    @font-face {
+      font-family: "Noto Kufi Arabic";
+      src: url("../../../static/fonts/noto-kufi-arabic.woff2") format("woff2");
+      font-weight: 400 700;
+      font-style: normal;
+      font-display: swap;
+    }
+
+    @font-face {
+      font-family: "IBM Plex Sans Arabic";
+      src: url("../../../static/fonts/plex-arabic-400.woff2") format("woff2");
+      font-weight: 400;
+      font-style: normal;
+      font-display: swap;
+    }
+
+    @font-face {
+      font-family: "IBM Plex Sans Arabic";
+      src: url("../../../static/fonts/plex-arabic-600.woff2") format("woff2");
+      font-weight: 600;
+      font-style: normal;
+      font-display: swap;
+    }
+
+    :root {
+      --m-danger: #AF3026;
+      --m-danger-tint: #FBE9E7;
+      --m-sidr: #0F5A50;
+      --m-nour: #2F3E9E;
+      --m-review-bg: #EFE8DB;
+      --m-review-border: #DDD3C2;
+      --m-shadow-card: 0 1px 2px rgba(74, 54, 24, 0.05), 0 12px 32px -14px rgba(74, 54, 24, 0.16);
+    }
+
+    html[data-theme="dark"] {
+      --m-danger: #F2766B;
+      --m-danger-tint: #351E1C;
+      --m-review-bg: #1A1714;
+      --m-review-border: #3E3730;
+      --m-shadow-card: 0 2px 10px rgba(0, 0, 0, 0.35);
+    }
+
+    body {
+      margin: 0;
+      background: var(--v-bg);
+      color: var(--v-fg);
+      font-family: "IBM Plex Sans Arabic", system-ui, sans-serif;
+    }
+
+    .mock-bar {
+      position: sticky;
+      inset-block-start: 0;
+      z-index: 40;
+      background: var(--m-review-bg);
+      border-block-end: 1px solid var(--m-review-border);
+      padding: 10px 16px;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px 16px;
+      font-size: 0.8125rem;
+    }
+
+    .mock-bar-title {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 8px 12px;
+      min-inline-size: 0;
+    }
+
+    .mock-badge {
+      display: inline-flex;
+      align-items: center;
+      padding: 2px 10px;
+      border-radius: 999px;
+      background: var(--v-surface);
+      border: 1px solid var(--v-ctrl-border);
+      color: var(--v-fg2);
+      font-weight: 600;
+      font-size: 0.75rem;
+      white-space: nowrap;
+    }
+
+    .mock-bar-note {
+      color: var(--v-fg2);
+      font-size: 0.8125rem;
+    }
+
+    .mock-controls {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .mock-seg {
+      display: inline-flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 2px;
+      padding: 2px;
+      border-radius: 10px;
+      background: var(--v-bg);
+      border: 1px solid var(--v-ctrl-border);
+    }
+
+    .mock-seg button {
+      appearance: none;
+      border: 1px solid transparent;
+      background: transparent;
+      color: var(--v-fg2);
+      font: inherit;
+      font-size: 0.75rem;
+      font-weight: 600;
+      min-block-size: 36px;
+      padding-inline: 10px;
+      border-radius: 8px;
+      cursor: pointer;
+      white-space: nowrap;
+    }
+
+    .mock-seg button:hover {
+      color: var(--v-fg);
+      background: var(--v-sunken);
+    }
+
+    .mock-seg button[aria-pressed="true"] {
+      background: var(--v-tint);
+      color: var(--v-fg);
+      border-color: var(--v-ctrl-border);
+    }
+
+    .mock-open-btn {
+      appearance: none;
+      border: 1px solid var(--v-ink);
+      background: var(--v-ink);
+      color: var(--v-on-ink);
+      font: inherit;
+      font-size: 0.8125rem;
+      font-weight: 600;
+      min-block-size: 40px;
+      padding-inline: 14px;
+      border-radius: 10px;
+      cursor: pointer;
+      white-space: nowrap;
+    }
+
+    .mock-open-btn:hover {
+      background: var(--v-ink-pressed);
+    }
+
+    .mock-shell {
+      max-inline-size: 1320px;
+      margin-inline: auto;
+      padding: 36px 24px 72px;
+      display: grid;
+      gap: 56px;
+    }
+
+    @media (max-width: 600px) {
+      .mock-shell {
+        padding: 24px 16px 56px;
+        gap: 40px;
+      }
+      .mock-seg button {
+        min-block-size: 40px;
+      }
+    }
+
+    .mock-section {
+      display: grid;
+      gap: 20px;
+      min-inline-size: 0;
+    }
+
+    .mock-section-head {
+      display: grid;
+      gap: 6px;
+      max-inline-size: 760px;
+    }
+
+    .mock-section-kicker {
+      font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+      font-size: 0.75rem;
+      color: var(--v-muted);
+      letter-spacing: 0.02em;
+    }
+
+    .mock-section-title {
+      font-family: "Noto Kufi Arabic", "IBM Plex Sans Arabic", system-ui, sans-serif;
+      font-size: clamp(1.25rem, 2.2vw, 1.625rem);
+      font-weight: 600;
+      line-height: 1.4;
+      margin: 0;
+      color: var(--v-fg);
+    }
+
+    .mock-section-desc {
+      margin: 0;
+      color: var(--v-fg2);
+      font-size: 0.9375rem;
+    }
+
+    .mock-caption {
+      direction: ltr;
+      text-align: start;
+      margin: 0;
+      padding: 10px 14px;
+      border-block-start: 1px solid var(--v-line);
+      background: var(--v-sunken);
+      color: var(--v-fg2);
+      font-size: 0.8125rem;
+      line-height: 1.5;
+    }
+
+    .mock-frame {
+      background: var(--v-surface);
+      border: 1px solid var(--v-line-strong);
+      border-radius: 20px;
+      overflow: hidden;
+      box-shadow: var(--m-shadow-card);
+      min-inline-size: 0;
+      display: flex;
+      flex-direction: column;
+    }
+
+    .mock-entry-grid {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) 390px;
+      gap: 24px;
+      align-items: start;
+    }
+
+    @media (max-width: 1120px) {
+      .mock-entry-grid {
+        grid-template-columns: minmax(0, 1fr);
+      }
+    }
+
+    .mock-browser-chrome {
+      direction: ltr;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      padding: 10px 16px;
+      background: var(--v-sunken);
+      border-block-end: 1px solid var(--v-line-strong);
+    }
+
+    .mock-browser-dots {
+      display: inline-flex;
+      gap: 6px;
+    }
+
+    .mock-browser-dots i {
+      display: block;
+      inline-size: 10px;
+      block-size: 10px;
+      border-radius: 999px;
+      background: var(--v-line-strong);
+    }
+
+    .mock-browser-url {
+      font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+      font-size: 0.78rem;
+      color: var(--v-fg2);
+      background: var(--v-surface);
+      border: 1px solid var(--v-line-strong);
+      padding: 3px 14px;
+      border-radius: 999px;
+    }
+
+    .mock-preview-canvas {
+      background: var(--v-bg);
+      color: var(--v-fg);
+      min-inline-size: 0;
+    }
+
+    .mock-preview-header {
+      border-block-end: 1px solid var(--v-line);
+      padding: 12px 24px;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      background: var(--v-bg);
+    }
+
+    .mock-preview-nav {
+      display: flex;
+      align-items: center;
+      gap: 2px;
+      flex-wrap: wrap;
+    }
+
+    .mock-preview-nav span {
+      padding: 8px 10px;
+      font-size: 0.875rem;
+      font-weight: 600;
+      color: var(--v-fg2);
+      white-space: nowrap;
+    }
+
+    .mock-btn-icon {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      min-block-size: 44px;
+      padding-inline: 14px;
+      font-size: 0.875rem;
+      white-space: nowrap;
+    }
+
+    .mock-btn-icon svg {
+      flex-shrink: 0;
+    }
+
+    .mock-preview-hero {
+      padding: 32px 24px 28px;
+      display: grid;
+      grid-template-columns: minmax(0, 42fr) minmax(0, 54fr);
+      gap: 24px;
+      align-items: center;
+    }
+
+    @media (max-width: 760px) {
+      .mock-preview-hero {
+        grid-template-columns: minmax(0, 1fr);
+      }
+    }
+
+    .mock-hero-mini-h1 {
+      font-family: "Noto Kufi Arabic", "IBM Plex Sans Arabic", system-ui, sans-serif;
+      font-size: clamp(1.375rem, 2.2vw, 1.875rem);
+      font-weight: 700;
+      line-height: 1.45;
+      margin: 0 0 10px;
+      color: var(--v-fg);
+    }
+
+    .mock-hero-mini-h1 em {
+      font-style: normal;
+      color: var(--green);
+    }
+
+    .mock-hero-mini-lead {
+      font-size: 0.9375rem;
+      line-height: 1.7;
+      color: var(--v-fg2);
+      margin: 0 0 16px;
+      max-inline-size: 40ch;
+    }
+
+    .mock-hero-mini-actions {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      margin-block-end: 10px;
+    }
+
+    .mock-hero-mini-note {
+      margin: 0;
+      font-size: 0.8125rem;
+      color: var(--v-muted);
+    }
+
+    .mock-hero-shots {
+      position: relative;
+      direction: ltr;
+      padding-block-end: 20px;
+    }
+
+    .mock-hero-shots .device-browser {
+      margin-inline-start: 10%;
+      inline-size: 90%;
+      box-shadow: var(--v-shadow-stage);
+    }
+
+    .mock-hero-shots .mock-mini-phone {
+      position: absolute;
+      inset-inline-start: 0;
+      inset-block-end: 0;
+      inline-size: 30%;
+      border-radius: 16px;
+      padding: 4px;
+      background: #1E2023;
+      box-shadow: var(--v-shadow-stage);
+    }
+
+    .mock-hero-shots .mock-mini-phone img {
+      display: block;
+      inline-size: 100%;
+      block-size: auto;
+      border-radius: 12px;
+    }
+
+    .mock-footer-strip {
+      padding: 16px 24px 20px;
+      border-block-start: 1px solid var(--v-line);
+      background: var(--v-bg);
+    }
+
+    .mock-member-banner {
+      padding: 12px 16px;
+      border-radius: 10px;
+      background: var(--v-sunken);
+      border: 1px solid var(--v-line-strong);
+      color: var(--v-fg);
+      font-size: 0.875rem;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px 16px;
+    }
+
+    .mock-inline-trigger {
+      appearance: none;
+      background: none;
+      border: 0;
+      padding: 6px 2px;
+      min-block-size: 44px;
+      color: var(--green);
+      font: inherit;
+      font-weight: 600;
+      text-decoration: underline;
+      text-underline-offset: 4px;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .mock-inline-trigger:hover {
+      color: var(--v-fg);
+    }
+
+    /* 390px phone web preview frame */
+    .mock-phone-frame {
+      inline-size: 390px;
+      max-inline-size: 100%;
+      margin-inline: auto;
+      background: var(--v-surface);
+      border: 1px solid var(--v-line-strong);
+      border-radius: 20px;
+      overflow: hidden;
+      box-shadow: var(--m-shadow-card);
+    }
+
+    .mock-phone-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 6px;
+      padding: 10px 12px;
+      background: var(--v-bg);
+      border-block-end: 1px solid var(--v-line);
+    }
+
+    .mock-phone-header-end {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      flex-shrink: 0;
+    }
+
+    .mock-phone-menu-btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      inline-size: 44px;
+      block-size: 44px;
+      border-radius: 10px;
+      border: 1px solid var(--v-ctrl-border);
+      background: var(--v-surface);
+      color: var(--v-fg);
+      font-size: 1.125rem;
+      cursor: pointer;
+      flex-shrink: 0;
+    }
+
+    .mock-phone-drawer {
+      background: var(--v-bg);
+      padding: 10px 12px 14px;
+      border-block-end: 1px solid var(--v-line);
+      display: grid;
+      gap: 4px;
+    }
+
+    .mock-phone-drawer-links {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 2px 8px;
+      margin-block-end: 8px;
+    }
+
+    .mock-phone-drawer-links span {
+      min-block-size: 40px;
+      display: flex;
+      align-items: center;
+      padding-inline: 8px;
+      font-size: 0.875rem;
+      font-weight: 600;
+      color: var(--v-fg2);
+    }
+
+    .mock-phone-drawer-actions {
+      padding-block-start: 10px;
+      border-block-start: 1px solid var(--v-line);
+    }
+
+    .mock-phone-drawer-actions .v-btn {
+      inline-size: 100%;
+    }
+
+    /* Full-screen /connect static previews (desktop + phone) */
+    .mock-pages-grid {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 24px;
+      align-items: stretch;
+    }
+
+    @media (max-width: 980px) {
+      .mock-pages-grid {
+        grid-template-columns: minmax(0, 1fr);
+      }
+    }
+
+    .c-page-preview {
+      flex: 1;
+      background: var(--v-bg);
+      display: flex;
+      flex-direction: column;
+      min-block-size: 440px;
+    }
+
+    .c-page-topbar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      padding: 12px 20px;
+      border-block-end: 1px solid var(--v-line);
+      background: var(--v-bg);
+    }
+
+    .c-back-link {
+      appearance: none;
+      background: none;
+      border: 0;
+      padding: 6px 4px;
+      min-block-size: 44px;
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      font: inherit;
+      font-size: 0.875rem;
+      font-weight: 600;
+      color: var(--v-fg2);
+      cursor: pointer;
+      text-decoration: none;
+    }
+
+    .c-back-link:hover {
+      color: var(--v-fg);
+    }
+
+    [dir="rtl"] .c-mirror {
+      transform: scaleX(-1);
+    }
+
+    .c-page-body {
+      flex: 1;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 36px 24px 48px;
+    }
+
+    .c-auth-col {
+      inline-size: 100%;
+      max-inline-size: 420px;
+      display: grid;
+      gap: 18px;
+    }
+
+    .c-mark {
+      inline-size: 44px;
+      block-size: 40px;
+      color: var(--v-ink);
+    }
+
+    .c-title {
+      font-family: "Noto Kufi Arabic", "IBM Plex Sans Arabic", system-ui, sans-serif;
+      font-size: 1.5rem;
+      font-weight: 600;
+      line-height: 1.4;
+      margin: 0;
+      color: var(--v-fg);
+    }
+
+    .c-body {
+      margin: 0;
+      font-size: 1rem;
+      line-height: 1.7;
+      color: var(--v-fg2);
+    }
+
+    .c-email-line {
+      margin: 0;
+      font-size: 0.875rem;
+      color: var(--v-fg2);
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 6px 10px;
+    }
+
+    .c-email-line bdi {
+      color: var(--v-fg);
+      font-weight: 600;
+    }
+
+    .c-link-btn {
+      appearance: none;
+      background: none;
+      border: 0;
+      padding: 4px 2px;
+      min-block-size: 36px;
+      font: inherit;
+      font-size: 0.875rem;
+      font-weight: 600;
+      color: var(--green);
+      text-decoration: underline;
+      text-underline-offset: 3px;
+      cursor: pointer;
+    }
+
+    .c-link-btn:hover {
+      color: var(--v-fg);
+    }
+
+    .c-field {
+      display: grid;
+      gap: 6px;
+    }
+
+    .c-label {
+      font-size: 0.875rem;
+      font-weight: 600;
+      color: var(--v-fg);
+    }
+
+    .c-input {
+      appearance: none;
+      inline-size: 100%;
+      min-block-size: 48px;
+      padding: 0 14px;
+      border-radius: 10px;
+      border: 1px solid var(--v-ctrl-border);
+      background: var(--v-surface);
+      color: var(--v-fg);
+      font-family: "IBM Plex Sans Arabic", system-ui, sans-serif;
+      font-size: 1rem;
+    }
+
+    .c-input::placeholder {
+      color: var(--v-muted);
+    }
+
+    .c-input:focus {
+      outline: none;
+      border: 2px solid var(--v-focus);
+      padding-inline: 13px;
+    }
+
+    .c-field[data-invalid="true"] .c-input {
+      border: 2px solid var(--m-danger);
+      padding-inline: 13px;
+    }
+
+    .c-error {
+      margin: 0;
+      font-size: 0.875rem;
+      font-weight: 600;
+      color: var(--m-danger);
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .c-hint {
+      margin: 0;
+      font-size: 0.8125rem;
+      color: var(--v-muted);
+    }
+
+    /* Shipped 6-box LTR OTP input */
+    .c-code-wrap {
+      container-type: inline-size;
+    }
+
+    .c-code-boxes {
+      --code-gap: 8px;
+      --code-box: min(46px, calc((100cqi - 5 * var(--code-gap)) / 6));
+      position: relative;
+      display: flex;
+      gap: var(--code-gap);
+      inline-size: calc(6 * var(--code-box) + 5 * var(--code-gap));
+      max-inline-size: 100%;
+      direction: ltr;
+    }
+
+    .c-code-box {
+      inline-size: var(--code-box);
+      block-size: 52px;
+      flex: none;
+      background: var(--v-surface);
+      border: 1px solid var(--v-ctrl-border);
+      border-radius: 10px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+      font-size: 1.375rem;
+      font-weight: 600;
+      color: var(--v-fg);
+    }
+
+    .c-code-box[data-active="true"] {
+      border: 2px solid var(--v-focus);
+    }
+
+    .c-code-wrap[data-invalid="true"] .c-code-box {
+      border: 2px solid var(--m-danger);
+      background: var(--m-danger-tint);
+    }
+
+    .c-code-input {
+      position: absolute;
+      inset: 0;
+      z-index: 1;
+      inline-size: 100%;
+      block-size: 100%;
+      opacity: 0;
+      cursor: text;
+      font-size: 1.5rem;
+    }
+
+    .c-actions {
+      display: flex;
+      flex-wrap: nowrap;
+      align-items: center;
+      gap: 10px;
+    }
+
+    .c-actions .v-btn {
+      min-block-size: 48px;
+      padding-inline: 16px;
+      font-size: 0.9375rem;
+      white-space: nowrap;
+    }
+
+    .c-actions--solo .v-btn {
+      inline-size: 100%;
+    }
+
+    .c-actions--split .v-btn {
+      flex: 1 1 auto;
+    }
+
+    @media (max-width: 400px) {
+      .c-actions--split .v-btn {
+        font-size: 0.875rem;
+        padding-inline: 10px;
+      }
+    }
+
+    .c-handoff-box {
+      display: flex;
+      align-items: center;
+      gap: 14px;
+      padding: 16px;
+      border-radius: 14px;
+      background: var(--v-surface);
+      border: 1px solid var(--v-line-strong);
+    }
+
+    .c-school-badge {
+      inline-size: 44px;
+      block-size: 44px;
+      border-radius: 12px;
+      color: #FFFFFF;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      flex-shrink: 0;
+    }
+
+    .c-school-badge[data-pal="sidr"] {
+      background: var(--m-sidr);
+    }
+
+    .c-school-badge[data-pal="nour"] {
+      background: var(--m-nour);
+    }
+
+    .c-school-meta {
+      display: grid;
+      gap: 2px;
+      min-inline-size: 0;
+      flex: 1;
+    }
+
+    .c-school-name {
+      font-weight: 600;
+      font-size: 1rem;
+      line-height: 1.4;
+      color: var(--v-fg);
+    }
+
+    .c-school-sub {
+      font-size: 0.875rem;
+      color: var(--v-fg2);
+    }
+
+    .c-school-host {
+      font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+      font-size: 0.78rem;
+      color: var(--v-muted);
+    }
+
+    .c-progress-bar {
+      inline-size: 100%;
+      block-size: 4px;
+      border-radius: 999px;
+      background: var(--v-sunken);
+      overflow: hidden;
+    }
+
+    .c-progress-fill {
+      inline-size: 62%;
+      block-size: 100%;
+      border-radius: 999px;
+      background: var(--m-sidr);
+    }
+
+    .c-switch-list {
+      list-style: none;
+      margin: 0;
+      padding: 0;
+      display: grid;
+      gap: 10px;
+    }
+
+    .c-switch-row {
+      appearance: none;
+      inline-size: 100%;
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      min-block-size: 72px;
+      padding: 12px 14px;
+      border-radius: 14px;
+      border: 1px solid var(--v-line-strong);
+      background: var(--v-surface);
+      color: var(--v-fg);
+      text-align: start;
+      text-decoration: none;
+      font: inherit;
+      cursor: pointer;
+      transition: background-color 120ms ease, border-color 120ms ease;
+    }
+
+    .c-switch-row:hover {
+      background: var(--v-raised);
+      border-color: var(--v-focus);
+    }
+
+    .c-chevron {
+      color: var(--v-muted);
+      flex-shrink: 0;
+    }
+
+    [dir="rtl"] .c-chevron {
+      transform: scaleX(-1);
+    }
+
+    .c-empty-box {
+      padding: 16px;
+      border-radius: 14px;
+      background: var(--v-surface);
+      border: 1px solid var(--v-line-strong);
+      display: grid;
+      gap: 6px;
+    }
+
+    .c-toast {
+      font-size: 0.8125rem;
+      color: var(--v-fg2);
+      background: var(--v-sunken);
+      border: 1px solid var(--v-line-strong);
+      border-radius: 10px;
+      padding: 10px 12px;
+      margin: 0;
+    }
+
+    /* Phone full-screen static preview */
+    .mock-phones-grid {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 390px));
+      gap: 24px;
+      justify-content: center;
+    }
+
+    @media (max-width: 860px) {
+      .mock-phones-grid {
+        grid-template-columns: minmax(0, 390px);
+      }
+    }
+
+    .mock-phone-screen {
+      background: var(--v-bg);
+      display: flex;
+      flex-direction: column;
+      min-block-size: 580px;
+    }
+
+    .mock-phone-screen .c-page-body {
+      align-items: flex-start;
+      padding: 28px 18px 36px;
+    }
+
+    .c-endorse {
+      margin: 0;
+      padding: 14px 20px;
+      text-align: center;
+      font-size: 0.75rem;
+      color: var(--v-muted);
+      border-block-start: 1px solid var(--v-line);
+    }
+
+    /* Live interactive full-screen /connect view */
+    #live-connect-view {
+      min-block-size: calc(100dvh - 61px);
+      background: var(--v-bg);
+      display: flex;
+      flex-direction: column;
+    }
+
+    #live-connect-view .c-page-topbar {
+      padding: 14px 32px;
+      max-inline-size: 1280px;
+      inline-size: 100%;
+      margin-inline: auto;
+      border-block-end: 0;
+    }
+
+    #live-connect-view .c-topbar-wrap {
+      border-block-end: 1px solid var(--v-line);
+      background: var(--v-bg);
+    }
+
+    #live-connect-view .c-page-body {
+      padding: 48px 20px 72px;
+    }
+
+    @media (max-width: 600px) {
+      #live-connect-view .c-page-topbar {
+        padding: 10px 16px;
+      }
+
+      #live-connect-view .c-page-body {
+        align-items: flex-start;
+        padding: 28px 16px 48px;
+      }
+    }
+
+    .mock-bar :focus-visible,
+    .mock-frame :focus-visible,
+    #live-connect-view :focus-visible {
+      outline: 2px solid var(--v-focus);
+      outline-offset: 2px;
+    }
+  </style>
+</head>
+<body>
+  <div class="mock-bar" role="region" aria-label="Mockup review controls">
+    <div class="mock-bar-title" dir="ltr">
+      <span class="mock-badge">Mockup 065 · Round 2 · Excluded from production</span>
+      <span class="mock-bar-note">Review controls: switch locale, theme, or preset for the live /connect page.</span>
+    </div>
+    <div class="mock-controls">
+      <div class="mock-seg" role="group" aria-label="Language">
+        <button type="button" data-mock-lang="ar" aria-pressed="true">عربي</button>
+        <button type="button" data-mock-lang="fr" aria-pressed="false">FR</button>
+        <button type="button" data-mock-lang="en" aria-pressed="false">EN</button>
+      </div>
+      <div class="mock-seg" role="group" aria-label="Theme">
+        <button type="button" data-mock-theme="light" aria-pressed="true">النهاري</button>
+        <button type="button" data-mock-theme="dark" aria-pressed="false">الليلي</button>
+      </div>
+      <div class="mock-seg" role="group" aria-label="Demo scenario">
+        <button type="button" data-mock-scenario="one" aria-pressed="true" data-i18n="sc_one">مدرسة واحدة (تحويل مباشر)</button>
+        <button type="button" data-mock-scenario="two" aria-pressed="false" data-i18n="sc_two">مدرستان (اختيار المدرسة)</button>
+        <button type="button" data-mock-scenario="bad" aria-pressed="false" data-i18n="sc_bad">رمز خاطئ</button>
+        <button type="button" data-mock-scenario="empty" aria-pressed="false" data-i18n="sc_empty">بلا دور نشط</button>
+      </div>
+      <button type="button" class="mock-open-btn" id="toggle-live-btn" data-open-connect="email" data-i18n="open_live">افتح صفحة الدخول التفاعلية</button>
+    </div>
+  </div>
+
+  <div class="vitrine-canvas new" data-direction="waha" data-theme="light" lang="ar" dir="rtl">
+
+    <!-- OVERVIEW GALLERY -->
+    <main class="mock-shell" id="overview-view">
+
+      <!-- SECTION 1: ENTRY POINTS -->
+      <section class="mock-section">
+        <div class="mock-section-head">
+          <span class="mock-section-kicker" dir="ltr">065 · Section 1 of 3 · Entry points on manbitna.com</span>
+          <h1 class="mock-section-title" data-i18n="s1_title">مواضع زر الدخول إلى المدرسة</h1>
+          <p class="mock-section-desc" data-i18n="s1_desc">انقر على أي زر «الدخول إلى مدرستي» في المعاينات أدناه للانتقال إلى صفحة الدخول الكاملة (/connect) وتجربة كل الخطوات.</p>
+        </div>
+
+        <div class="mock-entry-grid">
+          <!-- Desktop entry point -->
+          <div class="mock-frame">
+            <div class="mock-browser-chrome">
+              <span class="mock-browser-dots" aria-hidden="true"><i></i><i></i><i></i></span>
+              <span class="mock-browser-url">https://manbitna.com/</span>
+              <span class="device-browser-spacer"></span>
+            </div>
+            <div class="mock-preview-canvas">
+              <div class="mock-preview-header">
+                <span class="v-brand">
+                  <svg viewBox="7 13 50 45" aria-hidden="true" focusable="false">
+                    <path fill="currentColor" d="M7 13c9 0 17.2 4 23.5 10.1v5.1C25.1 31.7 21 36.3 21 42v8.1C16.9 47.4 12.2 46 7 46V13Zm50 0c-9 0-17.2 4-23.5 10.1v5.1C38.9 31.7 43 36.3 43 42v8.1C47.1 47.4 51.8 46 57 46V13Z"/>
+                    <path fill="currentColor" d="M7 50c5.2 0 9.9 1.5 14 4.4V58c-4.1-2.9-8.8-4.4-14-4.4V50Zm50 0c-5.2 0-9.9 1.5-14 4.4V58c4.1-2.9 8.8-4.4 14-4.4V50Z"/>
+                  </svg>
+                  <span class="v-brand-word" data-i18n="brand">مَنبِتنا</span>
+                </span>
+                <div class="mock-preview-nav" aria-hidden="true">
+                  <span data-i18n="nav_day">يوم المدرسة</span>
+                  <span data-i18n="nav_progress">الحفظ والتقدّم</span>
+                  <span data-i18n="nav_comms">التواصل</span>
+                  <span data-i18n="nav_mobile">تطبيق الهاتف</span>
+                </div>
+                <div class="v-header-end">
+                  <a class="v-btn v-btn--secondary mock-btn-icon" href="#live-connect-view" data-open-connect="email">
+                    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 21v-3a2 2 0 0 0-4 0v3"/><path d="M18 4.933V21"/><path d="m4 6 7.106-3.79a2 2 0 0 1 1.788 0L20 6"/><path d="m6 11-3.52 2.147a1 1 0 0 0-.48.854V19a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2v-5a1 1 0 0 0-.48-.853L18 11"/><path d="M6 4.933V21"/><circle cx="12" cy="9" r="2"/></svg>
+                    <span data-i18n="cta_connect">الدخول إلى مدرستي</span>
+                  </a>
+                </div>
+              </div>
+
+              <div class="mock-preview-hero">
+                <div>
+                  <h2 class="mock-hero-mini-h1"><span data-i18n="hero_l1">مدرستك الإسلامية،</span><br><span data-i18n="hero_l2">من الحضور إلى</span> <em><span data-i18n="hero_em">حفظ القرآن.</span></em></h2>
+                  <p class="mock-hero-mini-lead" data-i18n="hero_lead">منبتنا برنامج مجاني يجمع الإدارة والمعلّمين والأولياء في مكان واحد لمتابعة يوم المدرسة وتقدّم كلّ تلميذ.</p>
+                  <div class="mock-hero-mini-actions">
+                    <a class="v-btn v-btn--primary" href="#states" data-i18n="cta_demo">جرّب منبتنا</a>
+                    <a class="v-btn v-btn--secondary" href="mailto:contact@manbitna.com?subject=Manbitna%20School%20Onboarding" data-i18n="cta_contact">راسلنا لفتح مدرسة</a>
+                  </div>
+                  <p class="mock-hero-mini-note" data-i18n="hero_note">استكشف مدرسة ببيانات خيالية، دون إنشاء حساب.</p>
+                </div>
+                <div class="mock-hero-shots" aria-hidden="true">
+                  <div class="device-browser">
+                    <div class="device-browser-top">
+                      <span class="device-browser-dots"><i></i><i></i><i></i></span>
+                      <span class="device-browser-url">nour.manbitna.com</span>
+                      <span class="device-browser-spacer"></span>
+                    </div>
+                    <img class="device-browser-screen" data-screen="desk-director-home" src="../../../static/vitrine/screens/desk-director-home-light.webp" alt="">
+                  </div>
+                  <div class="mock-mini-phone">
+                    <img data-screen="mob-guardian-mem-map" src="../../../static/vitrine/screens/mob-guardian-mem-map-light.webp" alt="">
+                  </div>
+                </div>
+              </div>
+
+              <div class="mock-footer-strip">
+                <div class="mock-member-banner">
+                  <span data-i18n="footer_member">لديك حساب في مدرسة تستعمل منبتنا؟</span>
+                  <a class="mock-inline-trigger" href="#live-connect-view" data-open-connect="email">
+                    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 21v-3a2 2 0 0 0-4 0v3"/><path d="M18 4.933V21"/><path d="m4 6 7.106-3.79a2 2 0 0 1 1.788 0L20 6"/><path d="m6 11-3.52 2.147a1 1 0 0 0-.48.854V19a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2v-5a1 1 0 0 0-.48-.853L18 11"/><path d="M6 4.933V21"/><circle cx="12" cy="9" r="2"/></svg>
+                    <span data-i18n="cta_connect">الدخول إلى مدرستي</span>
+                  </a>
+                </div>
+              </div>
+            </div>
+            <p class="mock-caption">Desktop header, hero and footer member banner on manbitna.com. "Try Manbitna" removed from the header (kept once in the hero). Outlined "Sign in to school" with the shipped school icon sits alone at the end of the header and navigates to the full-screen /connect page.</p>
+          </div>
+
+          <!-- Phone web 390px entry point -->
+          <div class="mock-phone-frame">
+            <div class="mock-phone-header">
+              <span class="v-brand">
+                <svg viewBox="7 13 50 45" aria-hidden="true" focusable="false">
+                  <path fill="currentColor" d="M7 13c9 0 17.2 4 23.5 10.1v5.1C25.1 31.7 21 36.3 21 42v8.1C16.9 47.4 12.2 46 7 46V13Zm50 0c-9 0-17.2 4-23.5 10.1v5.1C38.9 31.7 43 36.3 43 42v8.1C47.1 47.4 51.8 46 57 46V13Z"/>
+                  <path fill="currentColor" d="M7 50c5.2 0 9.9 1.5 14 4.4V58c-4.1-2.9-8.8-4.4-14-4.4V50Zm50 0c-5.2 0-9.9 1.5-14 4.4V58c4.1-2.9 8.8-4.4 14-4.4V50Z"/>
+                </svg>
+                <span class="v-brand-word" data-i18n="brand">مَنبِتنا</span>
+              </span>
+              <div class="mock-phone-header-end">
+                <a class="v-btn v-btn--secondary mock-btn-icon" href="#live-connect-view" data-open-connect="email">
+                  <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 21v-3a2 2 0 0 0-4 0v3"/><path d="M18 4.933V21"/><path d="m4 6 7.106-3.79a2 2 0 0 1 1.788 0L20 6"/><path d="m6 11-3.52 2.147a1 1 0 0 0-.48.854V19a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2v-5a1 1 0 0 0-.48-.853L18 11"/><path d="M6 4.933V21"/><circle cx="12" cy="9" r="2"/></svg>
+                  <span data-i18n="cta_connect_short">مدرستي</span>
+                </a>
+                <button type="button" class="mock-phone-menu-btn" id="mock-menu-toggle" aria-expanded="true" aria-controls="mock-drawer" aria-label="Menu">☰</button>
+              </div>
+            </div>
+            <div class="mock-phone-drawer" id="mock-drawer">
+              <div class="mock-phone-drawer-links" aria-hidden="true">
+                <span data-i18n="nav_day">يوم المدرسة</span>
+                <span data-i18n="nav_progress">الحفظ والتقدّم</span>
+                <span data-i18n="nav_comms">التواصل</span>
+                <span data-i18n="nav_mobile">تطبيق الهاتف</span>
+              </div>
+              <div class="mock-phone-drawer-actions">
+                <a class="v-btn v-btn--secondary mock-btn-icon" href="#live-connect-view" data-open-connect="email">
+                  <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 21v-3a2 2 0 0 0-4 0v3"/><path d="M18 4.933V21"/><path d="m4 6 7.106-3.79a2 2 0 0 1 1.788 0L20 6"/><path d="m6 11-3.52 2.147a1 1 0 0 0-.48.854V19a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2v-5a1 1 0 0 0-.48-.853L18 11"/><path d="M6 4.933V21"/><circle cx="12" cy="9" r="2"/></svg>
+                  <span data-i18n="cta_connect">الدخول إلى مدرستي</span>
+                </a>
+              </div>
+            </div>
+            <div class="mock-preview-canvas" style="padding: 20px 16px;">
+              <h2 class="mock-hero-mini-h1" style="font-size: 1.5rem;"><span data-i18n="hero_l1">مدرستك الإسلامية،</span><br><span data-i18n="hero_l2">من الحضور إلى</span> <em><span data-i18n="hero_em">حفظ القرآن.</span></em></h2>
+              <p class="mock-hero-mini-lead" style="font-size: 0.9rem;" data-i18n="hero_lead">منبتنا برنامج مجاني يجمع الإدارة والمعلّمين والأولياء في مكان واحد لمتابعة يوم المدرسة وتقدّم كلّ تلميذ.</p>
+              <div class="mock-hero-mini-actions" style="display: grid; grid-template-columns: minmax(0, 1fr);">
+                <a class="v-btn v-btn--primary" href="#states" data-i18n="cta_demo">جرّب منبتنا</a>
+              </div>
+            </div>
+            <p class="mock-caption">Phone web (390 px). Compact "My school" button with school icon stays reachable beside the menu; drawer keeps "Sign in to school" without repeating "Try Manbitna".</p>
+          </div>
+        </div>
+      </section>
+
+      <!-- SECTION 2: FULL-SCREEN /connect STATES (DESKTOP) -->
+      <section class="mock-section" id="states">
+        <div class="mock-section-head">
+          <span class="mock-section-kicker" dir="ltr">065 · Section 2 of 3 · Full-screen /connect pages (desktop)</span>
+          <h2 class="mock-section-title" data-i18n="s2_title">صفحة الدخول الكاملة على الحاسوب</h2>
+          <p class="mock-section-desc" data-i18n="s2_desc">صفحة مستقلة على manbitna.com/connect (وليس نافذة منبثقة)، بنفس أسلوب صفحات تسجيل الدخول الحالية مع رابط عودة هادئ إلى الرئيسية. الرمز يُتحقّق منه قبل إظهار أي مدرسة لحماية خصوصية الأسر.</p>
+        </div>
+
+        <div class="mock-pages-grid">
+          <!-- Page 1: Email -->
+          <div class="mock-frame">
+            <div class="mock-browser-chrome">
+              <span class="mock-browser-dots" aria-hidden="true"><i></i><i></i><i></i></span>
+              <span class="mock-browser-url">https://manbitna.com/connect</span>
+              <span class="device-browser-spacer"></span>
+            </div>
+            <div class="c-page-preview">
+              <div class="c-page-topbar">
+                <a class="c-back-link" href="#live-connect-view" data-open-connect="email">
+                  <svg class="c-mirror" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M19 12H5"/><path d="m12 19-7-7 7-7"/></svg>
+                  <span data-i18n="back_home">العودة إلى الرئيسية</span>
+                </a>
+                <span class="v-langs" aria-hidden="true">
+                  <span class="v-lang-btn" aria-current="true">ع</span>
+                  <span class="v-lang-btn">FR</span>
+                  <span class="v-lang-btn">EN</span>
+                </span>
+              </div>
+              <div class="c-page-body">
+                <div class="c-auth-col">
+                  <svg class="c-mark" viewBox="7 13 50 45" aria-hidden="true">
+                    <path fill="currentColor" d="M7 13c9 0 17.2 4 23.5 10.1v5.1C25.1 31.7 21 36.3 21 42v8.1C16.9 47.4 12.2 46 7 46V13Zm50 0c-9 0-17.2 4-23.5 10.1v5.1C38.9 31.7 43 36.3 43 42v8.1C47.1 47.4 51.8 46 57 46V13Z"/>
+                    <path fill="currentColor" d="M7 50c5.2 0 9.9 1.5 14 4.4V58c-4.1-2.9-8.8-4.4-14-4.4V50Zm50 0c-5.2 0-9.9 1.5-14 4.4V58c4.1-2.9 8.8-4.4 14-4.4V50Z"/>
+                  </svg>
+                  <h3 class="c-title" data-i18n="st1_title">الدخول إلى مدرستك</h3>
+                  <p class="c-body" data-i18n="st1_body">أدخل بريدك الإلكتروني ليصلك رمز الدخول ونفتح مدرستك مباشرة.</p>
+                  <div class="c-field">
+                    <label class="c-label" for="static-email" data-i18n="email_label">البريد الإلكتروني</label>
+                    <input class="c-input" id="static-email" type="email" dir="ltr" placeholder="name@example.com" readonly tabindex="-1">
+                  </div>
+                  <div class="c-actions c-actions--solo">
+                    <button type="button" class="v-btn v-btn--primary" data-open-connect="email" data-i18n="send_code">إرسال الرمز</button>
+                  </div>
+                  <p class="c-hint" data-i18n="no_account">الحساب يُنشأ بدعوة من مكتب المدرسة.</p>
+                </div>
+              </div>
+              <p class="c-endorse" data-i18n="footer_tagline">مَنبِتنا · «وَأَنبَتَهَا نَبَاتًا حَسَنًا»</p>
+            </div>
+            <p class="mock-caption">Step 1: full-screen /connect. Matches the shipped auth/sign_in.html calm reading column with an uncoloured Manbitna mark, honest placeholder (name@example.com), and one full-width 48 px button.</p>
+          </div>
+
+          <!-- Page 2: 6-digit code -->
+          <div class="mock-frame">
+            <div class="mock-browser-chrome">
+              <span class="mock-browser-dots" aria-hidden="true"><i></i><i></i><i></i></span>
+              <span class="mock-browser-url">https://manbitna.com/connect/code</span>
+              <span class="device-browser-spacer"></span>
+            </div>
+            <div class="c-page-preview">
+              <div class="c-page-topbar">
+                <a class="c-back-link" href="#live-connect-view" data-open-connect="code">
+                  <svg class="c-mirror" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M19 12H5"/><path d="m12 19-7-7 7-7"/></svg>
+                  <span data-i18n="back_home">العودة إلى الرئيسية</span>
+                </a>
+                <span class="v-langs" aria-hidden="true">
+                  <span class="v-lang-btn" aria-current="true">ع</span>
+                  <span class="v-lang-btn">FR</span>
+                  <span class="v-lang-btn">EN</span>
+                </span>
+              </div>
+              <div class="c-page-body">
+                <div class="c-auth-col">
+                  <svg class="c-mark" viewBox="7 13 50 45" aria-hidden="true">
+                    <path fill="currentColor" d="M7 13c9 0 17.2 4 23.5 10.1v5.1C25.1 31.7 21 36.3 21 42v8.1C16.9 47.4 12.2 46 7 46V13Zm50 0c-9 0-17.2 4-23.5 10.1v5.1C38.9 31.7 43 36.3 43 42v8.1C47.1 47.4 51.8 46 57 46V13Z"/>
+                    <path fill="currentColor" d="M7 50c5.2 0 9.9 1.5 14 4.4V58c-4.1-2.9-8.8-4.4-14-4.4V50Zm50 0c-5.2 0-9.9 1.5-14 4.4V58c4.1-2.9 8.8-4.4 14-4.4V50Z"/>
+                  </svg>
+                  <h3 class="c-title" data-i18n="st2_title">إدخال الرمز</h3>
+                  <p class="c-body" data-i18n="st2_body">إن كان بريدك مسجّلًا فقد أرسلنا إليه رمزًا من ستة أرقام. يصلح لمدة 10 دقائق.</p>
+                  <p class="c-email-line"><bdi dir="ltr">amina@example.test</bdi> · <button type="button" class="c-link-btn" data-open-connect="email" data-i18n="change_email">تغيير البريد الإلكتروني</button></p>
+                  <div class="c-field">
+                    <span class="c-label" data-i18n="code_label">الرمز</span>
+                    <div class="c-code-wrap">
+                      <div class="c-code-boxes" aria-hidden="true">
+                        <span class="c-code-box">4</span>
+                        <span class="c-code-box">8</span>
+                        <span class="c-code-box">2</span>
+                        <span class="c-code-box" data-active="true"></span>
+                        <span class="c-code-box"></span>
+                        <span class="c-code-box"></span>
+                      </div>
+                    </div>
+                  </div>
+                  <p class="c-hint" data-i18n="resend_wait">يمكنك إعادة الإرسال بعد 58 ثانية.</p>
+                  <div class="c-actions c-actions--split">
+                    <button type="button" class="v-btn v-btn--secondary" data-open-connect="code" data-i18n="resend_btn">إعادة إرسال الرمز</button>
+                    <button type="button" class="v-btn v-btn--primary" data-open-connect="code" data-i18n="confirm_code">تأكيد الرمز</button>
+                  </div>
+                </div>
+              </div>
+              <p class="c-endorse" data-i18n="footer_tagline">مَنبِتنا · «وَأَنبَتَهَا نَبَاتًا حَسَنًا»</p>
+            </div>
+            <p class="mock-caption">Step 2: /connect/code. Same non-enumerating text for registered and unregistered emails. Shipped 6-box LTR OTP input (accepts Arabic-Indic digits); one-row action pair.</p>
+          </div>
+
+          <!-- Page 2 Error: Invalid code -->
+          <div class="mock-frame">
+            <div class="mock-browser-chrome">
+              <span class="mock-browser-dots" aria-hidden="true"><i></i><i></i><i></i></span>
+              <span class="mock-browser-url">https://manbitna.com/connect/code</span>
+              <span class="device-browser-spacer"></span>
+            </div>
+            <div class="c-page-preview">
+              <div class="c-page-topbar">
+                <a class="c-back-link" href="#live-connect-view" data-open-connect="bad">
+                  <svg class="c-mirror" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M19 12H5"/><path d="m12 19-7-7 7-7"/></svg>
+                  <span data-i18n="back_home">العودة إلى الرئيسية</span>
+                </a>
+              </div>
+              <div class="c-page-body">
+                <div class="c-auth-col">
+                  <h3 class="c-title" data-i18n="st2_title">إدخال الرمز</h3>
+                  <p class="c-email-line"><bdi dir="ltr">amina@example.test</bdi> · <button type="button" class="c-link-btn" data-open-connect="email" data-i18n="change_email">تغيير البريد الإلكتروني</button></p>
+                  <div class="c-field" data-invalid="true">
+                    <span class="c-label" data-i18n="code_label">الرمز</span>
+                    <div class="c-code-wrap" data-invalid="true">
+                      <div class="c-code-boxes" aria-hidden="true">
+                        <span class="c-code-box">1</span>
+                        <span class="c-code-box">2</span>
+                        <span class="c-code-box">3</span>
+                        <span class="c-code-box">4</span>
+                        <span class="c-code-box">5</span>
+                        <span class="c-code-box">6</span>
+                      </div>
+                    </div>
+                    <p class="c-error" role="alert">
+                      <svg width="16" height="16" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><circle cx="10" cy="10" r="8"/><path d="M10 6v5M10 14h.01"/></svg>
+                      <span data-i18n="code_invalid">الرمز غير صحيح. تبقّت 4 محاولات.</span>
+                    </p>
+                  </div>
+                  <div class="c-actions c-actions--split">
+                    <button type="button" class="v-btn v-btn--secondary" data-open-connect="bad" data-i18n="resend_btn">إعادة إرسال الرمز</button>
+                    <button type="button" class="v-btn v-btn--primary" data-open-connect="bad" data-i18n="confirm_code">تأكيد الرمز</button>
+                  </div>
+                </div>
+              </div>
+              <p class="c-endorse" data-i18n="footer_tagline">مَنبِتنا · «وَأَنبَتَهَا نَبَاتًا حَسَنًا»</p>
+            </div>
+            <p class="mock-caption">Step 2 error state: invalid code. 2 px absent-red border paired with icon and explicit message naming remaining attempts.</p>
+          </div>
+
+          <!-- Page 3a: Single school auto-handoff -->
+          <div class="mock-frame">
+            <div class="mock-browser-chrome">
+              <span class="mock-browser-dots" aria-hidden="true"><i></i><i></i><i></i></span>
+              <span class="mock-browser-url">https://manbitna.com/connect/handoff</span>
+              <span class="device-browser-spacer"></span>
+            </div>
+            <div class="c-page-preview">
+              <div class="c-page-topbar">
+                <a class="c-back-link" href="#live-connect-view" data-open-connect="handoff">
+                  <svg class="c-mirror" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M19 12H5"/><path d="m12 19-7-7 7-7"/></svg>
+                  <span data-i18n="back_home">العودة إلى الرئيسية</span>
+                </a>
+              </div>
+              <div class="c-page-body">
+                <div class="c-auth-col">
+                  <h3 class="c-title" data-i18n="st3a_title">جارٍ فتح مدرستك</h3>
+                  <div class="c-handoff-box">
+                    <span class="c-school-badge" data-pal="sidr" aria-hidden="true">
+                      <svg width="24" height="24" viewBox="7 13 50 45"><path fill="currentColor" d="M7 13c9 0 17.2 4 23.5 10.1v5.1C25.1 31.7 21 36.3 21 42v8.1C16.9 47.4 12.2 46 7 46V13Zm50 0c-9 0-17.2 4-23.5 10.1v5.1C38.9 31.7 43 36.3 43 42v8.1C47.1 47.4 51.8 46 57 46V13Z"/><path fill="currentColor" d="M7 50c5.2 0 9.9 1.5 14 4.4V58c-4.1-2.9-8.8-4.4-14-4.4V50Zm50 0c-5.2 0-9.9 1.5-14 4.4V58c4.1-2.9 8.8-4.4 14-4.4V50Z"/></svg>
+                    </span>
+                    <div class="c-school-meta">
+                      <span class="c-school-name" data-i18n="school_nour">مدرسة النور النموذجية</span>
+                      <span class="c-school-host"><bdi dir="ltr">nour.manbitna.com</bdi></span>
+                    </div>
+                  </div>
+                  <div class="c-progress-bar" aria-hidden="true"><div class="c-progress-fill"></div></div>
+                  <p class="c-body" data-i18n="st3a_body">جارٍ فتح مدرسة النور النموذجية…</p>
+                  <div class="c-actions c-actions--solo">
+                    <button type="button" class="v-btn v-btn--secondary" data-open-connect="handoff" data-i18n="open_now">افتح المدرسة الآن</button>
+                  </div>
+                  <p class="c-hint" data-i18n="no_cookie_note">لا يُحفظ أي ملف تعريف ارتباط على manbitna.com؛ تبقى جلستك داخل نطاق مدرستك فقط.</p>
+                </div>
+              </div>
+              <p class="c-endorse" data-i18n="footer_tagline">مَنبِتنا · «وَأَنبَتَهَا نَبَاتًا حَسَنًا»</p>
+            </div>
+            <p class="mock-caption">Step 3a: single school (loading / auto-handoff). Single-use 60s handoff token sets the session cookie only on nour.manbitna.com, never on manbitna.com.</p>
+          </div>
+
+          <!-- Page 3b: Multi-school chooser -->
+          <div class="mock-frame">
+            <div class="mock-browser-chrome">
+              <span class="mock-browser-dots" aria-hidden="true"><i></i><i></i><i></i></span>
+              <span class="mock-browser-url">https://manbitna.com/connect/schools</span>
+              <span class="device-browser-spacer"></span>
+            </div>
+            <div class="c-page-preview">
+              <div class="c-page-topbar">
+                <a class="c-back-link" href="#live-connect-view" data-open-connect="choose">
+                  <svg class="c-mirror" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M19 12H5"/><path d="m12 19-7-7 7-7"/></svg>
+                  <span data-i18n="back_home">العودة إلى الرئيسية</span>
+                </a>
+              </div>
+              <div class="c-page-body">
+                <div class="c-auth-col">
+                  <h3 class="c-title" data-i18n="st3b_title">اختر مدرستك</h3>
+                  <p class="c-body" data-i18n="st3b_body">حسابك مرتبط بأكثر من مدرسة. اختر المدرسة التي تريد فتحها.</p>
+                  <ul class="c-switch-list">
+                    <li>
+                      <button type="button" class="c-switch-row" data-open-connect="choose">
+                        <span class="c-school-badge" data-pal="sidr" aria-hidden="true">
+                          <svg width="24" height="24" viewBox="7 13 50 45"><path fill="currentColor" d="M7 13c9 0 17.2 4 23.5 10.1v5.1C25.1 31.7 21 36.3 21 42v8.1C16.9 47.4 12.2 46 7 46V13Zm50 0c-9 0-17.2 4-23.5 10.1v5.1C38.9 31.7 43 36.3 43 42v8.1C47.1 47.4 51.8 46 57 46V13Z"/><path fill="currentColor" d="M7 50c5.2 0 9.9 1.5 14 4.4V58c-4.1-2.9-8.8-4.4-14-4.4V50Zm50 0c-5.2 0-9.9 1.5-14 4.4V58c4.1-2.9 8.8-4.4 14-4.4V50Z"/></svg>
+                        </span>
+                        <span class="c-school-meta">
+                          <span class="c-school-name" data-i18n="school_nour">مدرسة النور النموذجية</span>
+                          <span class="c-school-sub" data-i18n="role_nour">معلّمة · أمينة بوزيد</span>
+                          <span class="c-school-host"><bdi dir="ltr">nour.manbitna.com</bdi></span>
+                        </span>
+                        <svg class="c-chevron" width="18" height="18" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m7.5 5 5 5-5 5"/></svg>
+                      </button>
+                    </li>
+                    <li>
+                      <button type="button" class="c-switch-row" data-open-connect="choose">
+                        <span class="c-school-badge" data-pal="nour" aria-hidden="true">
+                          <svg width="24" height="24" viewBox="7 13 50 45"><path fill="currentColor" d="M7 13c9 0 17.2 4 23.5 10.1v5.1C25.1 31.7 21 36.3 21 42v8.1C16.9 47.4 12.2 46 7 46V13Zm50 0c-9 0-17.2 4-23.5 10.1v5.1C38.9 31.7 43 36.3 43 42v8.1C47.1 47.4 51.8 46 57 46V13Z"/><path fill="currentColor" d="M7 50c5.2 0 9.9 1.5 14 4.4V58c-4.1-2.9-8.8-4.4-14-4.4V50Zm50 0c-5.2 0-9.9 1.5-14 4.4V58c4.1-2.9 8.8-4.4 14-4.4V50Z"/></svg>
+                        </span>
+                        <span class="c-school-meta">
+                          <span class="c-school-name" data-i18n="school_sidr">مدرسة السدر</span>
+                          <span class="c-school-sub" data-i18n="role_sidr">وليّ أمر · أمينة بوزيد</span>
+                          <span class="c-school-host"><bdi dir="ltr">sidr.manbitna.com</bdi></span>
+                        </span>
+                        <svg class="c-chevron" width="18" height="18" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m7.5 5 5 5-5 5"/></svg>
+                      </button>
+                    </li>
+                  </ul>
+                </div>
+              </div>
+              <p class="c-endorse" data-i18n="footer_tagline">مَنبِتنا · «وَأَنبَتَهَا نَبَاتًا حَسَنًا»</p>
+            </div>
+            <p class="mock-caption">Step 3b: /connect/schools. Reuses .switch-list / .switch-row (72 px min height) with each school's palette badge and mirrored chevron.</p>
+          </div>
+
+          <!-- Page 3c: Empty / No active role -->
+          <div class="mock-frame">
+            <div class="mock-browser-chrome">
+              <span class="mock-browser-dots" aria-hidden="true"><i></i><i></i><i></i></span>
+              <span class="mock-browser-url">https://manbitna.com/connect/schools</span>
+              <span class="device-browser-spacer"></span>
+            </div>
+            <div class="c-page-preview">
+              <div class="c-page-topbar">
+                <a class="c-back-link" href="#live-connect-view" data-open-connect="empty">
+                  <svg class="c-mirror" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M19 12H5"/><path d="m12 19-7-7 7-7"/></svg>
+                  <span data-i18n="back_home">العودة إلى الرئيسية</span>
+                </a>
+              </div>
+              <div class="c-page-body">
+                <div class="c-auth-col">
+                  <h3 class="c-title" data-i18n="st3c_title">لا يوجد دور نشِط</h3>
+                  <div class="c-empty-box">
+                    <p class="c-body" data-i18n="st3c_body">ليس لديك دور نشِط حاليًا. تواصل مع مكتب المدرسة.</p>
+                    <p class="c-hint"><bdi dir="ltr">amina@example.test</bdi></p>
+                  </div>
+                  <div class="c-actions c-actions--solo">
+                    <button type="button" class="v-btn v-btn--secondary" data-open-connect="email" data-i18n="change_email">تغيير البريد الإلكتروني</button>
+                  </div>
+                </div>
+              </div>
+              <p class="c-endorse" data-i18n="footer_tagline">مَنبِتنا · «وَأَنبَتَهَا نَبَاتًا حَسَنًا»</p>
+            </div>
+            <p class="mock-caption">Step 3c: empty state (no active role). Explains why nothing opened and offers one clear next action (change email address).</p>
+          </div>
+        </div>
+      </section>
+
+      <!-- SECTION 3: FULL-SCREEN /connect ON PHONE (390 px) -->
+      <section class="mock-section">
+        <div class="mock-section-head">
+          <span class="mock-section-kicker" dir="ltr">065 · Section 3 of 3 · Full-screen /connect pages (phone, 390 px)</span>
+          <h2 class="mock-section-title" data-i18n="s3_title">صفحة كاملة على الهاتف</h2>
+          <p class="mock-section-desc" data-i18n="s3_desc">على الهاتف تفتح صفحة كاملة مريحة للإبهام مع زر رجوع واضح في الأعلى دون تشتيت.</p>
+        </div>
+
+        <div class="mock-phones-grid">
+          <!-- Phone full-screen: Email -->
+          <div class="mock-frame">
+            <div class="mock-phone-screen">
+              <div class="c-page-topbar">
+                <a class="c-back-link" href="#live-connect-view" data-open-connect="email">
+                  <svg class="c-mirror" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M19 12H5"/><path d="m12 19-7-7 7-7"/></svg>
+                  <span data-i18n="back_home">العودة إلى الرئيسية</span>
+                </a>
+                <span class="mock-badge">390 px</span>
+              </div>
+              <div class="c-page-body">
+                <div class="c-auth-col">
+                  <svg class="c-mark" viewBox="7 13 50 45" aria-hidden="true">
+                    <path fill="currentColor" d="M7 13c9 0 17.2 4 23.5 10.1v5.1C25.1 31.7 21 36.3 21 42v8.1C16.9 47.4 12.2 46 7 46V13Zm50 0c-9 0-17.2 4-23.5 10.1v5.1C38.9 31.7 43 36.3 43 42v8.1C47.1 47.4 51.8 46 57 46V13Z"/>
+                    <path fill="currentColor" d="M7 50c5.2 0 9.9 1.5 14 4.4V58c-4.1-2.9-8.8-4.4-14-4.4V50Zm50 0c-5.2 0-9.9 1.5-14 4.4V58c4.1-2.9 8.8-4.4 14-4.4V50Z"/>
+                  </svg>
+                  <h3 class="c-title" data-i18n="st1_title">الدخول إلى مدرستك</h3>
+                  <p class="c-body" data-i18n="st1_body">أدخل بريدك الإلكتروني ليصلك رمز الدخول ونفتح مدرستك مباشرة.</p>
+                  <div class="c-field">
+                    <span class="c-label" data-i18n="email_label">البريد الإلكتروني</span>
+                    <input class="c-input" type="email" dir="ltr" placeholder="name@example.com" readonly tabindex="-1">
+                  </div>
+                  <div class="c-actions c-actions--solo">
+                    <button type="button" class="v-btn v-btn--primary" data-open-connect="email" data-i18n="send_code">إرسال الرمز</button>
+                  </div>
+                  <p class="c-hint" data-i18n="no_account">الحساب يُنشأ بدعوة من مكتب المدرسة.</p>
+                </div>
+              </div>
+              <p class="c-endorse" data-i18n="footer_tagline">مَنبِتنا · «وَأَنبَتَهَا نَبَاتًا حَسَنًا»</p>
+            </div>
+            <p class="mock-caption">Phone (390 px): full-screen /connect Step 1 email. Clean top back link, generous top breathing room, 48 px primary button.</p>
+          </div>
+
+          <!-- Phone full-screen: Two-school chooser -->
+          <div class="mock-frame">
+            <div class="mock-phone-screen">
+              <div class="c-page-topbar">
+                <a class="c-back-link" href="#live-connect-view" data-open-connect="choose">
+                  <svg class="c-mirror" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M19 12H5"/><path d="m12 19-7-7 7-7"/></svg>
+                  <span data-i18n="back_home">العودة إلى الرئيسية</span>
+                </a>
+                <span class="mock-badge">390 px</span>
+              </div>
+              <div class="c-page-body">
+                <div class="c-auth-col">
+                  <h3 class="c-title" data-i18n="st3b_title">اختر مدرستك</h3>
+                  <p class="c-body" data-i18n="st3b_body">حسابك مرتبط بأكثر من مدرسة. اختر المدرسة التي تريد فتحها.</p>
+                  <ul class="c-switch-list">
+                    <li>
+                      <button type="button" class="c-switch-row" data-open-connect="choose">
+                        <span class="c-school-badge" data-pal="sidr" aria-hidden="true">
+                          <svg width="24" height="24" viewBox="7 13 50 45"><path fill="currentColor" d="M7 13c9 0 17.2 4 23.5 10.1v5.1C25.1 31.7 21 36.3 21 42v8.1C16.9 47.4 12.2 46 7 46V13Zm50 0c-9 0-17.2 4-23.5 10.1v5.1C38.9 31.7 43 36.3 43 42v8.1C47.1 47.4 51.8 46 57 46V13Z"/><path fill="currentColor" d="M7 50c5.2 0 9.9 1.5 14 4.4V58c-4.1-2.9-8.8-4.4-14-4.4V50Zm50 0c-5.2 0-9.9 1.5-14 4.4V58c4.1-2.9 8.8-4.4 14-4.4V50Z"/></svg>
+                        </span>
+                        <span class="c-school-meta">
+                          <span class="c-school-name" data-i18n="school_nour">مدرسة النور النموذجية</span>
+                          <span class="c-school-sub" data-i18n="role_nour">معلّمة · أمينة بوزيد</span>
+                          <span class="c-school-host"><bdi dir="ltr">nour.manbitna.com</bdi></span>
+                        </span>
+                        <svg class="c-chevron" width="18" height="18" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m7.5 5 5 5-5 5"/></svg>
+                      </button>
+                    </li>
+                    <li>
+                      <button type="button" class="c-switch-row" data-open-connect="choose">
+                        <span class="c-school-badge" data-pal="nour" aria-hidden="true">
+                          <svg width="24" height="24" viewBox="7 13 50 45"><path fill="currentColor" d="M7 13c9 0 17.2 4 23.5 10.1v5.1C25.1 31.7 21 36.3 21 42v8.1C16.9 47.4 12.2 46 7 46V13Zm50 0c-9 0-17.2 4-23.5 10.1v5.1C38.9 31.7 43 36.3 43 42v8.1C47.1 47.4 51.8 46 57 46V13Z"/><path fill="currentColor" d="M7 50c5.2 0 9.9 1.5 14 4.4V58c-4.1-2.9-8.8-4.4-14-4.4V50Zm50 0c-5.2 0-9.9 1.5-14 4.4V58c4.1-2.9 8.8-4.4 14-4.4V50Z"/></svg>
+                        </span>
+                        <span class="c-school-meta">
+                          <span class="c-school-name" data-i18n="school_sidr">مدرسة السدر</span>
+                          <span class="c-school-sub" data-i18n="role_sidr">وليّ أمر · أمينة بوزيد</span>
+                          <span class="c-school-host"><bdi dir="ltr">sidr.manbitna.com</bdi></span>
+                        </span>
+                        <svg class="c-chevron" width="18" height="18" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m7.5 5 5 5-5 5"/></svg>
+                      </button>
+                    </li>
+                  </ul>
+                </div>
+              </div>
+              <p class="c-endorse" data-i18n="footer_tagline">مَنبِتنا · «وَأَنبَتَهَا نَبَاتًا حَسَنًا»</p>
+            </div>
+            <p class="mock-caption">Phone (390 px): full-screen /connect/schools chooser. 72 px minimum rows with thumb-friendly spacing.</p>
+          </div>
+        </div>
+      </section>
+
+    </main>
+
+    <!-- LIVE INTERACTIVE FULL-SCREEN /connect PAGE -->
+    <section id="live-connect-view" hidden aria-labelledby="live-title">
+      <div class="c-topbar-wrap">
+        <div class="c-page-topbar">
+          <button type="button" class="c-back-link" id="live-back-home">
+            <svg class="c-mirror" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M19 12H5"/><path d="m12 19-7-7 7-7"/></svg>
+            <span data-i18n="back_home">العودة إلى الرئيسية</span>
+          </button>
+          <span class="mock-badge" dir="ltr" id="live-url-badge">manbitna.com/connect</span>
+        </div>
+      </div>
+
+      <div class="c-page-body">
+        <div class="c-auth-col">
+          <svg class="c-mark" viewBox="7 13 50 45" aria-hidden="true" id="live-mark">
+            <path fill="currentColor" d="M7 13c9 0 17.2 4 23.5 10.1v5.1C25.1 31.7 21 36.3 21 42v8.1C16.9 47.4 12.2 46 7 46V13Zm50 0c-9 0-17.2 4-23.5 10.1v5.1C38.9 31.7 43 36.3 43 42v8.1C47.1 47.4 51.8 46 57 46V13Z"/>
+            <path fill="currentColor" d="M7 50c5.2 0 9.9 1.5 14 4.4V58c-4.1-2.9-8.8-4.4-14-4.4V50Zm50 0c-5.2 0-9.9 1.5-14 4.4V58c4.1-2.9 8.8-4.4 14-4.4V50Z"/>
+          </svg>
+          <h1 class="c-title" id="live-title" data-i18n="st1_title">الدخول إلى مدرستك</h1>
+
+          <!-- Step 1: Email -->
+          <form id="step-email" novalidate style="display: grid; gap: 18px;">
+            <p class="c-body" data-i18n="st1_body">أدخل بريدك الإلكتروني ليصلك رمز الدخول ونفتح مدرستك مباشرة.</p>
+            <div class="c-field" id="email-field">
+              <label class="c-label" for="live-email" data-i18n="email_label">البريد الإلكتروني</label>
+              <input class="c-input" id="live-email" type="email" dir="ltr" autocomplete="email" placeholder="name@example.com">
+              <p class="c-error" id="email-error" role="alert" hidden></p>
+            </div>
+            <div class="c-actions c-actions--solo">
+              <button type="submit" class="v-btn v-btn--primary" data-i18n="send_code">إرسال الرمز</button>
+            </div>
+            <p class="c-hint" data-i18n="no_account">الحساب يُنشأ بدعوة من مكتب المدرسة.</p>
+          </form>
+
+          <!-- Step 2: Code -->
+          <form id="step-code" novalidate hidden style="display: grid; gap: 18px;">
+            <p class="c-body" data-i18n="st2_body">إن كان بريدك مسجّلًا فقد أرسلنا إليه رمزًا من ستة أرقام. يصلح لمدة 10 دقائق.</p>
+            <p class="c-email-line">
+              <bdi dir="ltr" id="live-email-display">amina@example.test</bdi>
+              <span>·</span>
+              <button type="button" class="c-link-btn" id="live-change-email" data-i18n="change_email">تغيير البريد الإلكتروني</button>
+            </p>
+            <div class="c-field" id="code-field">
+              <label class="c-label" for="live-code" data-i18n="code_label">الرمز</label>
+              <div class="c-code-wrap" id="code-wrap">
+                <div class="c-code-boxes">
+                  <input class="c-code-input" id="live-code" type="text" inputmode="numeric" autocomplete="one-time-code" maxlength="6" autocapitalize="off" autocorrect="off" spellcheck="false" aria-describedby="code-error">
+                  <span class="c-code-box" aria-hidden="true"></span>
+                  <span class="c-code-box" aria-hidden="true"></span>
+                  <span class="c-code-box" aria-hidden="true"></span>
+                  <span class="c-code-box" aria-hidden="true"></span>
+                  <span class="c-code-box" aria-hidden="true"></span>
+                  <span class="c-code-box" aria-hidden="true"></span>
+                </div>
+              </div>
+              <p class="c-error" id="code-error" role="alert" hidden></p>
+            </div>
+            <p class="c-hint" id="live-resend-note" data-i18n="resend_wait">يمكنك إعادة الإرسال بعد 58 ثانية.</p>
+            <div class="c-actions c-actions--split">
+              <button type="button" class="v-btn v-btn--secondary" id="live-resend" data-i18n="resend_btn">إعادة إرسال الرمز</button>
+              <button type="submit" class="v-btn v-btn--primary" data-i18n="confirm_code">تأكيد الرمز</button>
+            </div>
+          </form>
+
+          <!-- Step 3a: Single school handoff -->
+          <div id="step-handoff" hidden style="display: grid; gap: 18px;">
+            <div class="c-handoff-box">
+              <span class="c-school-badge" data-pal="sidr" aria-hidden="true">
+                <svg width="24" height="24" viewBox="7 13 50 45"><path fill="currentColor" d="M7 13c9 0 17.2 4 23.5 10.1v5.1C25.1 31.7 21 36.3 21 42v8.1C16.9 47.4 12.2 46 7 46V13Zm50 0c-9 0-17.2 4-23.5 10.1v5.1C38.9 31.7 43 36.3 43 42v8.1C47.1 47.4 51.8 46 57 46V13Z"/><path fill="currentColor" d="M7 50c5.2 0 9.9 1.5 14 4.4V58c-4.1-2.9-8.8-4.4-14-4.4V50Zm50 0c-5.2 0-9.9 1.5-14 4.4V58c4.1-2.9 8.8-4.4 14-4.4V50Z"/></svg>
+              </span>
+              <div class="c-school-meta">
+                <span class="c-school-name" id="handoff-school-name" data-i18n="school_nour">مدرسة النور النموذجية</span>
+                <span class="c-school-host"><bdi dir="ltr" id="handoff-school-host">nour.manbitna.com</bdi></span>
+              </div>
+            </div>
+            <div class="c-progress-bar" aria-hidden="true"><div class="c-progress-fill"></div></div>
+            <p class="c-body" id="handoff-status" data-i18n="st3a_body">جارٍ فتح مدرسة النور النموذجية…</p>
+            <div class="c-actions c-actions--solo">
+              <button type="button" class="v-btn v-btn--secondary" id="handoff-open-now" data-i18n="open_now">افتح المدرسة الآن</button>
+            </div>
+            <p class="c-hint" data-i18n="no_cookie_note">لا يُحفظ أي ملف تعريف ارتباط على manbitna.com؛ تبقى جلستك داخل نطاق مدرستك فقط.</p>
+            <p class="c-toast" id="handoff-toast" hidden></p>
+          </div>
+
+          <!-- Step 3b: Multi-school chooser -->
+          <div id="step-choose" hidden style="display: grid; gap: 18px;">
+            <p class="c-body" data-i18n="st3b_body">حسابك مرتبط بأكثر من مدرسة. اختر المدرسة التي تريد فتحها.</p>
+            <ul class="c-switch-list">
+              <li>
+                <button type="button" class="c-switch-row" data-pick-school="nour">
+                  <span class="c-school-badge" data-pal="sidr" aria-hidden="true">
+                    <svg width="24" height="24" viewBox="7 13 50 45"><path fill="currentColor" d="M7 13c9 0 17.2 4 23.5 10.1v5.1C25.1 31.7 21 36.3 21 42v8.1C16.9 47.4 12.2 46 7 46V13Zm50 0c-9 0-17.2 4-23.5 10.1v5.1C38.9 31.7 43 36.3 43 42v8.1C47.1 47.4 51.8 46 57 46V13Z"/><path fill="currentColor" d="M7 50c5.2 0 9.9 1.5 14 4.4V58c-4.1-2.9-8.8-4.4-14-4.4V50Zm50 0c-5.2 0-9.9 1.5-14 4.4V58c4.1-2.9 8.8-4.4 14-4.4V50Z"/></svg>
+                  </span>
+                  <span class="c-school-meta">
+                    <span class="c-school-name" data-i18n="school_nour">مدرسة النور النموذجية</span>
+                    <span class="c-school-sub" data-i18n="role_nour">معلّمة · أمينة بوزيد</span>
+                    <span class="c-school-host"><bdi dir="ltr">nour.manbitna.com</bdi></span>
+                  </span>
+                  <svg class="c-chevron" width="18" height="18" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m7.5 5 5 5-5 5"/></svg>
+                </button>
+              </li>
+              <li>
+                <button type="button" class="c-switch-row" data-pick-school="sidr">
+                  <span class="c-school-badge" data-pal="nour" aria-hidden="true">
+                    <svg width="24" height="24" viewBox="7 13 50 45"><path fill="currentColor" d="M7 13c9 0 17.2 4 23.5 10.1v5.1C25.1 31.7 21 36.3 21 42v8.1C16.9 47.4 12.2 46 7 46V13Zm50 0c-9 0-17.2 4-23.5 10.1v5.1C38.9 31.7 43 36.3 43 42v8.1C47.1 47.4 51.8 46 57 46V13Z"/><path fill="currentColor" d="M7 50c5.2 0 9.9 1.5 14 4.4V58c-4.1-2.9-8.8-4.4-14-4.4V50Zm50 0c-5.2 0-9.9 1.5-14 4.4V58c4.1-2.9 8.8-4.4 14-4.4V50Z"/></svg>
+                  </span>
+                  <span class="c-school-meta">
+                    <span class="c-school-name" data-i18n="school_sidr">مدرسة السدر</span>
+                    <span class="c-school-sub" data-i18n="role_sidr">وليّ أمر · أمينة بوزيد</span>
+                    <span class="c-school-host"><bdi dir="ltr">sidr.manbitna.com</bdi></span>
+                  </span>
+                  <svg class="c-chevron" width="18" height="18" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m7.5 5 5 5-5 5"/></svg>
+                </button>
+              </li>
+            </ul>
+          </div>
+
+          <!-- Step 3c: Empty / no active role -->
+          <div id="step-empty" hidden style="display: grid; gap: 18px;">
+            <div class="c-empty-box">
+              <p class="c-body" data-i18n="st3c_body">ليس لديك دور نشِط حاليًا. تواصل مع مكتب المدرسة.</p>
+              <p class="c-hint"><bdi dir="ltr" id="empty-email-display">amina@example.test</bdi></p>
+            </div>
+            <div class="c-actions c-actions--solo">
+              <button type="button" class="v-btn v-btn--secondary" id="empty-change-email" data-i18n="change_email">تغيير البريد الإلكتروني</button>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <p class="c-endorse" data-i18n="footer_tagline">مَنبِتنا · «وَأَنبَتَهَا نَبَاتًا حَسَنًا»</p>
+    </section>
+
+  </div>
+
+  <script>
+    (() => {
+      const COPY = {
+        ar: {
+          dir: 'rtl',
+          brand: 'مَنبِتنا',
+          nav_day: 'يوم المدرسة',
+          nav_progress: 'الحفظ والتقدّم',
+          nav_comms: 'التواصل',
+          nav_mobile: 'تطبيق الهاتف',
+          cta_connect: 'الدخول إلى مدرستي',
+          cta_connect_short: 'مدرستي',
+          cta_demo: 'جرّب منبتنا',
+          cta_contact: 'راسلنا لفتح مدرسة',
+          hero_l1: 'مدرستك الإسلامية،',
+          hero_l2: 'من الحضور إلى',
+          hero_em: 'حفظ القرآن.',
+          hero_lead: 'منبتنا برنامج مجاني يجمع الإدارة والمعلّمين والأولياء في مكان واحد لمتابعة يوم المدرسة وتقدّم كلّ تلميذ.',
+          hero_note: 'استكشف مدرسة ببيانات خيالية، دون إنشاء حساب.',
+          footer_member: 'لديك حساب في مدرسة تستعمل منبتنا؟',
+          footer_tagline: 'مَنبِتنا · «وَأَنبَتَهَا نَبَاتًا حَسَنًا»',
+          back_home: 'العودة إلى الرئيسية',
+          s1_title: 'مواضع زر الدخول إلى المدرسة',
+          s1_desc: 'انقر على أي زر «الدخول إلى مدرستي» في المعاينات أدناه للانتقال إلى صفحة الدخول الكاملة (/connect) وتجربة كل الخطوات.',
+          s2_title: 'صفحة الدخول الكاملة على الحاسوب',
+          s2_desc: 'صفحة مستقلة على manbitna.com/connect (وليس نافذة منبثقة)، بنفس أسلوب صفحات تسجيل الدخول الحالية مع رابط عودة هادئ إلى الرئيسية. الرمز يُتحقّق منه قبل إظهار أي مدرسة لحماية خصوصية الأسر.',
+          s3_title: 'صفحة كاملة على الهاتف',
+          s3_desc: 'على الهاتف تفتح صفحة كاملة مريحة للإبهام مع زر رجوع واضح في الأعلى دون تشتيت.',
+          sc_one: 'مدرسة واحدة (تحويل مباشر)',
+          sc_two: 'مدرستان (اختيار المدرسة)',
+          sc_bad: 'رمز خاطئ',
+          sc_empty: 'بلا دور نشط',
+          open_live: 'افتح صفحة الدخول التفاعلية',
+          back_overview: 'العودة إلى المعاينات',
+          st1_title: 'الدخول إلى مدرستك',
+          st1_body: 'أدخل بريدك الإلكتروني ليصلك رمز الدخول ونفتح مدرستك مباشرة.',
+          email_label: 'البريد الإلكتروني',
+          email_invalid: 'أدخل بريدًا إلكترونيًا صحيحًا.',
+          send_code: 'إرسال الرمز',
+          no_account: 'الحساب يُنشأ بدعوة من مكتب المدرسة.',
+          st2_title: 'إدخال الرمز',
+          st2_body: 'إن كان بريدك مسجّلًا فقد أرسلنا إليه رمزًا من ستة أرقام. يصلح لمدة 10 دقائق.',
+          change_email: 'تغيير البريد الإلكتروني',
+          code_label: 'الرمز',
+          code_short: 'أدخل الأرقام الستة كاملة.',
+          code_invalid: 'الرمز غير صحيح. تبقّت 4 محاولات.',
+          resend_wait: 'يمكنك إعادة الإرسال بعد 58 ثانية.',
+          resend_sent: 'إن كان البريد مسجّلًا، فتحقّق من صندوق الوارد واستخدم أحدث رمز وصلك.',
+          resend_btn: 'إعادة إرسال الرمز',
+          confirm_code: 'تأكيد الرمز',
+          st3a_title: 'جارٍ فتح مدرستك',
+          st3a_body: 'جارٍ فتح مدرسة النور النموذجية…',
+          open_now: 'افتح المدرسة الآن',
+          no_cookie_note: 'لا يُحفظ أي ملف تعريف ارتباط على manbitna.com؛ تبقى جلستك داخل نطاق مدرستك فقط.',
+          handoff_done: 'محاكاة: سيُفتح الرابط الآن بعد تمرير رمز مؤقّت يُستخدم مرة واحدة لمدة 60 ثانية.',
+          st3b_title: 'اختر مدرستك',
+          st3b_body: 'حسابك مرتبط بأكثر من مدرسة. اختر المدرسة التي تريد فتحها.',
+          school_nour: 'مدرسة النور النموذجية',
+          role_nour: 'معلّمة · أمينة بوزيد',
+          school_sidr: 'مدرسة السدر',
+          role_sidr: 'وليّ أمر · أمينة بوزيد',
+          st3c_title: 'لا يوجد دور نشِط',
+          st3c_body: 'ليس لديك دور نشِط حاليًا. تواصل مع مكتب المدرسة.',
+        },
+        fr: {
+          dir: 'ltr',
+          brand: 'Manbitna',
+          nav_day: 'Au quotidien',
+          nav_progress: 'Suivi du Coran',
+          nav_comms: 'Messages',
+          nav_mobile: 'Sur téléphone',
+          cta_connect: 'Accéder à mon école',
+          cta_connect_short: 'Mon école',
+          cta_demo: 'Essayer Manbitna',
+          cta_contact: 'Nous écrire pour démarrer',
+          hero_l1: 'Votre école musulmane,',
+          hero_l2: 'de l’appel à la',
+          hero_em: 'mémorisation du Coran.',
+          hero_lead: 'Avec Manbitna, la direction, les enseignants et les familles suivent gratuitement la journée de classe et les progrès de chaque élève.',
+          hero_note: 'Explorez une école fictive sans créer de compte.',
+          footer_member: 'Vous faites déjà partie d’une école qui utilise Manbitna ?',
+          footer_tagline: 'Manbitna · منبتنا (« notre lieu pour grandir »)',
+          back_home: 'Retour à l’accueil',
+          s1_title: 'Emplacements du bouton de connexion',
+          s1_desc: 'Cliquez sur « Accéder à mon école » pour ouvrir la page dédiée (/connect) et tester chaque étape.',
+          s2_title: 'Page complète /connect sur ordinateur',
+          s2_desc: 'Page dédiée sur manbitna.com/connect (sans fenêtre modale), dans le style des écrans de connexion existants. Le code est vérifié avant d’afficher les écoles.',
+          s3_title: 'Page complète sur téléphone',
+          s3_desc: 'Sur téléphone, une page entière avec un bouton retour clair en haut et des commandes de 48 px.',
+          sc_one: 'Une école (redirection)',
+          sc_two: 'Deux écoles (choix)',
+          sc_bad: 'Code invalide',
+          sc_empty: 'Aucun rôle actif',
+          open_live: 'Ouvrir la page /connect',
+          back_overview: 'Retour aux aperçus',
+          st1_title: 'Accéder à votre école',
+          st1_body: 'Saisissez votre adresse e-mail pour recevoir un code et ouvrir directement votre école.',
+          email_label: 'Adresse e-mail',
+          email_invalid: 'Saisissez une adresse e-mail valide.',
+          send_code: 'Envoyer le code',
+          no_account: 'Le compte est créé sur invitation du secrétariat de l’école.',
+          st2_title: 'Saisie du code',
+          st2_body: 'Si votre adresse est enregistrée, nous lui avons envoyé un code à six chiffres. Il est valable 10 minutes.',
+          change_email: 'Changer d’adresse e-mail',
+          code_label: 'Code',
+          code_short: 'Saisissez les six chiffres.',
+          code_invalid: 'Code invalide. Il reste 4 essais.',
+          resend_wait: 'Vous pourrez renvoyer le code dans 58 secondes.',
+          resend_sent: 'Si cette adresse est enregistrée, consultez votre boîte de réception et utilisez le dernier code reçu.',
+          resend_btn: 'Renvoyer le code',
+          confirm_code: 'Valider le code',
+          st3a_title: 'Ouverture de votre école',
+          st3a_body: 'Ouverture de l’école Al-Nour…',
+          open_now: 'Ouvrir l’école maintenant',
+          no_cookie_note: 'Aucun cookie n’est enregistré sur manbitna.com ; votre session reste limitée à votre école.',
+          handoff_done: 'Simulation : redirection via un jeton à usage unique valable 60 secondes.',
+          st3b_title: 'Choisissez votre école',
+          st3b_body: 'Votre compte est lié à plusieurs écoles. Choisissez celle que vous souhaitez ouvrir.',
+          school_nour: 'École Al-Nour',
+          role_nour: 'Enseignante · Amina Bouzid',
+          school_sidr: 'École Al-Sidr',
+          role_sidr: 'Parent · Amina Bouzid',
+          st3c_title: 'Aucun rôle actif',
+          st3c_body: 'Vous n’avez aucun rôle actif pour le moment. Contactez le secrétariat de l’école.',
+        },
+        en: {
+          dir: 'ltr',
+          brand: 'Manbitna',
+          nav_day: 'School day',
+          nav_progress: 'Qur’an progress',
+          nav_comms: 'Messages',
+          nav_mobile: 'Phone app',
+          cta_connect: 'Sign in to school',
+          cta_connect_short: 'My school',
+          cta_demo: 'Try Manbitna',
+          cta_contact: 'Email us to get started',
+          hero_l1: 'Your Islamic school,',
+          hero_l2: 'from attendance to',
+          hero_em: 'Qur’an memorisation.',
+          hero_lead: 'Manbitna is free school software. Staff, teachers and families can follow the school day and see how each pupil is doing.',
+          hero_note: 'Explore a school with fictional records. No account needed.',
+          footer_member: 'Already belong to a school using Manbitna?',
+          footer_tagline: 'Manbitna · منبتنا ("our place to grow")',
+          back_home: 'Back to home',
+          s1_title: 'Entry points on manbitna.com',
+          s1_desc: 'Click any "Sign in to school" button below to open the full-screen /connect page and walk through every step.',
+          s2_title: 'Full-screen /connect pages (desktop)',
+          s2_desc: 'Dedicated page at manbitna.com/connect (not a modal), matching the shipped auth reading column with a quiet link back home. The code is verified before listing any school.',
+          s3_title: 'Full-screen /connect on phone (390 px)',
+          s3_desc: 'Full screen on phones with a clear top back link and 48 px thumb-friendly controls.',
+          sc_one: '1 school (auto handoff)',
+          sc_two: '2 schools (chooser)',
+          sc_bad: 'Invalid code',
+          sc_empty: 'No active role',
+          open_live: 'Open live /connect page',
+          back_overview: 'Back to overview',
+          st1_title: 'Sign in to your school',
+          st1_body: 'Enter your email address to receive a sign-in code and open your school directly.',
+          email_label: 'Email address',
+          email_invalid: 'Enter a valid email address.',
+          send_code: 'Send code',
+          no_account: 'Accounts are created by invitation from the school office.',
+          st2_title: 'Enter the code',
+          st2_body: 'If your address is registered, we have sent a six-digit code. It expires in 10 minutes.',
+          change_email: 'Change email address',
+          code_label: 'Code',
+          code_short: 'Enter all six digits.',
+          code_invalid: 'Incorrect code. 4 attempts remaining.',
+          resend_wait: 'You can resend the code in 58 seconds.',
+          resend_sent: 'If this address is registered, check your inbox and use the latest code you received.',
+          resend_btn: 'Resend code',
+          confirm_code: 'Confirm code',
+          st3a_title: 'Opening your school',
+          st3a_body: 'Opening Al-Nour School…',
+          open_now: 'Open school now',
+          no_cookie_note: 'No cookie is stored on manbitna.com; your session stays on your school address only.',
+          handoff_done: 'Simulation: redirects via a single-use 60-second handoff token.',
+          st3b_title: 'Choose your school',
+          st3b_body: 'Your account belongs to more than one school. Pick which one to open.',
+          school_nour: 'Al-Nour School',
+          role_nour: 'Teacher · Amina Bouzid',
+          school_sidr: 'Al-Sidr School',
+          role_sidr: 'Parent · Amina Bouzid',
+          st3c_title: 'No active role',
+          st3c_body: 'You have no active role right now. Contact the school office.',
+        },
+      };
+
+      let lang = 'ar';
+      let scenario = 'one';
+      let activeStep = 'email';
+      let inLiveView = false;
+
+      const html = document.documentElement;
+      const canvas = document.querySelector('.vitrine-canvas');
+      const overviewView = document.getElementById('overview-view');
+      const liveView = document.getElementById('live-connect-view');
+      const toggleLiveBtn = document.getElementById('toggle-live-btn');
+      const liveUrlBadge = document.getElementById('live-url-badge');
+      const liveMark = document.getElementById('live-mark');
+      const liveTitle = document.getElementById('live-title');
+
+      const steps = {
+        email: document.getElementById('step-email'),
+        code: document.getElementById('step-code'),
+        handoff: document.getElementById('step-handoff'),
+        choose: document.getElementById('step-choose'),
+        empty: document.getElementById('step-empty'),
+      };
+
+      const emailInput = document.getElementById('live-email');
+      const emailField = document.getElementById('email-field');
+      const emailError = document.getElementById('email-error');
+      const emailDisplay = document.getElementById('live-email-display');
+      const emptyEmailDisplay = document.getElementById('empty-email-display');
+      const codeInput = document.getElementById('live-code');
+      const codeField = document.getElementById('code-field');
+      const codeWrap = document.getElementById('code-wrap');
+      const codeError = document.getElementById('code-error');
+      const codeBoxes = Array.from(codeWrap.querySelectorAll('.c-code-box'));
+      const resendNote = document.getElementById('live-resend-note');
+      const handoffName = document.getElementById('handoff-school-name');
+      const handoffHost = document.getElementById('handoff-school-host');
+      const handoffStatus = document.getElementById('handoff-status');
+      const handoffToast = document.getElementById('handoff-toast');
+
+      function t(key) {
+        return COPY[lang][key] || key;
+      }
+
+      function applyLang(next) {
+        lang = next;
+        const dir = COPY[lang].dir;
+        html.lang = lang;
+        html.dir = dir;
+        canvas.lang = lang;
+        canvas.dir = dir;
+        document.querySelectorAll('[data-i18n]').forEach((el) => {
+          el.textContent = t(el.dataset.i18n);
+        });
+        document.querySelectorAll('[data-mock-lang]').forEach((btn) => {
+          btn.setAttribute('aria-pressed', String(btn.dataset.mockLang === lang));
+        });
+        toggleLiveBtn.textContent = inLiveView ? t('back_overview') : t('open_live');
+        updateTitleForCurrentStep();
+      }
+
+      function applyTheme(theme) {
+        html.dataset.theme = theme;
+        canvas.dataset.theme = theme;
+        document.querySelectorAll('[data-mock-theme]').forEach((btn) => {
+          btn.setAttribute('aria-pressed', String(btn.dataset.mockTheme === theme));
+        });
+        document.querySelectorAll('img[data-screen]').forEach((img) => {
+          img.src = `../../../static/vitrine/screens/${img.dataset.screen}-${theme}.webp`;
+        });
+      }
+
+      function normaliseDigits(value) {
+        return value
+          .replace(/[\u0660-\u0669]/g, (c) => String(c.charCodeAt(0) - 0x0660))
+          .replace(/[\u06F0-\u06F9]/g, (c) => String(c.charCodeAt(0) - 0x06F0))
+          .replace(/\D/g, '')
+          .slice(0, 6);
+      }
+
+      function renderCodeBoxes() {
+        const clean = normaliseDigits(codeInput.value);
+        if (codeInput.value !== clean) codeInput.value = clean;
+        codeBoxes.forEach((box, i) => {
+          box.textContent = clean[i] || '';
+          box.dataset.active = String(i === Math.min(clean.length, 5));
+        });
+      }
+
+      function updateTitleForCurrentStep() {
+        const titles = {
+          email: 'st1_title',
+          code: 'st2_title',
+          handoff: 'st3a_title',
+          choose: 'st3b_title',
+          empty: 'st3c_title',
+        };
+        const urls = {
+          email: 'manbitna.com/connect',
+          code: 'manbitna.com/connect/code',
+          handoff: 'manbitna.com/connect/handoff',
+          choose: 'manbitna.com/connect/schools',
+          empty: 'manbitna.com/connect/schools',
+        };
+        liveTitle.textContent = t(titles[activeStep]);
+        liveUrlBadge.textContent = urls[activeStep];
+        liveMark.hidden = !(activeStep === 'email' || activeStep === 'code');
+      }
+
+      function showStep(step) {
+        activeStep = step;
+        Object.entries(steps).forEach(([name, el]) => {
+          el.hidden = name !== step;
+        });
+        updateTitleForCurrentStep();
+        handoffToast.hidden = true;
+        if (step === 'email') {
+          emailField.dataset.invalid = 'false';
+          emailError.hidden = true;
+        }
+        if (step === 'code') {
+          codeField.dataset.invalid = 'false';
+          codeWrap.dataset.invalid = 'false';
+          codeError.hidden = true;
+          renderCodeBoxes();
+        }
+      }
+
+      function openLiveConnect(mode) {
+        inLiveView = true;
+        overviewView.hidden = true;
+        liveView.hidden = false;
+        toggleLiveBtn.textContent = t('back_overview');
+
+        const sampleEmail = emailInput.value.trim() || 'amina@example.test';
+        emailDisplay.textContent = sampleEmail;
+        emptyEmailDisplay.textContent = sampleEmail;
+
+        if (mode === 'bad') {
+          showStep('code');
+          codeInput.value = '123456';
+          renderCodeBoxes();
+          codeField.dataset.invalid = 'true';
+          codeWrap.dataset.invalid = 'true';
+          codeError.textContent = t('code_invalid');
+          codeError.hidden = false;
+        } else if (mode === 'code') {
+          showStep('code');
+          codeInput.value = '482';
+          renderCodeBoxes();
+        } else if (mode === 'handoff') {
+          handoffName.textContent = t('school_nour');
+          handoffHost.textContent = 'nour.manbitna.com';
+          handoffStatus.textContent = t('st3a_body');
+          showStep('handoff');
+        } else if (mode === 'choose') {
+          showStep('choose');
+        } else if (mode === 'empty') {
+          showStep('empty');
+        } else {
+          showStep('email');
+        }
+
+        window.scrollTo({ top: 0, behavior: 'instant' });
+        if (activeStep === 'email') emailInput.focus();
+        else if (activeStep === 'code') codeInput.focus();
+      }
+
+      function backToOverview() {
+        inLiveView = false;
+        liveView.hidden = true;
+        overviewView.hidden = false;
+        toggleLiveBtn.textContent = t('open_live');
+        window.scrollTo({ top: 0, behavior: 'instant' });
+      }
+
+      document.querySelectorAll('[data-mock-lang]').forEach((btn) => {
+        btn.addEventListener('click', () => applyLang(btn.dataset.mockLang));
+      });
+
+      document.querySelectorAll('[data-mock-theme]').forEach((btn) => {
+        btn.addEventListener('click', () => applyTheme(btn.dataset.mockTheme));
+      });
+
+      document.querySelectorAll('[data-mock-scenario]').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          scenario = btn.dataset.mockScenario;
+          document.querySelectorAll('[data-mock-scenario]').forEach((b) => {
+            b.setAttribute('aria-pressed', String(b === btn));
+          });
+        });
+      });
+
+      toggleLiveBtn.addEventListener('click', () => {
+        if (inLiveView) backToOverview();
+        else openLiveConnect('email');
+      });
+
+      document.getElementById('live-back-home').addEventListener('click', backToOverview);
+
+      const menuToggle = document.getElementById('mock-menu-toggle');
+      const drawer = document.getElementById('mock-drawer');
+      menuToggle.addEventListener('click', () => {
+        const open = menuToggle.getAttribute('aria-expanded') === 'true';
+        menuToggle.setAttribute('aria-expanded', String(!open));
+        drawer.hidden = open;
+      });
+
+      document.querySelectorAll('[data-open-connect]').forEach((el) => {
+        if (el === toggleLiveBtn) return;
+        el.addEventListener('click', (e) => {
+          e.preventDefault();
+          openLiveConnect(el.dataset.openConnect);
+        });
+      });
+
+      steps.email.addEventListener('submit', (e) => {
+        e.preventDefault();
+        const val = emailInput.value.trim();
+        if (!val || !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(val)) {
+          emailField.dataset.invalid = 'true';
+          emailError.textContent = t('email_invalid');
+          emailError.hidden = false;
+          emailInput.focus();
+          return;
+        }
+        emailDisplay.textContent = val;
+        emptyEmailDisplay.textContent = val;
+        codeInput.value = '';
+        showStep('code');
+        codeInput.focus();
+      });
+
+      codeInput.addEventListener('input', renderCodeBoxes);
+      codeInput.addEventListener('focus', renderCodeBoxes);
+
+      steps.code.addEventListener('submit', (e) => {
+        e.preventDefault();
+        const clean = normaliseDigits(codeInput.value);
+        if (clean.length < 6) {
+          codeField.dataset.invalid = 'true';
+          codeWrap.dataset.invalid = 'true';
+          codeError.textContent = t('code_short');
+          codeError.hidden = false;
+          codeInput.focus();
+          return;
+        }
+        if (scenario === 'bad') {
+          codeField.dataset.invalid = 'true';
+          codeWrap.dataset.invalid = 'true';
+          codeError.textContent = t('code_invalid');
+          codeError.hidden = false;
+          codeInput.focus();
+          return;
+        }
+        if (scenario === 'two') {
+          showStep('choose');
+          return;
+        }
+        if (scenario === 'empty') {
+          showStep('empty');
+          return;
+        }
+        handoffName.textContent = t('school_nour');
+        handoffHost.textContent = 'nour.manbitna.com';
+        handoffStatus.textContent = t('st3a_body');
+        showStep('handoff');
+      });
+
+      document.getElementById('live-resend').addEventListener('click', () => {
+        resendNote.textContent = t('resend_sent');
+      });
+
+      document.getElementById('live-change-email').addEventListener('click', () => {
+        showStep('email');
+        emailInput.focus();
+      });
+
+      document.getElementById('empty-change-email').addEventListener('click', () => {
+        showStep('email');
+        emailInput.focus();
+      });
+
+      document.getElementById('handoff-open-now').addEventListener('click', () => {
+        handoffToast.textContent = t('handoff_done');
+        handoffToast.hidden = false;
+      });
+
+      document.querySelectorAll('[data-pick-school]').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          const isNour = btn.dataset.pickSchool === 'nour';
+          const name = isNour ? t('school_nour') : t('school_sidr');
+          const host = isNour ? 'nour.manbitna.com' : 'sidr.manbitna.com';
+          handoffName.textContent = name;
+          handoffHost.textContent = host;
+          handoffStatus.textContent = lang === 'ar' ? `جارٍ فتح ${name}…` : lang === 'fr' ? `Ouverture de ${name}…` : `Opening ${name}…`;
+          showStep('handoff');
+        });
+      });
+
+      renderCodeBoxes();
+    })();
+  </script>
+</body>
+</html>

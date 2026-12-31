@@ -1321,7 +1321,7 @@ pub async fn secure(State(config): State<Config>, mut request: Request, next: Ne
     let cross_origin = is_unsafe(request.method())
         && Surface::of_path(&path) == Surface::Web
         && !is_same_origin(request.headers())
-        && !(path == "/support/enter" && is_same_site(request.headers()));
+        && !(matches!(path.as_str(), "/support/enter" | "/connect/enter") && is_same_site(request.headers()));
     // 053 FR-016: the account of the member acted as is theirs alone.
     let support = crate::auth::in_support(request.headers());
     let account = support && (path == "/account" || path.starts_with("/account/"));

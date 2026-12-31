@@ -6,7 +6,7 @@
 **Tests**: required by FR-049 and the constitution. A test task comes before the code it checks.
 
 **Format**: `[P]` can run beside the other `[P]` tasks of its phase. `[US1]` to `[US7]` are the stories of the spec. New
-migrations take the next free number when they are written; 0149 to 0152 are the numbers free today. In phone tasks, a path that starts with `app/` or `inbox/` is under
+migrations take the next free number when they are written; 0150 to 0153 are theirs (0149 went to 065). In phone tasks, a path that starts with `app/` or `inbox/` is under
 `android/app/src/main/java/com/manbitna/`.
 
 **Screens**: built from the [mockup](../../design/mockups/066-easy-timetable-changes/index.html), after reading `DESIGN.md`.
