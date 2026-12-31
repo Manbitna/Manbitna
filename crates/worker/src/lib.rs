@@ -425,15 +425,7 @@ async fn scheduled(event: ScheduledEvent, env: Env, _ctx: ScheduleContext) {
                 app::obs::JobOutcome::Done,
                 None,
             ),
-            Err(_) => obs::job(
-                &log,
-                job.name,
-                None,
-                1,
-                started,
-                app::obs::JobOutcome::Failed,
-                Some(app::obs::ErrorClass::Internal),
-            ),
+            Err(e) => obs::job_failed(&log, job.name, None, 1, started, app::obs::JobOutcome::Failed, &e),
         }
     }
 }

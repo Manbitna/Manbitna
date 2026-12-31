@@ -455,6 +455,13 @@ impl Job<'_> {
         self.tx.commit().await?;
         Ok(())
     }
+
+    /// Ends a job that has nothing to write. Dropping the job instead sends `ROLLBACK` without waiting for
+    /// its answer, so the connection's next transaction starts before this one has ended.
+    pub async fn rollback(self) -> Result<()> {
+        self.tx.rollback().await?;
+        Ok(())
+    }
 }
 
 /// Starts a system job transaction. Fails when the school is not `active` or `suspended`.

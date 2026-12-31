@@ -37,7 +37,7 @@ pub async fn read(tx: &impl tokio_postgres::GenericClient, person_id: Uuid, on: 
 /// The person's email address, for a caller already allowed to see the contact details of the record.
 pub async fn email(tx: &impl tokio_postgres::GenericClient, person_id: Uuid) -> Result<Option<String>> {
     let rows = tx
-        .query_typed("SELECT email FROM persons WHERE school_id = (SELECT app.current_school_id()) AND id = $1", &[(&person_id, tokio_postgres::types::Type::UUID)])
+        .query_typed("SELECT email::text FROM persons WHERE school_id = (SELECT app.current_school_id()) AND id = $1", &[(&person_id, tokio_postgres::types::Type::UUID)])
         .await?;
     Ok(rows.first().map(|r| r.try_get(0)).transpose()?.flatten())
 }

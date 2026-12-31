@@ -22,6 +22,7 @@ pub async fn project(db: &Db, message: &EventsMessage, now_ms: u64) -> Result<Ve
     let job = begin_job(&mut conn, message.school_id, job_id(now_ms)).await?;
     let ids = notices::notify_ids(&job.tx, &message.outbox_ids).await?;
     if ids.is_empty() {
+        job.rollback().await?;
         return Ok(Vec::new());
     }
     let mut intents = Vec::new();

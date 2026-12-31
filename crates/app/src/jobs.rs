@@ -23,6 +23,7 @@ use serde::{Deserialize, Serialize};
 pub use uuid::Uuid;
 
 use crate::http::{BoxFuture, Db, uuid_v7};
+use crate::obs::{ErrorClass, SqlState};
 use crate::mail::{
     Decision, InvitationSender, Mailer, MailError, QueueError, QueuedInvitation, Quota, Submitted, decide, quota_day,
     render_invitation,
@@ -39,6 +40,30 @@ impl std::fmt::Display for JobError {
 }
 
 impl std::error::Error for JobError {}
+
+/// The steps a job failure can name in the log (`what`, feature 032): fixed words only.
+const STEPS: [&str; 7] =
+    ["extra_sessions", "session_cancel", "session_change", "events_queue", "inbox", "outbox", "notices"];
+
+impl JobError {
+    /// Names the step that failed, one of [`STEPS`].
+    pub fn at(self, step: &'static str) -> JobError {
+        debug_assert!(STEPS.contains(&step), "unknown step {step}");
+        JobError(format!("{step}: {}", self.0))
+    }
+
+    /// What may be logged of the failure (032 FR-005, FR-006): its step, its class and the SQLSTATE when
+    /// Postgres answered with an error. Never the text. `database` with no SQLSTATE is a lost connection.
+    pub fn evidence(&self) -> (Option<&'static str>, ErrorClass, Option<SqlState>) {
+        let step = self.0.split_once(": ").and_then(|(head, _)| STEPS.into_iter().find(|s| *s == head));
+        if !self.0.contains("database") {
+            return (step, ErrorClass::Internal, None);
+        }
+        // `db::Error` ends a server error's text with ` (SQLSTATE)`.
+        let code = self.0.strip_suffix(')').and_then(|s| s.rsplit_once(" (")).and_then(|(_, c)| SqlState::parse(c.as_bytes()));
+        (step, ErrorClass::Database, code)
+    }
+}
 
 impl From<db::Error> for JobError {
     fn from(e: db::Error) -> Self {
@@ -665,7 +690,7 @@ pub async fn outbox_sweep(db: &Db, queue: &dyn EventsJobs, now_ms: u64) -> Resul
         if scan.due.is_empty() {
             continue;
         }
-        let ids: Vec<Uuid> = scan.due.iter().map(|r| r.id).collect();
+        let ids = scan.due;
         let messages = EventsMessage::for_ids(school, &ids);
         queue.send(&messages).await.map_err(|e| JobError(e.to_string()))?;
         let job = begin_job(&mut conn, school, uuid_v7(now_ms)).await?;

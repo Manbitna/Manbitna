@@ -546,3 +546,15 @@ async fn teacher_and_employee_directories_filter_before_pagination_within_the_sc
     assert!(hits.is_empty());
     assert!(directory::get(&req.tx, teacher.id).await.unwrap().is_none());
 }
+
+/// `citext` is not a type the driver knows: reading it uncast makes the driver prepare a named statement to
+/// look the type up, which production's Hyperdrive refuses (`db::prepared_guard`).
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn the_email_of_a_staff_record_is_read_without_a_prepared_statement() {
+    let Some(db) = TestDb::start().await else { return };
+    let mut client = db.app().await;
+    let request = db.act_as(&mut client, ids::MEMBERSHIP_SIDR_DIRECTOR).await;
+    assert!(contact::email(&request.tx, ids::PERSON_SIDR_YUSUF).await.unwrap().is_some());
+    let prepared = request.tx.query_typed("SELECT count(*) FROM pg_prepared_statements", &[]).await.unwrap();
+    assert_eq!(prepared[0].get::<_, i64>(0), 0, "the read prepared a statement");
+}

@@ -16,7 +16,8 @@ impl LogSink for ConsoleSink {
     }
 }
 
-use app::obs::{Entry, ErrorClass, JobOutcome, Logger};
+use app::jobs::JobError;
+use app::obs::{DbFailure, Entry, ErrorClass, Fault, JobOutcome, Logger};
 use uuid::Uuid;
 
 /// One `ev=job` entry: what ran, for which school, which delivery attempt, how long, how it ended.
@@ -30,6 +31,37 @@ pub fn job(
     outcome: JobOutcome,
     class: Option<ErrorClass>,
 ) {
+    log.emit(&entry(job, school, attempt, started_ms, outcome, class));
+}
+
+/// [`job`] for a failure whose error is known: adds the failing step and the SQLSTATE (FR-025).
+pub fn job_failed(
+    log: &Logger,
+    job: &'static str,
+    school: Option<Uuid>,
+    attempt: u32,
+    started_ms: u64,
+    outcome: JobOutcome,
+    error: &JobError,
+) {
+    let (step, class, sqlstate) = error.evidence();
+    let mut entry = entry(job, school, attempt, started_ms, outcome, Some(class)).db_failure(
+        sqlstate.map(|code| DbFailure { fault: Fault::ServerError, sqlstate: Some(code), source: None, text: None }),
+    );
+    if let Some(step) = step {
+        entry = entry.what(step);
+    }
+    log.emit(&entry);
+}
+
+fn entry(
+    job: &'static str,
+    school: Option<Uuid>,
+    attempt: u32,
+    started_ms: u64,
+    outcome: JobOutcome,
+    class: Option<ErrorClass>,
+) -> Entry {
     let mut entry = Entry::job(job)
         .maybe_school(school)
         .attempt(attempt)
@@ -41,5 +73,5 @@ pub fn job(
     if let Some(class) = class {
         entry = entry.class(class);
     }
-    log.emit(&entry);
+    entry
 }

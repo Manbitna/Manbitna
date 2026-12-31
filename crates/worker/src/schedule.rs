@@ -246,21 +246,19 @@ fn register_syncs_purge(ctx: &JobContext) -> BoxFuture<'_, JobResult> {
 /// `app.begin_job(school_id)`. An idle school costs one query. Counts only in the log (research R19).
 fn outbox_sweep(ctx: &JobContext) -> BoxFuture<'_, JobResult> {
     Box::pin(async move {
-        let inbox = app::inbox::delivery::sweep(&ctx.db, ctx.events.as_ref(), ctx.now_ms).await;
-        let done = jobs::outbox_sweep(&ctx.db, ctx.events.as_ref(), ctx.now_ms).await;
+        // Stops at the first failure: a failed part leaves its rollback unanswered on this connection, and
+        // Hyperdrive has left the next query without an answer until its 10 minute limit.
+        let inbox = app::inbox::delivery::sweep(&ctx.db, ctx.events.as_ref(), ctx.now_ms).await.map_err(|e| e.at("inbox"))?;
+        let done = jobs::outbox_sweep(&ctx.db, ctx.events.as_ref(), ctx.now_ms).await.map_err(|e| e.at("outbox"))?;
         // 053: access notices whose email has not left yet. A failure stays in the outbox.
         let notices = match &ctx.notices {
-            Some((mailer, origin)) => app::operator_notices::sweep(&ctx.db, &**mailer, origin, ctx.now_ms).await?,
+            Some((mailer, origin)) => {
+                app::operator_notices::sweep(&ctx.db, &**mailer, origin, ctx.now_ms).await.map_err(|e| e.at("notices"))?
+            }
             None => 0,
         };
-        match (inbox, done) {
-            (Ok(inbox), Ok(done)) => {
-                let beyond = if done.exhausted > 0 { format!(", {} rows beyond their attempts", done.exhausted) } else { String::new() };
-                Ok(format!("swept {} schools, re-enqueued {} rows in {} messages and queued {inbox} inbox jobs, sent {notices} access notices{beyond}", done.schools, done.resent, done.messages))
-            }
-            (Err(e), Ok(_)) | (Ok(_), Err(e)) => Err(e),
-            (Err(inbox_err), Err(outbox_err)) => Err(JobError(format!("inbox: {inbox_err}; outbox: {outbox_err}"))),
-        }
+        let beyond = if done.exhausted > 0 { format!(", {} rows beyond their attempts", done.exhausted) } else { String::new() };
+        Ok(format!("swept {} schools, re-enqueued {} rows in {} messages and queued {inbox} inbox jobs, sent {notices} access notices{beyond}", done.schools, done.resent, done.messages))
     })
 }
 
