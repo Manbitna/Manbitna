@@ -660,6 +660,7 @@ mod tests {
         ("office/timetables.html", "a week"),
         ("ops/push.html", "operator console push reachability and funnel aggregates"),
         ("ops/usage.html", "the days of one school"),
+        ("paper/extras.html", "a form"),
         ("paper/sheet.html", "a form"),
         ("progress/exercises.html", "a form"),
         ("progress/report.html", "a document"),

@@ -2,3 +2,5 @@
 MANBITNA_API_URL = https:/$()/manbitna.com/api/v1
 SWIFT_COMPILATION_MODE = wholemodule
 SWIFT_OPTIMIZATION_LEVEL = -Osize
+// 017 FR-032: main executable has no plugins, so skip exporting internal/OpenAPI symbols from __LINKEDIT.
+OTHER_LDFLAGS = $(inherited) -Wl,-no_exported_symbols

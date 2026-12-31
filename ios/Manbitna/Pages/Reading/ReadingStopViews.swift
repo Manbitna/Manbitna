@@ -59,7 +59,7 @@ struct MultiPageStrip: View {
                 }
             }
             if !readPages.contains(nextPage) {
-                MbButton(l10n.t("paper-photo-page-manual", digits.format(String(nextPage))), icon: "pencil", variant: .secondary, size: .wide) {
+                MbButton(l10n.t("paper-photo-page-manual", digits.format(String(nextPage))), variant: .secondary, icon: "pencil", size: .wide) {
                     onManualPage(nextPage)
                 }
             }

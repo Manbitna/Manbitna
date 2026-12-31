@@ -102,9 +102,9 @@ async fn from_photo_requires_a_sheet_and_is_frozen_after_submission() {
         .unwrap();
 
     let mut app = db.app().await;
-    let req = db.act_as(&mut app, ids::MEMBERSHIP_SIDR_DIRECTOR).await;
 
     // PaperSheetEvents.from_photo only allowed when kind = 'entered'.
+    let req = db.act_as(&mut app, ids::MEMBERSHIP_SIDR_DIRECTOR).await;
     let err = req
         .tx
         .execute(
@@ -115,10 +115,14 @@ async fn from_photo_requires_a_sheet_and_is_frozen_after_submission() {
         .await
         .expect_err("from_photo must fail on printed event");
     assert_eq!(sqlstate(&err).as_deref(), Some("23514"));
+    req.rollback().await.unwrap();
 
+    let req = db.act_as(&mut app, ids::MEMBERSHIP_SIDR_DIRECTOR).await;
     paper::record_entered(&req, new_id(), sheet, true).await.unwrap();
+    req.commit().await.unwrap();
 
     // ProgressRecords.from_photo requires sheet_id.
+    let req = db.act_as(&mut app, ids::MEMBERSHIP_SIDR_DIRECTOR).await;
     let err = req
         .tx
         .execute(
@@ -129,7 +133,9 @@ async fn from_photo_requires_a_sheet_and_is_frozen_after_submission() {
         .await
         .expect_err("from_photo must fail without sheet_id on progress_preferences");
     assert_eq!(sqlstate(&err).as_deref(), Some("23514"));
+    req.rollback().await.unwrap();
 
+    let req = db.act_as(&mut app, ids::MEMBERSHIP_SIDR_DIRECTOR).await;
     let err = req
         .tx
         .execute(
@@ -140,10 +146,12 @@ async fn from_photo_requires_a_sheet_and_is_frozen_after_submission() {
         .await
         .expect_err("from_photo must fail without sheet_id on progress_lessons");
     assert_eq!(sqlstate(&err).as_deref(), Some("23514"));
+    req.rollback().await.unwrap();
 
     // Registers.from_photo forbidden while in_progress and without sheet_id.
     let reg = new_id();
     let due: chrono::DateTime<chrono::Utc> = chrono::Utc::now() + chrono::Duration::hours(1);
+    let req = db.act_as(&mut app, ids::MEMBERSHIP_SIDR_DIRECTOR).await;
     let err = req
         .tx
         .execute(
@@ -154,7 +162,7 @@ async fn from_photo_requires_a_sheet_and_is_frozen_after_submission() {
         .await
         .expect_err("from_photo must fail while in_progress");
     assert_eq!(sqlstate(&err).as_deref(), Some("23514"));
-    req.commit().await.unwrap();
+    req.rollback().await.unwrap();
 
     // Submit through sync_batch with from_photo = true, then verify guard freezes it.
     let now = chrono::Utc::now();

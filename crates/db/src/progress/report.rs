@@ -97,7 +97,7 @@ pub async fn write_notes(req: &Request<'_>, sheet_id: Uuid, from_photo: bool, te
             "INSERT INTO progress_notes (school_id, id, student_id, term_id, feedback, home_activity, sheet_id, from_photo, actor_membership_id) \
              SELECT $1, t.id, t.student_id, $2, t.feedback, t.home_activity, $3, $4, $5 \
                FROM unnest($6::uuid[], $7::uuid[], $8::text[], $9::text[]) AS t(id, student_id, feedback, home_activity) \
-             ON CONFLICT (id) DO NOTHING",
+             ON CONFLICT (school_id, id) DO NOTHING",
             &[
                 (&req.actor.school_id, Type::UUID),
                 (&term_id, Type::UUID),

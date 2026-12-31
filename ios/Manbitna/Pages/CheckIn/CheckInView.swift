@@ -256,7 +256,7 @@ struct CheckInView: View {
         } else if let sheetMeta = resolvedSheet?.sheet ?? found {
             PaperFoundCard(sheet: sheetMeta) { let id = sheetMeta.id; resetReading(); onSheet?(id) }
             Text(verbatim: l10n.t("paper-photo-private-note")).mbText(theme.type.small).foregroundStyle(theme.colors.fg2)
-            MbButton(l10n.t("paper-photo-manual-entry"), icon: "pencil", variant: .secondary, size: .wide) {
+            MbButton(l10n.t("paper-photo-manual-entry"), variant: .secondary, icon: "pencil", size: .wide) {
                 let id = sheetMeta.id; resetReading(); onSheet?(id)
             }
         }
@@ -266,7 +266,7 @@ struct CheckInView: View {
                 readPages: Set(reading.pages.keys),
                 pageSize: resolvedSheet?.entry?.page_size ?? 20,
                 duplicatePage: duplicatePage
-            ) {
+            ) { _ in
                 let id = reading.sheetId; resetReading(); onSheet?(id)
             }
         }

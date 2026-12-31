@@ -41,7 +41,7 @@ async fn business_metrics_require_platform_actor() {
     assert_denied(business_metrics::hourly(&app).await.unwrap_err(), "no context hourly");
     assert_denied(business_metrics::daily(&app).await.unwrap_err(), "no context daily");
 
-    // Director, teacher, and guardian requests -> denied.
+    // Director, teacher, and guardian requests -> denied (one transaction per call, since 42501 aborts it).
     for (label, membership) in [
         ("director", ids::MEMBERSHIP_SIDR_DIRECTOR),
         ("teacher", ids::MEMBERSHIP_SIDR_AMINA_TEACHER),
@@ -49,7 +49,11 @@ async fn business_metrics_require_platform_actor() {
     ] {
         let req = db.act_as(&mut app, membership).await;
         assert_denied(business_metrics::schools(&req.tx).await.unwrap_err(), &format!("{label} schools"));
+        req.rollback().await.unwrap();
+        let req = db.act_as(&mut app, membership).await;
         assert_denied(business_metrics::hourly(&req.tx).await.unwrap_err(), &format!("{label} hourly"));
+        req.rollback().await.unwrap();
+        let req = db.act_as(&mut app, membership).await;
         assert_denied(business_metrics::daily(&req.tx).await.unwrap_err(), &format!("{label} daily"));
         req.rollback().await.unwrap();
     }

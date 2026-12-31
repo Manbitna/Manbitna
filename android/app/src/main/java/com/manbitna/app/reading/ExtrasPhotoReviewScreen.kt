@@ -24,6 +24,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import com.manbitna.app.R
@@ -285,7 +286,7 @@ fun ExtrasPhotoReviewScreen(
         }
         Column(Modifier.fillMaxWidth().background(colors.raised).padding(space.s3)) {
             val label = if (unresolved.isEmpty()) stringResource(R.string.paper_save)
-            else digits.format(stringResource(R.string.paper_photo_remaining_pupils, unresolved.size))
+            else digits.format(pluralStringResource(R.plurals.paper_photo_remaining_pupils, unresolved.size, unresolved.size))
             MbButton(
                 label,
                 {

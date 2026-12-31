@@ -110,7 +110,7 @@ class PhonePagesTest {
         for (tab in listOf(R.string.nav_week, R.string.nav_registers, R.string.absence_my_title, R.string.register_my_title)) text(tab).assertIsDisplayed()
     }
 
-    /** 051 FR-014: «اليوم» is titled and its tabs are there, «المتابعة الورقية» (061) among them. */
+    /** 051 FR-014: «اليوم» is titled and its tabs are there; «المتابعة الورقية» (061) has its own entry. */
     @Test fun theOfficesTodayKeepsTheTabsOfItsEntry() {
         val access = SchoolAccess("director", emptyList())
         val api = object : FakeAttendanceApi() {
@@ -125,7 +125,7 @@ class PhonePagesTest {
         }
         text(R.string.place_today).assertIsDisplayed()
         val tabs = placeTabs(access, SchoolPage.Today)
-        assertEquals(6, tabs.size)
+        assertEquals(5, tabs.size)
         tabs.forEach { rule.onNodeWithText(context.getString(it.label)).assertExists() }
     }
 

@@ -16322,6 +16322,29 @@
         }
       }
     },
+    "audit-field-from-photo" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "من صورة"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "From photo"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Depuis une photo"
+          }
+        }
+      }
+    },
     "audit-field-group" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -16548,6 +16571,29 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Numéro"
+          }
+        }
+      }
+    },
+    "audit-field-labels" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "اختيارات التقرير الفصلي"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Term report choices"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Choix du bilan trimestriel"
           }
         }
       }

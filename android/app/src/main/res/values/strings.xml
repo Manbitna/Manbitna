@@ -5317,6 +5317,8 @@
     <string name="audit_action_paper_entered">Sheet entered</string>
     <string name="audit_action_paper_choices_changed">Choices from a sheet</string>
     <string name="audit_field_on_paper">On paper</string>
+    <string name="audit_field_from_photo">From photo</string>
+    <string name="audit_field_labels">Term report choices</string>
     <string name="spotlight_alias_page_sheets">paper sheets print</string>
     <string name="paper_check_in">Check sheets in</string>
     <string name="paper_check_in_field">Sheet number or link</string>

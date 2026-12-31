@@ -48,7 +48,7 @@ async fn set_goals_from(req: &Request<'_>, id: Uuid, student: Uuid, kind: Period
         .tx
         .execute_typed(
             "INSERT INTO progress_goals (school_id, id, student_id, period_kind, new_target, revision_target, sheet_id, from_photo, actor_membership_id) \
-             VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9) ON CONFLICT (id) DO NOTHING",
+             VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9) ON CONFLICT (school_id, id) DO NOTHING",
             &[
                 (&req.actor.school_id, Type::UUID),
                 (&id, Type::UUID),

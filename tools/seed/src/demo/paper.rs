@@ -65,7 +65,7 @@ pub async fn write(tx: &Transaction<'_>, data: &Data) -> Result<()> {
         "WITH last_taught AS ( \
              SELECT t.id AS staff_id FROM sessions s \
                JOIN staff t ON t.school_id = s.school_id AND t.id = s.teacher_id \
-              WHERE s.school_id = $1 AND s.group_id = $2 AND s.session_date = $7 + 1 \
+              WHERE s.school_id = $1 AND s.group_id = $2 AND s.session_date = $7::date + 1 \
               ORDER BY s.start_time, s.id LIMIT 1), \
          director AS (SELECT id FROM memberships WHERE school_id = $1 AND role = 'director' ORDER BY id LIMIT 1), \
          photo_sheet AS ( \
@@ -82,8 +82,8 @@ pub async fn write(tx: &Transaction<'_>, data: &Data) -> Result<()> {
              INSERT INTO paper_sheet_events (id, school_id, sheet_id, kind, actor_membership_id) \
              SELECT $4, $1, $3, 'printed', director.id FROM director), \
          ev_returned AS ( \
-             INSERT INTO paper_sheet_events (id, school_id, sheet_id, kind, actor_membership_id) \
-             SELECT $5, $1, $3, 'returned', director.id FROM director) \
+             INSERT INTO paper_sheet_events (id, school_id, sheet_id, kind, page, actor_membership_id) \
+             SELECT $5, $1, $3, 'returned', 1, director.id FROM director) \
          INSERT INTO paper_sheet_events (id, school_id, sheet_id, kind, actor_membership_id, from_photo) \
          SELECT $6, $1, $3, 'entered', director.id, true FROM director",
         &[&SCHOOL, &data.group, &photo_sheet, &photo_printed, &photo_returned, &photo_entered, &last_sunday, &last_thursday],

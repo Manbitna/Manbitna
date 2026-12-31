@@ -334,7 +334,7 @@ struct AttendancePhotoReviewView: View {
             PaperFoot {
                 if !dayModel.unread.isEmpty, let onRescanUnread {
                     HStack(spacing: Tokens.Space.s2) {
-                        MbButton(l10n.t("paper-photo-rescan"), icon: "camera", variant: .secondary, size: .wide, action: onRescanUnread)
+                        MbButton(l10n.t("paper-photo-rescan"), variant: .secondary, icon: "camera", size: .wide, action: onRescanUnread)
                         MbButton(sendLabel, icon: ready ? "clipboard-check" : nil, size: .wide, loading: work.busy, enabled: ready) {
                             openReview(sessionId: dayModel.session.id)
                         }

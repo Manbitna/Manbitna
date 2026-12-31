@@ -83,9 +83,14 @@ fn no_server_source_writes_to_the_console_outside_the_log_module() {
 
 /// `obs::` as a path segment, not the tail of `jobs::`.
 fn names_obs(text: &str) -> bool {
-    // `obs::decided` only records a policy decision on the way out; it returns nothing a page could show.
+    // `obs::decided` and `obs::biz` only record write-only events; they return nothing a page could show.
     // `obs::Logger` is the write side: web code may emit a line, never read one.
-    let text = text.replace("obs::decided(", "").replace("obs::Logger", "");
+    let text = text
+        .replace("obs::decided(", "")
+        .replace("obs::Logger", "")
+        .replace("obs::biz(", "")
+        .replace("obs::BizEvent::", "")
+        .replace("obs::BizMode::", "");
     text.match_indices("obs::").any(|(i, _)| {
         !text[..i]
             .chars()

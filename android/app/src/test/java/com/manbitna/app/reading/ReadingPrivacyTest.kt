@@ -18,7 +18,6 @@ import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import java.io.File
-import javax.imageio.ImageIO
 
 /**
  * 060 T019 (SC-006, FR-021, FR-022): verifies zero disk image writes during reading,
@@ -36,21 +35,7 @@ class ReadingPrivacyTest {
     private fun loadSpec(): LayoutSpec =
         LayoutSpec.fromJson(File(repoRoot(), "specs/060-sheet-photo-reading/contracts/layout_v1.json").readText())
 
-    private fun loadLuma(file: File): LumaFrame {
-        val img = ImageIO.read(file) ?: error("Failed to read image: $file")
-        val w = img.width
-        val h = img.height
-        val pixels = IntArray(w * h)
-        img.getRGB(0, 0, w, h, pixels, 0, w)
-        val y = ByteArray(w * h) { i ->
-            val rgb = pixels[i]
-            val r = (rgb shr 16) and 0xFF
-            val g = (rgb shr 8) and 0xFF
-            val b = rgb and 0xFF
-            ((r * 299 + g * 587 + b * 114) / 1000).toByte()
-        }
-        return LumaFrame(w, h, y)
-    }
+    private fun loadLuma(file: File): LumaFrame = loadFixtureLuma(file)
 
     private fun fixtureEntry(sheetId: String, students: List<PaperPupil>, sessions: List<PaperSession>): PaperEntry {
         val sheet = PaperSheet(sheetId, 412, "الحضور · الثالثة أ", "سعيد قدّور", "الثلاثاء", "returned", "waiting", "بانتظار", null)

@@ -128,10 +128,13 @@ fun MemoPhotoReviewScreen(
         return reading.pages[pageNo]?.handwritingCrops?.get("$localRow:$colKey")
     }
 
+    val labelAll = stringResource(R.string.paper_col_all)
+    val labelHalf = stringResource(R.string.paper_col_half)
+
     fun optionsFor(field: String): List<PaperChoice> = when (field) {
         "owed" -> listOf(
-            PaperChoice("all", stringResource(R.string.paper_col_all)),
-            PaperChoice("half", stringResource(R.string.paper_col_half)),
+            PaperChoice("all", labelAll),
+            PaperChoice("half", labelHalf),
         )
         "new_grade", "review_grade" -> memo.words
         "next_repeat" -> listOf("5", "10", "20").map { PaperChoice(it, digits.format(it)) }

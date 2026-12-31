@@ -551,7 +551,7 @@ pub async fn retention(job: &Job<'_>) -> Result<u64> {
         .tx
         .execute_typed(
             "UPDATE pupil_absence_notices SET category = NULL WHERE school_id = (SELECT app.current_school_id()) \
-                AND category IS NOT NULL AND ends_on + $1 <= current_date",
+                AND category IS NOT NULL AND ends_on + $1 <= (SELECT (now() AT TIME ZONE s.timezone)::date FROM schools s WHERE s.id = app.current_school_id())",
             &[(&rules::REASON_KEPT_DAYS, Type::INT4)],
         )
         .await?)
