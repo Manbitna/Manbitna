@@ -128,8 +128,9 @@ async fn school_routing_accepts_only_the_authoritative_apex_or_one_school_label(
         assert_eq!(res.status(), StatusCode::NOT_FOUND, "{uri} {host}");
         assert!(res.headers().contains_key("content-security-policy"));
     }
-    let (apex, _) = send(&app, get_req("/", &[("host", "MANBITNA.COM:443")])).await;
-    assert_eq!(header_of(&apex, "location"), "/sign-in");
+    let (apex, apex_body) = send(&app, get_req("/", &[("host", "MANBITNA.COM:443")])).await;
+    assert_eq!(apex.status(), StatusCode::OK);
+    assert!(apex_body.contains(r#"lang="ar" dir="rtl""#));
     let (school, _) = send(&app, get_req("/", &[("host", "SIDR.MANBITNA.COM")])).await;
     assert_eq!(school.status(), StatusCode::INTERNAL_SERVER_ERROR, "missing school database must not fall through to apex sign-in");
     let off = app::school_host::WebOrigin::production("https://manbitna.com", false).unwrap();

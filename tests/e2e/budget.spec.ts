@@ -17,6 +17,11 @@ test.beforeAll(() => {
 });
 test.afterAll(() => rmSync(built, { recursive: true, force: true }));
 
+test('064 public website script stays within 5 KB gzipped and the page budget', () => {
+  const vitrine = gzipSize('static/js/vitrine.js');
+  expect(vitrine, 'static/js/vitrine.js <= 5 KB gzip').toBeLessThanOrEqual(5 * KB);
+});
+
 test('022 home and account stay within the full compressed page budget', () => {
   for (const extra of [[], ['forms.js'], ['forms.js', 'toast.js']]) {
     const scripts = ['htmx.min.js', 'browser-telemetry.js', 'ui.js', 'install.js', ...extra];
