@@ -330,6 +330,9 @@ fn every_message_without_arguments_or_with_standard_ones_formats() {
         .str("teacher", "3")
         .str("pages", "3")
         .str("title", "3")
+        // 064 lesson changes
+        .str("groups", "3")
+        .str("until", "3")
         .gender(Gender::Female);
     for lang in Lang::ALL {
         for id in Catalog::message_ids(lang) {
