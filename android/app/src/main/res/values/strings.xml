@@ -6049,6 +6049,8 @@
     <string name="vitrine_nav_start">Getting started</string>
     <string name="vitrine_nav_faq">Questions</string>
     <string name="vitrine_cta_demo">Try Manbitna</string>
+    <string name="vitrine_cta_connect">Sign in to school</string>
+    <string name="vitrine_cta_connect_short">My school</string>
     <string name="vitrine_cta_contact">Email us to get started</string>
     <string name="vitrine_hero_line1">Your Islamic school,</string>
     <string name="vitrine_hero_line2">from attendance to</string>
@@ -6143,7 +6145,7 @@
     <string name="vitrine_faq_3_a">There is no login box on manbitna.com. Each school gets its own web address (such as nour.manbitna.com) and members sign in with a one-time code sent by email, or through the phone app.</string>
     <string name="vitrine_closing_h2">Explore the demo school</string>
     <string name="vitrine_closing_sub">The demo school opens these exact screens pre-filled with fictional records so you can explore as a director, teacher, or parent without creating an account.</string>
-    <string name="vitrine_footer_member_note">Already belong to a school using Manbitna? Open your school\'s own link directly (for example nour.manbitna.com) or open the app on your phone.</string>
+    <string name="vitrine_footer_member_note">Already belong to a school using Manbitna?</string>
     <string name="vitrine_footer_tagline">Manbitna · منبتنا (\"our place to grow\")</string>
     <string name="vitrine_footer_demo">Demo school</string>
     <string name="vitrine_footer_privacy">Privacy policy</string>
@@ -6161,4 +6163,20 @@
     <string name="vitrine_ov_teacher">المعلّم</string>
     <string name="vitrine_ov_room">القاعة</string>
     <string name="vitrine_ov_status">الحالة</string>
+    <string name="connect_title">Sign in to your school</string>
+    <string name="connect_back_home">Back to home</string>
+    <string name="connect_intro">Enter your email address to receive a sign-in code and open your school directly.</string>
+    <string name="connect_code_title">Enter the code</string>
+    <string name="connect_code_intro">If your address is registered, we have sent a six-digit code. It expires in %1$d minutes.</string>
+    <string name="connect_choose_title">Choose your school</string>
+    <string name="connect_choose_intro">Your account belongs to more than one school. Pick which one to open.</string>
+    <string name="connect_handoff_title">Opening your school</string>
+    <string name="connect_handoff_body">Opening %1$s…</string>
+    <string name="connect_handoff_go">Open school now</string>
+    <string name="connect_handoff_note">No cookie is stored on manbitna.com; your session stays on your school address only.</string>
+    <string name="connect_empty_title">No active role</string>
+    <string name="connect_expired_title">Selection expired</string>
+    <string name="connect_expired_body">This school selection expired or was already used. Please start again.</string>
+    <string name="connect_start_again">Start again</string>
+    <string name="connect_tagline">Manbitna · منبتنا (\"our place to grow\")</string>
 </resources>

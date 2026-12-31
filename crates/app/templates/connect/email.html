@@ -1,0 +1,35 @@
+{% extends "layouts/base.html" %}
+{# 065: Step 1 of connect-to-school (full-screen email input on manbitna.com). #}
+{% import "components/inputs.html" as inputs %}
+{% import "components/actions.html" as actions %}
+{% import "components/brand.html" as brand %}
+{% block head %}<script src="/js/forms.js" defer></script>{% endblock %}
+{% block body %}
+<div class="connect-shell" data-page="connect-email">
+  <header class="connect-topbar">
+    <a class="connect-back" href="{{ home_href }}">
+      <svg class="icon icon-sm" aria-hidden="true" data-mirror="true"><use href="#i-arrow-left"/></svg>
+      <span>{{ back_label }}</span>
+    </a>
+    <nav class="connect-langs" aria-label="{{ lang_group_label }}">
+      <a class="connect-lang" href="/connect?lang=ar"{% if lang == "ar" %} aria-current="true"{% endif %}>ع</a>
+      <a class="connect-lang" href="/connect?lang=fr"{% if lang == "fr" %} aria-current="true"{% endif %}>FR</a>
+      <a class="connect-lang" href="/connect?lang=en"{% if lang == "en" %} aria-current="true"{% endif %}>EN</a>
+    </nav>
+  </header>
+  <main id="main" class="connect-main" tabindex="-1">
+    <div class="page page-reading auth stack">
+      <div class="auth-mark">{{ brand::mark("manbitna", 48) }}</div>
+      <h1 class="t-title">{{ tr.t("connect-title") }}</h1>
+      <p class="t-body">{{ tr.t("connect-intro") }}</p>
+      <form method="post" action="/connect" class="stack" novalidate>
+        <input type="hidden" name="lang" value="{{ lang }}">
+        {% call inputs::field("email", tr.t("sign-in-email-label"), "ltr", email, "name@example.com", error, true, false, false, "", "email", "email") %}{% endcall %}
+        <button class="btn connect-submit-btn" type="submit" data-variant="primary" data-size="wide"><span class="btn-label">{{ tr.t("sign-in-submit") }}</span></button>
+      </form>
+      <p class="t-small">{{ tr.t("sign-in-no-account-hint") }}</p>
+    </div>
+  </main>
+  <p class="connect-endorse t-caption">{{ tr.t("connect-tagline") }}</p>
+</div>
+{% endblock %}

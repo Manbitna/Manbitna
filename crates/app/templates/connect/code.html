@@ -1,0 +1,41 @@
+{% extends "layouts/base.html" %}
+{# 065: Step 2 of connect-to-school (six-digit code verification, zero enumeration). #}
+{% import "components/inputs.html" as inputs %}
+{% import "components/brand.html" as brand %}
+{% import "components/feedback.html" as fb %}
+{% block head %}<script src="/js/forms.js" defer></script>{% endblock %}
+{% block body %}
+<div class="connect-shell" data-page="connect-code">
+  <header class="connect-topbar">
+    <a class="connect-back" href="{{ home_href }}">
+      <svg class="icon icon-sm" aria-hidden="true" data-mirror="true"><use href="#i-arrow-left"/></svg>
+      <span>{{ back_label }}</span>
+    </a>
+  </header>
+  <main id="main" class="connect-main" tabindex="-1">
+    <div class="page page-reading auth stack">
+      <div class="auth-mark">{{ brand::mark("manbitna", 48) }}</div>
+      <h1 class="t-title">{{ tr.t("connect-code-title") }}</h1>
+      <p class="t-body">{{ intro }}</p>
+      {% if !resend_notice.is_empty() %}{{ fb::banner("info", resend_notice) }}{% endif %}
+      <p class="t-small"><bdi class="ltr">{{ email }}</bdi> · <a class="link" href="{{ change_href }}">{{ tr.t("sign-in-change-email") }}</a></p>
+      <form method="post" action="/connect/code" class="stack" id="connect-code-form" novalidate>
+        <input type="hidden" name="email" value="{{ email }}">
+        <input type="hidden" name="lang" value="{{ lang }}">
+        {% call inputs::code_input("code", tr.t("sign-in-code-label"), "", error, locked, locked_message, autofocus=true) %}{% endcall %}
+      </form>
+      <form method="post" action="/connect" id="connect-resend-form">
+        <input type="hidden" name="email" value="{{ email }}">
+        <input type="hidden" name="lang" value="{{ lang }}">
+        <input type="hidden" name="resend" value="1">
+      </form>
+      {% if !wait.is_empty() %}<p role="status" class="t-small" id="resend-wait">{{ wait }}</p>{% endif %}
+      <div class="connect-actions">
+        <button class="btn code-resend" type="submit" form="connect-resend-form" data-variant="secondary"{% if !wait.is_empty() %} data-resend-wait="{{ cooldown }}" aria-describedby="resend-wait"{% endif %}><span class="btn-label">{{ tr.t("sign-in-code-resend") }}</span></button>
+        <button class="btn" type="submit" form="connect-code-form" data-variant="primary"{% if locked %} disabled{% endif %}><span class="btn-label">{{ tr.t("sign-in-code-submit") }}</span></button>
+      </div>
+    </div>
+  </main>
+  <p class="connect-endorse t-caption">{{ tr.t("connect-tagline") }}</p>
+</div>
+{% endblock %}
