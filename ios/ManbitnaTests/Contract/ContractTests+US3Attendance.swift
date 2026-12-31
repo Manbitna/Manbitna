@@ -220,13 +220,16 @@ extension ContractTests {
         }
         var found: [String] = []
         for item in sessions where found.count < limit {
-            // A cancelled session has no register (`409 session_cancelled`): not one to take.
+            // A cancelled session (`409 session_cancelled`) or a non-anchor session of a daily register
+            // (`404 no_register_for_session`) has no register of its own: not one to take.
             let register: Wire.RegisterView
             do {
                 register = try await session.api.attendance.getRegister(
                     path: .init(membershipId: session.membershipId, sessionId: item.id)
                 ).ok.body.json
-            } catch let failure as ClientError where (failure.underlyingError as? APIProblem)?.code == "session_cancelled" {
+            } catch let failure as ClientError
+                where ["session_cancelled", "no_register_for_session"].contains((failure.underlyingError as? APIProblem)?.code)
+            {
                 continue
             } catch {
                 Issue.record("getRegister(untouched): \(describeFailure(error))")
