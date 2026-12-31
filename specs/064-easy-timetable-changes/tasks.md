@@ -74,7 +74,7 @@ One pull request holds all the phases (founder, 2026-12-31). Each phase ends wit
 
 ### Web
 
-- [ ] T028 [US1] `crates/app/src/schedule.rs` and `crates/app/templates/components/week_grid.html`: time axis to scale, stripes, lanes, the open day and the narrow days, current time, tooltip, highlight (FR-002 to FR-005)
+- [X] T028 [US1] `crates/app/src/schedule.rs` and `crates/app/templates/components/week_grid.html`: time axis to scale, stripes, lanes, the open day and the narrow days, current time, tooltip, highlight (FR-002 to FR-005)
 - [ ] T029 [US1] `crates/app/src/web/office/timetable_week.rs` and `crates/app/templates/office/timetable_week.html`: the week by school, group, teacher or room, week by week, with the recent changes and «تراجع» below; `office/timetables` opens it and today's list moves to `office/timetables/regular` (FR-001, FR-006, FR-034)
 - [ ] T030 [US1] `crates/app/templates/office/lesson_window.html`: the lesson's window with «وقت آخر» (times that fit, swaps, typed time) and its links to the lesson and its register (FR-007, FR-009, FR-023, FR-024)
 - [ ] T031 [US1] `crates/app/templates/office/change_confirm.html`: before and after, «متى؟», warnings, the families' box, the button that repeats the answer; toast with «تراجع» (FR-010, FR-029, FR-034)

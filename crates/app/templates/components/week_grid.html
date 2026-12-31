@@ -19,23 +19,31 @@
 {% if whole %}</a>{% else %}</div>{% endif %}
 {% endmacro %}
 
-{% macro week_grid(g) %}
-{% match g.week %}{% when Some with (w) %}
+{% macro week_nav(w) %}
 <nav class="wg-week-nav" aria-label="{{ tr.t("schedule-week-nav") }}" data-testid="week-nav">
   <a class="icon-btn" data-variant="secondary" href="{{ w.previous }}" data-testid="week-prev" aria-label="{{ tr.t("schedule-week-prev") }}">{% call actions::sym("arrow-left", "sm") %}{% endcall %}</a>
   <bdi data-testid="week-label">{{ w.label }}</bdi>
   <a class="icon-btn" data-variant="secondary" href="{{ w.next }}" data-testid="week-next" aria-label="{{ tr.t("schedule-week-next") }}">{% call actions::sym("arrow-right", "sm") %}{% endcall %}</a>
   <a class="btn" data-variant="secondary" href="{{ w.current }}" data-testid="week-current">{{ tr.t("wg-current-week") }}</a>
 </nav>
+{% endmacro %}
+
+{% macro day_picker(days, selected) %}
+  <nav class="wg-day-picker" aria-label="{{ tr.t("wg-choose-day") }}">
+  {% for d in days %}<a class="wg-day-link{% if d.shade.is_some() %} wg-day--shaded{% endif %}" href="{{ d.href }}"{% if d.weekday == selected %} aria-current="true"{% endif %} data-weekday="{{ d.weekday }}">
+    <span>{{ d.name }}</span>{% if !d.date_day.is_empty() %}<bdi>{{ d.date_day }}</bdi>{% endif %}
+  </a>{% endfor %}
+  </nav>
+{% endmacro %}
+
+{% macro week_grid(g) %}
+{% match g.week %}{% when Some with (w) %}
+{% call week_nav(w) %}{% endcall %}
 {% when None %}{% endmatch %}
 {#- The day picker lives inside the container the table's width is measured on (schedule.css): it shows
     when the table is too narrow for seven days and the table then shows the chosen day (015 FR-005). -#}
 <div class="wg-wrap"{% if g.island %} data-island="timetable-grid" data-post="{{ g.post_base }}" data-moved="{{ g.moved_text }}" data-resized="{{ g.resized_text }}" data-digits="{{ g.digits }}"{% endif %}>
-  <nav class="wg-day-picker" aria-label="{{ tr.t("wg-choose-day") }}">
-  {% for d in g.days %}<a class="wg-day-link{% if d.shade.is_some() %} wg-day--shaded{% endif %}" href="{{ d.href }}"{% if d.weekday == g.selected_day %} aria-current="true"{% endif %} data-weekday="{{ d.weekday }}">
-    <span>{{ d.name }}</span>{% if !d.date_day.is_empty() %}<bdi>{{ d.date_day }}</bdi>{% endif %}
-  </a>{% endfor %}
-  </nav>
+  {% call day_picker(g.days, g.selected_day) %}{% endcall %}
   <table class="wg" aria-label="{{ g.label }}" data-days="{{ g.days.len() }}" data-from="{{ g.from_hour }}" data-hours="{{ g.hours }}">
     <thead><tr>
       <td class="wg-corner">{{ tr.t("wg-time-axis") }}</td>
@@ -62,5 +70,47 @@
     </tr></tbody>
   </table>
   {% if g.island %}<p class="wg-live" aria-live="polite" aria-atomic="true"></p>{% endif %}
+</div>
+{% endmacro %}
+
+{#- 064 FR-002 to FR-005: the week to scale, from `crate::schedule::week_axis`. Its page draws the week
+    navigation with `week_nav`. A narrow preview's lessons are bars that open their day. -#}
+{% macro week_axis(a) %}
+<div class="wg-wrap" data-testid="week-axis" data-from-minute="{{ a.from_minute }}">
+  <nav class="wg-day-picker" aria-label="{{ tr.t("wg-choose-day") }}">
+  {% for d in a.days %}<a class="wg-day-link{% if d.head.shade.is_some() %} wg-day--shaded{% endif %}" href="{{ d.head.href }}"{% if d.head.weekday == a.selected_day %} aria-current="true"{% endif %}>
+    <span>{{ d.head.name }}</span><bdi>{{ d.head.date_day }}</bdi>
+  </a>{% endfor %}
+  </nav>
+  <div class="wg-scroll">
+  <table class="wg wg-cal {{ a.height }} wg-n{{ a.lanes }}" aria-label="{{ a.label }}"{% if a.one_open %} data-open{% endif %}>
+    <thead><tr>
+      <td class="wg-corner">{{ tr.t("wg-time-axis") }}</td>
+      {% for d in a.days %}<th scope="col" class="wg-head{% if d.head.shade.is_some() %} wg-day--shaded{% endif %}" data-weekday="{{ d.head.weekday }}"{% if d.head.weekday == a.selected_day %} data-active{% endif %}{% if d.narrow %} data-narrow{% endif %}{% if d.head.is_today %} aria-current="date"{% endif %}>
+        {% if d.narrow %}<a class="wg-open" href="{{ d.head.href }}" title="{{ d.head.date }}">{{ d.head.name }} <bdi class="wg-date">{{ d.head.date_day }}</bdi></a>
+        {% else %}<span>{{ d.head.name }}</span><bdi class="wg-date">{{ d.head.date }}</bdi>{% endif %}
+        {% if !d.head.reason.is_empty() %}<span class="wg-reason">{{ d.head.reason }}</span>{% endif %}
+      </th>{% endfor %}
+    </tr></thead>
+    <tbody><tr>
+      <th scope="row" class="wg-axis" aria-label="{{ tr.t("wg-time-axis") }}">{% for t in a.ticks %}<span class="wg-tick {{ t.classes }}"><bdi class="wg-time">{{ t.label }}</bdi></span>{% endfor %}</th>
+      {% for d in a.days %}
+      <td class="wg-col {{ a.lines }}{% if d.head.shade.is_some() %} wg-day--shaded{% endif %}" data-weekday="{{ d.head.weekday }}" data-date="{{ d.head.date_iso }}"{% if d.head.weekday == a.selected_day %} data-active{% endif %}{% if d.narrow %} data-narrow{% endif %}>
+        {% for z in a.shut %}<span class="wg-shut {{ z }}"></span>{% endfor %}
+        {% for l in d.lessons %}
+        <a class="wg-slot wg-lesson{% if d.narrow %} wg-bar{% endif %} {{ l.classes }}"{% if d.narrow %} href="{{ d.head.href }}" tabindex="-1"{% elif !l.href.is_empty() %} href="{{ l.href }}"{% else %} tabindex="0"{% endif %} title="{{ l.full }}" aria-label="{{ l.full }}" draggable="false" data-lesson="{{ l.id }}" data-start="{{ l.start }}" data-end="{{ l.end }}"{% if l.cancelled %} data-cancelled{% endif %}{% if l.highlighted %} data-hl{% endif %}>
+          {% if !d.narrow %}<span class="wg-title">{{ l.group }}</span>
+          {% if !l.mark.is_empty() %}<em>{{ l.mark }}</em>{% endif %}
+          {% if !l.time.is_empty() %}<bdi>{{ l.time }}</bdi>{% endif %}
+          {% if l.shared %}<span>{{ l.teacher }}</span><span>{{ l.room }}</span>{% else %}<span>{{ l.teacher }}{% if !l.teacher.is_empty() && !l.room.is_empty() %} · {% endif %}{{ l.room }}</span>{% endif %}
+          {% elif !l.shared %}<span>{{ l.group }}</span>{% endif %}
+        </a>
+        {% endfor %}
+        {% if let Some(now) = d.now %}<span class="wg-now {{ now }}" aria-hidden="true"></span>{% endif %}
+      </td>
+      {% endfor %}
+    </tr></tbody>
+  </table>
+  </div>
 </div>
 {% endmacro %}
