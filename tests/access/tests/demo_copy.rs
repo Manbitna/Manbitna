@@ -202,7 +202,7 @@ async fn every_uuid_of_a_copy_points_to_a_row_of_the_copy_and_none_to_the_templa
         assert_eq!(n, 0, "{table}.{column} equals the template's");
     }
     // A uuid written inside a jsonb value is mapped as well: the drafted room change names a room of the copy.
-    let room: String = db.owner.query_one("SELECT after ->> 'room_id' FROM session_changes WHERE school_id = $1 AND kind = 'room'", &[&copy]).await.unwrap().get(0);
+    let room: String = db.owner.query_one("SELECT after ->> 'room_id' FROM session_changes WHERE school_id = $1 AND kind = 'room' AND status = 'draft'", &[&copy]).await.unwrap().get(0);
     assert!(copy_ids.contains(&room.parse::<Uuid>().unwrap()));
     assert!(!template_ids.contains(&room.parse::<Uuid>().unwrap()));
 }

@@ -45,6 +45,7 @@ mod profile_photos;
 pub mod rng;
 pub mod school;
 pub mod timetable;
+mod timetable_changes;
 pub mod tuition;
 pub mod activities;
 mod insurance;

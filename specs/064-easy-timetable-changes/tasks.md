@@ -123,7 +123,7 @@ the window says who will be told, so it must be true from the first release.
 - [X] T052 [US6] Android `app/timetable/LessonChangeViewModel.kt`, `LessonChangeSheets.kt` and `OfficeDayScreen.kt`, calls in `app/api/SchedulingApi.kt`: a day at a time, the four choices, the confirmation, recent changes, a line when a timetable is being prepared (FR-045, FR-046)
 - [X] T053 [US6] iPhone `ios/Manbitna/Pages/Staff/LessonChangeModel.swift`, `LessonChangeSheets.swift` and `OfficeDayView.swift`, the same
 - [X] T054 [US6] Run `cargo run -p tokens -- parity`
-- [ ] T055 [US6] Demo data in `tools/seed/src/demo/timetable.rs`: a recent change of each kind so far, an undone one, eight lessons at one hour; `demo_template::` (FR-053)
+- [X] T055 [US6] Demo data in `tools/seed/src/demo/timetable.rs`: a recent change of each kind so far, an undone one, eight lessons at one hour; `demo_template::` (FR-053)
 - [ ] T056 [US6] Amend 003, 013 FR-006, FR-007 and FR-026, 019, 038 and 037/050 for what this pull request changes (FR-054)
 
 **Checkpoint**: commit, the first state the office can use.
@@ -143,7 +143,7 @@ the window says who will be told, so it must be true from the first release.
 - [X] T063 [P] [US7] Android card in `app/home/family/FamilyHomeScreen.kt` and marks in `FamilyWeek.kt`, `app/schedule/WeekTimetable.kt`, with a test in `app/home/family/`
 - [X] T064 [P] [US7] iPhone card in `ios/Manbitna/Pages/Family/FamilyPages.swift` and marks in `FamilyWeekView.swift`, `Pages/Schedule/WeekAgendaView.swift`, with a test in `ios/ManbitnaTests/Pages/`
 - [X] T065 [US7] Stop writing the message in «الرسائل» in `crates/app/src/inbox/session_change.rs`; messages already sent stay (FR-032)
-- [ ] T066 [US7] A card due today for a demo guardian in `tools/seed/src/demo/timetable.rs`; parity; amend 003 FR-025 for the card (FR-053, FR-054)
+- [X] T066 [US7] A card due today for a demo guardian in `tools/seed/src/demo/timetable.rs`; parity; amend 003 FR-025 for the card (FR-053, FR-054)
 
 **Checkpoint**: commit.
 
@@ -159,7 +159,7 @@ the window says who will be told, so it must be true from the first release.
 - [X] T070 [US3] Drawing a time in `static/js/timetable-grid.js`, within its budget (FR-026)
 - [X] T071 [P] [US3] Android «+» and form in `app/timetable/LessonAddSheet.kt`, with a view model test (FR-045)
 - [X] T072 [P] [US3] iPhone «+» and form in `ios/Manbitna/Pages/Staff/LessonAddSheet.swift`, with a model test (FR-045)
-- [ ] T073 [US3] A weekly lesson added in `tools/seed/src/demo/timetable.rs`; amend 039 FR-006 and FR-028 (FR-053, FR-054)
+- [X] T073 [US3] A weekly lesson added in `tools/seed/src/demo/timetable.rs`; amend 039 FR-006 and FR-028 (FR-053, FR-054)
 
 ## Phase 9: User Story 4 - Spotlight (P2)
 
@@ -189,7 +189,7 @@ the window says who will be told, so it must be true from the first release.
 - [X] T084 [US5] The hours window: one statement in `crates/db/src/timetable/slots.rs`, `POST timetables/{id}/hours`, and the assistant tool `timetable_hours_update` (FR-039, SC-007)
 - [X] T085 [US5] The review as sentences from `diff_slots`, with clashes, hours outside a teacher's, who will see it, and undoing a line, in `crates/app/templates/office/publish_preview.html` (FR-040)
 - [X] T086 [US5] Remove the old drag editor `crates/app/templates/office/timetable_editor.html` and what only it uses; move its budget entry and `tests/e2e/timetable/editor.spec.ts` to the new page
-- [ ] T087 [US5] A Ramadan draft with three changes in `tools/seed/src/demo/timetable.rs`; amend 013 FR-026 and FR-028 (FR-053, FR-054)
+- [X] T087 [US5] A Ramadan draft with three changes in `tools/seed/src/demo/timetable.rs`; amend 013 FR-026 and FR-028 (FR-053, FR-054)
 
 ## Phase 11: Polish
 
