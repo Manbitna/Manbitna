@@ -2,7 +2,7 @@ import { expect, request, type Browser, type Page, type Cookie } from '@playwrig
 import { AMINA, YUSUF, sessionCookies } from './auth/support';
 import { portOf, withLock } from './locks';
 
-type RegisterFixture = { href: string; unmarkedIds: string[]; dir: 'rtl' | 'ltr'; teacherEmail: string; started: boolean };
+type RegisterFixture = { href: string; unmarkedIds: string[]; dir: 'rtl' | 'ltr'; teacherEmail: string; started: boolean; hasMarks: boolean };
 type OneOffRegister = RegisterFixture & { officeCookies: Awaited<ReturnType<typeof sessionCookies>> };
 
 export async function registerSessionCookies(browser: Browser, baseURL: string, email: string, renew = false): Promise<Cookie[]> {
@@ -158,6 +158,7 @@ export async function withTeacherRegister(
             continue;
           }
           const view = await register.json();
+          const hasMarks = view.roster.some((p: { mark: string | null }) => p.mark !== null);
           const unmarkedIds = view.roster.filter((p: { mark: string | null }) => p.mark === null)
             .map((p: { student_id: string }) => p.student_id);
           if (!view.can.write || !unmarkedIds.length) continue;
@@ -166,7 +167,7 @@ export async function withTeacherRegister(
           await page.goto(started ? `/s/${school}/teacher/registers` : `/s/${school}/teacher/registers?view=upcoming`);
           await expect(page.getByTestId('my-registers-list').getByTestId('data-view')).toBeVisible();
           await page.locator(`[data-testid="my-register-row"] a[href="${href}"]`).click();
-          await run({ href, unmarkedIds, dir: school === 'nour' ? 'ltr' : 'rtl', teacherEmail: email, started });
+          await run({ href, unmarkedIds, dir: school === 'nour' ? 'ltr' : 'rtl', teacherEmail: email, started, hasMarks });
           return;
         }
       }

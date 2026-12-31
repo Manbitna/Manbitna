@@ -16,16 +16,16 @@ test.describe('004 US3: attendance register online & no-JS', () => {
         await ctx.addCookies(await sessionCookies(browser, url, AMINA));
         await page.goto('/s/sidr/teacher/registers');
         await expect(page.locator('html')).toHaveAttribute('dir', 'rtl');
-        await withTeacherRegister(browser, page, url, async ({ unmarkedIds, dir, started }) => {
+        await withTeacherRegister(browser, page, url, async ({ unmarkedIds, dir, started, hasMarks }) => {
           await expect(page.locator('html')).toHaveAttribute('dir', dir);
           await expect(page.locator('[data-mb-register]')).toBeVisible();
           // A register nobody has marked has one status and nothing to say about sending yet.
           await expect(page.getByTestId('sync-indicator-top')).toBeAttached();
           await expect(page.locator(`input[name="mark_${unmarkedIds[0]}"]`)).toHaveCount(4);
           await expect(page.getByTestId('btn-mark-remaining')).toBeVisible();
-          // 038 FR-052: once started the menu says why the lesson cannot be cancelled; before then it offers cancel.
+          // 038 FR-052: once started or marked, the menu says why the lesson cannot be cancelled; before then it offers cancel.
           await page.getByTestId('register-more').click();
-          if (started) {
+          if (started || hasMarks) {
             await page.locator('#register-more summary').click();
             await expect(page.locator('#register-more details p')).toBeVisible();
           } else {
