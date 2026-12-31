@@ -79,7 +79,7 @@ specs/066-easy-timetable-changes/
 ### Source code
 
 ```text
-migrations/0149…                             enum values; slot validity and guard; slot_date; changes; alerts; dismissals
+migrations/0150…                             enum values; slot validity and guard; slot_date; changes; alerts; dismissals
 crates/domain/src/timetable_change.rs        what fits, swaps, first date, undo, card window (new)
 crates/domain/src/timetable.rs               validity in desired_sessions
 crates/domain/src/notifications.rs           four guardian events

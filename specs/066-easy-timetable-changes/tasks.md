@@ -32,11 +32,11 @@ One pull request holds all the phases (founder, 2026-12-31). Each phase ends wit
 
 ### Database
 
-- [X] T006 `migrations/0149_timetable_change_types.sql`: the enum types of data-model.md `timetable_changes.action` and `timetable_changes.scope`, and the value `date` of `sessions.override_field`, alone in its file because a new enum value cannot be used in the transaction that adds it
-- [X] T007 `migrations/0150_timetable_changes.sql`, slots: data-model.md `timetable_slots.valid_from`, `timetable_slots.valid_to`, `timetable_slots.change_id`, `timetable_slots.closed_by_change_id`, the constraints and the guard described there
+- [X] T006 `migrations/0150_timetable_change_types.sql`: the enum types of data-model.md `timetable_changes.action` and `timetable_changes.scope`, and the value `date` of `sessions.override_field`, alone in its file because a new enum value cannot be used in the transaction that adds it
+- [X] T007 `migrations/0151_timetable_changes.sql`, slots: data-model.md `timetable_slots.valid_from`, `timetable_slots.valid_to`, `timetable_slots.change_id`, `timetable_slots.closed_by_change_id`, the constraints and the guard described there
 - [X] T008 The same migration, sessions: data-model.md `sessions.slot_date` with its backfill and unique index, `session_changes.change_id` with the optional reason and the date of a `time` change, `attendance_outbox.not_before`; `app.desired_sessions` reads the rows valid on each day
 - [X] T009 The same migration, changes: data-model.md `timetable_changes.id`, `timetable_changes.client_id`, `timetable_changes.effective_from`, `timetable_changes.timetable_id`, `timetable_changes.publication_id`, `timetable_changes.undoes_id`, `timetable_changes.replaced`, `timetable_changes.assignment_id`, `timetable_changes.cancellation_id`, `timetable_changes.extra_session_id`, `timetable_changes.notify_families`, `timetable_changes.notices_at`, `timetable_changes.created_by`, `timetable_changes.created_role`, `timetable_changes.channel`, `timetable_changes.created_at`; tenant RLS, grants, audit (FR-036)
-- [X] T010 Add `timetable_changes` to the tenant lists, the school erase and the demo copy (`migrations/0150_timetable_changes.sql`, following `0027_school_maintenance.sql`), and any new function to `APP_CALLABLE_FUNCTIONS` only when the app calls it
+- [X] T010 Add `timetable_changes` to the tenant lists, the school erase and the demo copy (`migrations/0151_timetable_changes.sql`, following `0027_school_maintenance.sql`), and any new function to `APP_CALLABLE_FUNCTIONS` only when the app calls it
 
 ### Code
 
@@ -104,7 +104,7 @@ the window says who will be told, so it must be true from the first release.
 
 - [X] T041 [P] [US7] Tests in `tests/access/tests/timetable_changes.rs`: who is told, the person who changed is not, the box unticked, undone before and after, two changes to one lesson, changes that cancel out, link or enrolment ended before sending, one push for each child, start within two hours (FR-028 to FR-031, FR-033a, SC-005)
 - [X] T042 [P] [US7] Every line in the demo mailbox in `crates/app/tests/demo_mailbox.rs`, and the time-sensitive push in `crates/worker/tests/inbox_push.test.mjs` (FR-033a, FR-053)
-- [X] T043 [US7] `migrations/0151_timetable_change_alerts.sql`: data-model.md `inbox_alert_intents.feature_kind` and `inbox_feature_sources.source_table`
+- [X] T043 [US7] `migrations/0152_timetable_change_alerts.sql`: data-model.md `inbox_alert_intents.feature_kind` and `inbox_feature_sources.source_table`
 - [X] T044 [US7] Audience of a change in `crates/db/src/inbox/feature_scope.sql`, intents written by `apply.rs` and `undo.rs`, the last state people were told (FR-028 to FR-030)
 - [X] T045 [US7] Events `lesson_changed`, `lesson_changed_soon`, `lesson_changed_weekly`, `lesson_change_undone` in `crates/domain/src/notifications.rs`; lines, email details and links in `crates/app/src/inbox/delivery.rs` and `locales/` (FR-031, FR-033, FR-033b)
 - [X] T046 [US7] Delayed queue message and sweep in `crates/app/src/inbox/`; `not_before` in `crates/db/src/outbox.rs`, used by the 038 and 039 notices, which an undo cancels (FR-030)
@@ -136,7 +136,7 @@ the window says who will be told, so it must be true from the first release.
 
 - [X] T057 [P] [US7] Tests in `tests/access/tests/timetable_changes.rs`: the card at each moment of FR-032a, one for each child, three changes at most, dismissed and changed again, a link that ended, another family, another school, the three sources (FR-032 to FR-032b, SC-010)
 - [ ] T058 [P] [US7] `tests/e2e/family/change-card.spec.ts`: the card, «فهمت», the mark, right to left
-- [X] T059 [US7] `migrations/0152_family_change_dismissals.sql`: the type and columns of data-model.md `family_change_dismissals.membership_id`, `family_change_dismissals.student_id`, `family_change_dismissals.source`, `family_change_dismissals.source_id`, `family_change_dismissals.dismissed_at`; tenant lists, erase, demo copy
+- [X] T059 [US7] `migrations/0153_family_change_dismissals.sql`: the type and columns of data-model.md `family_change_dismissals.membership_id`, `family_change_dismissals.student_id`, `family_change_dismissals.source`, `family_change_dismissals.source_id`, `family_change_dismissals.dismissed_at`; tenant lists, erase, demo copy
 - [X] T060 [US7] `crates/db/src/timetable_changes/family.rs`: the cards, read inside the guardian Home query, from changes, cancellations and extra sessions, and the dismissal (R10)
 - [X] T061 [US7] Card on the web in `crates/app/templates/homes/guardian.html`, in `home_json` and the two family operations of contracts/openapi.yaml in `crates/app/src/api/family.rs`
 - [X] T062 [US7] Marks «معدّلة», the old time and the moved place in the weeks of the child, the student and the teacher, and on the child's page: `crates/app/src/schedule.rs` and `crates/app/src/api/schedule.rs`; a weekly change only in its first week (FR-011, FR-032c)
