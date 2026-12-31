@@ -209,6 +209,7 @@ internal fun RoleShell(
                             ?.let { id -> { open(SchoolRoute(SchoolPage.StudentProgress, id)) } },
                         onOpenChildItem = { open(SchoolRoute(SchoolPage.ChildItem, it)) },
                         onOpenSupervision = { open(SchoolRoute(SchoolPage.Supervision, it)) },
+                        onOpenWeek = { open(SchoolRoute(SchoolPage.FamilyWeek, it)) },
                     )
                     else -> StudentHomeScreen(
                         api = api,

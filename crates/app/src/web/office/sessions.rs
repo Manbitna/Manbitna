@@ -69,29 +69,17 @@ pub fn routes() -> Router<Config> {
         .route(&format!("{o}/sessions/{{id}}/apply"), axum::routing::post(apply))
 }
 
-#[derive(Template)]
-#[template(path = "office/sessions_week.html")]
-#[allow(dead_code)]
-struct SessionsWeekPage {
-    layout: Layout, tr: Translator, shell: Shell, title: String,
-    no_actions: Vec<HeaderAction>, back_href: String, grid: crate::ui::WeekGrid,
-}
-
+/// The week of one-off changes is now the week where the timetable is changed (066 FR-001).
 async fn week(auth: Auth, Extension(db): Extension<Db>, Query(query): Query<HashMap<String, String>>) -> Result<Response, Problem> {
     begin!(auth, db, conn, req, Action::ViewSchedule);
-    let actor = &req.actor;
-    let title = crate::page::translator_for_actor(actor).t("sessions-title");
-    let (tr, layout, shell) = chrome(&req, &auth, &title).await?;
-    let fmt = SchoolFormat::new(&actor.school, tr);
-    let today = db::timetable::today(&req).await.map_err(|e| auth.internal(e))?;
-    let root = office_root(actor);
-    let base = format!("{root}/sessions/week");
-    let w = crate::web::teacher::schedule::window(actor, tr, today, query.get("week").map(String::as_str), &base);
-    let views = db::timetable::reads::office_sessions(&req.tx, w.from, w.to, &Filter::default()).await.map_err(|e| auth.internal(e))?;
-    let calendar = db::timetable::reads::week_calendar(&req, db::timetable::reads::CalendarViewer::Office, w.from, w.to, None).await.map_err(|e| auth.internal(e))?;
-    let grid = schedule::week_grid_with_holidays(&views, &calendar, w.from, today, query.get("day").map(String::as_str), &base, tr, &fmt, |v| crate::page::with_return(&school_path(&actor.school.slug, format_args!("/{}/sessions/{}/register", actor.role.as_str(), v.id)), &format!("{base}?week={}", w.from)).into(), true);
-    let page = SessionsWeekPage { layout, tr, shell, title, no_actions: Vec::new(), back_href: format!("{root}/sessions"), grid };
-    Ok(no_store(render(StatusCode::OK, &page, &HeaderMap::new())?))
+    let date = query.get("week").and_then(|v| v.parse::<NaiveDate>().ok());
+    let day = query.get("day").and_then(|v| v.parse::<u8>().ok()).filter(|d| (1..=7).contains(d));
+    let mut to = format!("{}/timetables", office_root(&req.actor));
+    let pairs: Vec<String> = date.map(|d| format!("week={d}")).into_iter().chain(day.map(|d| format!("day={d}"))).collect();
+    if !pairs.is_empty() {
+        to = format!("{to}?{}", pairs.join("&"));
+    }
+    Ok(see_other(&to))
 }
 
 #[derive(Template)]
@@ -119,7 +107,7 @@ async fn detail(auth: Auth, Path(params): Path<HashMap<String, String>>, Extensi
     let room_href = view.room_id.map_or_else(String::new, |id| format!("{root}/rooms/{id}?week={}", view.date));
     let row = schedule::row(&view, tr, &fmt, &format!("{root}/sessions/{id}/change"));
     let extra = if view.extra { crate::web::teacher::extra_sessions::block(&req, id, tr).await.map_err(|e| auth.internal(e))? } else { None };
-    let page = SessionDetailPage { layout, tr, shell, title, no_actions: Vec::new(), back_href: format!("{root}/sessions/week?week={}", view.date), date, row, group_href, teacher_href, room_href, extra };
+    let page = SessionDetailPage { layout, tr, shell, title, no_actions: Vec::new(), back_href: format!("{root}/timetables?week={}", view.date), date, row, group_href, teacher_href, room_href, extra };
     Ok(no_store(render(StatusCode::OK, &page, &HeaderMap::new())?))
 }
 
@@ -163,6 +151,7 @@ pub(crate) fn shown(failed: Failed, tr: Translator, auth: &Auth) -> Result<Shown
             s.status = ProblemCode::SlotClash.status();
             s.banner = tr.t(ProblemCode::SlotClash.title_key());
         }
+        Failed::HoursOverlap(..) => s.banner = tr.t("problem-validation-failed"),
         Failed::Blocked(_) | Failed::Orphans(_) => {
             s.status = ProblemCode::PublicationBlocked.status();
             s.banner = tr.t(ProblemCode::PublicationBlocked.title_key());
@@ -402,7 +391,7 @@ pub(super) async fn list(
             .into_iter()
             .chain([
                 HeaderAction { icon: "plus".into(), label: tr.t("changes-new-session"), href: format!("{root}/sessions/new") },
-                HeaderAction { icon: "calendar-days".into(), label: tr.t("sessions-week-view"), href: format!("{root}/sessions/week") },
+                HeaderAction { icon: "calendar-days".into(), label: tr.t("sessions-week-view"), href: format!("{root}/timetables") },
             ])
             .collect(),
         date_label: if days.single { fmt.session_day(days.from) } else { String::new() },
@@ -642,11 +631,16 @@ async fn apply(
     Ok(no_store(render(status, &page, &HeaderMap::new())?))
 }
 
+/// The change page is the lesson's window on the week (066 FR-001, contracts/screens.md).
 async fn change_form(auth: Auth, Path(params): Path<HashMap<String, String>>, Extension(db): Extension<Db>) -> Result<Response, Problem> {
     let id = id_of(&params, "id", &auth)?;
     begin!(auth, db, conn, req, Action::ManageSessionChanges);
-    let page = build_dialog(&req, &auth, Some(id), None, None).await?;
-    Ok(no_store(render(StatusCode::OK, &page, &HeaderMap::new())?))
+    let today = req.actor.school.today;
+    let found = db::timetable_changes::facts::lessons(&req.tx, today, today, &[id]).await.map_err(|e| auth.internal(e))?;
+    if !found.iter().any(|l| l.id == id) {
+        return Err(auth.problem(ProblemCode::NotFound));
+    }
+    Ok(see_other(&format!("{}/timetable-lessons/{id}", office_root(&req.actor))))
 }
 
 /// Every value of the form that differs from the session as the person saw it, one change each (FR-024).

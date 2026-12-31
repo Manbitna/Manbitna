@@ -102,6 +102,8 @@ async fn deliver(site: &AttendanceSite, session: Uuid) -> usize {
     if outbox_ids.is_empty() {
         return 0;
     }
+    // 066: the five minutes in which the office can undo are over.
+    site.db.owner.execute("UPDATE attendance_outbox SET not_before = NULL WHERE id = ANY ($1)", &[&outbox_ids]).await.unwrap();
     let message = EventsMessage { school_id: ids::SIDR, outbox_ids };
     let now = chrono::Utc::now().timestamp_millis() as u64;
     let sent = app::inbox::attendance::project(&site.jobs_db(), &message, now).await.expect("projection").len();
@@ -382,7 +384,6 @@ async fn every_page_that_shows_a_lesson_leads_to_the_confirmation() {
         format!("/s/sidr/director/office/groups/{}/timetable?date={day}", gid::SIDR_FIRST_A),
         format!("/s/sidr/director/office/staff/{}/timetable?date={day}", staff::STAFF_SIDR_AMINA),
         format!("/s/sidr/director/sessions/{id}/register"),
-        format!("/s/sidr/director/office/sessions/{id}/change"),
     ] {
         let page = site.web(Who::Director, Method::GET, &path, None).await;
         assert_eq!(page.status, StatusCode::OK, "{path}");

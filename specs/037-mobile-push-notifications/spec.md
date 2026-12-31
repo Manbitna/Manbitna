@@ -75,6 +75,8 @@ A director learns that a suggestion needs review, its author learns of a decisio
 
 ### Notification inventory
 
+*Amended 2026-12-31 by 066: guardians are also told of a weekly lesson change and of a change undone after its notice left. Each opens the child's week on that lesson (066 FR-031, FR-033).*
+
 This inventory covers the currently specified product through 036, and 038, 039 and 040 (amended 2026-12-20). Mandatory means no category opt-out in Manbitna, not an override of operating-system settings. Existing audience, release, acknowledgement and school policies remain in force. New notification types below are product decisions of this feature; they do not imply that their delivery is already implemented.
 
 | Event and trigger | Eligible recipient | Category | Classification and source |

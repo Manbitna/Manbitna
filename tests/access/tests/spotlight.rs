@@ -560,7 +560,7 @@ async fn every_stage_2_link_opens_its_page_with_its_values() {
         "register sessions/{id}/register",
         "staff_member office/staff/{id}/timetable",
         "student_timetable students/{id}/timetable",
-        "session_change office/sessions/{id}/change",
+        "session_change office/timetable-lessons/{id}",
         "session_cancellation sessions/{id}/cancel",
         "cover_options cover/sessions/{id}",
         "report_absence absences/new",
@@ -676,4 +676,58 @@ async fn a_finance_officer_finds_payers_and_the_apps_get_no_receipts_task() {
     assert!(!found.to_string().contains("+213"), "no number without the grant");
     let teacher = spotlight(&site, Who::Morning, &format!("all=true&q={}", encode(&name))).await;
     assert!(!teacher.to_string().contains(&payer.to_string()), "{teacher}");
+}
+
+/// 066 US4 (FR-041 to FR-044): the two timetable actions, first before typing, filled with what was typed in any
+/// order, offered on each of two similar names, found in three languages, and never to a teacher.
+#[tokio::test]
+async fn the_timetable_actions_take_typed_values_and_belong_to_the_office() {
+    let Some(site) = AttendanceSite::start().await else { return };
+    let rows = async |who, q: &str| spotlight(&site, who, &format!("all=true&q={}", encode(q))).await["rows"].as_array().unwrap().clone();
+    let of = |rows: &[Value], task: &str| rows.iter().filter(|r| r["task"] == task).cloned().collect::<Vec<_>>();
+
+    let idle = spotlight(&site, Who::Director, "").await;
+    let first: Vec<&str> = idle["rows"].as_array().unwrap().iter().filter_map(|r| r["task"].as_str()).take(2).collect();
+    assert_eq!(first, ["add-extra-lesson", "change-timetable"], "{idle}");
+    for q in ["حصة استدراك", "emploi du temps", "timetable"] {
+        let found = rows(Who::Director, q).await;
+        assert!(found.iter().any(|r| r["task"] == "add-extra-lesson" || r["task"] == "change-timetable"), "{q}: {found:?}");
+    }
+    for q in ["", "تغيير الجدول", "إضافة حصة استثنائية"] {
+        let found = rows(Who::Morning, q).await;
+        assert!(of(&found, "add-extra-lesson").is_empty() && of(&found, "change-timetable").is_empty(), "{q}: {found:?}");
+    }
+
+    let row = site
+        .db
+        .owner
+        .query_one("SELECT id, label FROM groups WHERE school_id = $1 AND archived_at IS NULL ORDER BY label LIMIT 1", &[&ids::SIDR])
+        .await
+        .unwrap();
+    let (group, label): (Uuid, String) = (row.get(0), row.get(1));
+    for q in [format!("حصة استثنائية {label} الأربعاء 09:15"), format!("09:15 الأربعاء {label} إضافة حصة")] {
+        let found = rows(Who::Director, &q).await;
+        let add = of(&found, "add-extra-lesson");
+        let target = &add.iter().find(|r| r["target"]["query"]["group"] == group.to_string()).unwrap_or_else(|| panic!("{q}: {found:?}"))["target"];
+        assert_eq!(target["screen"], "new_lesson", "{q}");
+        assert_eq!((target["query"]["start"].as_str(), target["query"]["once"].as_str()), (Some("09:15"), Some("1")), "{q}");
+        let date: chrono::NaiveDate = target["query"]["date"].as_str().expect("date").parse().unwrap();
+        assert_eq!(chrono::Datelike::weekday(&date), chrono::Weekday::Wed, "{q}");
+    }
+    // A time no task of the answer takes is said, never dropped.
+    let unused = spotlight(&site, Who::Director, &format!("q={}", encode(&format!("تغيير الجدول حصة {label} 09:15")))).await;
+    assert!(unused["parts"].as_array().unwrap().iter().any(|p| p["kind"] == "time"), "{unused}");
+
+    // Two teachers whose names start alike: both are offered, by full name.
+    for (who, name, stored) in [(Who::Morning, "رشيد بلقاسم", "رشيد بلقاسم"), (Who::Afternoon, "رشيدة حداد", "رشيده حداد")] {
+        site.db
+            .owner
+            .execute("UPDATE persons SET name_ar = $2, name_search = $3 WHERE id = (SELECT person_id FROM memberships WHERE id = $1)", &[&who.membership(), &name, &stored])
+            .await
+            .unwrap();
+    }
+    let found = rows(Who::Director, "تغيير جدول رشيد").await;
+    let offered = of(&found, "change-timetable");
+    let named = |name: &str| offered.iter().any(|r| r["target"]["screen"] == "office_week" && r["subtitle"].as_str().is_some_and(|s| s.starts_with(name)));
+    assert!(named("رشيد بلقاسم") && named("رشيدة حداد"), "{found:?}");
 }

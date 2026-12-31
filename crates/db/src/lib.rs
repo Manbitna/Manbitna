@@ -97,6 +97,7 @@ pub mod students;
 pub mod suggestions;
 pub mod summaries;
 pub mod timetable;
+pub mod timetable_changes;
 pub mod tuition;
 pub mod usage;
 pub mod voice_lessons;

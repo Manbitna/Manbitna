@@ -225,14 +225,22 @@ async fn deliver_changes(site: &AttendanceSite) -> Vec<String> {
     rows.iter().map(|r| r.get(0)).collect()
 }
 
+/// The change form as it is now. Its address leads to the week (066), so it is read from the answer to a
+/// form filled on a version of the lesson that no longer stands.
+async fn dialog(site: &AttendanceSite, session: Uuid, filled: &str) -> String {
+    let apply = format!("/s/sidr/director/office/sessions/{session}/apply");
+    let reply = post(site, Who::Director, &apply, &format!("seen=&{filled}")).await;
+    assert_eq!(reply.status, StatusCode::CONFLICT, "{}", reply.body);
+    reply.body
+}
+
 /// 003 FR-024 and FR-025: every changed value is applied together, a change of nothing is refused, both teachers are
 /// alerted, and the guardians only when they are to be told.
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn a_change_applies_every_value_and_reaches_the_people_it_concerns() {
     let Some((site, _, first, _)) = on_sunday(|| millis(7, 0)).await else { return };
-    let dialog = format!("/s/sidr/director/office/sessions/{first}/change");
     let apply = format!("/s/sidr/director/office/sessions/{first}/apply");
-    let page = get(&site, Who::Director, &dialog).await;
+    let page = dialog(&site, first, "notify=1").await;
     assert!(!page.contains(r#"type="radio""#), "no choice of one kind");
     let notify = page.split(r#"name="notify""#).nth(1).expect("the families' tick box").split('>').next().unwrap();
     assert!(notify.contains("checked"), "on by default: {notify}");
@@ -256,15 +264,19 @@ async fn a_change_applies_every_value_and_reaches_the_people_it_concerns() {
     let alerted = "SELECT count(*) FROM staff_alerts WHERE target_id = $1 AND event = 'session_changed_by_office'";
     let count: i64 = site.db.owner.query_one(alerted, &[&first]).await.unwrap().get(0);
     assert_eq!(count, 2, "the teacher before and the teacher now");
-    let told = deliver_changes(&site).await;
-    assert_eq!(told.len(), 1, "two changes of one session, one notice");
-    assert!(told[0].contains("الأولى أ") && told[0].contains("08:30") && !told[0].contains("secret_reason"), "{}", told[0]);
+    // 066: the families get one alert for the change, a push and not a message.
+    let families = "SELECT count(*) FROM inbox_alert_intents WHERE feature_kind = 'timetable_change' AND category = 'school_notices'";
+    let count: i64 = site.db.owner.query_one(families, &[]).await.unwrap().get(0);
+    assert_eq!(count, 1);
+    assert!(deliver_changes(&site).await.is_empty());
 
     // Unticked: the teacher only.
-    let page = get(&site, Who::Director, &dialog).await;
+    let page = dialog(&site, first, "").await;
     location(&post(&site, Who::Director, &apply, &form(&page, staff::STAFF_SIDR_KHALED, "08:45", "09:45", "")).await);
     let count: i64 = site.db.owner.query_one(alerted, &[&first]).await.unwrap().get(0);
     assert_eq!(count, 3);
+    let count: i64 = site.db.owner.query_one(families, &[]).await.unwrap().get(0);
+    assert_eq!(count, 1, "unticked");
     assert!(deliver_changes(&site).await.is_empty());
 }
 
@@ -275,7 +287,7 @@ async fn an_archived_room_stays_on_the_lesson_and_a_holiday_is_told_once() {
     let room = access_tests::new_id();
     site.db.owner.execute("INSERT INTO rooms (id, school_id, name, archived_at) VALUES ($1, $2, 'قاعة قديمة', now())", &[&room, &ids::SIDR]).await.unwrap();
     site.db.owner.execute("UPDATE sessions SET room_id = $2 WHERE id = $1", &[&first, &room]).await.unwrap();
-    let page = get(&site, Who::Director, &format!("/s/sidr/director/office/sessions/{first}/change")).await;
+    let page = dialog(&site, first, &format!("room_id={room}")).await;
     assert!(page.contains(&format!(r#"<option value="{room}" selected>قاعة قديمة (مؤرشفة)</option>"#)), "{page}");
     let body = format!(
         "seen={}&room_id={room}&start_time=08:15&end_time=09:15&teacher_id={}&reason=later_start",

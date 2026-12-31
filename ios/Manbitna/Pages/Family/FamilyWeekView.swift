@@ -44,7 +44,9 @@ struct FamilyWeekContent: View {
     }
 
     @ViewBuilder private func table(days: [LocalDate]) -> some View {
-        let lessons = FamilyWeekLogic.lessons(sessions: model.sessions, days: days, l10n: l10n, digits: digits)
+        let lessons = FamilyWeekLogic.lessons(
+            sessions: model.sessions, days: days, l10n: l10n, digits: digits, monthNames: monthNames
+        )
         if !lessons.isEmpty {
             MbWeekTable(
                 days: SchoolWeek.tableDays(

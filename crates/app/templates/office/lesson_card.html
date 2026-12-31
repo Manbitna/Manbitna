@@ -1,0 +1,8 @@
+{# One lesson as a card: hours first, then the day, teacher and room. `l` is a `Line`. #}
+<section class="wg-card"{% if l.new %} data-new{% endif %}>
+  {% if !l.label.is_empty() %}<h3 class="wg-tag">{{ l.label }}</h3>{% endif %}
+  <p class="wg-clock"{% if l.time_changed %} data-changed{% endif %}><bdi>{{ l.time }}</bdi></p>
+  <p class="wg-fact"{% if l.day_changed %} data-changed{% endif %}>{% call actions::sym("calendar", "sm") %}{% endcall %}<span>{{ l.day }}</span></p>
+  <p class="wg-fact"{% if l.who_changed %} data-changed{% endif %}>{% call actions::sym("user", "sm") %}{% endcall %}<span>{{ l.who }}</span></p>
+  <p class="wg-fact"{% if l.room_changed %} data-changed{% endif %}>{% call actions::sym("house", "sm") %}{% endcall %}<span>{{ l.room }}</span></p>
+</section>

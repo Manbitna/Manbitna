@@ -10,7 +10,7 @@
 
 use std::collections::BTreeMap;
 
-use access_tests::timetable::{add_slot, draft, new_slot, on_or_after, publish, run_windows, t};
+use access_tests::timetable::{add_slot, draft, new_slot, on_or_after, owner_change, publish, run_windows, t};
 use access_tests::{TestDb, new_id};
 use chrono::{Duration, NaiveDate, NaiveTime};
 use db::calendar::terms;
@@ -160,7 +160,7 @@ async fn regular_then_special_then_regular_resumes_unchanged_and_unchanged_slots
     let mut app = db.app().await;
     let req = db.act_as(&mut app, ids::MEMBERSHIP_SIDR_DIRECTOR).await;
     let special = draft(&req, today_, Kind::Special, "رمضان", s_from, Some(s_to), Some(regular)).await;
-    let cloned = slots::list(&req.tx, special.id).await.unwrap();
+    let cloned = slots::list(&req.tx, special.id, special.effective_from).await.unwrap();
     assert_eq!(cloned.len(), 6);
     assert!(cloned.iter().all(|s| keys.values().any(|k| *k == s.slot_key)), "a clone keeps every slot_key");
     let second = cloned.iter().find(|s| s.slot_key == keys["second_sun"]).unwrap();
@@ -233,7 +233,7 @@ async fn publishing_from_next_week_leaves_earlier_sessions_and_a_taught_session_
     let mut app = db.app().await;
     let req = db.act_as(&mut app, ids::MEMBERSHIP_SIDR_DIRECTOR).await;
     let next_version = draft(&req, today_, Kind::Regular, "الأسبوع الجديد", next, None, Some(regular)).await;
-    let cloned = slots::list(&req.tx, next_version.id).await.unwrap();
+    let cloned = slots::list(&req.tx, next_version.id, next_version.effective_from).await.unwrap();
     let first = cloned.iter().find(|s| s.slot_key == keys["first_sun"]).unwrap();
     slots::update(&req, today_, first.id, first.revision, &SlotChange { start_time: Some(t("09:00")), end_time: Some(t("10:00")), ..Default::default() }, (new_id(), new_id())).await.unwrap();
     let arabic = cloned.iter().find(|s| s.slot_key == keys["arabic_sat"]).unwrap();
@@ -482,4 +482,67 @@ async fn publish_clone_discard_and_withdraw_are_audited_with_who_what_and_why() 
         .map(|r| (r.get(0), r.get(1)))
         .unwrap();
     assert_eq!(who, ("user".to_string(), Some(ids::MEMBERSHIP_SIDR_DIRECTOR)), "who published which version");
+}
+
+// ---------------------------------------------------------------------------------------------
+// 066: the planned date is the key, and a weekly change reconciles only its slots
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn a_lesson_moved_to_another_day_is_not_generated_again_and_a_holiday_on_its_new_day_cancels_it() {
+    let Some(db) = TestDb::start().await else { return };
+    let (_, keys, from, _) = published_week(&db, 7).await;
+    let planned = from + Duration::days(14);
+    let moved_to = planned + Duration::days(2);
+    db.owner
+        .execute("UPDATE sessions SET session_date = $3, overridden = '{date}' WHERE slot_key = $1 AND slot_date = $2", &[&keys["first_sun"], &planned, &moved_to])
+        .await
+        .unwrap();
+    let before = snapshot(&db, ids::SIDR).await;
+    assert_eq!(run_windows(&db, ids::SIDR, from, term_end(&db).await).await, db::timetable::reconcile::Counts::default());
+    assert_eq!(snapshot(&db, ids::SIDR).await, before);
+
+    let publication = new_id();
+    db.owner
+        .execute(
+            "INSERT INTO timetable_publications (id, school_id, kind, published_by, affected_from, affected_to) VALUES ($1, $2, 'changes', $3, current_date, current_date + 1)",
+            &[&publication, &ids::SIDR, &ids::MEMBERSHIP_SIDR_DIRECTOR],
+        )
+        .await
+        .unwrap();
+    db.owner
+        .execute(
+            "INSERT INTO calendar_exceptions (id, school_id, kind, label, starts_on, ends_on, status, publication_id, created_by) \
+             VALUES (app.uuid_v7(), $1, 'holiday', 'عطلة', $2, $3, 'published', $4, $5)",
+            &[&ids::SIDR, &moved_to, &(moved_to + Duration::days(1)), &publication, &ids::MEMBERSHIP_SIDR_DIRECTOR],
+        )
+        .await
+        .unwrap();
+    run_windows(&db, ids::SIDR, from, term_end(&db).await).await;
+    let after = snapshot(&db, ids::SIDR).await;
+    assert_eq!(after[&(keys["first_sun"], moved_to)].3, "cancelled");
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn reconciling_chosen_slots_leaves_the_others_alone_over_the_whole_term() {
+    let Some(db) = TestDb::start().await else { return };
+    let (tt, keys, from, _) = published_week(&db, 7).await;
+    let day = from + Duration::days(14);
+    let change = owner_change(&db.owner, ids::SIDR, ids::MEMBERSHIP_SIDR_DIRECTOR).await;
+    // Two lessons end from `day`; only one is reconciled.
+    for name in ["first_sun", "third_sun"] {
+        db.owner
+            .execute("UPDATE timetable_slots SET valid_to = $3, closed_by_change_id = $4 WHERE timetable_id = $1 AND slot_key = $2", &[&tt, &keys[name], &day, &change])
+            .await
+            .unwrap();
+    }
+    let before = snapshot(&db, ids::SIDR).await;
+    let mut app = db.app().await;
+    let req = db.act_as(&mut app, ids::MEMBERSHIP_SIDR_DIRECTOR).await;
+    let counts = db::timetable::reconcile::reconcile_slots(&req.tx, day, term_end(&db).await, &[keys["first_sun"]]).await.unwrap();
+    req.commit().await.unwrap();
+    let after = snapshot(&db, ids::SIDR).await;
+    let changed: Vec<_> = before.iter().filter(|(k, row)| after.get(*k) != Some(*row)).map(|(k, _)| *k).collect();
+    assert_eq!(changed.len() as i64, counts.withdrawn);
+    assert!(counts.withdrawn > 0 && counts.created == 0);
+    assert!(changed.iter().all(|(key, date)| *key == keys["first_sun"] && *date >= day), "{changed:?}");
 }

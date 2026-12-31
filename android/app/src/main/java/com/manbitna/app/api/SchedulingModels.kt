@@ -392,6 +392,8 @@ data class SessionView(
     /** 039 R13: the type (in the reader's language) and note of an extra session; null for any other session. */
     val extraSession: ExtraSessionInfo? = null,
     val changes: List<SessionChangeMark> = emptyList(),
+    /** 066 FR-032c: the day a moved lesson was on. */
+    val movedFrom: String? = null,
     val needsTeacher: String = "none",
     /** The substitute when the teacher shown comes from cover (004; shown with the cover word in 019). */
     val cover: NamedRef? = null,
@@ -527,3 +529,140 @@ sealed interface ExtraSessionAdded {
     data class Live(val session: ExtraSession) : ExtraSessionAdded
     data class Draft(val changeId: String) : ExtraSessionAdded
 }
+
+// ── 066 easy timetable changes (openapi.yaml of specs/066) ──
+
+data class TimetableLesson(
+    val sessionId: String,
+    val date: String,
+    val start: String,
+    val end: String,
+    val group: NamedRef,
+    val teacher: NamedRef? = null,
+    val room: NamedRef? = null,
+    /** scheduled, changed, cancelled or taught. */
+    val status: String,
+    val canChange: Boolean,
+    val fingerprint: String,
+    /** The school's word such as «معدّلة». */
+    val mark: String? = null,
+    /** The planned day of a lesson moved to another one. */
+    val movedFrom: String? = null,
+)
+
+data class WeekDay(val date: String, val name: String, val off: String? = null)
+
+data class TimetableWeek(
+    val from: String,
+    val openDay: String?,
+    val days: List<WeekDay>,
+    val lessons: List<TimetableLesson>,
+    val movedAway: List<TimetableLesson>,
+    /** A timetable is being prepared on the web (FR-046). */
+    val preparing: Boolean,
+)
+
+data class LessonFinding(val code: String, val severity: String, val text: String)
+
+data class LessonPlace(
+    val date: String,
+    val start: String,
+    val end: String,
+    val room: NamedRef? = null,
+    val roomChanged: Boolean = false,
+    val warnings: List<LessonFinding> = emptyList(),
+    val swapWith: TimetableLesson? = null,
+)
+
+data class LessonChoice(
+    val id: String,
+    val name: String,
+    /** free, outside_hours, busy or other_staff. */
+    val section: String,
+    val subject: String? = null,
+    val busyWith: String? = null,
+    val busyUntil: String? = null,
+)
+
+data class LessonOptions(
+    val lesson: TimetableLesson,
+    val times: List<LessonPlace>,
+    val swaps: List<LessonPlace>,
+    val teachers: List<LessonChoice>,
+    val rooms: List<LessonChoice>,
+)
+
+/** openapi `ChangeRequest`: [action] is move, teacher, room, swap, cancel or add. */
+data class LessonChange(
+    val action: String,
+    /** The lesson changed; none for `add`. */
+    val sessionId: String? = null,
+    val withSessionId: String? = null,
+    val date: String? = null,
+    val start: String? = null,
+    val end: String? = null,
+    val teacherId: String? = null,
+    val roomId: String? = null,
+    val groupId: String? = null,
+)
+
+data class ScopePreview(
+    val allowed: Boolean,
+    val from: String,
+    val until: String? = null,
+    val findings: List<LessonFinding> = emptyList(),
+    val singleChanges: List<TimetableLesson> = emptyList(),
+    val teacherJoinsGroup: Boolean = false,
+    /** none, also_changed or kept_its_own. */
+    val prepared: String = "none",
+    /** The first later week that clashes (FR-017). */
+    val clashWeek: String? = null,
+)
+
+data class ChangePreview(
+    val before: List<TimetableLesson>,
+    val after: List<LessonPlace>,
+    val once: ScopePreview,
+    val weekly: ScopePreview,
+    val teachers: List<NamedRef> = emptyList(),
+    val groups: List<NamedRef> = emptyList(),
+    val pupils: Int = 0,
+    val fingerprints: Map<String, String> = emptyMap(),
+)
+
+data class ConfirmChange(
+    val change: LessonChange,
+    val clientId: String,
+    /** once or weekly. */
+    val scope: String,
+    val fingerprints: Map<String, String>,
+    val notifyFamilies: Boolean = true,
+    /** keep or replace. */
+    val singleChanges: String = "keep",
+)
+
+data class TimetableChange(
+    val id: String,
+    val action: String,
+    val scope: String,
+    val sentence: String,
+    val byName: String,
+    val at: String,
+    val canUndo: Boolean,
+    val undone: Boolean = false,
+)
+
+data class FamilyCardItem(
+    /** timetable_change, session_cancellation or extra_session. */
+    val source: String,
+    val id: String,
+    val group: String,
+    val now: String,
+    /** once or weekly. */
+    val scope: String,
+    val before: String? = null,
+    val room: String? = null,
+    val from: String? = null,
+)
+
+data class FamilyCard(val studentId: String, val childName: String, val items: List<FamilyCardItem>, val more: Int)

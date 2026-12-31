@@ -42,6 +42,8 @@ pub enum Failed {
     Clash(Vec<Clash>),
     Blocked(Vec<Blocking>),
     Orphans(i64),
+    /// Two new lesson hours that would overlap, each as start and end.
+    HoursOverlap((chrono::NaiveTime, chrono::NaiveTime), (chrono::NaiveTime, chrono::NaiveTime)),
 }
 
 impl From<Refused> for Failed {
@@ -351,7 +353,8 @@ impl From<db::Error> for LoadError {
 pub async fn load_editor(req: &Request<'_>, id: Uuid) -> std::result::Result<Editor, LoadError> {
     let today = timetable::today(req).await?;
     let row = versions::get(&req.tx, id).await?.ok_or(LoadError::NotFound)?;
-    let slot_rows = slots::list(&req.tx, id).await?;
+    // A published version shows its lessons of today, or of its first day when it has not started.
+    let slot_rows = slots::list(&req.tx, id, row.effective_from.max(today)).await?;
     let check = check::check(&req.tx, id, today).await?.ok_or(LoadError::NotFound)?;
     let groups = db::groups::list(&req.tx, &GroupQuery { limit: 300, ..GroupQuery::default() }, today).await?;
     let teachers = db::staff::directory::list(
@@ -365,6 +368,22 @@ pub async fn load_editor(req: &Request<'_>, id: Uuid) -> std::result::Result<Edi
     taught.extend(slot_rows.iter().map(|s| s.weekday));
     let week_order = calendar_rules::week_order(&req.actor.school.weekend_days, &taught);
     Ok(Editor { row, slots: slot_rows, check, today, groups, teachers, rooms: room_rows, week_order })
+}
+
+use db::timetable::slots::HourChange;
+
+/// Changes the lesson hours of a draft (066 FR-039): two hours that would overlap are named and nothing changes;
+/// hours that only touch are fine.
+pub async fn change_hours(req: &Request<'_>, id: Uuid, hours: &[HourChange]) -> Outcome<()> {
+    for (i, a) in hours.iter().enumerate() {
+        // Two hours that already overlapped are the school's own.
+        let clash = hours[i + 1..].iter().find(|b| (a.was != a.now || b.was != b.now) && a.now.0 < b.now.1 && b.now.0 < a.now.1);
+        if let Some(b) = clash {
+            return Err(Failed::HoursOverlap(a.now, b.now));
+        }
+    }
+    slots::change_hours(req, id, hours).await?;
+    Ok(())
 }
 
 // ---------------------------------------------------------------------------------------------
@@ -498,7 +517,7 @@ pub fn project_week(rows: &[TimetableRow], draft: Option<Uuid>, slots: &[slots::
         out.extend(
             slots
                 .iter()
-                .filter(|s| s.slot.timetable_id == version.id && s.slot.weekday == date.weekday().number_from_monday() as i16 && s.term_from <= date && date < s.term_to && !closed(s.programme_id) && keep(&s.slot))
+                .filter(|s| s.slot.timetable_id == version.id && s.slot.weekday == date.weekday().number_from_monday() as i16 && s.term_from <= date && date < s.term_to && s.valid_from.is_none_or(|f| f <= date) && s.valid_to.is_none_or(|t| date < t) && !closed(s.programme_id) && keep(&s.slot))
                 .map(|s| (date, s.slot.clone())),
         );
     }
@@ -568,6 +587,8 @@ mod projection_tests {
             programme_id: Uuid::from_u128(7),
             term_from: date(1),
             term_to: date(31),
+            valid_from: None,
+            valid_to: None,
         }
     }
     /// (day of month, version) per projected slot.

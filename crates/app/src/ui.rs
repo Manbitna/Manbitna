@@ -434,13 +434,6 @@ pub struct WeekGrid {
     /// The first hour shown, and how many hours.
     pub from_hour: u32,
     pub hours: u32,
-    /// The editor: the wrapper waits for the island, and the blocks carry what a gesture sends.
-    pub island: bool,
-    /// Where a gesture posts (`…/office/timetable-slots/`, the slot id is appended); empty when read-only.
-    pub post_base: String,
-    /// The words the island announces (`{from}` and `{to}` stand for the new time).
-    pub moved_text: String,
-    pub resized_text: String,
     /// `latn` or `arab`: the school's digit style, for the times the island rewrites.
     pub digits: &'static str,
     pub selected_day: i16,

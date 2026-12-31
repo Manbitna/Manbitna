@@ -23,6 +23,21 @@
 {% include "voice_lessons/_live.html" %}
 {#- Only what cannot wait goes above the child's day (005 FR-033). -#}
 {% if !urgent.is_empty() %}{% let presence = &urgent %}<section aria-label="{{ tr.t("presence-app-urgent") }}" data-block="urgent">{% include "presence/_guardian_cards.html" %}</section>{% endif %}
+{#- 066 FR-032: what changed in each child's timetable, one card a child. -#}
+{% for c in changes %}
+<section class="card home-card" data-block="timetable-change" data-testid="change-card">
+  <h2 class="home-card-title">{{ tr.t_args("change-card-title", &i18n::Args::new().str("child", c.card.child_name.clone())) }}</h2>
+  <ul class="stack">
+    {% for l in c.card.items %}
+    <li><p><b><bdi>{{ l.group }}</bdi></b> · {{ l.now }}{% if let Some(before) = l.before %} <s class="home-muted">{{ before }}</s>{% endif %}</p>
+      <p class="home-muted">{% if let Some(room) = l.room %}{{ tr.t_args("change-card-room", &i18n::Args::new().str("room", room.clone())) }} · {% endif %}{% if l.from.is_some() %}{{ tr.t_args("change-card-weekly", &i18n::Args::new().str("date", l.from_label.clone())) }}{% else %}{{ tr.t("change-card-once") }}{% endif %}</p></li>
+    {% endfor %}
+  </ul>
+  {% if !c.more.is_empty() %}<p class="home-muted">{{ c.more }}</p>{% endif %}
+  <a class="home-more" href="{{ c.week_href }}">{{ tr.t_args("change-card-open", &i18n::Args::new().str("child", c.card.child_name.clone())) }}</a>
+  <form method="post" action="{{ c.seen_href }}"><input type="hidden" name="items" value="{{ c.items }}"><button class="btn" data-variant="secondary" type="submit"><span class="btn-label">{{ tr.t("change-card-seen") }}</span></button></form>
+</section>
+{% endfor %}
 {% if let Some(f) = family %}
 <section class="card home-card fam-today" data-block="today" aria-label="{{ f.today_title }}">
   <div class="fam-who"><span><b>{{ f.name }}</b><small><bdi>{{ f.meta }}</bdi></small></span>{% if !f.note.is_empty() %}{% call content::status("neutral", f.note) %}{% endcall %}{% endif %}<a class="home-more" href="{{ f.profile_href }}">{{ tr.t("family-profile-title") }}</a></div>

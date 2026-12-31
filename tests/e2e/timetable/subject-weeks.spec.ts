@@ -11,7 +11,7 @@ import { rowAction } from '../rows';
 import { test, expect, type Page } from '@playwright/test';
 import { AMINA, DIRECTOR, needsDatabase, sessionCookies } from '../auth/support';
 import { portOf, withLock } from '../locks';
-import { CALENDAR, FIRST_A, addSlot, createSpecial, discard, inDays, nextWeekday, openChange, publishAll } from './support';
+import { CALENDAR, FIRST_A, addSlot, createSpecial, discard, draftChange, inDays, nextWeekday, openChange, publishAll } from './support';
 
 needsDatabase(test.skip);
 test.setTimeout(120_000);
@@ -88,11 +88,7 @@ test('a pupil whose two groups meet at the same time sees an overlap mark on tha
   const port = portOf(baseURL);
   const move = (start: string, end: string, reason: string) => withLock(port, 'timetable', () => withLock(port, 'calendar', async () => {
     await openChange(page, monday, ARABIC);
-    await page.locator('#start_time').fill(start);
-    await page.locator('#end_time').fill(end);
-    await page.locator('#reason').fill(reason);
-    await page.getByRole('button', { name: 'حفظ المسودّة' }).click();
-    await expect(page.locator('.banner').first()).toContainText('حُفظ التعديل مسودّة');
+    await draftChange(page, { start_time: start, end_time: end }, reason);
     await publishAll(page);
   }));
   await move('08:30', '09:30', 'حصة مشتركة مع الصف الأول');

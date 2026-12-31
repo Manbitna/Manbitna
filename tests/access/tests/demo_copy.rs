@@ -22,10 +22,11 @@ use uuid::Uuid;
 
 /// Uuid columns whose value names no row: a request id, and the key a slot hands its sessions.
 /// They are mapped like every uuid, so they must not equal the template's either.
-const IDENTITIES: [(&str, &str); 12] = [
+const IDENTITIES: [(&str, &str); 13] = [
     ("audit_events", "request_id"),
     ("timetable_slots", "slot_key"),
     ("sessions", "slot_key"),
+    ("timetable_changes", "client_id"),
     ("register_syncs", "batch_id"),
     ("registers", "submitted_batch_id"),
     ("attendance_marks", "batch_id"),
@@ -201,7 +202,7 @@ async fn every_uuid_of_a_copy_points_to_a_row_of_the_copy_and_none_to_the_templa
         assert_eq!(n, 0, "{table}.{column} equals the template's");
     }
     // A uuid written inside a jsonb value is mapped as well: the drafted room change names a room of the copy.
-    let room: String = db.owner.query_one("SELECT after ->> 'room_id' FROM session_changes WHERE school_id = $1 AND kind = 'room'", &[&copy]).await.unwrap().get(0);
+    let room: String = db.owner.query_one("SELECT after ->> 'room_id' FROM session_changes WHERE school_id = $1 AND kind = 'room' AND status = 'draft'", &[&copy]).await.unwrap().get(0);
     assert!(copy_ids.contains(&room.parse::<Uuid>().unwrap()));
     assert!(!template_ids.contains(&room.parse::<Uuid>().unwrap()));
 }
@@ -243,6 +244,8 @@ async fn dates_move_by_exactly_the_week_shift_and_times_do_not() {
                 // 038: keyed by the cancellation (and who opened it), with one timestamp each.
                 "session_cancellation_notices",
                 "session_cancellation_seen",
+                // 066: keyed by who closed which item of the card.
+                "family_change_dismissals",
                 // 047: keyed by activity and pupil.
                 "activity_students",
                 // 037: platform daily rollup table keyed by (day, school_id, channel, category, event), no id column.

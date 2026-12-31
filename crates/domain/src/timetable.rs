@@ -446,6 +446,9 @@ pub struct ExceptionData {
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct VersionSlot {
     pub timetable_id: Uuid,
+    /// The days the row holds (066): from `valid_from`, up to and not including `valid_to`; none means unbounded.
+    pub valid_from: Option<NaiveDate>,
+    pub valid_to: Option<NaiveDate>,
     pub data: SlotData,
 }
 
@@ -486,7 +489,7 @@ pub fn desired_sessions(
     while day < to {
         if let Some(version) = governing_version(versions, day) {
             let weekday = iso_weekday(day);
-            for slot in slots.iter().filter(|s| s.timetable_id == version.id && s.data.weekday == weekday) {
+            for slot in slots.iter().filter(|s| s.timetable_id == version.id && s.data.weekday == weekday && s.valid_from.is_none_or(|f| f <= day) && s.valid_to.is_none_or(|t| day < t)) {
                 let Some(group) = group_of.get(&slot.data.group_id) else { continue };
                 if group.archived || !(group.term_starts <= day && day < group.term_ends) {
                     continue;
@@ -675,10 +678,10 @@ mod tests {
         let sunday = d(2026, 12, 6);
         assert_eq!(iso_weekday(sunday), 7);
         let slots = [
-            VersionSlot { timetable_id: id(1), data: slot(1, 10, 1, 7, (8, 0), (9, 0)) },
-            VersionSlot { timetable_id: id(1), data: slot(2, 20, 2, 7, (8, 0), (9, 0)) },
-            VersionSlot { timetable_id: id(1), data: slot(3, 30, 3, 7, (8, 0), (9, 0)) },
-            VersionSlot { timetable_id: id(9), data: slot(4, 40, 1, 7, (8, 0), (9, 0)) },
+            VersionSlot { timetable_id: id(1), valid_from: None, valid_to: None, data: slot(1, 10, 1, 7, (8, 0), (9, 0)) },
+            VersionSlot { timetable_id: id(1), valid_from: None, valid_to: None, data: slot(2, 20, 2, 7, (8, 0), (9, 0)) },
+            VersionSlot { timetable_id: id(1), valid_from: None, valid_to: None, data: slot(3, 30, 3, 7, (8, 0), (9, 0)) },
+            VersionSlot { timetable_id: id(9), valid_from: None, valid_to: None, data: slot(4, 40, 1, 7, (8, 0), (9, 0)) },
         ];
         let groups = [
             GroupData { id: id(1), programme_id: id(50), term_starts: d(2026, 9, 1), term_ends: d(2027, 1, 1), archived: false },

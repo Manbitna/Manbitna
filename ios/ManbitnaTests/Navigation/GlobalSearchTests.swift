@@ -129,6 +129,12 @@ import Testing
         #expect(!SchoolAccess(role: "finance_officer", permissions: ["tuition"]).allows(.ReportTeacherAbsence))
         #expect(spotlightRoute(SpotlightTarget(screen: "family_week", id: "c1", query: ["date": "2026-12-23"]), role: "guardian")
             == SchoolRoute(.FamilyWeek, id: "c1", date: "2026-12-23"))
+        // 066 FR-043: both timetable actions open the office's day, carrying what was typed.
+        let asked = ["group": "g1", "date": "2027-01-06", "start": "09:15", "once": "1"]
+        #expect(spotlightRoute(SpotlightTarget(screen: "new_lesson", id: nil, query: asked), role: "director")
+            == SchoolRoute(.Week, date: "2027-01-06", prefill: asked))
+        #expect(spotlightRoute(SpotlightTarget(screen: "office_week", id: nil, query: ["teacher": "t1"]), role: "director")
+            == SchoolRoute(.Week, prefill: ["teacher": "t1"]))
     }
 
     @Test func anAmountOpensOnePaymentFormPerPayerAndAnAudienceAnUnsavedComposer() throws {

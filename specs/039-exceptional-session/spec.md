@@ -277,6 +277,7 @@ and no reason, apply it, and check the warning, the teacher's week and the famil
   on her week and a button on each group page on the phones; starting from a group prefills and locks it.
   For the direction, the «الحصص الإضافية» tab and its header action and the existing 003 page on the web,
   and a «+» on the «الجدول» tab on the phones. No new navigation item is added.
+  *Amended 2026-12-31 by 066: the office also adds an extra session from the timetable week and from Spotlight (066 FR-027, FR-041).*
 
 **When**
 
@@ -362,6 +363,7 @@ and no reason, apply it, and check the warning, the teacher's week and the famil
   being the group's members on that date, used for an ordinary notice as 005 FR-036 allows). It is a non-urgent group announcement in
   «رسائل المدرسة»; it is not a child-specific item, so the 038/040 rule that keeps those out of الرسائل
   does not apply. Acknowledgement and private reply follow 005's settings for a non-urgent notice.
+  *Amended 2026-12-31 by 066: its notice may wait five minutes, or leaves at once when the lesson starts within two hours (066 FR-030).*
 - **FR-029**: The notice MUST state date, time, room when chosen, type, teacher and the note to pupils, and
   link to the child's week. It MUST NOT contain the reason, the availability check, or any other pupil's
   name.

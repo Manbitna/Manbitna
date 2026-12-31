@@ -1221,3 +1221,58 @@ async fn director_private_message_tools() {
     let (_, tools) = s.mcp(&pat, json!({ "jsonrpc": "2.0", "id": 2, "method": "tools/list" })).await;
     assert!(!tools["result"]["tools"].as_array().unwrap().iter().any(|t| t["name"].as_str().is_some_and(|n| n.starts_with("conversation") && n.contains("review"))));
 }
+
+/// 066 FR-047: changing a lesson through the assistant is the same code, record and channel rules.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn a_lesson_is_moved_and_put_back_through_the_assistant() {
+    let Some(s) = site().await else { return };
+    let (_, keys, sunday, _) = access_tests::timetable::published_sidr_week(&s.db, 7).await;
+    let director = s.api_session(ids::MEMBERSHIP_SIDR_DIRECTOR).await;
+    let (st, created) = s
+        .send(
+            Request::builder()
+                .method(Method::POST)
+                .uri("/api/v1/auth/mcp-tokens")
+                .header("authorization", format!("Bearer {}", director.encode()))
+                .header("content-type", "application/json")
+                .body(Body::from(json!({ "membership_id": ids::MEMBERSHIP_SIDR_DIRECTOR, "label": "Director AI", "expires_in_days": 30 }).to_string()))
+                .unwrap(),
+        )
+        .await;
+    assert_eq!(st, StatusCode::CREATED, "create PAT: {created}");
+    let pat = created["token"].as_str().unwrap().to_string();
+
+    let (_, listed) = s.mcp(&pat, json!({ "jsonrpc": "2.0", "id": 2, "method": "tools/list" })).await;
+    let tools = listed["result"]["tools"].as_array().unwrap();
+    for (name, read_only) in [
+        ("timetable_week_get", true),
+        ("lesson_change_options", true),
+        ("lesson_change_preview", false),
+        ("lesson_change_apply", false),
+        ("lesson_changes_list", true),
+        ("lesson_change_undo", false),
+    ] {
+        let t = tools.iter().find(|t| t["name"] == name).unwrap_or_else(|| panic!("{name} listed"));
+        assert_eq!(t["annotations"]["readOnlyHint"], read_only, "{name}: {t}");
+    }
+
+    let lesson: Uuid = s.db.owner.query_one("SELECT id FROM sessions WHERE slot_key = $1 AND session_date = $2", &[&keys["first_sun"], &sunday]).await.unwrap().get(0);
+    let week = s.tool(&pat, "timetable_week_get", json!({ "week": sunday.to_string() })).await;
+    assert_eq!(week["isError"], false, "{week}");
+    let mut change = json!({ "action": "move", "sessionId": lesson, "date": sunday.to_string(), "start": "12:00", "end": "13:00" });
+    let preview = s.tool(&pat, "lesson_change_preview", change.clone()).await;
+    assert_eq!(preview["isError"], false, "{preview}");
+    change["clientId"] = json!(access_tests::new_id());
+    change["scope"] = json!("weekly");
+    change["notifyFamilies"] = json!("false");
+    change["fingerprints"] = json!(preview["structuredContent"]["fingerprints"].to_string());
+    let applied = s.tool(&pat, "lesson_change_apply", change).await;
+    assert_eq!(applied["isError"], false, "{applied}");
+    let id = applied["structuredContent"]["id"].as_str().unwrap().to_string();
+    let recent = s.tool(&pat, "lesson_changes_list", json!({})).await;
+    assert_eq!(recent["structuredContent"]["items"][0]["id"], id.as_str(), "{recent}");
+    let undone = s.tool(&pat, "lesson_change_undo", json!({ "changeId": id, "clientId": access_tests::new_id() })).await;
+    assert_eq!(undone["structuredContent"]["undone"], true, "{undone}");
+    let channels: Vec<String> = s.db.owner.query("SELECT channel FROM timetable_changes ORDER BY created_at", &[]).await.unwrap().iter().map(|r| r.get(0)).collect();
+    assert_eq!(channels, ["mcp", "mcp"]);
+}

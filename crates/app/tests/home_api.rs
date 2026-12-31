@@ -397,7 +397,9 @@ async fn spotlight_reads_dates_amounts_and_recipients_into_parts() {
     assert!(rows.iter().any(|r| r["target"]["screen"] == "student_timetable"), "{dated}");
     for r in rows {
         assert_eq!(r["target"]["query"]["date"], tomorrow.to_string(), "{r}");
-        assert!(r["target"]["webPath"].as_str().unwrap().ends_with(&format!("date={tomorrow}")), "{r}");
+        // The office's week page names its day `week` (066 FR-043).
+        let param = if r["target"]["screen"] == "office_week" { "week" } else { "date" };
+        assert!(r["target"]["webPath"].as_str().unwrap().ends_with(&format!("{param}={tomorrow}")), "{r}");
     }
 
     // A date that does not exist, or that the task does not take: a problem and no rows.

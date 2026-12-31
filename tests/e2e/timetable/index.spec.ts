@@ -10,7 +10,7 @@ needsDatabase(test.skip);
 test.setTimeout(120_000);
 test.use({ actionTimeout: 15_000, navigationTimeout: 20_000 });
 
-test('013 dense concurrent slots remain readable and selectable through native disclosure', async ({ browser, baseURL, page }) => {
+test('013 dense concurrent slots remain readable and selectable side by side', async ({ browser, baseURL, page }) => {
   await page.context().addCookies(await sessionCookies(browser, baseURL!, DIRECTOR));
   await withLock(portOf(baseURL), 'timetable', async () => {
     const editor = await createSpecial(page, 'تزامن تجريبي 013', 8, 20);
@@ -20,11 +20,10 @@ test('013 dense concurrent slots remain readable and selectable through native d
         await expect(page.locator('.banner').first()).toContainText('أُضيفت الحصة');
       }
       await page.goto(`${editor}?day=3`);
-      const overflow = page.locator('.wg-col[data-weekday="3"] .wg-overflow');
-      await expect(overflow).toHaveCount(1);
-      await overflow.locator('summary').click();
-      await expect(overflow.locator('.wg-slot:visible')).toHaveCount(4);
-      await overflow.locator('.wg-slot').first().click();
+      // The lessons share the open day's width side by side, none hidden behind a count (066 FR-004).
+      const lessons = page.locator('.wg-col[data-weekday="3"] .wg-lesson:visible');
+      await expect(lessons).toHaveCount(4);
+      await lessons.first().click();
       await expect(page.locator('#slot-sheet')).toBeVisible();
     } finally {
       await discard(page, editor);

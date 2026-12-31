@@ -30,9 +30,11 @@ internal fun TeacherWeekScreen(
     arabicIndic: Boolean,
     onOpenSession: (SessionView) -> Unit,
     modifier: Modifier = Modifier,
+    /** 066 FR-033: the day a notification names; its week shows, that day selected. */
+    date: LocalDate? = null,
 ) {
     val space = LocalMbSpacing.current
-    val days = schoolWeekDays(today, weekendDays)
+    val days = schoolWeekDays(date ?: today, weekendDays)
     LoadEffect("teacher-week", vm, days, failed = { vm.teacherWeekAnswer == Answer.Unavailable }) {
         vm.loadTeacherWeek(days.first().toString(), days.last().plusDays(1).toString())
     }
@@ -42,7 +44,7 @@ internal fun TeacherWeekScreen(
             when {
                 vm.teacherWeek.isNotEmpty() -> SessionWeekTable(
                     sessions = vm.teacherWeek, days = days, today = today, weekendDays = weekendDays,
-                    monthNames = monthNames, digits = MbDigits(arabicIndic = arabicIndic), onOpenSession = onOpenSession,
+                    monthNames = monthNames, digits = MbDigits(arabicIndic = arabicIndic), onOpenSession = onOpenSession, selectedDay = date,
                 )
                 vm.teacherWeekAnswer == Answer.Received -> MbEmptyState(text = stringResource(R.string.schedule_teacher_empty))
                 vm.teacherWeekAnswer == Answer.Unavailable -> MbEmptyState(text = stringResource(R.string.android_schedule_unavailable))

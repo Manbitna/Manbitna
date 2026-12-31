@@ -120,6 +120,8 @@ The email shows the details and a way to open the item or change preferences.
 
 ### Notification inventory
 
+*Amended 2026-12-31 by 066: guardians are also told of a weekly lesson change and of a change undone after its notice left. Each opens the child's week on that lesson (066 FR-031, FR-033).*
+
 Example lines from the approved mockup; names and times are filled in per event.
 
 | Recipient | Event | Category | Example line |

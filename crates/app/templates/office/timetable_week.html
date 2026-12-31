@@ -1,0 +1,74 @@
+{% extends "layouts/app.html" %}
+{# 066: the office's week, where the timetable is changed. Web push setup is offered elsewhere: this page loads
+   the grid island and keeps its script budget for it (research R7). #}
+{% block web_push_head %}{% endblock %}
+{% block web_push_offer %}{% endblock %}
+{% import "components/actions.html" as actions %}
+{% import "components/feedback.html" as fb %}
+{% import "components/navigation.html" as nav %}
+{% import "components/week_grid.html" as wg %}
+{% block page_head %}<script src="/js/toast.js" defer></script>{% if manage %}<script nonce="{{ layout.nonce }}" src="/js/timetable-grid.js" defer></script>{% endif %}{% endblock %}
+{% block page %}
+{{ nav::page_header(title, no_actions, back_href, tr.t("action-back"), "", false, true) }}
+{% include "layouts/_place_tabs.html" %}
+{% if let Some((kind, text)) = notice %}{% if *kind == "error" %}{{ fb::banner("error", text) }}{% else %}{{ fb::banner("success", text, "", "", tr.t("action-close")) }}{% endif %}{% endif %}
+{% if let Some(text) = problem %}<div data-testid="change-problem">{{ fb::banner("error", text) }}</div>{% endif %}
+{% if preparing %}<p class="t-small" data-testid="week-preparing">{{ tr.t("change-preparing") }}</p>{% endif %}
+
+{% if let Some(m) = moving %}
+<div class="wg-move" role="status" data-testid="move-bar">
+  <p><strong>{{ m.ask }}</strong> <span class="t-small">{{ m.now }}</span></p>
+  <a class="btn" data-variant="secondary" href="{{ m.type_href }}" data-testid="move-type">{{ tr.t("change-type-time") }}</a>
+  <a class="btn" data-variant="quiet" href="{{ m.stop_href }}" data-testid="move-stop">{{ tr.t("change-move-stop") }}</a>
+</div>
+{% else %}
+<div class="wg-toolbar">
+  {% call wg::week_nav(nav) %}{% endcall %}
+  <form method="get" action="{{ root }}/timetables" hx-get="{{ root }}/timetables" hx-trigger="change" hx-target="#main" hx-select="#main" hx-swap="outerHTML" hx-push-url="true" class="wg-show">
+    <input type="hidden" name="week" value="{{ week }}">
+    <span class="field-wrap select-wrap"><select class="field-input" name="subject" aria-label="{{ tr.t("change-show") }}" data-testid="week-subject">
+      <option value="school">{{ tr.t("change-show-school") }}</option>
+      {% for (label, choices) in picks %}<optgroup label="{{ label }}">{% for c in choices %}<option value="{{ c.value }}"{% if c.value == pick %} selected{% endif %}>{{ c.label }}</option>{% endfor %}</optgroup>{% endfor %}
+    </select><span class="select-chevron" aria-hidden="true">{% call actions::sym("chevron-down", "md") %}{% endcall %}</span></span>
+    <noscript><button class="btn" type="submit" data-variant="secondary">{{ tr.t("change-show-button") }}</button></noscript>
+  </form>
+</div>
+{% endif %}
+
+{% if let Some(m) = moving %}
+<form method="post" action="{{ preview_action }}" class="wg-moving">
+  <input type="hidden" name="sessionId" value="{{ m.session }}">
+  <input type="hidden" name="week" value="{{ week }}"><input type="hidden" name="subject" value="{{ pick }}">
+  {% call wg::week_axis(axis) %}{% endcall %}
+</form>
+{% else %}
+{% call wg::week_axis(axis) %}{% endcall %}
+{% endif %}
+
+{% if manage %}
+{#- What a drag sends; its words are the island's only words. #}
+<form method="post" action="{{ preview_action }}" id="wg-move" hidden data-fits="{{ tr.t("change-fits") }}" data-locked="{{ tr.t("change-error-lesson-started") }}" data-swap="{{ tr.t("change-swaps-title") }}" data-digits="{{ digits }}" data-add="{{ add_href }}">
+  <input type="hidden" name="week" value="{{ week }}"><input type="hidden" name="subject" value="{{ pick }}">
+  <input type="hidden" name="sessionId"><input type="hidden" name="place" disabled><input type="hidden" name="swap" disabled>
+</form>
+<p class="visually-hidden" id="wg-live" aria-live="polite" aria-atomic="true"></p>
+
+<section class="card stack" aria-labelledby="recent-h" data-testid="recent-changes">
+  <h2 class="t-heading" id="recent-h">{{ tr.t("change-recent-title") }}</h2>
+  {% if recent.is_empty() %}<p class="t-small">{{ tr.t("change-recent-empty") }}</p>{% else %}
+  <ul class="rows">{% for c in recent %}<li class="row"><div class="row-main">
+    <span class="row-text"><span class="row-primary">{{ c.text }}</span><span class="row-secondary">{{ c.by }}</span></span>
+    {% if !c.undo.is_empty() %}<form method="post" action="{{ c.undo }}"><input type="hidden" name="clientId" value="{{ c.client_id }}"><input type="hidden" name="week" value="{{ week }}"><input type="hidden" name="subject" value="{{ pick }}">{% call actions::button(tr.t("change-undo"), "secondary", "submit", "undo-2") %}{% endcall %}</form>{% endif %}
+  </div></li>{% endfor %}</ul>{% endif %}
+</section>
+{% endif %}
+
+{% if let Some(undo) = done %}
+<div class="toast-region"><div class="toast" role="status" data-testid="change-done">
+  <span class="toast-text">{{ tr.t("change-done") }}</span>
+  {% if !undo.is_empty() %}<form method="post" action="{{ undo }}"><input type="hidden" name="clientId" value="{{ client_id }}"><input type="hidden" name="week" value="{{ week }}"><input type="hidden" name="subject" value="{{ pick }}"><button class="toast-undo" type="submit">{{ tr.t("change-undo") }}</button></form>{% endif %}
+</div></div>
+{% endif %}
+
+{% if let Some(w) = window %}{% include "office/lesson_window.html" %}{% endif %}
+{% endblock %}

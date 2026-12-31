@@ -136,7 +136,7 @@ pub struct Choice {
 /// choice's `q` in the field, so no client parses anything.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Part {
-    /// `date`, `amount` or `recipients`.
+    /// `date`, `time`, `amount` or `recipients`.
     pub kind: &'static str,
     pub label: String,
     /// Translated reason the value cannot be used as typed; the task rows are then withheld.
@@ -246,13 +246,20 @@ const TASKS: &[Def] = &[
     def!("cancel-lesson", Some(Kind::Session), "calendar", "session_cancellation", "sessions/{id}/cancel", STAFF, false),
     def!("cancel-group-lesson", Some(Kind::Group), "calendar", "session_cancellation", "", STAFF, false),
     def!("cancel-teacher-lesson", Some(Kind::Staff), "calendar", "session_cancellation", "", OFFICE, false),
-    def!("move-lesson", Some(Kind::Session), "calendar", "session_change", "office/sessions/{id}/change", OFFICE, false),
+    def!("move-lesson", Some(Kind::Session), "calendar", "session_change", "office/timetable-lessons/{id}", OFFICE, false),
     def!("cover-lesson", Some(Kind::Staff), "user", "cover_options", "cover", STAFF, false),
     def!("teacher-absence", Some(Kind::Staff), "user", "report_absence", "absences/new?staff={id}", STAFF, false),
     def!("group-notice", Some(Kind::Group), "file-text", "compose", "inbox/compose?groups={id}", STAFF, false),
     def!("pupil-message", Some(Kind::Student), "file-text", "compose", "inbox/compose?student={id}&recipients=guardians", STAFF, false),
     def!("paper-print", None, "printer", "paper_print", "office/sheets#print", OFFICE, false),
     def!("paper-enter", None, "file-text", "paper_sheets", "office/sheets#sheets", OFFICE, false),
+    // 066 FR-041: alone, or on a group or a teacher.
+    def!("add-extra-lesson", None, "calendar", "new_lesson", "office/timetable-lessons/new", OFFICE, false),
+    def!("change-timetable", None, "calendar-days", "office_week", "office/timetables", OFFICE, false),
+    def!("add-group-lesson", Some(Kind::Group), "calendar", "new_lesson", "office/timetable-lessons/new", OFFICE, false),
+    def!("add-teacher-lesson", Some(Kind::Staff), "calendar", "new_lesson", "office/timetable-lessons/new", OFFICE, false),
+    def!("change-group-timetable", Some(Kind::Group), "calendar-days", "office_week", "office/timetables", OFFICE, false),
+    def!("change-teacher-timetable", Some(Kind::Staff), "calendar-days", "office_week", "office/timetables", OFFICE, false),
 ];
 
 /// The tasks that take a typed date (FR-013): attendance, timetables, changing and covering a lesson,
@@ -260,6 +267,18 @@ const TASKS: &[Def] = &[
 fn dated(key: &str) -> bool {
     matches!(key, "register" | "attendance" | "timetable" | "child-timetable" | "staff-record" | "move-lesson" | "cover-lesson" | "teacher-absence")
         || cancels(key)
+        || adds(key)
+        || retimes(key)
+}
+
+/// Adding a lesson (066 FR-042): the one task that takes a typed time.
+fn adds(key: &str) -> bool {
+    matches!(key, "add-extra-lesson" | "add-group-lesson" | "add-teacher-lesson")
+}
+
+/// Changing a timetable (066 FR-043).
+fn retimes(key: &str) -> bool {
+    matches!(key, "change-timetable" | "change-group-timetable" | "change-teacher-timetable")
 }
 
 /// Cancelling a lesson, from the lesson itself, its group or its teacher (038 FR-052).
@@ -267,9 +286,14 @@ fn cancels(key: &str) -> bool {
     matches!(key, "cancel-lesson" | "cancel-group-lesson" | "cancel-teacher-lesson")
 }
 
-/// The key of a task's words: the three ways to cancel a lesson read the same.
+/// The key of a task's words and rows: a task offered alone or on several kinds of record reads the same.
 fn words_key(key: &str) -> &str {
-    if cancels(key) { "cancel-lesson" } else { key }
+    match key {
+        k if cancels(k) => "cancel-lesson",
+        k if adds(k) => "add-extra-lesson",
+        k if retimes(k) => "change-timetable",
+        k => k,
+    }
 }
 
 /// The tasks that take recipients (FR-017).
@@ -372,6 +396,7 @@ fn defs(req: &Request<'_>, cover_desk: bool, write: bool, no_receipts: bool, fam
             "cancel-lesson" | "cancel-group-lesson" => teaches || may(actor, Action::ManageSessionChanges),
             "cancel-teacher-lesson" | "move-lesson" => may(actor, Action::ManageSessionChanges),
             "cover-lesson" | "teacher-absence" => cover_desk,
+            k if adds(k) || retimes(k) => may(actor, Action::ManageSessionChanges),
             "group-notice" => teaches || may(actor, Action::ViewGroups),
             _ => true,
         })
@@ -598,6 +623,8 @@ fn value_words(actor: &db::context::Actor, tr: Translator, fmt: &SchoolFormat, d
         other_currency: tr.t("spotlight-words-currency-other"),
         payment,
         message,
+        lesson: if has("add-extra-lesson") { tr.t("spotlight-words-lesson") } else { String::new() },
+        weekdays: (1..=7).map(|n| tr.t(&format!("spotlight-words-weekday-{n}"))).collect(),
         guardians: tr.t("spotlight-words-guardians"),
         students: tr.t("spotlight-words-students"),
     }
@@ -646,6 +673,18 @@ impl Parts<'_> {
             Date::Invalid => self.part("date", v.typed.clone(), Some("date-invalid"), &v.without, Vec::new()),
             Date::Year(a, b) => self.part("date", v.typed.clone(), Some("date-year"), &v.without, choices(vec![*a, *b])),
             Date::Two(dates) => self.part("date", v.typed.clone(), Some("date-two"), &v.without, choices(dates.clone())),
+        }
+    }
+
+    fn time(&self, v: &values::Value<values::Time>, unused: bool) -> Part {
+        let clock = |t: chrono::NaiveTime| arabic::digits::localise_digits(&t.format("%H:%M").to_string(), self.tr.digits);
+        match &v.value {
+            values::Time::At(t) => self.part("time", clock(*t), unused.then_some("time-unused"), &v.without, Vec::new()),
+            values::Time::Invalid => self.part("time", v.typed.clone(), Some("time-invalid"), &v.without, Vec::new()),
+            values::Time::Two(times) => {
+                let choices = times.iter().zip(&v.choices).map(|(t, q)| Choice { label: clock(*t), q: q.clone() }).collect();
+                self.part("time", v.typed.clone(), Some("time-two"), &v.without, choices)
+            }
         }
     }
 
@@ -841,12 +880,14 @@ pub async fn run(req: &Request<'_>, params: &Params, now: DateTime<Utc>) -> db::
         ranked.retain(|r| task_key(r) != Some("group-notice") || read.message.is_some());
     }
 
+    // Alone, a lesson task has its own row; on a group or a teacher it is offered once one is found.
+    ranked.retain(|r| task_key(r).is_none_or(|k| words_key(k) == k || !(adds(k) || retimes(k)) || r.record.is_some()));
     // The values narrow the rows to the tasks that take each of them (FR-009).
-    let has = (read.date.is_some(), read.amount.is_some(), read.recipients.is_some());
-    let mut unused = (false, false, false);
+    let has = (read.date.is_some(), read.amount.is_some(), read.recipients.is_some(), read.time.is_some());
+    let mut unused = (false, false, false, false);
     // The chooser's rows are its task's, which took the values when it was offered.
-    if free && (has.0 || has.1 || has.2) {
-        let fits = |r: &engine::Ranked| task_key(r).is_some_and(|k| (!has.0 || dated(k)) && (!has.1 || k == "pay") && (!has.2 || addressed(k)));
+    if free && (has.0 || has.1 || has.2 || has.3) {
+        let fits = |r: &engine::Ranked| task_key(r).is_some_and(|k| (!has.0 || dated(k)) && (!has.1 || k == "pay") && (!has.2 || addressed(k)) && (!has.3 || adds(k)));
         let kept: Vec<engine::Ranked> = ranked.iter().filter(|r| fits(r)).cloned().collect();
         if !kept.is_empty() && !rest.is_empty() {
             ranked = kept;
@@ -864,8 +905,8 @@ pub async fn run(req: &Request<'_>, params: &Params, now: DateTime<Utc>) -> db::
                 // Names and tasks matched, but none takes the value: say which value (FR-009).
                 if !rest.is_empty() && !ranked.is_empty() {
                     let takes = |f: fn(&str) -> bool| ranked.iter().any(|r| task_key(r).is_some_and(f));
-                    unused = (has.0 && !takes(dated), has.1 && !takes(|k| k == "pay"), has.2 && !takes(addressed));
-                    if unused == (false, false, false) {
+                    unused = (has.0 && !takes(dated), has.1 && !takes(|k| k == "pay"), has.2 && !takes(addressed), has.3 && !takes(adds));
+                    if unused == (false, false, false, false) {
                         unused = has;
                     }
                 }
@@ -886,6 +927,9 @@ pub async fn run(req: &Request<'_>, params: &Params, now: DateTime<Utc>) -> db::
     let shaper = Parts { tr, fmt: &fmt, units, currency: &actor.school.currency };
     if let Some(v) = read.date.as_ref().filter(|_| free) {
         parts.push(shaper.date(v, unused.0, past));
+    }
+    if let Some(v) = read.time.as_ref().filter(|_| free) {
+        parts.push(shaper.time(v, unused.3));
     }
     if let Some(v) = read.amount.as_ref().filter(|_| free) {
         // A number that is also the school number of a pupil found may be either (FR-015, edge case).
@@ -925,6 +969,18 @@ pub async fn run(req: &Request<'_>, params: &Params, now: DateTime<Utc>) -> db::
     } else {
         None
     };
+
+    // Before typing, the office starts with the two timetable actions, after a register waiting (066 FR-041).
+    if free && q.is_empty() {
+        ranked.sort_by_key(|r| match task_key(r) {
+            Some("register") if r.record.is_some() => 0,
+            Some("add-extra-lesson") => 1,
+            Some("change-timetable") => 2,
+            // The office's order is otherwise unchanged.
+            _ if matches!(actor.role, Role::Director | Role::Administrator) => 3,
+            _ => 0,
+        });
+    }
 
     let before = ranked.len();
     if !params.all && q.is_empty() && chosen.is_none() && picker.is_none() && parts.is_empty() {
@@ -991,10 +1047,14 @@ pub async fn run(req: &Request<'_>, params: &Params, now: DateTime<Utc>) -> db::
         [label.to_string(), programmes.get(&group).cloned().unwrap_or_default(), time(start)].into_iter().filter(|s| !s.is_empty()).collect::<Vec<_>>().join(" · ")
     };
     let date_query = || typed_date.map(|d| ("date", d.to_string()));
-    let ctx = Ctx { root: &root, role: actor.role, date: typed_date, recipients: read.recipients.as_ref().map(|v| v.value), payers: &payers };
+    let typed_time = match read.time.as_ref().map(|v| &v.value) {
+        Some(values::Time::At(t)) => Some(*t),
+        _ => None,
+    };
+    let ctx = Ctx { root: &root, role: actor.role, date: typed_date, time: typed_time, recipients: read.recipients.as_ref().map(|v| v.value), payers: &payers };
     // What a task row that needs a target hands its chooser: the values as read, the date written out so
     // that it keeps its day across midnight (FR-013).
-    let kept = (free && (read.date.is_some() || read.amount.is_some() || read.recipients.is_some())).then(|| match (&read.date, typed_date) {
+    let kept = (free && (read.date.is_some() || read.time.is_some() || read.amount.is_some() || read.recipients.is_some())).then(|| match (&read.date, typed_date) {
         (Some(v), Some(d)) => format!("{} {d}", v.without),
         _ => q.to_string(),
     });
@@ -1269,7 +1329,7 @@ pub async fn run(req: &Request<'_>, params: &Params, now: DateTime<Utc>) -> db::
                             (_, record) => Some(target_of(d, record, &ctx)),
                         };
                         rows.push(Row {
-                            id: record.map_or_else(|| format!("task:{}", d.key), |f| format!("task:{}:{}", d.key, f.id)),
+                            id: record.map_or_else(|| format!("task:{}", words_key(d.key)), |f| format!("task:{}:{}", words_key(d.key), f.id)),
                             kind_of_row: "task",
                             record_kind: record.map(|f| kind_word(f.kind)),
                             title: input.tasks[j].title.clone(),
@@ -1280,6 +1340,7 @@ pub async fn run(req: &Request<'_>, params: &Params, now: DateTime<Utc>) -> db::
                             needs: target.is_none().then(|| d.target.map(kind_word)).flatten(),
                             task: Some(match (&target, &kept) {
                                 (None, Some(kept)) => format!("{}:{kept}", d.key),
+                                _ if adds(d.key) || retimes(d.key) => words_key(d.key).to_string(),
                                 _ => d.key.to_string(),
                             }),
                             target,
@@ -1448,6 +1509,8 @@ struct Ctx<'a> {
     role: Role,
     /// The typed date, which the dated tasks carry (FR-013).
     date: Option<NaiveDate>,
+    /// The typed time, which a new lesson starts at (066 FR-043).
+    time: Option<chrono::NaiveTime>,
     /// The typed recipients, which a notice to a group carries (FR-017).
     recipients: Option<GroupRecipients>,
     payers: &'a HashMap<Uuid, Vec<(Uuid, String)>>,
@@ -1469,6 +1532,25 @@ fn target_of(d: &Def, record: Option<&Found>, ctx: &Ctx<'_>) -> Target {
     let path = id.map_or_else(|| d.path.to_string(), |id| d.path.replace("{id}", &id.to_string()));
     let mut target = Target { screen: d.screen, id, query: Vec::new(), web_path: format!("{root}/{path}") };
     match (d.key, id) {
+        // The new lesson window, or the week, on the group or teacher named (066 FR-043).
+        (key, _) if adds(key) || retimes(key) => {
+            let subject = d.target.zip(id).map(|(kind, id)| (if kind == Kind::Group { "group" } else { "teacher" }, id.to_string()));
+            let mut web = Vec::new();
+            if adds(key) {
+                target.query = [subject.clone(), date.clone().map(|d| ("date", d)), ctx.time.map(|t| ("start", t.format("%H:%M").to_string())), Some(("once", "1".to_string()))].into_iter().flatten().collect();
+                web.extend(target.query.iter().map(|(k, v)| format!("{k}={v}")));
+            } else {
+                target.query = [subject.clone(), date.clone().map(|d| ("date", d))].into_iter().flatten().collect();
+                web.extend(subject.map(|(kind, id)| format!("subject={kind}&id={id}")));
+                web.extend(date.map(|d| format!("week={d}")));
+            }
+            // The id travels in the query, so that no client opens the group's or the teacher's record.
+            target.id = None;
+            target.web_path = format!("{root}/{}", d.path);
+            if !web.is_empty() {
+                target.web_path = format!("{}?{}", target.web_path, web.join("&"));
+            }
+        }
         // The absence form of the desk: the office's, or the coordinator's under the desk; the
         // teacher is chosen, not the target's page (FR-013).
         ("teacher-absence", Some(staff)) => {

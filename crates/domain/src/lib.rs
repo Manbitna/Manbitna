@@ -39,6 +39,7 @@ pub mod settings;
 pub mod students;
 pub mod suggestions;
 pub mod timetable;
+pub mod timetable_change;
 pub mod voice_lessons;
 // 039 exceptional session
 pub mod extra_sessions;

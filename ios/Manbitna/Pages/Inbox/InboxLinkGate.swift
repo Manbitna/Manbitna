@@ -10,7 +10,15 @@ import SwiftUI
 
 extension InboxSchemas.LinkTarget {
     var schoolRoute: SchoolRoute? {
-        switch destination?.rawValue {
+        Self.route(destination: destination?.rawValue, id: destinationId, date: destinationDate, noticeId: noticeId)
+    }
+
+    static func route(destination: String?, id destinationId: String?, date destinationDate: String?, noticeId: String?) -> SchoolRoute? {
+        switch destination {
+        // 066 FR-033: the child's week on the changed lesson.
+        case "family_week": destinationId.map { SchoolRoute(.FamilyWeek, id: $0, date: destinationDate) }
+        // 066 FR-033: the teacher's own week on the changed lesson.
+        case "teacher_week": SchoolRoute(.Week, date: destinationDate)
         case "conversation": destinationId.map { SchoolRoute(.ConversationDetail, id: $0) }
         case "thread": destinationId.map { SchoolRoute(.Inbox, id: $0, relatedId: "thread") }
         case "handover": SchoolRoute(.Inbox, relatedId: "handover")

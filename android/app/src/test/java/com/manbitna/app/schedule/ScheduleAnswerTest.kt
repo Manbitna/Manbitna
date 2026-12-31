@@ -1,7 +1,5 @@
 package com.manbitna.app.schedule
 
-import com.manbitna.app.ui.components.MbStatusKind
-import com.manbitna.app.R
 import com.manbitna.app.api.FakeSchedulingApi
 import com.manbitna.app.api.GroupRef
 import com.manbitna.app.api.SessionView
@@ -131,12 +129,5 @@ class ScheduleAnswerTest {
         assertFalse(vm.loadChildWeek("stu-1", "2026-12-06", "2026-12-13"))
         assertEquals(Answer.Unavailable, vm.childWeekAnswer)
         assertTrue("stale rows never stand in for the child's week", vm.childSessions.isEmpty())
-    }
-
-    /** 167 item 8: the week says «أُرسل» and the red «متأخر», as «اليوم» does. */
-    @Test
-    fun theWeekUsesTheWordsAndColoursOfToday() {
-        assertEquals(MbStatusKind.Absent to R.string.outstanding_overdue, sessionTagLook(SessionTag.Late))
-        assertEquals(MbStatusKind.Present to R.string.register_status_submitted, sessionTagLook(SessionTag.Done))
     }
 }

@@ -8,7 +8,7 @@
 //! | Icon sprite | 15 KB gzip | `static/icons.svg` |
 //! | Page JS | 30 KB gzip | per `/design` page, the scripts that page references |
 //! | Product page JS | 30 KB gzip | per product page that loads islands (`PRODUCT_PAGES`): the base layout's scripts, the app layout's and the page's own |
-//! | Timetable grid island | 4 KB gzip | `static/js/timetable-grid.js` on its own (feature 003 research R10) |
+//! | Timetable grid island | 3.8 KB gzip | `static/js/timetable-grid.js` on its own (feature 003 research R10) |
 //!
 //! The `/design`-only stylesheets (`design*.css`) are reported but not budgeted: product pages
 //! never load them. KB means 1024 bytes. Gzip uses level 6, the level a CDN typically serves, so
@@ -40,7 +40,8 @@ pub const FONT_MAX: u64 = 100 * KB;
 pub const SPRITE_GZIP_MAX: u64 = 15 * KB;
 pub const PAGE_JS_GZIP_MAX: u64 = 30 * KB;
 /// The week-grid island of the timetable editor (feature 003 research R10).
-pub const GRID_ISLAND_GZIP_MAX: u64 = 4 * KB;
+/// What is left for it on the week page (066 research R7): 3.8 KB.
+pub const GRID_ISLAND_GZIP_MAX: u64 = 38 * KB / 10;
 pub const GRID_ISLAND: &str = "static/js/timetable-grid.js";
 /// Feature 004 islands and service worker (plan.md Performance Goals, research R5, R13).
 pub const REGISTER_ISLAND: &str = "static/js/register.js";
@@ -68,14 +69,17 @@ pub const BASE_LAYOUT: &str = "crates/app/templates/layouts/base.html";
 pub const APP_LAYOUT: &str = "crates/app/templates/layouts/app.html";
 /// Product pages that load an island of their own, measured like the `/design` pages (base layout,
 /// app layout, the page's own scripts): feature 002's import pages carry `import.js`, 003's timetable editor `timetable-grid.js`.
-pub const PRODUCT_PAGES: [(&str, &str); 12] = [
+/// The week where the timetable is changed (066): its install script is counted too (research R7).
+const WEEK_PAGE: &str = "crates/app/templates/office/timetable_week.html";
+pub const PRODUCT_PAGES: [(&str, &str); 13] = [
+    ("/office/timetables (066)", WEEK_PAGE),
     // The data view (046): the same scripts on every list.
     ("/students (046)", "crates/app/templates/students/index.html"),
     ("/students/new", "crates/app/templates/students/new.html"),
     ("/office/staff/new", "crates/app/templates/office/staff_new.html"),
     ("/students/import", "crates/app/templates/students/import_index.html"),
     ("/students/import/{batchId}", "crates/app/templates/students/import_batch.html"),
-    ("/office/timetables/{id} (the editor)", "crates/app/templates/office/timetable_editor.html"),
+    ("/office/timetables/{id} (prepared week)", "crates/app/templates/office/timetable_prepared.html"),
     ("/teacher/sessions/{id}/register (004)", "crates/app/templates/attendance/teacher/register.html"),
     ("/students/{id}/contact (004)", "crates/app/templates/attendance/office/call_sheet.html"),
     ("/inbox/drafts/{id}", "crates/app/templates/inbox/compose.html"),
@@ -385,6 +389,10 @@ pub fn measure(root: &Path) -> Result<Report, String> {
         // `nav::tabs` writes its own script tag, out of sight of the scan (046).
         if html.contains("nav::tabs(") {
             srcs.push("/js/tabs.js".into());
+        }
+        // So does the install offer of a school's own address.
+        if rel == WEEK_PAGE {
+            srcs.push("/js/install.js".into());
         }
         srcs.splice(0..0, base_srcs.iter().chain(&app_srcs).cloned());
         inline.splice(0..0, base_inline.iter().chain(&app_inline).cloned());

@@ -136,6 +136,18 @@ struct FamilyModelsTests {
         #expect(lessons[3].statusWord == nil && lessons[3].startMinute == 480 && lessons[3].endMinute == 540)
     }
 
+    @Test func aMovedLessonSaysTheDayItLeft() throws {
+        let days = FamilyWeekLogic.days(today: try #require(LocalDate(iso: "2026-12-06")), weekendDays: [5, 6], offset: 0)
+        var moved = session("2026-12-07")
+        moved.movedFrom = "2026-12-06"
+        let l10n = L10n(.en)
+        let digits = SchoolDigits(arabicIndic: false)
+        let lesson = try #require(FamilyWeekLogic.lessons(sessions: [moved], days: days, l10n: l10n, digits: digits).first)
+        #expect(lesson.statusWord == l10n.t("schedule-chip-changed"))
+        let day = formatDayDate(try #require(LocalDate(iso: "2026-12-06")), language: "en", monthNames: nil, digits: digits)
+        #expect(lesson.notes == [l10n.t("schedule-mark-moved", day)])
+    }
+
     @Test func lessonTimesUseTheSchoolsDigits() throws {
         let days = FamilyWeekLogic.days(today: try #require(LocalDate(iso: "2026-12-06")), weekendDays: [5, 6], offset: 0)
         let lessons = FamilyWeekLogic.lessons(

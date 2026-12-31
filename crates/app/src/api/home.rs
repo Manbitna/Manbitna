@@ -599,8 +599,10 @@ mod tests {
             "compose",
             "student_guardians",
             "payers",
+            "new_lesson",
+            "office_week",
         ];
-        let query_keys = ["date", "student", "mark", "amount", "groups", "recipients", "staff", "staffName", "absence"];
+        let query_keys = ["date", "student", "mark", "amount", "groups", "recipients", "staff", "staffName", "absence", "group", "teacher", "start", "once"];
         let dir = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../specs/044-spotlight/contracts/fixtures");
         let index: Value = serde_json::from_str(&std::fs::read_to_string(dir.join("index.json")).unwrap()).unwrap();
         let files = index.as_object().unwrap();
@@ -612,7 +614,7 @@ mod tests {
             assert_eq!(fx["total"].as_u64(), Some(fx["rows"].as_array().unwrap().len() as u64), "{name}");
             for p in fx["parts"].as_array().unwrap() {
                 assert_eq!(keys(p), keys(part), "{name}");
-                assert!(["date", "amount", "recipients"].contains(&p["kind"].as_str().unwrap()), "{name}");
+                assert!(["date", "time", "amount", "recipients"].contains(&p["kind"].as_str().unwrap()), "{name}");
                 kinds.insert(p["kind"].as_str().unwrap().to_string());
                 for c in p["choices"].as_array().unwrap() {
                     assert_eq!(keys(c), keys(&part["choices"][0]), "{name}");

@@ -16,6 +16,7 @@ import Conversations031
 import Progress029
 import ExtraSessions039
 import Presence038
+import Changes066
 import Directories018
 import Workspace001
 import Behaviour040 // 040 behaviour notes
@@ -296,6 +297,7 @@ struct API: Sendable {
     let presence: Presence038.Client
     let behaviour: Behaviour040.Client // 040 behaviour notes
     let absences: PupilAbsences059.Client
+    let lessonChanges: Changes066.Client
     private let baseURL: URL
     private let transport: URLSessionTransport
     private let middleware: ManbitnaMiddleware
@@ -339,6 +341,7 @@ struct API: Sendable {
         presence = .init(serverURL: baseURL, configuration: configuration, transport: transport, middlewares: middlewares)
         behaviour = .init(serverURL: baseURL, configuration: configuration, transport: transport, middlewares: middlewares) // 040 behaviour notes
         absences = .init(serverURL: baseURL, configuration: configuration, transport: transport, middlewares: middlewares)
+        lessonChanges = .init(serverURL: baseURL, configuration: configuration, transport: transport, middlewares: middlewares)
     }
 
     enum PortraitSubject: String, Sendable {

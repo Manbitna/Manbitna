@@ -20,6 +20,7 @@ pub mod session_list;
 pub mod sessions;
 pub mod staff;
 pub mod timetable;
+pub mod timetable_week;
 pub mod today;
 // 039 exceptional session
 pub mod extra_sessions;
@@ -33,6 +34,7 @@ pub fn routes() -> Router<Config> {
         .merge(groups::routes())
         .merge(inventory::routes())
         .merge(timetable::routes())
+        .merge(timetable_week::routes())
         .merge(sessions::routes())
         .merge(changes::routes())
         .merge(today::routes())

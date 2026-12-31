@@ -11,11 +11,15 @@ use crate::inbox::{Refusal, commands::reserve};
 
 const SCOPE: &str = include_str!("dispatch_scope.sql");
 const FEATURE_SCOPE: &str = include_str!("feature_scope.sql");
+/// 066: the changed lessons of a timetable change intent; also read for the line and the link.
+pub(crate) const TIMETABLE_CHANGE_SCOPE: &str = include_str!("timetable_change_scope.sql");
 
 fn feature_scope(intent: &str, member_filter: &str, dispatch: bool) -> String {
     use crate::conversations::access::LIVE_ELIGIBLE_RELATIONSHIPS;
     use super::threads::{THREAD_SCOPE, OFFICE_DUTIES, HANDOVER_SCOPE};
     FEATURE_SCOPE
+        .replace("TIMETABLE_CHANGE_SCOPE", TIMETABLE_CHANGE_SCOPE)
+        .replace("TC_DISPATCH", if dispatch { "true" } else { "false" })
         .replace("FEATURE_INTENT_ID", intent)
         .replace("FEATURE_MEMBER_FILTER", member_filter)
         .replace("FEATURE_DISPATCH", if dispatch { "true" } else { "false" })

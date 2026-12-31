@@ -7,7 +7,7 @@
 //! time; a special version's last day; published versions of one kind that never overlap; stale revisions;
 //! and a slot edit that waits for a publish and is then refused.
 
-use access_tests::timetable::{add_slot, draft, new_slot, on_or_after, publish, t};
+use access_tests::timetable::{add_slot, draft, new_slot, on_or_after, owner_change, publish, published_sidr_week, t};
 use access_tests::{TestDb, new_id, sqlstate};
 use db::timetable::preview::PublishInput;
 use db::timetable::slots::{self, SlotChange};
@@ -177,7 +177,7 @@ async fn a_teacher_who_has_left_is_not_assigned_or_on_a_day_outside_the_programm
     let saturday = add_slot(&req, today, new_slot(tt.id, gid::SIDR_ARABIC_BEGINNERS, 6, "10:00", "11:00", Some(staff::STAFF_SIDR_KHALED), None)).await;
     assert_eq!(saturday.slot.group_label, "العربية للمبتدئين");
     // Nothing was written for the refused ones.
-    assert_eq!(slots::list(&req.tx, tt.id).await.unwrap().len(), 1);
+    assert_eq!(slots::list(&req.tx, tt.id, tt.effective_from).await.unwrap().len(), 1);
 }
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
@@ -302,4 +302,70 @@ async fn a_stale_revision_is_refused_and_a_slot_edit_during_a_publish_waits_and_
     };
     let (edited, ()) = tokio::join!(waiting, committing);
     assert!(matches!(edited, Err(Refusal::NotADraft)), "{edited:?}");
+}
+
+// ---------------------------------------------------------------------------------------------
+// 066: dated rows of a published timetable
+
+/// Adds a row of `key` to a published timetable from `from`, copying the slot `of` and moving it to `weekday`.
+async fn dated_row(db: &TestDb, of: Uuid, key_of: Option<Uuid>, weekday: i16, from: chrono::NaiveDate, change: Option<Uuid>) -> Result<u64, tokio_postgres::Error> {
+    db.owner
+        .execute(
+            "INSERT INTO timetable_slots (id, school_id, timetable_id, slot_key, group_id, weekday, start_time, end_time, teacher_id, room_id, created_by, updated_by, valid_from, change_id) \
+             SELECT app.uuid_v7(), school_id, timetable_id, coalesce($2, app.uuid_v7()), group_id, $3, start_time, end_time, teacher_id, room_id, created_by, updated_by, $4, $5 \
+               FROM timetable_slots WHERE id = $1",
+            &[&of, &key_of, &weekday, &from, &change],
+        )
+        .await
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn a_published_slot_is_only_ended_from_a_date_and_followed_by_another_row() {
+    let Some(db) = TestDb::start().await else { return };
+    let (tt, keys, from, today_) = published_sidr_week(&db, 7).await;
+    let slot: Uuid = db.owner.query_one("SELECT id FROM timetable_slots WHERE timetable_id = $1 AND slot_key = $2", &[&tt, &keys["first_sun"]]).await.unwrap().get(0);
+    let change = owner_change(&db.owner, ids::SIDR, ids::MEMBERSHIP_SIDR_DIRECTOR).await;
+    let day = from + chrono::Duration::days(14);
+
+    // Without a change record, or dated before today, nothing is added; nothing is edited or removed.
+    for refused in [
+        dated_row(&db, slot, None, 2, day, None).await,
+        dated_row(&db, slot, None, 2, today_ - chrono::Duration::days(1), Some(change)).await,
+        db.owner.execute("UPDATE timetable_slots SET valid_to = $2, closed_by_change_id = $3 WHERE id = $1", &[&slot, &(today_ - chrono::Duration::days(1)), &change]).await,
+        db.owner.execute("UPDATE timetable_slots SET valid_to = $2, closed_by_change_id = $3, start_time = '12:00', end_time = '13:00' WHERE id = $1", &[&slot, &day, &change]).await,
+        db.owner.execute("DELETE FROM timetable_slots WHERE id = $1", &[&slot]).await,
+    ] {
+        let e = refused.unwrap_err();
+        assert!(matches!(constraint(&e).as_str(), "timetable_slots_draft_only" | "timetable_slots_added_by"), "{e:?}");
+    }
+
+    // Two rows of one slot cannot hold on the same day.
+    let twice = dated_row(&db, slot, Some(keys["first_sun"]), 2, day, Some(change)).await.unwrap_err();
+    assert_eq!(constraint(&twice), "timetable_slots_slot_key");
+
+    // The application role ends the row from a date, and the new row follows it.
+    let mut app = db.app().await;
+    let req = db.act_as(&mut app, ids::MEMBERSHIP_SIDR_DIRECTOR).await;
+    req.tx.execute("UPDATE timetable_slots SET valid_to = $2, closed_by_change_id = $3 WHERE id = $1", &[&slot, &day, &change]).await.unwrap();
+    req.commit().await.unwrap();
+    // A booking twice that starts only in a later week is refused: the group has Monday 08:00 already.
+    let later = dated_row(&db, slot, Some(keys["first_sun"]), 1, day, Some(change)).await.unwrap_err();
+    assert_eq!((sqlstate(&later).as_deref(), constraint(&later).as_str()), (Some("23P01"), "slots_group_excl"));
+    dated_row(&db, slot, Some(keys["first_sun"]), 2, day, Some(change)).await.unwrap();
+    // An end date only moves earlier.
+    let reopened = db.owner.execute("UPDATE timetable_slots SET valid_to = $2 WHERE id = $1", &[&slot, &(day + chrono::Duration::days(7))]).await.unwrap_err();
+    assert_eq!(constraint(&reopened), "timetable_slots_draft_only");
+
+    // Every week after the date has the lesson on Tuesday, every week before it on Sunday.
+    let mut app = db.app().await;
+    let req = db.act_as(&mut app, ids::MEMBERSHIP_SIDR_DIRECTOR).await;
+    let dates: Vec<chrono::NaiveDate> = req
+        .tx
+        .query("SELECT session_date FROM app.desired_sessions($1, $2) WHERE slot_key = $3 ORDER BY 1", &[&from, &(day + chrono::Duration::days(7)), &keys["first_sun"]])
+        .await
+        .unwrap()
+        .iter()
+        .map(|r| r.get(0))
+        .collect();
+    assert_eq!(dates, vec![from, from + chrono::Duration::days(7), day + chrono::Duration::days(2)]);
 }

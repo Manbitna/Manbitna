@@ -282,9 +282,9 @@ pub async fn withdraw(req: &Request<'_>, id: Uuid, publication_id: Uuid, today: 
         }
         _ => None,
     };
-    let new_slots = slots::list(tx, id).await?;
+    let new_slots = slots::list(tx, id, timetable.effective_from).await?;
     let old_slots = match &predecessor {
-        Some(p) => slots::list(tx, p.id).await?,
+        Some(p) => slots::list(tx, p.id, timetable.effective_from).await?,
         None => Vec::new(),
     };
 

@@ -106,6 +106,14 @@ class SpotlightRolesTest {
         assertEquals(SchoolRoute(SchoolPage.Enquiry, "c1"), spotlightOpen(Target("enquiry", "c1", emptyMap(), ""), "guardian", guardian::allows))
     }
 
+    /** 066 FR-043: both timetable actions open the office's day, carrying what was typed. */
+    @Test fun theTimetableActionsOpenTheOfficeDayWithTheirValues() {
+        val office = SchoolAccess("director", emptyList())
+        val query = mapOf("group" to "g1", "date" to "2027-01-06", "start" to "09:15", "once" to "1")
+        assertEquals(SchoolRoute(SchoolPage.Week, date = "2027-01-06", prefill = query), spotlightOpen(Target("new_lesson", null, query, ""), "director", office::allows))
+        assertEquals(SchoolRoute(SchoolPage.Week, prefill = mapOf("teacher" to "t1")), spotlightOpen(Target("office_week", null, mapOf("teacher" to "t1"), ""), "director", office::allows))
+    }
+
     /** 041 FR-006: a cover alert opens the desk on the day of the absence. */
     @Test fun aCoverAlertOpensTheDeskOnItsDay() {
         val target = com.manbitna.api.notifications.generated.models.Target(com.manbitna.api.notifications.generated.models.Target.Screen.COVER_DESK, date = "2026-12-24")

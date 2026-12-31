@@ -205,6 +205,7 @@ async fn apply(req: &Request<'_>, marks: &impl RegisterMarksPort, publication_id
         for change in rows {
             drafts::check(tx, marks, change.kind, change.session_id, &change.after).await?;
             let before = apply_one(req, marks, &change, &mut counts).await?;
+            let recorded = record(req, &change).await?;
             if let Some(g) = change.group_id {
                 groups.insert(g);
             }
@@ -227,8 +228,8 @@ async fn apply(req: &Request<'_>, marks: &impl RegisterMarksPort, publication_id
                 teachers.insert(t);
             }
             tx.execute_typed(
-                "UPDATE session_changes SET status = 'published', publication_id = $2, applied_before = $3 WHERE id = $1",
-                &[(&change.id, Type::UUID), (&publication_id, Type::UUID), (&before, Type::JSONB)],
+                "UPDATE session_changes SET status = 'published', publication_id = $2, applied_before = $3, change_id = $4 WHERE id = $1",
+                &[(&change.id, Type::UUID), (&publication_id, Type::UUID), (&before, Type::JSONB), (&recorded, Type::UUID)],
             )
             .await?;
             let mut event = AuditEvent::new(actions::CHANGE_PUBLISHED, "session_change", change.id)
@@ -335,6 +336,26 @@ async fn apply(req: &Request<'_>, marks: &impl RegisterMarksPort, publication_id
         affected_to,
         windows,
     })
+}
+
+/// The record of a change that published apps still send through a draft (066 research R5). A restore takes a
+/// cancellation back and is not a change of its own.
+async fn record(req: &Request<'_>, change: &ChangeRow) -> Outcome<Option<Uuid>> {
+    use crate::timetable_changes::{Action, Record, Scope};
+    let action = match change.kind {
+        Kind::Room => Action::Room,
+        Kind::Time => Action::Move,
+        Kind::Teacher => Action::Teacher,
+        Kind::Cancel => Action::Cancel,
+        Kind::Add => Action::Add,
+        Kind::Restore => return Ok(None),
+    };
+    let ids = req.tx.query_typed("SELECT app.uuid_v7(), app.uuid_v7()", &[]).await?;
+    // shortcut: the draft does not say which surface sent it; carry it here when the list must show it.
+    let mut record = Record::new(ids[0].try_get(0)?, ids[0].try_get(1)?, action, Scope::Once, change.date.unwrap_or(req.actor.school.today), "web");
+    record.at_once = true;
+    record.write(req).await?;
+    Ok(Some(record.id))
 }
 
 /// Applies one session change and returns what it overwrote (`applied_before`).

@@ -41,7 +41,10 @@ pub struct TimetableRow {
 
 pub(crate) const SELECT: &str = "SELECT t.id, t.kind::text, t.label, t.status::text, t.effective_from, t.effective_to, t.based_on_id, t.replaces_id, \
             t.publication_id, t.published_at, t.closed_reason, \
-            (SELECT count(*) FROM timetable_slots sl WHERE sl.timetable_id = t.id AND sl.removed_at IS NULL) \
+            (SELECT count(*) FROM timetable_slots sl JOIN schools sc ON sc.id = sl.school_id \
+              WHERE sl.timetable_id = t.id AND sl.removed_at IS NULL \
+                AND (sl.valid_from IS NULL OR sl.valid_from <= greatest(t.effective_from, (now() AT TIME ZONE sc.timezone)::date)) \
+                AND (sl.valid_to IS NULL OR greatest(t.effective_from, (now() AT TIME ZONE sc.timezone)::date) < sl.valid_to)) \
        FROM timetables t";
 
 pub(crate) fn row_of(r: &tokio_postgres::Row) -> Result<TimetableRow> {

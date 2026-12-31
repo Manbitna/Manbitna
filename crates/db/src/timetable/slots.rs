@@ -81,9 +81,11 @@ pub(crate) fn slot_of(r: &tokio_postgres::Row) -> Result<SlotRow> {
     })
 }
 
-/// The slots of a version (not removed), by day and time.
-pub async fn list(tx: &impl GenericClient, timetable_id: Uuid) -> Result<Vec<SlotRow>> {
-    let rows = tx.query_typed(&format!("SELECT {SLOT_COLUMNS} {SLOT_FROM} WHERE sl.timetable_id = $1 AND sl.removed_at IS NULL ORDER BY sl.weekday, sl.start_time, g.label, sl.id"), &[(&timetable_id, Type::UUID)]).await?;
+/// The slots of a version (not removed) that hold on `on`, by day and time. A weekly change (066) leaves the
+/// earlier row of a slot in the version, so every reader says which day it means.
+pub async fn list(tx: &impl GenericClient, timetable_id: Uuid, on: NaiveDate) -> Result<Vec<SlotRow>> {
+    let rows = tx.query_typed(&format!("SELECT {SLOT_COLUMNS} {SLOT_FROM} WHERE sl.timetable_id = $1 AND sl.removed_at IS NULL \
+        AND (sl.valid_from IS NULL OR sl.valid_from <= $2) AND (sl.valid_to IS NULL OR $2 < sl.valid_to) ORDER BY sl.weekday, sl.start_time, g.label, sl.id"), &[(&timetable_id, Type::UUID), (&on, Type::DATE)]).await?;
     rows.iter().map(slot_of).collect()
 }
 
@@ -93,6 +95,9 @@ pub struct PreviewSlot {
     pub programme_id: Uuid,
     pub term_from: NaiveDate,
     pub term_to: NaiveDate,
+    /// The days this row of the slot holds (066).
+    pub valid_from: Option<NaiveDate>,
+    pub valid_to: Option<NaiveDate>,
 }
 
 /// All preview slots in one round trip, retaining the term and programme for dated-day filtering.
@@ -100,14 +105,14 @@ pub async fn list_many(tx: &impl GenericClient, ids: &[Uuid]) -> Result<Vec<Prev
     let rows = tx
         .query_typed(
             &format!(
-                "SELECT {SLOT_COLUMNS}, g.programme_id, g.active_from, g.active_until {SLOT_FROM} \
+                "SELECT {SLOT_COLUMNS}, g.programme_id, g.active_from, g.active_until, sl.valid_from, sl.valid_to {SLOT_FROM} \
            WHERE sl.school_id = (SELECT app.current_school_id()) AND sl.timetable_id = ANY($1::uuid[]) AND sl.removed_at IS NULL \
            ORDER BY sl.timetable_id, sl.weekday, sl.start_time, g.label, sl.id"
             ),
             &[(&ids, Type::UUID_ARRAY)],
         )
         .await?;
-    rows.iter().map(|r| Ok(PreviewSlot { slot: slot_of(r)?, programme_id: r.try_get(14)?, term_from: r.try_get(15)?, term_to: r.try_get(16)? })).collect()
+    rows.iter().map(|r| Ok(PreviewSlot { slot: slot_of(r)?, programme_id: r.try_get(14)?, term_from: r.try_get(15)?, term_to: r.try_get(16)?, valid_from: r.try_get(17)?, valid_to: r.try_get(18)? })).collect()
 }
 
 /// One slot that has not been removed.
@@ -452,6 +457,64 @@ pub async fn update(req: &Request<'_>, today: NaiveDate, id: Uuid, revision: i32
         return Err(Refusal::StaleRevision);
     }
     saved(req, today, id, old.timetable_id).await
+}
+
+/// A lesson hour and what it becomes.
+#[derive(Clone, Copy, Debug)]
+pub struct HourChange {
+    pub was: (NaiveTime, NaiveTime),
+    pub now: (NaiveTime, NaiveTime),
+}
+
+/// Changes the lesson hours of a draft: every lesson of an old hour takes the new one, on every day, in one
+/// statement (066 FR-039). A lesson that matches no hour is left alone. Returns how many lessons moved.
+pub async fn change_hours(req: &Request<'_>, id: Uuid, hours: &[HourChange]) -> Outcome<u64> {
+    let timetable = crate::timetable::versions::get(&req.tx, id).await?.ok_or(Refusal::NotFound)?;
+    if timetable.status != "draft" {
+        return Err(Refusal::NotADraft);
+    }
+    if hours.iter().any(|h| h.now.0 >= h.now.1) {
+        return Err(Refusal::Invalid("end_time", "timetable-error-time-order"));
+    }
+    let column = |f: fn(&HourChange) -> NaiveTime| hours.iter().map(f).collect::<Vec<_>>();
+    let by = req.actor.membership_id;
+    req.tx
+        .execute_typed(
+            "UPDATE timetable_slots x SET start_time = h.new_start, end_time = h.new_end, updated_by = $6 \
+               FROM unnest($2::time[], $3::time[], $4::time[], $5::time[]) AS h(old_start, old_end, new_start, new_end) \
+              WHERE x.timetable_id = $1 AND x.removed_at IS NULL AND x.start_time = h.old_start AND x.end_time = h.old_end \
+                AND (h.old_start, h.old_end) IS DISTINCT FROM (h.new_start, h.new_end)",
+            &[
+                (&id, Type::UUID),
+                (&column(|h| h.was.0), Type::TIME_ARRAY),
+                (&column(|h| h.was.1), Type::TIME_ARRAY),
+                (&column(|h| h.now.0), Type::TIME_ARRAY),
+                (&column(|h| h.now.1), Type::TIME_ARRAY),
+                (&by, Type::UUID),
+            ],
+        )
+        .await
+        .map_err(classify)
+}
+
+/// Puts one lesson of a draft back as the timetable it was copied from has it (066 FR-040): `was` is that row,
+/// none for a lesson the draft added.
+pub async fn reset(req: &Request<'_>, id: Uuid, slot_key: Uuid, was: Option<&SlotRow>, new_id: Uuid) -> Outcome<()> {
+    let timetable = crate::timetable::versions::get(&req.tx, id).await?.ok_or(Refusal::NotFound)?;
+    if timetable.status != "draft" {
+        return Err(Refusal::NotADraft);
+    }
+    let by = req.actor.membership_id;
+    req.tx
+        .execute_typed(
+            "UPDATE timetable_slots SET removed_at = now(), updated_by = $3 WHERE timetable_id = $1 AND slot_key = $2 AND removed_at IS NULL",
+            &[(&id, Type::UUID), (&slot_key, Type::UUID), (&by, Type::UUID)],
+        )
+        .await
+        .map_err(classify)?;
+    let Some(s) = was else { return Ok(()) };
+    let new = NewSlot { id: new_id, slot_key, timetable_id: id, group_id: s.group_id, weekday: s.weekday, start_time: s.start_time, end_time: s.end_time, teacher_id: s.teacher_id, room_id: s.room_id };
+    insert(req, &new).await
 }
 
 /// Removes a slot from a draft (`removed_at`; the row stays for the trail of who made it).

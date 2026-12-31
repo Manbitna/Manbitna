@@ -102,10 +102,14 @@ internal fun SessionWeekTable(
         val notes = buildList {
             if (isCancelled && !s.cancelNote.isNullOrBlank()) add(stringResource(R.string.schedule_cancel_note, s.cancelNote))
             s.changes.forEach { add(formatMark(s, it)) }
+            // 066 FR-032c: moved to another day.
+            s.movedFrom?.let { from -> runCatching { LocalDate.parse(from) }.getOrNull() }?.let {
+                add(stringResource(R.string.schedule_mark_moved, "${weekdayName(it, language)} ${formatShortDate(it, language, monthNames, digits)}"))
+            }
             // 039 FR-018: the teacher's note to pupils travels with the extra session.
             s.extraSession?.note?.takeIf { it.isNotBlank() }?.let { add(it) }
             // The status word says overlap only when nothing else claims it; otherwise it is a note.
-            val claimed = isCancelled || s.extra || s.changes.isNotEmpty() || s.status == "changed"
+            val claimed = isCancelled || s.extra || s.changes.isNotEmpty() || s.movedFrom != null || s.status == "changed"
             if (s.cover != null && claimed) add(coverWord)
             if (s.id in overlapping && (claimed || s.cover != null)) add(overlap)
         }
@@ -123,7 +127,7 @@ internal fun SessionWeekTable(
                 isCancelled -> cancelled
                 markDeparted && s.needsTeacher == "teacher_ended" -> teacherLeft
                 s.extra -> extra
-                s.changes.isNotEmpty() || s.status == "changed" -> changed
+                s.changes.isNotEmpty() || s.movedFrom != null || s.status == "changed" -> changed
                 s.cover != null -> coverWord
                 s.id in overlapping -> overlap
                 else -> null

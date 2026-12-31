@@ -129,7 +129,8 @@ extension FamilySession {
                 )
             },
             cover: view.cover != nil, teacherLeft: view.needsTeacher == .teacherEnded,
-            extraSession: view.extraSession.map { ExtraMark(type: $0._type, note: $0.note) }
+            extraSession: view.extraSession.map { ExtraMark(type: $0._type, note: $0.note) },
+            movedFrom: view.movedFrom
         )
     }
 }

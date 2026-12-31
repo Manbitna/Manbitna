@@ -1,0 +1,17 @@
+{# A new lesson (066 FR-026, FR-027). Any change asks the server again, which checks the time; «هذه المرة فقط» is
+   039's own form with these answers filled in, and «كل أسبوع» is confirmed like any change. #}
+<form method="get" action="{{ f.action }}" class="stack form-body" data-testid="new-lesson" hx-get="{{ f.action }}" hx-trigger="change" hx-target="#lesson-window" hx-select="#lesson-window" hx-swap="outerHTML">
+  <input type="hidden" name="week" value="{{ week }}"><input type="hidden" name="subject" value="{{ pick }}"><input type="hidden" name="auto" value="{{ f.auto }}">
+  <div class="field"><label class="field-label" for="ln-group">{{ tr.t("timetable-field-group") }}</label><span class="field-wrap select-wrap"><select class="field-input" id="ln-group" name="group" required>{% for c in f.groups %}<option value="{{ c.value }}"{% if c.value == f.group %} selected{% endif %}>{{ c.label }}</option>{% endfor %}</select></span></div>
+  <div class="field"><label class="field-label" for="ln-date">{{ tr.t("change-field-date") }}</label><span class="field-wrap select-wrap"><select class="field-input" id="ln-date" name="date">{% for c in f.dates %}<option value="{{ c.value }}"{% if c.value == f.date %} selected{% endif %}>{{ c.label }}</option>{% endfor %}</select></span></div>
+  <div class="field"><label class="field-label" for="ln-start">{{ tr.t("change-field-start") }}</label><div class="field-wrap"><input class="field-input" id="ln-start" name="start" type="time" value="{{ f.start }}" required></div></div>
+  <div class="field"><label class="field-label" for="ln-end">{{ tr.t("change-field-end") }}</label><div class="field-wrap"><input class="field-input" id="ln-end" name="end" type="time" value="{{ f.end }}" required></div></div>
+  <div class="field"><label class="field-label" for="ln-teacher">{{ tr.t("timetable-field-teacher") }}</label><span class="field-wrap select-wrap"><select class="field-input" id="ln-teacher" name="teacher">{% for c in f.teachers %}<option value="{{ c.value }}"{% if c.value == f.teacher %} selected{% endif %}>{{ c.label }}</option>{% endfor %}</select></span></div>
+  <div class="field"><label class="field-label" for="ln-room">{{ tr.t("timetable-field-room") }}</label><span class="field-wrap select-wrap"><select class="field-input" id="ln-room" name="room">{% for c in f.rooms %}<option value="{{ c.value }}"{% if c.value == f.room %} selected{% endif %}>{{ c.label }}</option>{% endfor %}</select></span></div>
+  {% for (tone, text) in f.findings %}<p class="t-small wg-say" data-tone="{{ tone }}" data-testid="new-finding" role="status">{% call actions::sym("triangle-alert", "sm") %}{% endcall %}<span>{{ text }}</span></p>{% endfor %}
+  <button class="btn" data-variant="secondary" type="submit" formaction="{{ f.once_action }}" data-testid="add-once"{% if !f.once %} disabled{% endif %}>{{ tr.t("change-once") }}</button>
+  <p class="t-small">{{ tr.t("change-add-once-hint") }}</p>
+  {# Posted to the confirmation with the names it reads. #}
+  <button class="btn" data-variant="primary" type="submit" formmethod="post" formaction="{{ f.preview_action }}" name="action" value="add" data-testid="add-weekly"{% if !f.weekly %} disabled{% endif %}>{{ tr.t("change-weekly") }}</button>
+  <noscript><button class="btn" data-variant="quiet" type="submit">{{ tr.t("change-show-button") }}</button></noscript>
+</form>

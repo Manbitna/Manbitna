@@ -169,6 +169,7 @@ and verify each week. Remove one guardian link and verify that child disappears 
   the office sees in a timetable.
 - **FR-004**: The office "timetable" navigation item MUST keep leading to preparing and publishing
   timetables; this feature does not move that page.
+  *Amended 2026-12-31 by 066: «الجدول» opens the week that can be changed; preparing a timetable starts there (066 FR-001).*
 - **FR-005**: Guardians and students MUST have a timetable item in their navigation. A guardian with
   several authorised children MUST be able to switch child from within the timetable, keeping the
   same week.

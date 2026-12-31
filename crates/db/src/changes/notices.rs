@@ -6,7 +6,7 @@
 
 use std::collections::BTreeMap;
 
-use chrono::{NaiveDate, NaiveTime};
+use chrono::NaiveDate;
 use domain::notifications::Event;
 use tokio_postgres::types::Type;
 use uuid::Uuid;
@@ -41,6 +41,8 @@ SELECT DISTINCT ON (coalesce(t.one, m.id), m.id) t.session_id, m.id \
 pub struct Announced {
     pub outbox: Vec<Uuid>,
     pub alerts: Vec<Uuid>,
+    /// 066: the families' alerts of the changed lessons.
+    pub intents: Vec<Uuid>,
 }
 
 /// Alerts the teachers of a publication just written and, when asked, queues its families' notices. Called in the
@@ -71,6 +73,20 @@ pub async fn announce(req: &Request<'_>, publication: Uuid, notify_families: boo
             )
             .await?;
         out.outbox.push(rows[0].try_get(0)?);
+        // 066 FR-032: the changed lessons are told by push, card and mark, one push for each child.
+        let changes = req
+            .tx
+            .query_typed(
+                "SELECT DISTINCT change_id FROM session_changes WHERE school_id = (SELECT app.current_school_id()) AND publication_id = $1 AND change_id IS NOT NULL",
+                &[(&publication, Type::UUID)],
+            )
+            .await?
+            .iter()
+            .map(|r| r.try_get(0))
+            .collect::<std::result::Result<Vec<Uuid>, _>>()?;
+        if !changes.is_empty() {
+            out.intents = crate::timetable_changes::tell_families(req, &changes).await?;
+        }
     }
     Ok(out)
 }
@@ -85,21 +101,11 @@ pub struct School {
     pub label: String,
 }
 
-/// One session of a group on the day of the notice, as it stands when the notice is written.
-#[derive(Clone, Debug, PartialEq, Eq)]
-pub struct Lesson {
-    pub start: NaiveTime,
-    pub end: NaiveTime,
-    pub room: Option<String>,
-    pub cancelled: bool,
-}
-
 /// One notice to write.
 #[derive(Clone, Debug)]
 pub enum Subject {
-    /// The changed sessions of one group on one day.
-    Group { group_id: Uuid, label: String, date: NaiveDate, lessons: Vec<Lesson> },
-    /// A published holiday or closure; `last` is its last day.
+    /// A published holiday or closure; `last` is its last day. A changed lesson has no message (066 FR-032):
+    /// its families get a push, a card and a mark.
     Holiday { exception_id: Uuid, label: String, first: NaiveDate, last: NaiveDate },
 }
 
@@ -110,6 +116,8 @@ pub struct Pending {
     pub publication_id: Uuid,
     pub school: School,
     pub subjects: Vec<Subject>,
+    /// 066: the alerts of the publication's changed lessons, for the queue.
+    pub intents: Vec<Uuid>,
 }
 
 /// The unprocessed `session_change.notify` rows among `ids`, locked until the caller commits.
@@ -140,39 +148,26 @@ pub async fn pending(job: &Job<'_>, ids: &[Uuid]) -> Result<Vec<Pending>> {
                 label: r.try_get(6)?,
             },
             subjects: subjects(job, publication_id).await?,
+            intents: job
+                .tx
+                .query_typed(
+                    "SELECT DISTINCT f.intent_id FROM session_changes x \
+                       JOIN inbox_feature_sources f ON f.school_id = x.school_id AND f.source_table = 'timetable_changes' AND f.source_id = x.change_id \
+                      WHERE x.school_id = (SELECT app.current_school_id()) AND x.publication_id = $1",
+                    &[(&publication_id, Type::UUID)],
+                )
+                .await?
+                .iter()
+                .map(|r| r.try_get(0))
+                .collect::<std::result::Result<_, _>>()?,
         });
     }
     Ok(out)
 }
 
-/// The sessions still ahead, by group and day, then the holidays that are not over. A session cancelled since then
-/// has 038's own notice.
+/// The holidays of the publication that are not over.
 async fn subjects(job: &Job<'_>, publication: Uuid) -> Result<Vec<Subject>> {
-    let rows = job
-        .tx
-        .query_typed(
-            "SELECT s.group_id, g.label, s.session_date, s.start_time, s.end_time, rm.name, s.status = 'cancelled' \
-               FROM sessions s JOIN schools sc ON sc.id = s.school_id \
-               JOIN groups g ON g.school_id = s.school_id AND g.id = s.group_id \
-               LEFT JOIN rooms rm ON rm.school_id = s.school_id AND rm.id = s.room_id \
-              WHERE s.school_id = (SELECT app.current_school_id()) AND s.status <> 'withdrawn' \
-                AND EXISTS (SELECT FROM session_changes c WHERE c.school_id = s.school_id AND c.session_id = s.id AND c.publication_id = $1 \
-                               AND (s.status <> 'cancelled' OR c.kind = 'cancel')) \
-                AND NOT EXISTS (SELECT FROM extra_sessions x WHERE x.school_id = s.school_id AND x.session_id = s.id) \
-                AND (s.session_date + s.start_time) AT TIME ZONE sc.timezone > now() \
-              ORDER BY s.session_date, g.label, s.group_id, s.start_time",
-            &[(&publication, Type::UUID)],
-        )
-        .await?;
-    let mut out: Vec<Subject> = Vec::new();
-    for r in &rows {
-        let (id, on): (Uuid, NaiveDate) = (r.try_get(0)?, r.try_get(2)?);
-        let lesson = Lesson { start: r.try_get(3)?, end: r.try_get(4)?, room: r.try_get(5)?, cancelled: r.try_get(6)? };
-        match out.last_mut() {
-            Some(Subject::Group { group_id, date, lessons, .. }) if *group_id == id && *date == on => lessons.push(lesson),
-            _ => out.push(Subject::Group { group_id: id, label: r.try_get(1)?, date: on, lessons: vec![lesson] }),
-        }
-    }
+    let mut out = Vec::new();
     let holidays = job
         .tx
         .query_typed(
@@ -188,8 +183,8 @@ async fn subjects(job: &Job<'_>, publication: Uuid) -> Result<Vec<Subject>> {
     Ok(out)
 }
 
-/// One school notice (005) to every guardian with a verified link, current on the day, to a pupil enrolled then in
-/// the group ($2) or, for a holiday ($3), in a group that has a session in it. The author is who published.
+/// One school notice (005) of a holiday ($2) to every guardian with a verified link, current on the day, to a pupil
+/// enrolled then in a group that has a session in it. The author is who published.
 const SEND: &str = "\
 WITH audience AS MATERIALIZED ( \
     SELECT DISTINCT g.person_id, l.student_id, l.id AS link_id, s.group_id, gr.label \
@@ -200,18 +195,17 @@ WITH audience AS MATERIALIZED ( \
       JOIN guardian_links l ON l.school_id = e.school_id AND l.student_id = e.student_id AND l.verified_at IS NOT NULL \
        AND daterange(l.starts_on, l.ends_on) @> s.session_date \
       JOIN guardians g ON g.school_id = l.school_id AND g.id = l.guardian_id \
-      LEFT JOIN calendar_exceptions x ON x.school_id = s.school_id AND x.id = $3 \
+      JOIN calendar_exceptions x ON x.school_id = s.school_id AND x.id = $2 \
      WHERE s.school_id = (SELECT app.current_school_id()) AND s.status <> 'withdrawn' \
-       AND ((s.group_id = $2 AND s.session_date = $4) \
-            OR (s.session_date >= x.starts_on AND s.session_date < x.ends_on AND (x.programme_id IS NULL OR gr.programme_id = x.programme_id)))), \
+       AND s.session_date >= x.starts_on AND s.session_date < x.ends_on AND (x.programme_id IS NULL OR gr.programme_id = x.programme_id)), \
 notice AS ( \
     INSERT INTO inbox_notices (id, school_id, author_id, attribution_kind, attribution_label, audience_kind) \
-    SELECT $5, p.school_id, p.published_by, 'office', $7, 'pupils' FROM timetable_publications p \
+    SELECT $3, p.school_id, p.published_by, 'office', $5, 'pupils' FROM timetable_publications p \
      WHERE p.school_id = (SELECT app.current_school_id()) AND p.id = $1 AND EXISTS (SELECT FROM audience) \
     RETURNING id, school_id, author_id), \
 revision AS ( \
     INSERT INTO inbox_notice_revisions (id, school_id, notice_id, sequence, kind, body, important, request_acknowledgement, pin_until, ack_epoch, actor_id) \
-    SELECT app.uuid_v7(), n.school_id, n.id, 1, 'published', $6, false, false, NULL, 1, n.author_id FROM notice n \
+    SELECT app.uuid_v7(), n.school_id, n.id, 1, 'published', $4, false, false, NULL, 1, n.author_id FROM notice n \
     RETURNING school_id, notice_id), \
 recipients AS ( \
     INSERT INTO inbox_recipients (id, school_id, notice_id, person_id, addressed_role) \
@@ -230,19 +224,14 @@ SELECT (SELECT id FROM intent)";
 /// Writes one notice with `body` (rendered by the caller in the school's language). Returns the alert intent to
 /// announce; nothing when nobody is in its audience.
 pub async fn send(job: &Job<'_>, p: &Pending, subject: &Subject, notice_id: Uuid, body: &str) -> Result<Option<Uuid>> {
-    let (group, exception, date) = match subject {
-        Subject::Group { group_id, date, .. } => (Some(*group_id), None, Some(*date)),
-        Subject::Holiday { exception_id, .. } => (None, Some(*exception_id), None),
-    };
+    let Subject::Holiday { exception_id, .. } = subject;
     let rows = job
         .tx
         .query_typed(
             SEND,
             &[
                 (&p.publication_id, Type::UUID),
-                (&group, Type::UUID),
-                (&exception, Type::UUID),
-                (&date, Type::DATE),
+                (exception_id, Type::UUID),
                 (&notice_id, Type::UUID),
                 (&body, Type::TEXT),
                 (&p.school.label, Type::TEXT),

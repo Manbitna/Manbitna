@@ -613,6 +613,7 @@ In this spec "the office" means the director and administrators. 038 does not us
 - **FR-051**: A cancellation always concerns one dated session. Started from a repeating slot of a published
   weekly timetable, the confirmation asks which date, with the next session chosen, and says the weekly
   slot is unchanged. A draft timetable offers no cancellation.
+  *Amended 2026-12-31 by 066: the office can also end a lesson every week from the week (066 FR-013).*
 - **FR-052**: «إلغاء الحصة» MUST be reachable from every place below, for whoever may cancel that session
   (FR-048, FR-049), and absent for everyone else:
 

@@ -14,7 +14,7 @@ use std::collections::HashMap;
 use axum::extract::Path;
 use axum::http::StatusCode;
 use axum::response::Response;
-use axum::routing::get;
+use axum::routing::{get, post};
 use axum::{Extension, Router};
 use db::context::Request;
 use db::relationships::LinkedChild;
@@ -35,6 +35,8 @@ pub fn routes() -> Router<Config> {
         .route("/api/v1/m/{membershipId}/children", get(children))
         .route("/api/v1/m/{membershipId}/children/{studentId}", get(child))
         .route("/api/v1/m/{membershipId}/me/student", get(own_profile))
+        .route("/api/v1/m/{membershipId}/family/timetable-changes", get(change_cards))
+        .route("/api/v1/m/{membershipId}/family/timetable-changes/dismiss", post(dismiss_changes))
 }
 
 /// openapi `ChildSummary`.
@@ -122,6 +124,48 @@ pub async fn home_json(req: &Request<'_>) -> db::Result<Value> {
         body["can_message_school"] = json!(!children.is_empty());
     }
     Ok(body)
+}
+
+/// 066 FR-032: the change cards of the guardian's Home.
+async fn change_cards(auth: Auth, Extension(db): Extension<Db>) -> Result<Response, Problem> {
+    let mut conn = db.lease().await.map_err(|e| auth.internal(e))?;
+    let req = auth.begin(&mut conn).await?;
+    if req.actor.role != Role::Guardian {
+        return Err(auth.problem(ProblemCode::Forbidden));
+    }
+    let cards = crate::family_changes::cards(&req, crate::page::translator_for_actor(&req.actor)).await.map_err(|e| auth.internal(e))?;
+    req.commit().await.map_err(|e| auth.internal(e))?;
+    Ok(reply(StatusCode::OK, &json!({ "cards": cards })))
+}
+
+#[derive(serde::Deserialize)]
+#[serde(rename_all = "camelCase")]
+struct Dismiss {
+    student_id: Uuid,
+    items: Vec<ItemRef>,
+}
+
+#[derive(serde::Deserialize)]
+struct ItemRef {
+    source: String,
+    id: Uuid,
+}
+
+/// «فهمت» (066 FR-032b).
+async fn dismiss_changes(auth: Auth, Extension(db): Extension<Db>, body: axum::body::Bytes) -> Result<Response, Problem> {
+    let body: Dismiss = serde_json::from_slice(&body).map_err(|_| auth.problem(ProblemCode::ValidationFailed))?;
+    let known = |s: &str| matches!(s, "timetable_change" | "session_cancellation" | "extra_session");
+    if !(1..=20).contains(&body.items.len()) || !body.items.iter().all(|i| known(&i.source)) {
+        return Err(auth.problem(ProblemCode::ValidationFailed));
+    }
+    let items: Vec<(String, Uuid)> = body.items.into_iter().map(|i| (i.source, i.id)).collect();
+    let mut conn = db.lease().await.map_err(|e| auth.internal(e))?;
+    let req = auth.begin(&mut conn).await?;
+    if req.actor.role != Role::Guardian || !db::timetable_changes::family::dismiss(&req, body.student_id, &items).await.map_err(|e| auth.internal(e))? {
+        return Err(auth.problem(ProblemCode::Forbidden));
+    }
+    req.commit().await.map_err(|e| auth.internal(e))?;
+    Ok(axum::response::IntoResponse::into_response(StatusCode::NO_CONTENT))
 }
 
 async fn children(auth: Auth, Extension(db): Extension<Db>) -> Result<Response, Problem> {

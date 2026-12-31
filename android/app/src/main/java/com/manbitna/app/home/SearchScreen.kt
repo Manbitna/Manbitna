@@ -119,6 +119,8 @@ internal fun spotlightRoute(target: Target): SchoolRoute? {
         "child" -> id?.let { SchoolRoute(SchoolPage.ChildProfile, it) }
         "presence_compose" -> id?.let { SchoolRoute(SchoolPage.PresenceCompose, it) }
         "presence_group" -> id?.let { SchoolRoute(SchoolPage.PresenceGroup, it) }
+        // 066: the office's day, on the group or teacher named; a new lesson also opens its form.
+        "new_lesson", "office_week" -> SchoolRoute(SchoolPage.Week, date = date, prefill = target.query)
         "extra_session_form" -> SchoolRoute(SchoolPage.ExtraSessionForm, relatedId = id)
         "payers" -> SchoolRoute(SchoolPage.Tuition)
         "statement" -> SchoolRoute(SchoolPage.Statement)

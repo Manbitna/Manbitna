@@ -25,10 +25,16 @@ internal const val inboxUrgentChannel = "presence_urgent"
 internal const val inboxCoverChannel = "cover_and_schedule"
 internal const val inboxMessagesChannel = "messages"
 
-private val allInboxChannels = listOf(inboxAlertChannel, inboxUrgentChannel, inboxCoverChannel, inboxMessagesChannel)
+/** 066 R9: a lesson that changes within two hours. */
+internal const val inboxLessonUrgentChannel = "lesson_changes_urgent"
+
+private val allInboxChannels =
+    listOf(inboxAlertChannel, inboxUrgentChannel, inboxCoverChannel, inboxMessagesChannel, inboxLessonUrgentChannel)
 
 /** The channel a push posts on: urgent presence keeps its own; cover/schedule and messages have theirs; the rest keep `school_inbox`. */
 internal fun inboxChannelFor(data: Map<String, String>): String = when {
+    // The category is the ordinary notices', so the event decides.
+    data["event"] == "lesson_changed_soon" -> inboxLessonUrgentChannel
     data["channel"] == inboxUrgentChannel || data["category"] == "urgent_presence_requests" -> inboxUrgentChannel
     data["category"] in setOf("cover_action", "extra_sessions", "register_reminders", "voice_lessons") -> inboxCoverChannel
     data["category"] in setOf("conversations", "private_messages", "teacher_notes") -> inboxMessagesChannel
@@ -74,6 +80,12 @@ internal fun ensureInboxChannels(context: Context) {
     notifications.createNotificationChannel(
         NotificationChannel(
             inboxCoverChannel, context.getString(R.string.notification_channel_cover),
+            NotificationManager.IMPORTANCE_HIGH,
+        ),
+    )
+    notifications.createNotificationChannel(
+        NotificationChannel(
+            inboxLessonUrgentChannel, context.getString(R.string.change_channel_urgent),
             NotificationManager.IMPORTANCE_HIGH,
         ),
     )

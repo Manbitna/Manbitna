@@ -1,0 +1,55 @@
+{# The lesson's window (066 FR-007, FR-009, FR-010, FR-014): a centred dialog, a bottom sheet on a narrow
+   screen. Part of timetable_week.html. #}
+<dialog class="sheet" id="lesson-window" open aria-labelledby="lw-title" data-testid="lesson-window">
+  <div class="sheet-handle" aria-hidden="true"></div>
+  <div class="sheet-head">
+    <h2 class="sheet-title t-heading" id="lw-title">{{ w.title }}</h2>
+    <a class="sheet-close" href="{{ w.close_href }}" data-sheet-close aria-label="{{ tr.t("action-close") }}">{% call actions::sym("x", "lg") %}{% endcall %}</a>
+  </div>
+  <div class="sheet-body stack">
+    {% if !w.sub.is_empty() %}<p class="t-small">{{ w.sub }}</p>{% endif %}
+    {% match w.body %}
+    {% when Body::Choices { note, open, teacher, room, time_href, teacher_href, room_href, cancel_href, lesson_href, now } %}
+      {% if !note.is_empty() %}{{ fb::banner("info", note) }}{% endif %}
+      {% let l = now %}{% include "office/lesson_card.html" %}
+      {% if *open %}
+      <ul class="wg-menu">
+        <li><a class="wg-item" href="{{ time_href }}" data-testid="choose-time"><span class="wg-tile" aria-hidden="true">{% call actions::sym("clock", "lg") %}{% endcall %}</span><span class="wg-item-text"><strong>{{ tr.t("change-time") }}</strong></span><span class="wg-go" aria-hidden="true">{% call actions::sym("chevron-right", "md") %}{% endcall %}</span></a></li>
+        <li><a class="wg-item" href="{{ teacher_href }}" data-testid="choose-teacher"><span class="wg-tile" aria-hidden="true">{% call actions::sym("user", "lg") %}{% endcall %}</span><span class="wg-item-text"><strong>{{ tr.t("change-teacher") }}</strong><span class="t-small">{{ teacher }}</span></span><span class="wg-go" aria-hidden="true">{% call actions::sym("chevron-right", "md") %}{% endcall %}</span></a></li>
+        <li><a class="wg-item" href="{{ room_href }}" data-testid="choose-room"><span class="wg-tile" aria-hidden="true">{% call actions::sym("house", "lg") %}{% endcall %}</span><span class="wg-item-text"><strong>{{ tr.t("change-room") }}</strong><span class="t-small">{{ room }}</span></span><span class="wg-go" aria-hidden="true">{% call actions::sym("chevron-right", "md") %}{% endcall %}</span></a></li>
+        <li>{% if cancel_href.is_empty() %}<form method="post" action="{{ preview_action }}"><input type="hidden" name="sessionId" value="{{ w.session }}"><input type="hidden" name="week" value="{{ week }}"><input type="hidden" name="subject" value="{{ pick }}"><button class="wg-item wg-danger" name="action" value="cancel" data-testid="choose-cancel"><span class="wg-tile" aria-hidden="true">{% call actions::sym("circle-x", "lg") %}{% endcall %}</span><span class="wg-item-text"><strong>{{ tr.t("change-cancel") }}</strong></span><span class="wg-go" aria-hidden="true">{% call actions::sym("chevron-right", "md") %}{% endcall %}</span></button></form>{% else %}<a class="wg-item wg-danger" href="{{ cancel_href }}" data-testid="choose-cancel"><span class="wg-tile" aria-hidden="true">{% call actions::sym("circle-x", "lg") %}{% endcall %}</span><span class="wg-item-text"><strong>{{ tr.t("change-cancel") }}</strong></span><span class="wg-go" aria-hidden="true">{% call actions::sym("chevron-right", "md") %}{% endcall %}</span></a>{% endif %}</li>
+      </ul>
+      {% endif %}
+      <p><a class="link" href="{{ lesson_href }}" data-testid="lesson-open">{{ tr.t("change-open-lesson") }}</a></p>
+    {% when Body::People { find, field, sections, absence_href } %}
+      <input type="search" class="field-input" data-find aria-label="{{ find }}" placeholder="{{ find }}" autocomplete="off">
+      <p class="t-small" data-find-none role="status" hidden>{{ tr.t("change-find-none") }}</p>
+      <form method="post" action="{{ preview_action }}" class="stack">
+        <input type="hidden" name="sessionId" value="{{ w.session }}"><input type="hidden" name="week" value="{{ week }}"><input type="hidden" name="subject" value="{{ pick }}">
+        {% for s in sections %}
+        <section data-part>
+          <h3 class="t-caption">{{ s.title }}</h3>
+          <ul class="rows">{% for p in s.people %}<li class="row" data-q="{{ p.words }}">
+            {% if p.taken.is_empty() %}<button class="row-main row-bare" name="{{ field }}" value="{{ p.id }}" data-testid="choose-{{ field }}"><span class="row-text"><span class="row-primary">{{ p.name }}</span><span class="row-secondary">{{ p.hint }}</span></span></button>
+            {% else %}<div class="row-main row-taken" data-testid="taken">{% call actions::sym("lock", "md") %}{% endcall %}<span class="row-text"><span class="row-primary">{{ p.name }}</span><span class="row-secondary">{{ p.hint }}</span></span><span class="row-trail">{{ p.taken }}</span></div>{% endif %}
+          </li>{% endfor %}</ul>
+        </section>
+        {% endfor %}
+      </form>
+      {% if !absence_href.is_empty() %}<p><a class="link" href="{{ absence_href }}">{{ tr.t("change-report-absence") }}</a></p>{% endif %}
+    {% when Body::Typed { dates, date, start, end } %}
+      <form method="post" action="{{ preview_action }}" class="stack form-body" data-testid="typed-time">
+        <input type="hidden" name="sessionId" value="{{ w.session }}"><input type="hidden" name="week" value="{{ week }}"><input type="hidden" name="subject" value="{{ pick }}">
+        <div class="field"><label class="field-label" for="lw-date">{{ tr.t("change-field-date") }}</label><span class="field-wrap select-wrap"><select class="field-input" id="lw-date" name="date">{% for d in dates %}<option value="{{ d.value }}"{% if d.value == *date %} selected{% endif %}>{{ d.label }}</option>{% endfor %}</select></span></div>
+        <div class="field"><label class="field-label" for="lw-start">{{ tr.t("change-field-start") }}</label><div class="field-wrap"><input class="field-input" id="lw-start" name="start" type="time" value="{{ start }}" required></div></div>
+        <div class="field"><label class="field-label" for="lw-end">{{ tr.t("change-field-end") }}</label><div class="field-wrap"><input class="field-input" id="lw-end" name="end" type="time" value="{{ end }}" required></div></div>
+        {% call actions::button(tr.t("change-continue"), "primary", "submit") %}{% endcall %}
+      </form>
+    {% when Body::New(f) %}
+      {% include "office/lesson_new.html" %}
+    {% when Body::Confirm(c) %}
+      {% include "office/change_confirm.html" %}
+    {% endmatch %}
+    {% if !w.back_href.is_empty() %}<p><a class="link" href="{{ w.back_href }}" data-testid="window-back">{{ tr.t("action-back") }}</a></p>{% endif %}
+  </div>
+</dialog>

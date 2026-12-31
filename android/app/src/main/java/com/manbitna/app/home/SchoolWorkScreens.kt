@@ -22,11 +22,8 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.background
 import java.time.ZoneId
-import java.time.LocalDateTime
-import com.manbitna.app.schedule.WeekAgendaScreen
 import com.manbitna.app.api.SessionView
 import com.manbitna.app.attendance.UpcomingLesson
-import com.manbitna.app.api.OutstandingItemDto
 import android.content.ActivityNotFoundException
 import android.content.Intent
 import android.net.Uri
@@ -96,6 +93,9 @@ import com.manbitna.app.staff.StaffDirectoryScreen
 import com.manbitna.app.staff.StaffViewModel
 import com.manbitna.app.api.StaffDirectory
 import com.manbitna.app.timetable.SlotChoices
+import com.manbitna.app.timetable.LessonAddViewModel
+import com.manbitna.app.timetable.LessonChangeViewModel
+import com.manbitna.app.timetable.OfficeDayScreen
 import com.manbitna.app.timetable.TimetableEditorScreen
 import com.manbitna.app.timetable.TimetableEditorViewModel
 import com.manbitna.app.timetable.TimetableVersionsScreen
@@ -229,7 +229,6 @@ internal fun SchedulingDestination(
     modifier: Modifier = Modifier,
     weekendDays: List<Int> = emptyList(),
     attendance: AttendanceApi? = null,
-    zone: ZoneId = ZoneId.systemDefault(),
     monthNames: String? = null,
     behaviour: com.manbitna.app.api.BehaviourNotesApi? = null, // 040 behaviour notes
     print: suspend (path: String, body: org.json.JSONObject) -> ByteArray = { _, _ -> ByteArray(0) }, // 046
@@ -238,9 +237,6 @@ internal fun SchedulingDestination(
     /** Opens the groups page of the web: the app has no form for a new group. */
     onNewGroup: () -> Unit = {},
 ) {
-    val outstanding: suspend (String, String) -> List<OutstandingItemDto> = { from, to ->
-        requireNotNull(attendance).listOutstandingRegisters(from, to).items
-    }
     when (route.page) {
         SchoolPage.Today -> Column(modifier) {
             MbTopBar(title = stringResource(barEntry(SchoolPage.Today).label), onBack = back)
@@ -256,17 +252,37 @@ internal fun SchedulingDestination(
             val vm = rememberKept("teacher-week", api) { com.manbitna.app.schedule.ScheduleViewModel(api) }
             com.manbitna.app.schedule.TeacherWeekScreen(
                 vm, today, weekendDays, monthNames, arabicIndic, onOpenSession = { open(sessionRoute(it)) }, modifier = modifier,
+                date = route.date?.let(java.time.LocalDate::parse),
             )
-        } else WeekAgendaScreen(
-            api, now = { LocalDateTime.now(zone) }, weekendDays = weekendDays, monthNames = monthNames,
-            loadOutstanding = outstanding,
-            onOpenSession = { open(sessionRoute(it)) },
-            onOpenTimetable = { open(SchoolRoute(SchoolPage.Timetable, it)) },
-            modifier = modifier,
+        } else LoadForRoute(
+            key = api,
+            load = { loadSchedulingChoices(api) },
             onBack = back,
-            onAddExtra = { day: LocalDate -> open(com.manbitna.app.extrasessions.extraSessionAddRoute(date = day.toString())) }
-                .takeIf { access.allows(SchoolPage.ExtraSessionForm) },
-        )
+            title = R.string.nav_timetable,
+        ) { choices ->
+            val vm = rememberKept("office-day", api) { LessonChangeViewModel(api).apply { startWith(route.prefill) } }
+            OfficeDayScreen(
+                vm,
+                groups = choices.groups,
+                staff = choices.staff,
+                onOpenLesson = { open(SchoolRoute(SchoolPage.Register, it.sessionId, it.group.id, it.date)) },
+                onCancelOnce = { open(SchoolRoute(SchoolPage.SessionCancellation, it)) },
+                modifier = modifier,
+                onBack = back,
+                onReportAbsence = { id: String -> open(SchoolRoute(SchoolPage.ReportTeacherAbsence, id)) }
+                    .takeIf { access.allows(SchoolPage.ReportTeacherAbsence) },
+                newLesson = { date ->
+                    val id = vm.subjectId.orEmpty()
+                    val asked = vm.asked.also { vm.asked = emptyMap() }
+                    LessonAddViewModel(
+                        api, asked["date"] ?: date,
+                        groupId = id.takeIf { vm.subject == "group" }.orEmpty(),
+                        teacherId = id.takeIf { vm.subject == "teacher" },
+                        roomId = id.takeIf { vm.subject == "room" },
+                    ).apply { asked["start"]?.let(::pickStart) }
+                },
+            )
+        }
         SchoolPage.Staff, SchoolPage.Employees -> {
             val directory = if (route.page == SchoolPage.Staff) StaffDirectory.Teachers else StaffDirectory.Employees
             val vm = rememberScreenDraft("staff-$directory") { StaffViewModel(api, directory, canInvite = access.canInvite, canCreate = access.office) }

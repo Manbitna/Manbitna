@@ -1,5 +1,5 @@
 //! The values typed into the Spotlight field (feature 044 stage 2): a date (FR-013), an amount
-//! (FR-015) and the recipients of a message (FR-017).
+//! (FR-015) and the recipients of a message (FR-017), and the time of a lesson (066 FR-042).
 //!
 //! Pure, with a fixed `today`: the caller passes the school's day, its currency's minor units and the
 //! words of the person's language. Each value comes back with the query without it and, when it can
@@ -11,7 +11,7 @@ use std::collections::HashSet;
 use std::ops::Range;
 
 use arabic::normalise;
-use chrono::{Datelike, Duration, NaiveDate};
+use chrono::{Datelike, Duration, NaiveDate, NaiveTime};
 
 use crate::inbox::GroupRecipients;
 use crate::money::{self, MoneyError};
@@ -32,6 +32,10 @@ pub struct Words {
     pub payment: String,
     /// Words that make recipient words count; empty when the person writes no message.
     pub message: String,
+    /// Words that make a time count; empty when the person has no task that takes one.
+    pub lesson: String,
+    /// The names of each day of the week, Monday first; read only beside a lesson word.
+    pub weekdays: Vec<String>,
     pub guardians: String,
     pub students: String,
 }
@@ -45,6 +49,15 @@ pub enum Date {
     Year(NaiveDate, NaiveDate),
     /// More than one date, in typed order.
     Two(Vec<NaiveDate>),
+}
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum Time {
+    At(NaiveTime),
+    /// Not a time of the day (25:00).
+    Invalid,
+    /// More than one time, in typed order.
+    Two(Vec<NaiveTime>),
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -83,6 +96,7 @@ pub struct Read {
     /// The query without the values, for matching names and tasks.
     pub rest: String,
     pub date: Option<Value<Date>>,
+    pub time: Option<Value<Time>>,
     pub amount: Option<Value<Amount>>,
     pub recipients: Option<Value<GroupRecipients>>,
     /// The token of the first message word, where [`with_recipients`] adds the recipients.
@@ -114,15 +128,20 @@ pub fn read(query: &str, today: NaiveDate, minor_units: u8, words: &Words) -> Re
     let mut taken: Vec<usize> = Vec::new();
 
     let date = read_date(&tokens, &norm, today, words, &mut taken);
+    let time = read_time(&tokens, &norm, words, &mut taken);
     let amount = read_amount(&tokens, &norm, minor_units, words, &mut taken);
     let (recipients, message) = read_recipients(&tokens, &norm, words, &mut taken);
-    Read { rest: rebuild(&tokens, &taken, None), date, amount, recipients, message }
+    Read { rest: rebuild(&tokens, &taken, None), date, time, amount, recipients, message }
 }
 
 fn read_date(tokens: &[&str], norm: &[String], today: NaiveDate, words: &Words, taken: &mut Vec<usize>) -> Option<Value<Date>> {
     let relative = [(set(&words.yesterday), -1), (set(&words.today), 0), (set(&words.tomorrow), 1)];
     let months: Vec<Vec<Vec<String>>> =
         words.months.iter().map(|names| names.iter().map(|n| normalise(n).split_whitespace().map(str::to_owned).collect()).collect()).collect();
+    // «الأربعاء» is a day only beside a lesson word, as a time is: it may be a name.
+    let lesson = set(&words.lesson);
+    let weekdays: Vec<HashSet<String>> = if norm.iter().any(|w| lesson.contains(w)) { words.weekdays.iter().map(|d| set(d)).collect() } else { Vec::new() };
+    let mut named_days: Vec<(usize, u32)> = Vec::new();
     let mut found: Vec<(Range<usize>, Date)> = Vec::new();
     let mut i = 0;
     while i < norm.len() {
@@ -135,9 +154,27 @@ fn read_date(tokens: &[&str], norm: &[String], today: NaiveDate, words: &Words, 
             found.push((i..end, date));
             i = end;
             continue;
+        } else if let Some(day) = weekdays.iter().position(|s| s.contains(w)) {
+            named_days.push((i, day as u32));
         }
         i += 1;
     }
+    // A day name that agrees with a date typed beside it says the same thing; one that does not is asked.
+    let mut same: Vec<usize> = Vec::new();
+    let typed_days: Vec<(usize, NaiveDate)> = found.iter().enumerate().filter_map(|(k, (_, d))| if let Date::On(d) = d { Some((k, *d)) } else { None }).collect();
+    for (at, day) in named_days {
+        match typed_days.iter().find(|(_, d)| d.weekday().num_days_from_monday() == day) {
+            Some((k, _)) if found[*k].0.end == at => found[*k].0.end += 1,
+            Some((k, _)) if found[*k].0.start == at + 1 => found[*k].0.start -= 1,
+            Some(_) => same.push(at),
+            None => {
+                let ahead = (day + 7 - today.weekday().num_days_from_monday()) % 7;
+                found.push((at..at + 1, Date::On(today + Duration::days(ahead.into()))));
+            }
+        }
+    }
+    found.sort_by_key(|(r, _)| r.start);
+    taken.extend(&same);
     let spans: Vec<Vec<usize>> = found.iter().map(|(r, _)| r.clone().collect()).collect();
     let all: Vec<usize> = spans.concat();
     taken.extend(&all);
@@ -219,6 +256,91 @@ fn day_month(d: u32, m: u32, today: NaiveDate) -> Date {
         .filter(|other| far(other) < far(&this))
         .min_by_key(far)
         .map_or(Date::On(this), |other| Date::Year(this, other))
+}
+
+fn read_time(tokens: &[&str], norm: &[String], words: &Words, taken: &mut Vec<usize>) -> Option<Value<Time>> {
+    let lesson = set(&words.lesson);
+    if !(0..norm.len()).any(|i| !taken.contains(&i) && lesson.contains(&norm[i])) {
+        return None;
+    }
+    let mut found: Vec<(Range<usize>, Option<NaiveTime>)> = Vec::new();
+    let mut i = 0;
+    while i < norm.len() {
+        let read = clock(&norm[i]).map(|t| (i..i + 1, t)).or_else(|| spoken(tokens, norm, i));
+        match read.filter(|(span, _)| span.clone().all(|j| !taken.contains(&j))) {
+            Some((span, time)) => {
+                i = span.end;
+                found.push((span, time));
+            }
+            None => i += 1,
+        }
+    }
+    let spans: Vec<Vec<usize>> = found.iter().map(|(r, _)| r.clone().collect()).collect();
+    let all = spans.concat();
+    let mut choices = Vec::new();
+    let value = match found.as_slice() {
+        [] => return None,
+        [(_, time)] => time.map_or(Time::Invalid, Time::At),
+        _ => {
+            let mut times = Vec::new();
+            for (k, (_, time)) in found.iter().enumerate() {
+                let Some(time) = time else { continue };
+                times.push(*time);
+                let others: Vec<usize> = spans.iter().enumerate().filter(|(j, _)| *j != k).flat_map(|(_, s)| s.iter().copied()).collect();
+                choices.push(rebuild(tokens, &others, None));
+            }
+            Time::Two(times)
+        }
+    };
+    taken.extend(&all);
+    let typed = all.iter().map(|&t| tokens[t]).collect::<Vec<_>>().join(" ");
+    Some(Value { value, typed, without: rebuild(tokens, &all, None), choices, tokens: all })
+}
+
+/// `8:30`, `08h`, `8h30`, digits already folded; `Some(None)` when written as a time that does not exist.
+fn clock(w: &str) -> Option<Option<NaiveTime>> {
+    let (h, m) = w.split_once(':').filter(|(_, m)| m.len() == 2).or_else(|| w.split_once('h').filter(|(_, m)| m.is_empty() || m.len() == 2))?;
+    let digits = |s: &str| s.bytes().all(|b| b.is_ascii_digit());
+    if !matches!(h.len(), 1 | 2) || !digits(h) || !digits(m) {
+        return None;
+    }
+    let minutes = if m.is_empty() { 0 } else { m.parse().ok()? };
+    Some(NaiveTime::from_hms_opt(h.parse().ok()?, minutes, 0))
+}
+
+/// A time in Arabic words: «الثامنة والنصف», «الساعة العاشرة». A bare «الثالثة» is a group, not a time,
+/// so «الساعة» before or a fraction after is needed.
+fn spoken(tokens: &[&str], norm: &[String], start: usize) -> Option<(Range<usize>, Option<NaiveTime>)> {
+    // As `normalise` writes them; the two-word hours come first so «الثانية عشرة» is not two o'clock.
+    const HOURS: [(&str, u32); 13] = [
+        ("الحاديه عشره", 11), ("الثانيه عشره", 12), ("الواحده", 1), ("الثانيه", 2), ("الثالثه", 3), ("الرابعه", 4), ("الخامسه", 5),
+        ("السادسه", 6), ("السابعه", 7), ("الثامنه", 8), ("التاسعه", 9), ("العاشره", 10), ("الحاديه عشر", 11),
+    ];
+    let word = |i: usize| norm.get(i).map_or("", String::as_str);
+    let mut i = start;
+    // «على» as typed: without the dots it is the name «علي».
+    if tokens[i] == "على" && word(i + 1) == "الساعه" {
+        i += 1;
+    }
+    let said = word(i) == "الساعه";
+    i += usize::from(said);
+    let (len, hour) = HOURS.iter().find_map(|(name, h)| {
+        let len = name.split(' ').count();
+        name.split(' ').enumerate().all(|(k, part)| word(i + k) == part).then_some((len, *h))
+    })?;
+    let mut end = i + len;
+    let minutes = match (word(end), word(end + 1)) {
+        ("والنصف", _) => (30, 1),
+        ("والربع", _) => (15, 1),
+        ("و", "النصف") => (30, 2),
+        ("و", "الربع") => (15, 2),
+        _ if said => (0, 0),
+        _ => return None,
+    };
+    end += minutes.1;
+    // shortcut: a school hour said in words from one to six is the afternoon; ask both if lessons ever run at night.
+    let hour = if hour < 7 { hour + 12 } else { hour };
+    Some((start..end, NaiveTime::from_hms_opt(hour, minutes.0, 0)))
 }
 
 fn is_number(w: &str) -> bool {
@@ -402,6 +524,8 @@ mod tests {
             other_currency: "يورو دولار euro".into(),
             payment: "دفعة دفع خلاص paiement".into(),
             message: "إعلان رسالة تبليغ ولي".into(),
+            lesson: "حصة الحصة séance lesson".into(),
+            weekdays: ["الاثنين lundi monday", "الثلاثاء mardi", "الأربعاء mercredi wednesday", "الخميس jeudi", "الجمعة vendredi", "السبت samedi", "الأحد dimanche"].map(String::from).to_vec(),
             guardians: "أولياء اولياء الأولياء ولي الولي parents".into(),
             students: "تلاميذ التلاميذ طلاب élèves".into(),
         }
@@ -470,6 +594,73 @@ mod tests {
         // A school number or a phone is not a date.
         assert_eq!(on("D26-001").date, None);
         assert_eq!(on("0555123456").date, None);
+    }
+
+    fn hm(h: u32, m: u32) -> NaiveTime {
+        NaiveTime::from_hms_opt(h, m, 0).unwrap()
+    }
+
+    fn time(q: &str) -> Time {
+        on(q).time.expect(q).value
+    }
+
+    #[test]
+    fn typed_times_in_every_form() {
+        for q in ["حصة 08:30", "حصة 8:30", "حصة 8h30", "حصة 8H30", "حصة ٨:٣٠", "حصة ۰۸:۳۰", "حصة الثامنة والنصف", "حصة على الساعة الثامنة و النصف"] {
+            assert_eq!(time(q), Time::At(hm(8, 30)), "{q}");
+            assert_eq!(on(q).rest, "حصة", "{q}");
+        }
+        assert_eq!(time("séance 14h"), Time::At(hm(14, 0)));
+        assert_eq!(time("حصة الساعة العاشرة"), Time::At(hm(10, 0)));
+        assert_eq!(time("حصة الحادية عشرة والربع"), Time::At(hm(11, 15)));
+        assert_eq!(time("حصة الساعة الثانية عشرة"), Time::At(hm(12, 0)));
+        assert_eq!(time("حصة الثانية والنصف"), Time::At(hm(14, 30)));
+    }
+
+    #[test]
+    fn a_time_in_any_order_beside_a_date_and_names() {
+        for q in ["حصة 8h30 غدا أحمد", "أحمد 8h30 حصة غدا", "غدا حصة أحمد الثامنة والنصف"] {
+            let read = on(q);
+            assert_eq!(read.time.unwrap().value, Time::At(hm(8, 30)), "{q}");
+            assert_eq!(read.date.unwrap().value, Date::On(day(2026, 12, 23)), "{q}");
+            assert!(read.rest == "حصة أحمد" || read.rest == "أحمد حصة", "{q}: {}", read.rest);
+        }
+    }
+
+    #[test]
+    fn a_day_name_beside_a_lesson_word_is_the_next_such_day() {
+        // TODAY is a Tuesday (FR-042).
+        let read = on("حصة الثالثة أ الأربعاء 09:15");
+        assert_eq!((read.date.unwrap().value, read.time.unwrap().value), (Date::On(day(2026, 12, 23)), Time::At(hm(9, 15))));
+        assert_eq!(read.rest, "حصة الثالثة أ");
+        assert_eq!(date("séance mardi"), Date::On(day(2026, 12, 22)));
+        assert_eq!(date("lesson monday"), Date::On(day(2026, 12, 28)));
+        // Without a lesson word it may be a name.
+        assert_eq!(on("أحمد الخميس").date, None);
+        // Agreeing with a typed date it says nothing new; disagreeing, the person is asked.
+        let agree = on("حصة الأربعاء 23/12");
+        assert_eq!((agree.date.unwrap().value, agree.rest.as_str()), (Date::On(day(2026, 12, 23)), "حصة"));
+        assert!(matches!(date("حصة الخميس 23/12"), Date::Two(_)));
+    }
+
+    #[test]
+    fn what_is_not_a_time_stays_typed() {
+        // A year group, a bare number, the name Ali and a time with no lesson word.
+        for q in ["حصة الثالثة", "حصة 8", "حصة 8h3", "حصة علي", "أحمد 8h30", "الثامنة والنصف"] {
+            let read = on(q);
+            assert_eq!((read.time, read.rest.as_str()), (None, q), "{q}");
+        }
+        assert_eq!(on("حصة علي الساعة التاسعة").rest, "حصة علي");
+    }
+
+    #[test]
+    fn impossible_and_conflicting_times_are_problems() {
+        assert_eq!(time("حصة 25:00"), Time::Invalid);
+        assert_eq!(time("حصة 8h75"), Time::Invalid);
+        let two = on("حصة 8h 10h أحمد").time.unwrap();
+        assert_eq!(two.value, Time::Two(vec![hm(8, 0), hm(10, 0)]));
+        assert_eq!(two.choices, ["حصة 8h أحمد", "حصة 10h أحمد"]);
+        assert_eq!((two.typed.as_str(), two.without.as_str()), ("8h 10h", "حصة أحمد"));
     }
 
     #[test]

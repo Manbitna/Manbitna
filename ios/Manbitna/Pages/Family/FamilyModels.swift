@@ -271,6 +271,8 @@ struct FamilySession: Identifiable, Equatable, Sendable {
     var teacherLeft = false
     /// 039 R13: the type and the note of an extra session.
     var extraSession: ExtraMark? = nil
+    /// 066 FR-032c: the day a moved lesson was on.
+    var movedFrom: String? = nil
 }
 
 enum FamilyWeekLogic {
@@ -292,7 +294,8 @@ enum FamilyWeekLogic {
     /// The sessions as lessons of a week table. A session outside `days`, or without a readable date or
     /// time, is left out rather than guessed. A cancelled, changed or extra class carries that word.
     static func lessons(
-        sessions: [FamilySession], days: [LocalDate], l10n: L10n, digits: SchoolDigits, overlapping: Set<String> = [], marksDeparted: Bool = false
+        sessions: [FamilySession], days: [LocalDate], l10n: L10n, digits: SchoolDigits, overlapping: Set<String> = [], marksDeparted: Bool = false,
+        monthNames: String? = nil
     ) -> [MbLesson] {
         sessions.compactMap { session in
             guard let date = LocalDate(iso: session.date), let index = days.firstIndex(of: date),
@@ -304,6 +307,10 @@ enum FamilyWeekLogic {
                 notes.append(l10n.t("schedule-cancel-note", note))
             }
             notes += session.changes.map { describe($0, of: session, l10n: l10n, digits: digits) }
+            // 066 FR-032c: moved to another day.
+            if let from = session.movedFrom.flatMap({ LocalDate(iso: $0) }) {
+                notes.append(l10n.t("schedule-mark-moved", formatDayDate(from, language: l10n.language.rawValue, monthNames: monthNames, digits: digits)))
+            }
             let overlaps = overlapping.contains(session.id)
             let extra = session.extra || session.extraSession != nil
             // 039 FR-017, FR-018: the type as a sub-line, the note where the week shows notes.
@@ -317,7 +324,7 @@ enum FamilyWeekLogic {
                 // The office alone reads that a lesson's teacher has left the school (003 FR-027).
                 else if marksDeparted && session.teacherLeft { l10n.t("schedule-needs-teacher-ended") }
                 else if extra { l10n.t("extra-mark") }
-                else if !session.changes.isEmpty || session.status == "changed" { l10n.t("schedule-chip-changed") }
+                else if !session.changes.isEmpty || session.movedFrom != nil || session.status == "changed" { l10n.t("schedule-chip-changed") }
                 else if session.cover { l10n.t("cover-badge") }
                 else if overlaps { l10n.t("subject-week-overlap") }
                 else { nil }

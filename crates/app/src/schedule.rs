@@ -10,7 +10,7 @@
 
 use std::collections::BTreeMap;
 
-use chrono::{Datelike, NaiveDate};
+use chrono::{Datelike, NaiveDate, NaiveDateTime, NaiveTime, Timelike};
 use db::timetable::reads::{Mark, SessionView};
 use i18n::{Args, Translator};
 
@@ -103,7 +103,6 @@ pub fn week_grid_with_holidays(
     today: NaiveDate, selected: Option<&str>, base: &str, tr: Translator, fmt: &SchoolFormat,
     links: impl Fn(&SessionView) -> CellLinks, include_holidays: bool,
 ) -> WeekGrid {
-    use chrono::Timelike;
     let mins = |t: chrono::NaiveTime| t.hour() * 60 + t.minute();
     let visible: Vec<_> = views.iter().filter(|v| v.date >= from && v.date < from + chrono::Duration::days(7) && (include_holidays || !v.is_holiday())).collect();
     let (from_hour, hours) = grid_hours(visible.iter().map(|v| mins(v.start)).min(), visible.iter().map(|v| mins(v.end)).max());
@@ -136,27 +135,7 @@ pub fn week_grid_with_holidays(
                 href: format!("{base}{}week={from}&day={weekday}", query_sep(base)),
                 ..GridDay::default()
             };
-            if let Some(meta) = calendar.iter().find(|c| c.date == date) {
-                if meta.rest && !meta.teaching && !visible.iter().any(|v| v.date == date) {
-                    day.shade = Some(DayShade::RestDay);
-                    day.reason = tr.t("wg-rest-day");
-                }
-                for exception in &meta.exceptions {
-                    let label = match &exception.programme {
-                        Some(p) => tr.t_args("wg-partial-closure", &Args::new().str("name", exception.name.clone()).str("programme", p.clone())),
-                        None => exception.name.clone(),
-                    };
-                    if !day.reason.is_empty() {
-                        day.reason.push_str(" · ");
-                    }
-                    day.reason.push_str(&label);
-                    day.shade = Some(if exception.kind == "holiday" && exception.programme.is_none() {
-                        DayShade::Holiday { name: exception.name.clone() }
-                    } else {
-                        DayShade::Closure { name: exception.name.clone(), programmes: exception.programme.clone().into_iter().collect() }
-                    });
-                }
-            }
+            shade_day(&mut day, date, calendar, visible.iter().any(|v| v.date == date), tr);
             // Older fixtures may represent a published holiday only by its cancelled session.
             for v in views.iter().filter(|v| v.date == date && v.is_holiday()) {
                 if day.reason.is_empty() {
@@ -225,6 +204,307 @@ pub fn week_grid_with_holidays(
     grid.ticks = (from_hour..from_hour + hours).map(|h| GridTick { label: fmt.digits(&format!("{h:02}:00")), classes: format!("wg-h{h} wg-m0") }).collect();
     grid.assign_lanes();
     grid
+}
+
+/// The shading of a day and its reason: a weekly rest day with no lesson, a holiday or a closure.
+fn shade_day(day: &mut GridDay, date: NaiveDate, calendar: &[db::timetable::reads::CalendarDay], has_lessons: bool, tr: Translator) {
+    let Some(meta) = calendar.iter().find(|c| c.date == date) else { return };
+    if meta.rest && !meta.teaching && !has_lessons {
+        day.shade = Some(DayShade::RestDay);
+        day.reason = tr.t("wg-rest-day");
+    }
+    for exception in &meta.exceptions {
+        let label = match &exception.programme {
+            Some(p) => tr.t_args("wg-partial-closure", &Args::new().str("name", exception.name.clone()).str("programme", p.clone())),
+            None => exception.name.clone(),
+        };
+        if !day.reason.is_empty() {
+            day.reason.push_str(" · ");
+        }
+        day.reason.push_str(&label);
+        day.shade = Some(if exception.kind == "holiday" && exception.programme.is_none() {
+            DayShade::Holiday { name: exception.name.clone() }
+        } else {
+            DayShade::Closure { name: exception.name.clone(), programmes: exception.programme.clone().into_iter().collect() }
+        });
+    }
+}
+
+// ---------------------------------------------------------------------------------------------
+// The week drawn to scale (066 FR-002 to FR-005): the server places everything, in classes.
+
+/// One lesson of the week shown.
+#[derive(Clone, Debug)]
+pub struct WeekLesson {
+    pub id: String,
+    pub date: NaiveDate,
+    pub start: NaiveTime,
+    pub end: NaiveTime,
+    pub group: String,
+    pub teacher: String,
+    pub room: String,
+    /// A word on the block («ملغاة هذه المرة», «هذه المرة فقط»); empty for none.
+    pub mark: String,
+    pub cancelled: bool,
+    /// The lesson just changed.
+    pub highlighted: bool,
+    /// Where pressing it leads.
+    pub href: String,
+    /// The `blocks` address of a lesson that can be dragged; empty when it cannot.
+    pub movable: String,
+}
+
+/// A time offered to the lesson being moved: a button of the form around the week.
+#[derive(Clone, Debug)]
+pub struct WeekPlace {
+    pub date: NaiveDate,
+    pub start: NaiveTime,
+    pub end: NaiveTime,
+    /// The form field it sends, and its value.
+    pub field: &'static str,
+    pub value: String,
+    pub note: String,
+    pub warn: bool,
+}
+
+/// What [`week_axis`] draws.
+pub struct AxisInput<'a> {
+    /// The first of the seven days shown.
+    pub from: NaiveDate,
+    /// The school's clock.
+    pub now: NaiveDateTime,
+    /// The `?day=` parameter (ISO weekday): the day opened wide. After a change, the changed lesson's.
+    pub open: Option<&'a str>,
+    /// The page's address, for the day links; may carry a query.
+    pub base: &'a str,
+    pub calendar: &'a [db::timetable::reads::CalendarDay],
+    /// The lesson hours, read from the regular lessons; overlaps and repeats are fine.
+    pub hours: &'a [(NaiveTime, NaiveTime)],
+    pub lessons: &'a [WeekLesson],
+    /// Choosing a new time: every day is then as wide as the others.
+    pub places: &'a [WeekPlace],
+}
+
+#[derive(Clone, Debug, Default)]
+pub struct WeekAxis {
+    pub label: String,
+    /// The minute of the day at the top, for a script that turns a point into a time.
+    pub from_minute: u32,
+    /// The minutes the axis covers, for a lesson drawn on it.
+    pub minutes: u32,
+    /// The height of the axis (`wg-lh… wg-lm…`).
+    pub height: String,
+    /// The offset of the first hour line (`wg-m…`).
+    pub lines: String,
+    pub ticks: Vec<GridTick>,
+    /// The stripes outside lesson hours, placement classes, the same on every day.
+    pub shut: Vec<String>,
+    pub days: Vec<AxisDay>,
+    pub selected_day: i16,
+    /// More than two lessons overlap somewhere: the open day is wide and the others are previews.
+    pub one_open: bool,
+    /// The most lessons side by side.
+    pub lanes: usize,
+}
+
+#[derive(Clone, Debug, Default)]
+pub struct AxisDay {
+    pub head: GridDay,
+    pub narrow: bool,
+    pub lessons: Vec<AxisLesson>,
+    pub places: Vec<AxisPlace>,
+    /// The placement of the current-time line, on today only.
+    pub now: Option<String>,
+}
+
+#[derive(Clone, Debug, Default)]
+pub struct AxisLesson {
+    pub id: String,
+    pub classes: String,
+    pub start: String,
+    pub end: String,
+    pub group: String,
+    pub teacher: String,
+    pub room: String,
+    pub mark: String,
+    /// The times, shown when they are not one of the lesson hours.
+    pub time: String,
+    /// Everything about the lesson, for the tooltip and screen readers.
+    pub full: String,
+    pub cancelled: bool,
+    pub highlighted: bool,
+    pub href: String,
+    /// It shares its time with another lesson.
+    pub shared: bool,
+    pub movable: String,
+}
+
+#[derive(Clone, Debug, Default)]
+pub struct AxisPlace {
+    pub classes: String,
+    pub range: String,
+    pub field: &'static str,
+    pub value: String,
+    pub note: String,
+    pub warn: bool,
+}
+
+/// Lanes rules exist for in `schedule.css`.
+// shortcut: beyond 48 lessons at once the last lane is shared; generate more classes if a school gets there.
+const MAX_LANES: usize = 48;
+
+/// `(lane, lanes, width)` of each `(start, end)`, sorted by start: lessons that overlap split the day, and one
+/// takes the free lanes beside it (FR-004).
+fn lanes(times: &[(u32, u32)]) -> Vec<(usize, usize, usize)> {
+    let hit = |a: (u32, u32), b: (u32, u32)| a.0 < b.1 && b.0 < a.1;
+    let mut out = vec![(0, 1, 1); times.len()];
+    let mut first = 0;
+    while first < times.len() {
+        let (mut last, mut end) = (first + 1, times[first].1);
+        while last < times.len() && times[last].0 < end {
+            end = end.max(times[last].1);
+            last += 1;
+        }
+        for i in first..last {
+            let lane = (0..).find(|lane| !(first..i).any(|o| out[o].0 == *lane && hit(times[o], times[i]))).unwrap_or(0);
+            out[i].0 = lane;
+        }
+        let count = (first..last).map(|i| out[i].0 + 1).max().unwrap_or(1);
+        for i in first..last {
+            let mut width = 1;
+            while out[i].0 + width < count && !(first..last).any(|o| out[o].0 == out[i].0 + width && hit(times[o], times[i])) {
+                width += 1;
+            }
+            out[i] = (out[i].0, count, width);
+        }
+        first = last;
+    }
+    out
+}
+
+/// The week on a time axis. Its component is `week_axis` in `components/week_grid.html`.
+pub fn week_axis(input: AxisInput<'_>, tr: Translator, fmt: &SchoolFormat) -> WeekAxis {
+    let minute = |t: NaiveTime| t.hour() * 60 + t.minute();
+    let days: Vec<NaiveDate> = (0..7).map(|o| input.from + chrono::Duration::days(o)).collect();
+    let shown: Vec<&WeekLesson> = input.lessons.iter().filter(|l| days.contains(&l.date)).collect();
+
+    let mut hours: Vec<(u32, u32)> = input.hours.iter().map(|(a, b)| (minute(*a), minute(*b))).collect();
+    hours.sort_unstable();
+    // Half an hour before the first lesson hour to an hour after the last, farther for a lesson outside (FR-002).
+    let first = hours.first().map(|h| h.0.saturating_sub(30));
+    let last = hours.iter().map(|h| h.1).max().map(|m| (m + 60).min(24 * 60));
+    let lo = first.into_iter().chain(shown.iter().map(|l| minute(l.start))).chain(input.places.iter().map(|x| minute(x.start))).min().unwrap_or(8 * 60) / 5 * 5;
+    let hi = last.into_iter().chain(shown.iter().map(|l| minute(l.end).div_ceil(5) * 5)).chain(input.places.iter().map(|x| minute(x.end).div_ceil(5) * 5)).max().unwrap_or(16 * 60).max(lo + 60);
+    // The classes count from the top of the axis, not from midnight.
+    let top = |m: u32| format!("wg-h{} wg-m{}", (m - lo) / 60, (m - lo) % 60 / 5);
+    let tall = |len: u32| format!("wg-lh{} wg-lm{}", len / 60, len % 60 / 5);
+    let place = |a: u32, b: u32| WeekGrid::place(a - lo, b - lo);
+
+    let mut shut = Vec::new();
+    if !hours.is_empty() {
+        let mut free = lo;
+        for &(a, b) in hours.iter().chain([&(hi, hi)]) {
+            let a = a / 5 * 5;
+            if a > free {
+                shut.push(place(free, a.min(hi)));
+            }
+            free = free.max(b.div_ceil(5) * 5);
+        }
+    }
+
+    let mut axis = WeekAxis {
+        label: tr.t("timetable-grid-label"),
+        from_minute: lo,
+        minutes: hi - lo,
+        height: tall(hi - lo),
+        lines: format!("wg-m{}", (60 - lo % 60) % 60 / 5),
+        ticks: (lo.div_ceil(60)..hi.div_ceil(60)).map(|h| GridTick { label: fmt.digits(&format!("{h:02}:00")), classes: top(h * 60) }).collect(),
+        shut,
+        lanes: 1,
+        ..WeekAxis::default()
+    };
+
+    let today = input.now.date();
+    for &date in &days {
+        let weekday = date.weekday().number_from_monday() as i16;
+        let mut head = GridDay {
+            weekday,
+            name: tr.t(&format!("weekday-{weekday}")),
+            date: fmt.date(date),
+            date_iso: date.to_string(),
+            date_day: fmt.date(date).split_whitespace().next().unwrap_or_default().to_string(),
+            is_today: date == today,
+            href: format!("{}{}week={}&day={weekday}", input.base, query_sep(input.base), input.from),
+            ..GridDay::default()
+        };
+        let mut lessons: Vec<&WeekLesson> = shown.iter().copied().filter(|l| l.date == date).collect();
+        shade_day(&mut head, date, input.calendar, !lessons.is_empty(), tr);
+        lessons.sort_by(|a, b| (a.start, a.end, &a.group).cmp(&(b.start, b.end, &b.group)));
+        let times: Vec<(u32, u32)> = lessons.iter().map(|l| (minute(l.start) / 5 * 5, minute(l.end).div_ceil(5) * 5)).collect();
+        let lessons = lessons
+            .iter()
+            .zip(lanes(&times))
+            .zip(&times)
+            .map(|((l, (lane, count, width)), &(a, b))| {
+                let count = count.min(MAX_LANES);
+                axis.lanes = axis.lanes.max(count);
+                let range = span(fmt, l.start, l.end);
+                let usual = hours.contains(&(minute(l.start), minute(l.end)));
+                AxisLesson {
+                    id: l.id.clone(),
+                    classes: format!("{} wg-i{} wg-n{count} wg-w{}", place(a, b), lane.min(count - 1), width.min(count)),
+                    start: domain::timetable::format_time(l.start),
+                    end: domain::timetable::format_time(l.end),
+                    full: [&l.group, &l.teacher, &l.room, &range, &l.mark].into_iter().filter(|s| !s.is_empty()).map(String::as_str).collect::<Vec<_>>().join(" · "),
+                    group: l.group.clone(),
+                    teacher: l.teacher.clone(),
+                    room: l.room.clone(),
+                    mark: l.mark.clone(),
+                    time: if usual { String::new() } else { range },
+                    cancelled: l.cancelled,
+                    highlighted: l.highlighted,
+                    href: l.href.clone(),
+                    shared: count > 1,
+                    movable: l.movable.clone(),
+                }
+            })
+            .collect();
+        let now = minute(input.now.time());
+        let mut offered: Vec<&WeekPlace> = input.places.iter().filter(|x| x.date == date).collect();
+        offered.sort_by_key(|x| (x.start, x.end));
+        let at: Vec<(u32, u32)> = offered.iter().map(|x| (minute(x.start) / 5 * 5, minute(x.end).div_ceil(5) * 5)).collect();
+        let places = offered
+            .iter()
+            .zip(lanes(&at))
+            .zip(&at)
+            .map(|((x, (lane, count, width)), &(a, b))| {
+                let count = count.min(MAX_LANES);
+                AxisPlace {
+                    classes: format!("{} wg-i{} wg-n{count} wg-w{}", place(a, b), lane.min(count - 1), width.min(count)),
+                    range: span(fmt, x.start, x.end),
+                    field: x.field,
+                    value: x.value.clone(),
+                    note: x.note.clone(),
+                    warn: x.warn,
+                }
+            })
+            .collect();
+        axis.days.push(AxisDay { now: (head.is_today && (lo..hi).contains(&now)).then(|| top(now)), head, lessons, places, narrow: false });
+    }
+
+    // Today opens first, otherwise the first teaching day (FR-004).
+    let teaches = |d: &&AxisDay| !matches!(d.head.shade, Some(DayShade::RestDay | DayShade::Holiday { .. }));
+    let default = axis.days.iter().filter(teaches).find(|d| d.head.is_today).or_else(|| axis.days.iter().find(teaches));
+    let default = default.map_or_else(|| input.from.weekday().number_from_monday() as i16, |d| d.head.weekday);
+    axis.selected_day = WeekGrid::selected(input.open, default);
+    axis.one_open = axis.lanes > 2 && input.places.is_empty();
+    if !input.places.is_empty() {
+        axis.lanes = 1;
+    }
+    for day in &mut axis.days {
+        day.narrow = axis.one_open && day.head.weekday != axis.selected_day;
+    }
+    axis
 }
 
 /// One session, ready to show.
@@ -325,12 +605,16 @@ pub fn row(view: &SessionView, tr: Translator, fmt: &SchoolFormat, change_href: 
                     },
                 });
             }
+            // 066 FR-032c: moved to another day.
+            if let Some(day) = view.moved_from {
+                notes.push(tr.t_args("schedule-mark-moved", &Args::new().str("date", fmt.session_day(day))));
+            }
             crate::extra_sessions::push_notes(view, tr, &mut notes);
             if view.cover {
                 ("excused", tr.t("cover-badge"))
             } else if view.extra {
                 ("extra", tr.t("extra-mark"))
-            } else if !marks.is_empty() {
+            } else if !marks.is_empty() || view.moved_from.is_some() {
                 ("neutral", tr.t("schedule-chip-changed"))
             } else {
                 ("", String::new())
@@ -530,6 +814,8 @@ pub fn session_json(v: &SessionView, tr: Translator) -> serde_json::Value {
         "extra_session": crate::extra_sessions::session_json(v, tr),
         "changes": changes,
         "needs_teacher": v.needs_teacher,
+        // 066 FR-032c: the day a moved lesson was on; its old hours are in `changes`.
+        "moved_from": v.moved_from.map(|d| d.to_string()),
         // The teacher of record is the substitute when it comes from cover (004 T073); 019 shows it as cover.
         "cover": v.teacher_id.filter(|_| v.cover).map(|id| json!({ "staff_id": id, "name": v.teacher_name })),
     })
@@ -659,7 +945,6 @@ pub fn today_of(views: &[SessionView]) -> Today {
 mod tests {
     use super::*;
     use arabic::DigitSystem;
-    use chrono::NaiveTime;
     use i18n::Lang;
     use uuid::Uuid;
 
@@ -695,6 +980,7 @@ mod tests {
             needs_teacher: "none".into(),
             editable: true,
             cover: false,
+            moved_from: None,
         }
     }
 
@@ -770,6 +1056,95 @@ mod tests {
         assert_eq!(d.len(), 1);
         assert!(d[0].rows.is_empty());
         assert!(d[0].banner.as_deref().unwrap_or_default().contains("عطلة الربيع"));
+    }
+
+    fn lesson(id: &str, date: NaiveDate, start: (u32, u32), end: (u32, u32)) -> WeekLesson {
+        WeekLesson {
+            id: id.into(),
+            date,
+            start: time(start.0, start.1),
+            end: time(end.0, end.1),
+            group: format!("group {id}"),
+            teacher: "teacher".into(),
+            room: "room".into(),
+            mark: String::new(),
+            cancelled: false,
+            highlighted: false,
+            href: format!("/lesson/{id}"),
+            movable: String::new(),
+        }
+    }
+
+    /// Sunday 10 January 2027.
+    fn sunday() -> NaiveDate {
+        NaiveDate::from_ymd_opt(2027, 1, 10).unwrap()
+    }
+
+    fn axis_of(lessons: &[WeekLesson], open: Option<&str>, now: NaiveDateTime) -> WeekAxis {
+        let (tr, fmt) = setup();
+        let hours = [(time(8, 0), time(9, 0)), (time(9, 0), time(10, 0)), (time(14, 0), time(16, 0))];
+        week_axis(AxisInput { from: sunday(), now, open, base: "/week?by=all", calendar: &[], hours: &hours, lessons, places: &[] }, tr, &fmt)
+    }
+
+    #[test]
+    fn the_axis_runs_around_the_lesson_hours_and_stripes_the_rest() {
+        let at = sunday().and_time(time(7, 40));
+        let a = axis_of(&[], None, at);
+        // 07:30 to 17:00; the first hour line is half an hour down.
+        assert_eq!((a.from_minute, a.height.as_str(), a.lines.as_str()), (450, "wg-lh9 wg-lm6", "wg-m6"));
+        assert_eq!(a.shut, [WeekGrid::place(0, 30), WeekGrid::place(150, 390), WeekGrid::place(510, 570)]);
+        assert_eq!(a.ticks.len(), 9);
+        assert_eq!(a.ticks[0].classes, "wg-h0 wg-m6");
+        assert_eq!(a.days[0].now.as_deref(), Some("wg-h0 wg-m2"));
+        assert!(a.days[1..].iter().all(|d| d.now.is_none()));
+        // A lesson outside pushes the axis.
+        let far = axis_of(&[lesson("x", sunday(), (6, 40), (18, 0))], None, at);
+        assert_eq!((far.from_minute, far.height.as_str()), (400, "wg-lh11 wg-lm4"));
+    }
+
+    #[test]
+    fn lessons_share_the_width_and_use_the_free_lane_beside_them() {
+        // a: 08-10; b: 08-09; c: 08-09; d: 09-10 takes b's lane and c's free one.
+        assert_eq!(lanes(&[(480, 600), (480, 540), (480, 540), (540, 600), (600, 660)]), [(0, 3, 1), (1, 3, 1), (2, 3, 1), (1, 3, 2), (0, 1, 1)]);
+        assert!(lanes(&[]).is_empty());
+    }
+
+    #[test]
+    fn a_third_overlap_opens_one_day_and_narrows_the_others() {
+        let (sun, mon) = (sunday(), sunday().succ_opt().unwrap());
+        let mut week = vec![lesson("a", sun, (8, 0), (9, 0)), lesson("b", sun, (8, 0), (9, 0))];
+        let at = mon.and_time(time(8, 0));
+        let two = axis_of(&week, None, at);
+        assert!(!two.one_open && two.days.iter().all(|d| !d.narrow));
+        week.push(lesson("c", sun, (8, 30), (9, 30)));
+        let three = axis_of(&week, None, at);
+        assert!(three.one_open);
+        assert_eq!((three.lanes, three.selected_day), (3, 1), "today opens first");
+        assert_eq!(three.days.iter().filter(|d| !d.narrow).map(|d| d.head.weekday).collect::<Vec<_>>(), [1]);
+        assert_eq!(axis_of(&week, Some("7"), at).selected_day, 7, "the asked or changed day");
+        assert_eq!(axis_of(&week, None, at + chrono::Duration::days(30)).selected_day, 7, "otherwise the first day");
+    }
+
+    #[derive(askama::Template)]
+    #[template(source = r#"{% import "components/week_grid.html" as wg %}{% call wg::week_axis(w) %}{% endcall %}"#, ext = "html")]
+    struct Page {
+        w: WeekAxis,
+        tr: Translator,
+    }
+
+    #[test]
+    fn the_component_carries_the_full_text_and_draws_previews() {
+        use askama::Template;
+        let sun = sunday();
+        let mut week: Vec<_> = ["a", "b", "c"].iter().map(|id| lesson(id, sun, (8, 0), (9, 0))).collect();
+        week[0].highlighted = true;
+        week.push(WeekLesson { mark: "مرة".into(), cancelled: true, ..lesson("d", sun.succ_opt().unwrap(), (8, 30), (9, 30)) });
+        let w = axis_of(&week, None, sun.and_time(time(8, 0)));
+        let html = Page { w, tr: setup().0 }.render().unwrap();
+        assert!(html.contains("title=\"group a · teacher · room · ") && html.contains("aria-label=\"group a · "));
+        assert!(html.contains("data-hl") && html.contains("data-cancelled") && html.contains("wg-now") && html.contains("wg-shut"));
+        assert!(html.contains("wg-bar") && html.contains("data-narrow") && html.contains("href=\"/week?by=all&#38;week=2027-01-10&#38;day=1\""), "{html}");
+        assert!(html.contains("wg-h1 wg-m0 wg-lh1 wg-lm0") && !html.contains("style="), "{html}");
     }
 
     #[test]

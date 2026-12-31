@@ -11,11 +11,9 @@
 {% import "components/content.html" as content %}
 {% import "components/feedback.html" as fb %}
 {% import "components/navigation.html" as nav %}
-{% import "components/week_grid.html" as wg %}
 {% block page %}
 {{ nav::page_header(title, no_actions, back_href, tr.t("action-back")) }}
 {% if let Some(text) = problem %}{{ fb::banner("error", text) }}{% endif %}
-{% call wg::week_grid(grid) %}{% endcall %}
 
 <section class="stack" aria-labelledby="pv-facts-h" data-testid="pv-facts">
   <h2 class="t-heading" id="pv-facts-h">{{ tr.t("timetable-preview-affected") }}</h2>
@@ -49,6 +47,7 @@
         {% if !c.after.is_empty() %}<span class="row-secondary">{{ tr.t("timetable-preview-after") }}: <span class="sched-range">{{ c.after }}</span></span>{% endif %}
       </div>
       {{ content::status(c.kind_chip, c.kind_label) }}
+      {% if !c.undo_action.is_empty() %}<form method="post" action="{{ c.undo_action }}">{% call actions::button(tr.t("change-undo"), "secondary", "submit", "undo-2") %}{% endcall %}</form>{% endif %}
     </li>
     {% endfor %}
   </ul>

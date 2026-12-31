@@ -1,4 +1,4 @@
-// The timetable editor, the preview and the publication (feature 003 US4 T071; quickstart V8 to V12 and V26).
+// Preparing a timetable, its review and its publication (feature 066 US5 T081; feature 003 quickstart V8 to V12 and V26).
 //
 // Runs against the devserver with a fresh seeded database. Fixture people never sign in on their own: cookies
 // come from sessionCookies (auth/support.ts). The desktop and phone projects share one database, so the spec builds
@@ -60,7 +60,7 @@ test('V8 to V12 the director drafts a week, is refused a clash, assigns a teache
         // The days start at the school's first teaching day: Sunday first, and Saturday for the Arabic programme.
         // (A wide screen with JavaScript hides the tabs behind the grid, so they are found by class, not by role.)
         const tabs = page.locator('.wg-head');
-        await expect(tabs.first()).toHaveText('الأحد');
+        await expect(tabs.first()).toContainText('الأحد');
         if (phone) await expect(page.locator('.wg-head:visible')).toHaveCount(1);
 
         // V8: Amina at 08:00, then a clash for her at 08:30 names what is booked and when.
@@ -88,6 +88,17 @@ test('V8 to V12 the director drafts a week, is refused a clash, assigns a teache
         await expect(page.locator('.banner').first()).toContainText('أُضيفت الحصة');
         // A slot with no room warns and never blocks.
         await expect(page.locator('[data-testid=tt-warnings]')).toContainText('حصص بلا قاعة');
+
+        // 066 FR-038: a lesson moved with the keys is saved at once, and the bar counts what differs.
+        if (!phone) {
+        await page.goto(`${editor}?day=${SUNDAY}`);
+        const last = page.locator('.wg-col a.wg-lesson[data-move]', { hasText: `جدول ${stamp}` });
+        await last.focus();
+        await Promise.all([page.waitForResponse((r) => r.url().includes('/blocks')), page.keyboard.press('ArrowDown')]);
+        await Promise.all([page.waitForURL(/notice=slot-saved/), page.keyboard.press('Enter')]);
+        await expect(last).toHaveAttribute('data-start', '10:15');
+        await expect(page.getByTestId('tt-changed')).toContainText('التغييرات');
+        }
 
         // A stale revision: change the slot from two pages; the second save is refused.
         // On a wide screen the grid replaces the day list: its block is the link to the slot's form.

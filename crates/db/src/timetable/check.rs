@@ -36,11 +36,11 @@ pub struct Check {
 
 /// The blocking items and the warnings of a version, or `None` when there is no such version.
 pub async fn check(tx: &impl GenericClient, timetable_id: Uuid, today: NaiveDate) -> Result<Option<Check>> {
-    let exists = tx.query_typed("SELECT 1 FROM timetables WHERE id = $1", &[(&timetable_id, Type::UUID)]).await?;
-    if exists.is_empty() {
+    let found = tx.query_typed("SELECT effective_from FROM timetables WHERE id = $1", &[(&timetable_id, Type::UUID)]).await?;
+    let Some(row) = found.first() else {
         return Ok(None);
-    }
-    let slot_rows = slots::list(tx, timetable_id).await?;
+    };
+    let slot_rows = slots::list(tx, timetable_id, row.try_get::<_, NaiveDate>(0)?.max(today)).await?;
     let blocking = blocking(tx, timetable_id, &slot_rows).await?;
     let warnings = warnings(tx, timetable_id, None, today).await?;
     Ok(Some(Check { blocking, warnings }))
@@ -94,6 +94,8 @@ pub async fn blocking(tx: &impl GenericClient, timetable_id: Uuid, slot_rows: &[
                JOIN staff st ON st.school_id = sl.school_id AND st.id = sl.teacher_id \
                JOIN persons pn ON pn.school_id = st.school_id AND pn.id = st.person_id \
               WHERE sl.timetable_id = $1 AND sl.removed_at IS NULL \
+                AND (sl.valid_from IS NULL OR sl.valid_from <= t.effective_from) \
+                AND (sl.valid_to IS NULL OR t.effective_from < sl.valid_to) \
               ORDER BY sl.weekday, sl.start_time, sl.id",
             &[(&timetable_id, Type::UUID)],
         )
@@ -139,8 +141,10 @@ pub async fn warnings(tx: &impl GenericClient, timetable_id: Uuid, only: Option<
                JOIN programmes p ON p.school_id = gr.school_id AND p.id = gr.programme_id \
                LEFT JOIN staff st ON st.school_id = sl.school_id AND st.id = sl.teacher_id \
               WHERE sl.timetable_id = $1 AND sl.removed_at IS NULL AND ($2::uuid IS NULL OR sl.id = $2) \
+                AND (sl.valid_from IS NULL OR sl.valid_from <= greatest(t.effective_from, $4::date)) \
+                AND (sl.valid_to IS NULL OR greatest(t.effective_from, $4::date) < sl.valid_to) \
               ORDER BY sl.weekday, sl.start_time, sl.id",
-            &[(&timetable_id, Type::UUID), (&only, Type::UUID), (&PERIOD_DAYS, Type::INT4)],
+            &[(&timetable_id, Type::UUID), (&only, Type::UUID), (&PERIOD_DAYS, Type::INT4), (&today, Type::DATE)],
         )
         .await?;
     let codes = [
@@ -165,7 +169,10 @@ pub async fn warnings(tx: &impl GenericClient, timetable_id: Uuid, only: Option<
     }
     let overlaps = tx
         .query_typed(
-            "WITH sl AS (SELECT id, group_id, weekday, start_time, end_time FROM timetable_slots WHERE timetable_id = $1 AND removed_at IS NULL), \
+            "WITH sl AS (SELECT x.id, x.group_id, x.weekday, x.start_time, x.end_time FROM timetable_slots x JOIN timetables t ON t.id = x.timetable_id \
+                          WHERE x.timetable_id = $1 AND x.removed_at IS NULL \
+                            AND (x.valid_from IS NULL OR x.valid_from <= greatest(t.effective_from, $3::date)) \
+                            AND (x.valid_to IS NULL OR greatest(t.effective_from, $3::date) < x.valid_to)), \
                   ref AS (SELECT greatest(t.effective_from, $3::date) AS d FROM timetables t WHERE t.id = $1) \
              SELECT a.id, b.id, count(DISTINCT ea.student_id) \
                FROM sl a \

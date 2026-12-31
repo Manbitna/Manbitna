@@ -97,6 +97,8 @@ pub const KNOWN_ACTIONS: &[&str] = &[
     "session_change.published",
     "session.cancelled",
     "session.reinstated",
+    "timetable_change.applied",
+    "timetable_change.undone",
     "absence.reported",
     "absence.updated",
     "absence.confirmed",

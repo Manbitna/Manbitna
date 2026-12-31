@@ -162,5 +162,5 @@ pub async fn write(tx: &Transaction<'_>, r: &Rows) -> Result<()> {
         &[&SCHOOL, &session, &after, &r.director],
     )
     .await?;
-    Ok(())
+    super::timetable_changes::write(tx, r).await
 }
