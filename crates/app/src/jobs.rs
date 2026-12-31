@@ -690,7 +690,7 @@ pub async fn outbox_sweep(db: &Db, queue: &dyn EventsJobs, now_ms: u64) -> Resul
         if scan.due.is_empty() {
             continue;
         }
-        let ids: Vec<Uuid> = scan.due.iter().map(|r| r.id).collect();
+        let ids = scan.due;
         let messages = EventsMessage::for_ids(school, &ids);
         queue.send(&messages).await.map_err(|e| JobError(e.to_string()))?;
         let job = begin_job(&mut conn, school, uuid_v7(now_ms)).await?;

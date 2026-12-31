@@ -159,7 +159,8 @@ pub async fn due_for_sweep(tx: &impl GenericClient, now: DateTime<Utc>, limit: i
 /// What one sweep pass of a school finds: the rows to re-enqueue and how many are beyond help.
 #[derive(Clone, Debug, PartialEq)]
 pub struct Scan {
-    pub due: Vec<OutboxRow>,
+    /// Ids only: one row whose kind this code does not know must not stop the sweep of every school.
+    pub due: Vec<Uuid>,
     /// Unprocessed rows that used up their attempts: only counted, once per tick.
     pub exhausted: i64,
 }
@@ -171,8 +172,7 @@ pub async fn scan(tx: &impl GenericClient, now: DateTime<Utc>, limit: i64) -> Re
     let rows = tx
         .query_typed(
             "WITH due AS ( \
-                 SELECT id, kind::text AS kind, dedupe_key, payload, created_at, enqueued_at, processed_at, attempts \
-                   FROM attendance_outbox \
+                 SELECT id, created_at FROM attendance_outbox \
                   WHERE school_id = (SELECT app.current_school_id()) \
                     AND processed_at IS NULL AND (not_before IS NULL OR not_before <= $1::timestamptz) AND attempts < $3 \
                     AND coalesce(enqueued_at, created_at) < $1::timestamptz - make_interval(mins => 2 << attempts::integer) \
@@ -180,18 +180,16 @@ pub async fn scan(tx: &impl GenericClient, now: DateTime<Utc>, limit: i64) -> Re
              ex AS ( \
                  SELECT count(*) AS n FROM attendance_outbox \
                   WHERE school_id = (SELECT app.current_school_id()) AND processed_at IS NULL AND attempts >= $3) \
-             SELECT d.id, d.kind, d.dedupe_key, d.payload, d.created_at, d.enqueued_at, d.processed_at, d.attempts, ex.n \
+             SELECT d.id, ex.n \
                FROM ex LEFT JOIN due d ON true \
               ORDER BY d.created_at, d.id",
             &[(&now, Type::TIMESTAMPTZ), (&limit, Type::INT8), (&max, Type::INT2)],
         )
         .await?;
-    let exhausted: i64 = rows[0].try_get(8)?;
+    let exhausted: i64 = rows[0].try_get(1)?;
     let mut due = Vec::new();
     for r in &rows {
-        if r.try_get::<_, Option<Uuid>>(0)?.is_some() {
-            due.push(row(r)?);
-        }
+        due.extend(r.try_get::<_, Option<Uuid>>(0)?);
     }
     Ok(Scan { due, exhausted })
 }

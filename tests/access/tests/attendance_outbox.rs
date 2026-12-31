@@ -172,12 +172,12 @@ async fn attendance_the_sweep_returns_unprocessed_rows_with_exponential_spacing_
     let mut app = db.app().await;
     let request = act_as(&db, &mut app, Who::Director).await;
     let scan = outbox::scan(&request.tx, now, 100).await.unwrap();
-    assert!(!scan.due.iter().any(|r| r.id == rows[0]));
+    assert!(!scan.due.contains(&rows[0]));
     assert!(scan.exhausted >= 1);
     // A processed row is never swept.
     outbox::mark_processed(&request.tx, &[rows[1]], now).await.unwrap();
     let scan = outbox::scan(&request.tx, now, 100).await.unwrap();
-    assert!(!scan.due.iter().any(|r| r.id == rows[1]));
+    assert!(!scan.due.contains(&rows[1]));
 }
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
@@ -244,4 +244,26 @@ async fn attendance_the_sweep_enters_each_school_through_begin_job_and_counts_th
     let again = outbox_sweep(&handle, &queue, now_ms + 1_000).await.expect("a second sweep");
     assert_eq!(again.resent, 0);
     assert_eq!(queue.messages().len(), 2);
+}
+
+/// Features after 004 add kinds this enum does not list (`session_change.notify`). One such row once failed the
+/// sweep of every school, so every kind the database accepts goes through it here.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn attendance_the_sweep_re_enqueues_every_kind_the_database_accepts() {
+    let Some((db, _, _)) = setup().await else { return };
+    db.owner.execute("UPDATE attendance_outbox SET processed_at = now()", &[]).await.unwrap();
+    let kinds = db
+        .owner
+        .execute(
+            "INSERT INTO attendance_outbox (id, school_id, kind, dedupe_key, payload, created_at) \
+             SELECT gen_random_uuid(), $1, k, 'every-kind:' || k, '{}', now() - interval '1 hour' \
+               FROM unnest(enum_range(NULL::outbox_kind)) k",
+            &[&ids::SIDR],
+        )
+        .await
+        .unwrap();
+    let handle = Db::new(TestSource(Arc::new(db)));
+    let now_ms = u64::try_from(Utc::now().timestamp_millis()).unwrap();
+    let summary = outbox_sweep(&handle, &MemoryEventsQueue::default(), now_ms).await.expect("a sweep");
+    assert_eq!(summary.resent as u64, kinds);
 }
