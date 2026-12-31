@@ -1,0 +1,33 @@
+{# The one confirmation (064 FR-010, FR-017, FR-029): before and after, «متى؟», who is told, and a button that
+   repeats the answer. Part of lesson_window.html. #}
+<form method="post" action="{{ root }}/timetable-changes" class="stack form-body wg-confirm" data-testid="change-confirm">
+  {% for (name, value) in c.hidden %}<input type="hidden" name="{{ name }}" value="{{ value }}">{% endfor %}
+  <input type="hidden" name="week" value="{{ week }}"><input type="hidden" name="subject" value="{{ pick }}">
+  <dl class="stack">{% for l in c.lines %}<div class="wg-ba"{% if l.new %} data-new{% endif %}><dt>{{ l.label }}</dt><dd>{{ l.text }}</dd></div>{% endfor %}</dl>
+  {% if !c.moved_room.is_empty() %}{{ fb::banner("info", c.moved_room) }}{% endif %}
+  <fieldset class="radios">
+    <legend>{{ tr.t("change-when") }}</legend>
+    {% for o in c.whens %}
+    <label class="radio"><input class="radio-input" type="radio" name="scope" value="{{ o.value }}"{% if o.checked %} checked{% endif %}{% if !o.allowed %} disabled{% endif %}><span><strong>{{ o.title }}</strong><span class="t-small wg-line">{{ o.hint }}</span></span></label>
+    {% for (tone, text) in o.findings %}<p class="t-small wg-say" data-tone="{{ tone }}" data-testid="finding-{{ o.value }}">{% call actions::sym("triangle-alert", "sm") %}{% endcall %}<span>{{ text }}</span></p>{% endfor %}
+    {% for n in o.notes %}<p class="t-small" data-testid="note-{{ o.value }}">{{ n }}</p>{% endfor %}
+    {% endfor %}
+  </fieldset>
+  {% if c.weekly && !c.singles.is_empty() %}
+  <fieldset class="radios" data-testid="single-changes">
+    <legend>{{ tr.t("change-single-title") }}</legend>
+    <ul>{% for s in c.singles %}<li class="t-small">{{ s }}</li>{% endfor %}</ul>
+    <label class="radio"><input class="radio-input" type="radio" name="singleChanges" value="keep" checked><span>{{ tr.t("change-single-keep") }}</span></label>
+    <label class="radio"><input class="radio-input" type="radio" name="singleChanges" value="replace"><span>{{ tr.t("change-single-replace") }}</span></label>
+  </fieldset>
+  {% endif %}
+  <label class="check"><input class="check-input" type="checkbox" name="notify" value="1" checked><span class="check-mark" aria-hidden="true">{% call actions::sym("check", "sm") %}{% endcall %}</span><span class="check-label">{{ c.notify }}</span></label>
+  {% if !c.told.is_empty() %}<p class="t-small">{{ c.told }}</p>{% endif %}
+  <p class="t-small">{{ c.delay }}</p>
+  {% if c.once || c.weekly %}
+  <button class="btn" data-variant="{% if c.danger %}danger-fill{% else %}primary{% endif %}" type="submit" data-testid="btn-confirm-change">
+    {% if c.once %}<span class="btn-label" data-for="once">{{ tr.t("change-confirm-once") }}</span>{% endif %}
+    {% if c.weekly %}<span class="btn-label" data-for="weekly">{{ tr.t("change-confirm-weekly") }}</span>{% endif %}
+  </button>
+  {% endif %}
+</form>

@@ -98,14 +98,16 @@
       <td class="wg-col {{ a.lines }}{% if d.head.shade.is_some() %} wg-day--shaded{% endif %}" data-weekday="{{ d.head.weekday }}" data-date="{{ d.head.date_iso }}"{% if d.head.weekday == a.selected_day %} data-active{% endif %}{% if d.narrow %} data-narrow{% endif %}>
         {% for z in a.shut %}<span class="wg-shut {{ z }}"></span>{% endfor %}
         {% for l in d.lessons %}
-        <a class="wg-slot wg-lesson{% if d.narrow %} wg-bar{% endif %} {{ l.classes }}"{% if d.narrow %} href="{{ d.head.href }}" tabindex="-1"{% elif !l.href.is_empty() %} href="{{ l.href }}"{% else %} tabindex="0"{% endif %} title="{{ l.full }}" aria-label="{{ l.full }}" draggable="false" data-lesson="{{ l.id }}" data-start="{{ l.start }}" data-end="{{ l.end }}"{% if l.cancelled %} data-cancelled{% endif %}{% if l.highlighted %} data-hl{% endif %}>
+        <a class="wg-slot wg-lesson{% if d.narrow %} wg-bar{% endif %} {{ l.classes }}"{% if d.narrow %} href="{{ d.head.href }}" tabindex="-1"{% elif !l.href.is_empty() %} href="{{ l.href }}"{% else %} tabindex="0"{% endif %} title="{{ l.full }}" aria-label="{{ l.full }}" draggable="false"{% if !d.narrow && !l.movable.is_empty() %} data-move="{{ l.movable }}"{% endif %} data-lesson="{{ l.id }}" data-start="{{ l.start }}" data-end="{{ l.end }}"{% if l.cancelled %} data-cancelled{% endif %}{% if l.highlighted %} data-hl{% endif %}>
           {% if !d.narrow %}<span class="wg-title">{{ l.group }}</span>
           {% if !l.mark.is_empty() %}<em>{{ l.mark }}</em>{% endif %}
           {% if !l.time.is_empty() %}<bdi>{{ l.time }}</bdi>{% endif %}
           {% if l.shared %}<span>{{ l.teacher }}</span><span>{{ l.room }}</span>{% else %}<span>{{ l.teacher }}{% if !l.teacher.is_empty() && !l.room.is_empty() %} · {% endif %}{{ l.room }}</span>{% endif %}
+          {% if !l.movable.is_empty() %}<i class="wg-grip" aria-hidden="true"></i>{% endif %}
           {% elif !l.shared %}<span>{{ l.group }}</span>{% endif %}
         </a>
         {% endfor %}
+        {% for p in d.places %}<button class="wg-slot wg-lesson wg-place {{ p.classes }}" name="{{ p.field }}" value="{{ p.value }}"{% if p.warn %} data-warn{% endif %}><bdi>{{ p.range }}</bdi>{% if !p.note.is_empty() %}<span>{{ p.note }}</span>{% endif %}</button>{% endfor %}
         {% if let Some(now) = d.now %}<span class="wg-now {{ now }}" aria-hidden="true"></span>{% endif %}
       </td>
       {% endfor %}

@@ -2,11 +2,14 @@
 //! ([`preview`]), do it ([`apply`]), take it back ([`undo`]) and list it ([`list`]). What fits is decided by
 //! `domain::timetable_change`; SQL reads facts and keeps the constraints.
 
+pub mod add;
 pub mod apply;
 pub mod facts;
+pub mod family;
 pub mod list;
 pub mod options;
 pub mod preview;
+mod tell;
 pub mod undo;
 
 use chrono::NaiveDate;
@@ -16,6 +19,11 @@ use uuid::Uuid;
 
 use crate::audit::{AuditEvent, audit};
 use crate::context::Request;
+
+/// The families' alert of changes another path made (a published draft, 003).
+pub(crate) async fn tell_families(req: &Request<'_>, changes: &[Uuid]) -> crate::Result<Vec<Uuid>> {
+    tell::tell(req, changes, false, Some(domain::notifications::Event::LessonChanged)).await
+}
 
 pub mod actions {
     pub const APPLIED: &str = "timetable_change.applied";

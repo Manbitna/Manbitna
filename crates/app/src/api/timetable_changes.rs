@@ -15,7 +15,7 @@ use db::context::Request;
 use db::timetable_changes::apply::{self, Confirm};
 use db::timetable_changes::preview::{self, ChangeRequest};
 use db::timetable_changes::undo::{self, Undo};
-use db::timetable_changes::{Action, Refusal, Scope, list, options};
+use db::timetable_changes::{add, Action, Refusal, Scope, list, options};
 use domain::Action as May;
 use serde_json::{Map, Value, json};
 use uuid::Uuid;
@@ -145,11 +145,31 @@ fn change_of(headers: &HeaderMap, req: &Request<'_>, body: &Map<String, Value>) 
     })
 }
 
+/// `add` has no lesson to start from: `groupId`, `date`, `start` and `end` instead.
+fn add_of(headers: &HeaderMap, req: &Request<'_>, change: &ChangeRequest, body: &Map<String, Value>) -> Result<Option<add::AddRequest>, Problem> {
+    if change.action != Action::Add {
+        return Ok(None);
+    }
+    let required = |field: &str| invalid(headers, req, field, "validation-required");
+    Ok(Some(add::AddRequest {
+        group_id: text(body, "groupId").and_then(|v| Uuid::parse_str(&v).ok()).ok_or_else(|| required("groupId"))?,
+        date: change.date.ok_or_else(|| required("date"))?,
+        start: change.start.ok_or_else(|| required("start"))?,
+        end: change.end.ok_or_else(|| required("end"))?,
+        teacher_id: change.teacher_id,
+        room_id: change.room_id.flatten(),
+    }))
+}
+
 async fn preview_change(auth: Auth, Extension(db): Extension<Db>, headers: HeaderMap, body: Bytes) -> Result<Response, Problem> {
     let body = object(&headers, &body)?;
     begin!(auth, db, conn, req);
     let change = change_of(&headers, &req, &body)?;
-    let shown = preview::preview(&req, &change).await.map_err(|e| refused(&auth, &req, &headers, e))?;
+    let shown = match add_of(&headers, &req, &change, &body)? {
+        Some(added) => add::preview(&req, &added).await,
+        None => preview::preview(&req, &change).await,
+    }
+    .map_err(|e| refused(&auth, &req, &headers, e))?;
     Ok(reply(StatusCode::OK, &words::preview_json(translator_for_actor(&req.actor), &shown)))
 }
 
@@ -185,6 +205,7 @@ fn channel(auth: &Auth, headers: &HeaderMap, mcp: bool) -> domain::extra_session
 async fn apply_change(
     auth: Auth,
     State(config): State<Config>,
+    queue: Option<Extension<EventsQueue>>,
     mcp: Option<Extension<McpCall>>,
     Extension(db): Extension<Db>,
     headers: HeaderMap,
@@ -215,9 +236,15 @@ async fn apply_change(
         publication_id: uuid_v7(now_ms),
         assignment_id: uuid_v7(now_ms),
     };
-    let done = apply::apply(&req, &change, &confirm).await.map_err(|e| refused(&auth, &req, &headers, e))?;
+    let done = match add_of(&headers, &req, &change, &body)? {
+        Some(added) => add::apply(&req, &added, &confirm).await,
+        None => apply::apply(&req, &change, &confirm).await,
+    }
+    .map_err(|e| refused(&auth, &req, &headers, e))?;
     let answer = said(&auth, &req, done.id).await?;
+    let school = req.actor.school_id;
     req.commit().await.map_err(|e| auth.internal(e))?;
+    crate::timetable_changes::announce(queue.as_ref().map(|q| &q.0), school, done.intents.into_iter().flatten(), done.delay).await;
     Ok(reply(if done.replayed { StatusCode::OK } else { StatusCode::CREATED }, &answer))
 }
 
@@ -239,11 +266,11 @@ async fn undo_change(
     let client_id = text(&body, "clientId").and_then(|v| Uuid::parse_str(&v).ok()).ok_or_else(|| invalid(&headers, &req, "clientId", "validation-required"))?;
     let reason = translator_for_actor(&req.actor).t("change-undo-reason");
     let input = Undo { client_id, change_id: uuid_v7(now_ms), publication_id: uuid_v7(now_ms), channel: channel(&auth, &headers, mcp.is_some()), reason: &reason };
-    let done = undo::undo(&req, id, &input).await.map_err(|e| refused(&auth, &req, &headers, e))?;
+    let mut done = undo::undo(&req, id, &input).await.map_err(|e| refused(&auth, &req, &headers, e))?;
     // The change that was taken back, now marked undone.
     let answer = said(&auth, &req, id).await?;
     // A restored cancellation tells whoever was told of it (038 FR-062).
-    let sent = match done.restored {
+    let sent = match done.restored.take() {
         Some(restored) => crate::session_cancel::finish(&req, restored, None).await.map_err(|e| match e.code() {
             Ok(code) => auth.problem(code),
             Err(cause) => auth.internal(cause),
@@ -253,5 +280,6 @@ async fn undo_change(
     let school = req.actor.school_id;
     req.commit().await.map_err(|e| auth.internal(e))?;
     crate::session_cancel::announce(&db, queue.as_ref().map(|q| &q.0), school, sent, now_ms).await;
+    crate::timetable_changes::announce(queue.as_ref().map(|q| &q.0), school, done.intents, db::timetable_changes::apply::NOTICE_DELAY).await;
     Ok(reply(if done.replayed { StatusCode::OK } else { StatusCode::CREATED }, &answer))
 }

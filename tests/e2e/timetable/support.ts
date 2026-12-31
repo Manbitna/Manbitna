@@ -4,7 +4,6 @@
 // the seeded published regular timetable is never touched), publish it where they need to, and withdraw it at the
 // end, so the shared seeded data is back as it was. They take the `timetable` lock (locks.ts) for the whole
 // run, because every published special timetable of a school must not overlap another.
-import { rowAction } from '../rows';
 import { expect, type Page } from '@playwright/test';
 
 export const TIMETABLES = '/s/sidr/director/office/timetables/versions';
@@ -97,19 +96,28 @@ export function nextWeekday(isoWeekday: number, minDaysAhead: number): string {
   return new Date(from.getTime() + add * 86_400_000).toISOString().slice(0, 10);
 }
 
-/** Opens the change page of the one session of `group` on `date` (the office's list has a "تعديل" link on it). */
+const DIRECTOR_API = '/api/v1/m/01930000-0000-7000-8000-000000003001';
+const opened = new WeakMap<Page, string>();
+
+/** Picks the one session of `group` on `date` for the drafts that follow. */
 export async function openChange(page: Page, date: string, group: string) {
   await page.goto(`${SESSIONS}?from=${date}&from_to=${date}&group=${group}`);
-  await rowAction(page.getByTestId('session-row').first(), 'تعديل');
-  await expect(page.getByTestId('change-form')).toBeVisible();
+  const href = await page.getByTestId('session-row').first().locator('a.dv-id').getAttribute('href');
+  opened.set(page, /sessions\/([0-9a-f-]{36})/.exec(href!)![1]);
 }
 
-/** Drafts a one-off change from the change page that is open: the fields that change (003 FR-024), the reason. */
+/**
+ * Drafts a one-off change of that session: the fields that change (003 FR-024) and the reason. The office's change
+ * page now leads to the week (064), which applies at once, so drafts are made through the API.
+ */
 export async function draftChange(page: Page, fields: Record<string, string>, reason: string) {
-  for (const [id, value] of Object.entries(fields)) await page.locator(`#${id}`).selectOption(value);
-  await page.locator('#reason').fill(reason);
-  await page.getByRole('button', { name: 'حفظ المسودّة' }).click();
-  await expect(page.locator('.banner').first()).toContainText('حُفظ التعديل مسودّة');
+  const token = (await page.context().cookies()).find((c) => c.name === '__Host-mb_session')!.value;
+  const kind = 'room_id' in fields ? 'room' : 'teacher_id' in fields ? 'teacher' : 'time';
+  const reply = await page.request.post(`${DIRECTOR_API}/session-changes`, {
+    headers: { authorization: `Bearer ${token}` },
+    data: { kind, session_id: opened.get(page), reason, ...fields },
+  });
+  expect(reply.status(), await reply.text()).toBe(201);
 }
 
 /**

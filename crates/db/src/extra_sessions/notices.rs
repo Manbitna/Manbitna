@@ -69,7 +69,7 @@ SELECT o.id, x.session_id, sc.default_language, sc.digit_system::text, coalesce(
   LEFT JOIN staff ts ON ts.school_id = s.school_id AND ts.id = tor.staff_id \
   LEFT JOIN persons tp ON tp.school_id = ts.school_id AND tp.id = ts.person_id \
  WHERE o.school_id = (SELECT app.current_school_id()) AND o.id = ANY ($1) AND o.kind = 'extra_session.notify' \
-   AND o.processed_at IS NULL \
+   AND o.processed_at IS NULL AND (o.not_before IS NULL OR o.not_before <= now()) \
  ORDER BY o.created_at, o.id";
 
 /// The facts of the unprocessed `extra_session.notify` rows among `ids`, oldest first.
@@ -278,7 +278,7 @@ pub async fn processed(job: &Job<'_>, ids: &[Uuid]) -> Result<()> {
     job.tx
         .execute_typed(
             "UPDATE attendance_outbox SET processed_at = now() \
-              WHERE school_id = (SELECT app.current_school_id()) AND id = ANY ($1) AND kind = 'extra_session.notify' AND processed_at IS NULL",
+              WHERE school_id = (SELECT app.current_school_id()) AND id = ANY ($1) AND kind = 'extra_session.notify' AND processed_at IS NULL AND (not_before IS NULL OR not_before <= now())",
             &[(&ids, Type::UUID_ARRAY)],
         )
         .await?;

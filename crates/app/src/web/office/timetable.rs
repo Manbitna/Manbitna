@@ -1,6 +1,6 @@
 //! The weekly timetable, web (feature 003 US4 T085; contracts/web-routes.md "Timetable"; FR-011 to FR-014).
 //!
-//! `GET …/office/timetables` lists the versions (the current regular timetable, the draft, the special ones,
+//! `GET …/office/timetables/regular` lists the versions (the current regular timetable, the draft, the special ones,
 //! the history) and creates a draft, blank or cloned, regular or special. `…/timetables/{id}` is the **editor**:
 //! a seven-day table with an ordinary-link phone day switcher and a sheet with the slot form. The island
 //! `static/js/timetable-grid.js` adds drag-and-resize editing on a wide screen. A clash answers on the
@@ -102,7 +102,9 @@ mod classification_tests {
 pub fn routes() -> Router<Config> {
     let o = "/s/{slug}/{role}/office";
     Router::new()
-        .route(&format!("{o}/timetables"), get(list).post(create))
+        .route(&format!("{o}/timetables"), post(create))
+        // 064: «الجدول» is the week (timetable_week.rs); the list of timetables it replaced.
+        .route(&format!("{o}/timetables/regular"), get(list))
         // «النسخ والمسوّدات» (051 FR-007): the versions, apart from the week.
         .route(&format!("{o}/timetables/versions"), get(list_versions))
         .route(&format!("{o}/timetables/print"), post(print_now))
@@ -136,6 +138,10 @@ fn base_of(auth: &Auth) -> String {
 
 fn list_path(actor: &Actor) -> String {
     format!("{}/timetables", office_root(actor))
+}
+
+fn regular_path(actor: &Actor) -> String {
+    format!("{}/regular", list_path(actor))
 }
 
 fn tt_path(actor: &Actor, id: Uuid) -> String {
@@ -307,7 +313,7 @@ async fn versions(req: &Request<'_>, tr: Translator, fmt: &SchoolFormat, actor: 
     let years = db::calendar::years::list(&req.tx).await?;
     let current = governing(rows, today).map(|s| s.id);
     let can_publish = may(actor, Action::PublishTimetable);
-    let base = list_path(actor);
+    let base = regular_path(actor);
     let state = ListState::parse(DEF, std::iter::empty());
     let mut now = listing::empty_list(tr, "timetables", tr.t("timetable-title"), base.clone(), &state, tr.t("tt-no-current"));
     now.heading = tr.t("tt-in-force");
@@ -317,7 +323,8 @@ async fn versions(req: &Request<'_>, tr: Translator, fmt: &SchoolFormat, actor: 
     let status = || DvColumn { trail: true, ..listing::column(tr, "status", "ui-col-status", 12) };
     now.columns = vec![name(), dates(), DvColumn { optional: true, ..listing::column(tr, "sessions", "records-session", 40) }];
     let mut past = listing::empty_list(tr, "timetables-past", tr.t("tt-past"), base.clone(), &state, tr.t("sched-empty-history"));
-    past.print = format!("{base}/past/print");
+    now.print = format!("{}/print", list_path(actor));
+    past.print = format!("{}/past/print", list_path(actor));
     past.columns = vec![name(), dates(), kind(), status()];
     let (mut drafts, mut periods): (Vec<Row>, Vec<(chrono::NaiveDate, Row)>) = (Vec::new(), Vec::new());
     for t in rows.iter().filter(|t| listing::chosen(ids, t.id)) {
@@ -708,7 +715,7 @@ async fn build_overview(req: &Request<'_>, tr: Translator, fmt: &SchoolFormat, a
     let calendar = db::timetable::reads::week_calendar(req, db::timetable::reads::CalendarViewer::Office, from, to, None).await?;
     let session_root = school_path(&actor.school.slug, format_args!("/{}", actor.role.as_str()));
     let root = office_root(actor);
-    let here = list_path(actor);
+    let here = regular_path(actor);
     let order = WeekGrid::weekdays(&actor.school.weekend_days);
     let dates: Vec<chrono::NaiveDate> = (0..7).map(|i| from + chrono::Duration::days(i)).collect();
     let days = order
@@ -1008,6 +1015,8 @@ struct EditorPage {
     withdraw_action: String,
     publish_href: String,
     history_href: String,
+    /// The weekly changes made to it from the week (064 FR-020), each with who and when.
+    weekly_changes: Vec<(String, String)>,
 }
 
 fn choice_groups(tr: Translator, editor: &Editor) -> Vec<Choice> {
@@ -1156,13 +1165,20 @@ async fn build_editor(req: &Request<'_>, auth: &Auth, id: Uuid, query: &HashMap<
     )
     .overlay(typed);
     let live = live_sessions(req, &editor).await.map_err(db_problem(auth))?;
+    let weekly_changes = db::timetable_changes::list::of_timetable(req, id, 20)
+        .await
+        .map_err(|e| auth.internal(e))?
+        .iter()
+        .map(|c| (crate::timetable_changes::sentence(tr, &fmt, c), format!("{} · {}", c.by_name, fmt.datetime(c.at))))
+        .collect();
     Ok(EditorPage {
+        weekly_changes,
         layout,
         tr,
         shell,
         title: editor.row.label.clone(),
         no_actions: Vec::new(),
-        back_href: list_path(actor),
+        back_href: regular_path(actor),
         notice: view.notice.clone(),
         problem: view.problem.clone(),
         facts,
@@ -1453,7 +1469,7 @@ async fn discard(auth: Auth, Path(params): Path<HashMap<String, String>>, Extens
     match service::discard(&req, id, Some(&form.text("reason")).filter(|r| !r.is_empty()).map(String::as_str)).await {
         Ok(_) => {
             req.commit().await.map_err(|e| auth.internal(e))?;
-            Ok(see_other(&format!("{}/timetables?notice=discarded", base_of(&auth))))
+            Ok(see_other(&format!("{}/timetables/regular?notice=discarded", base_of(&auth))))
         }
         Err(failed) => {
             req.rollback().await.map_err(|e| auth.internal(e))?;
@@ -1778,7 +1794,7 @@ async fn publications(auth: Auth, Extension(db): Extension<Db>, Query(query): Qu
     }
     let title = list.label.clone();
     let (tr, layout, shell) = chrome(&req, &auth, &title).await?;
-    listing::page(&listing::ListPage { layout, tr, shell, title, actions: Vec::new(), back_href: list_path(&req.actor), notice: None, list }, &headers)
+    listing::page(&listing::ListPage { layout, tr, shell, title, actions: Vec::new(), back_href: regular_path(&req.actor), notice: None, list }, &headers)
 }
 
 async fn print_publications(auth: Auth, Extension(db): Extension<Db>, Extension(services): Extension<Services>, body: Bytes) -> Result<Response, Problem> {

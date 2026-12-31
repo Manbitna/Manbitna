@@ -59,7 +59,7 @@ One pull request holds all the phases (founder, 2026-12-31). Each phase ends wit
 - [X] T016 [P] [US1] In `tests/access/tests/timetable_changes.rs`: move once, to another day, every week; swap; a clash in a later week; kept and replaced single changes; a holiday week; a temporary timetable; an already published next timetable; a prepared timetable that follows or keeps its own; undo, each refusal, an undo when the old time has already passed, and the audit event of a change and of an undo (FR-011 to FR-013, FR-016 to FR-018, FR-024, FR-035)
 - [X] T017 [P] [US1] In the same file: another school's lesson, teacher, group and room; teacher, guardian and student; a role ended before confirming; an old fingerprint; two confirmations at once; the same `clientId` twice (FR-025, FR-048, FR-049, SC-004)
 - [X] T018 [P] [US1] `crates/app/tests/timetable_changes_api.rs`: each office operation of contracts/openapi.yaml with its problem codes
-- [ ] T019 [P] [US1] `tests/e2e/timetable/change-lesson.spec.ts`: drag, length, Escape, keyboard, press then new time, typed time, no JavaScript, right to left, narrow page (FR-008, FR-009, FR-045)
+- [X] T019 [P] [US1] `tests/e2e/timetable/change-lesson.spec.ts`: drag, length, Escape, keyboard, press then new time, typed time, no JavaScript, right to left, narrow page (FR-008, FR-009, FR-045)
 
 ### Server
 
@@ -75,12 +75,12 @@ One pull request holds all the phases (founder, 2026-12-31). Each phase ends wit
 ### Web
 
 - [X] T028 [US1] `crates/app/src/schedule.rs` and `crates/app/templates/components/week_grid.html`: time axis to scale, stripes, lanes, the open day and the narrow days, current time, tooltip, highlight (FR-002 to FR-005)
-- [ ] T029 [US1] `crates/app/src/web/office/timetable_week.rs` and `crates/app/templates/office/timetable_week.html`: the week by school, group, teacher or room, week by week, with the recent changes and «تراجع» below; `office/timetables` opens it and today's list moves to `office/timetables/regular` (FR-001, FR-006, FR-034)
-- [ ] T030 [US1] `crates/app/templates/office/lesson_window.html`: the lesson's window with «وقت آخر» (times that fit, swaps, typed time) and its links to the lesson and its register (FR-007, FR-009, FR-023, FR-024)
-- [ ] T031 [US1] `crates/app/templates/office/change_confirm.html`: before and after, «متى؟», warnings, the families' box, the button that repeats the answer; toast with «تراجع» (FR-010, FR-029, FR-034)
-- [ ] T032 [US1] `static/js/timetable-grid.js`: move, length, swap, label, Escape, keyboard, from the `blocks` of the lesson; read-only on touch (FR-008, FR-009)
-- [ ] T033 [US1] Leave the web push scripts out of this page; set `GRID_ISLAND_GZIP_MAX` to 3.8 KB and count the install script in `tools/tokens/src/budget.rs` and `tests/e2e/budget.spec.ts` (R7)
-- [ ] T034 [US1] Redirect `office/sessions/{id}/change` and `office/sessions/week` to the week in `crates/app/src/web/office/changes.rs` and `sessions.rs`; show the weekly changes in the history of their timetable in `crates/app/src/web/office/timetable.rs` (FR-001, FR-020)
+- [X] T029 [US1] `crates/app/src/web/office/timetable_week.rs` and `crates/app/templates/office/timetable_week.html`: the week by school, group, teacher or room, week by week, with the recent changes and «تراجع» below; `office/timetables` opens it and today's list moves to `office/timetables/regular` (FR-001, FR-006, FR-034)
+- [X] T030 [US1] `crates/app/templates/office/lesson_window.html`: the lesson's window with «وقت آخر» (times that fit, swaps, typed time) and its links to the lesson and its register (FR-007, FR-009, FR-023, FR-024)
+- [X] T031 [US1] `crates/app/templates/office/change_confirm.html`: before and after, «متى؟», warnings, the families' box, the button that repeats the answer; toast with «تراجع» (FR-010, FR-029, FR-034)
+- [X] T032 [US1] `static/js/timetable-grid.js`: move, length, swap, label, Escape, keyboard, from the `blocks` of the lesson; read-only on touch (FR-008, FR-009)
+- [X] T033 [US1] Leave the web push scripts out of this page; set `GRID_ISLAND_GZIP_MAX` to 3.8 KB and count the install script in `tools/tokens/src/budget.rs` and `tests/e2e/budget.spec.ts` (R7)
+- [X] T034 [US1] Redirect `office/sessions/{id}/change` and `office/sessions/week` to the week in `crates/app/src/web/office/changes.rs` and `sessions.rs`; show the weekly changes in the history of their timetable in `crates/app/src/web/office/timetable.rs` (FR-001, FR-020)
 
 ## Phase 4: User Story 2 - Teacher, room, cancel (P1)
 
@@ -89,11 +89,11 @@ One pull request holds all the phases (founder, 2026-12-31). Each phase ends wit
 **Independent test**: change a teacher once and every week and a room once, cancel once and every week.
 
 - [X] T035 [P] [US2] Tests in `tests/access/tests/timetable_changes.rs`: teacher and room once and weekly, a new assignment and its removal on undo, a teacher who already had one, cancel every week with registers kept (FR-013, FR-019)
-- [ ] T036 [P] [US2] `tests/e2e/timetable/change-people.spec.ts`: search without hamza, sections, a taken room, cancel once and every week (FR-013, FR-014)
+- [X] T036 [P] [US2] `tests/e2e/timetable/change-people.spec.ts`: search without hamza, sections, a taken room, cancel once and every week (FR-013, FR-014)
 - [X] T037 [US2] Teachers and rooms in `crates/db/src/timetable_changes/facts.rs`, reusing `crates/db/src/timetable/free.rs`: sections, who is inside, until when (FR-014, FR-050)
 - [X] T038 [US2] Teacher, room and weekly cancel in `apply.rs` and `undo.rs`; assign the teacher through `crates/db/src/groups.rs` (FR-013, FR-019)
-- [ ] T039 [US2] Teacher and room lists with search in `crates/app/templates/office/lesson_window.html`, with the link to absence and cover (FR-014, FR-015)
-- [ ] T040 [US2] Cancel once through the 038 window, recorded in `timetable_changes` by `crates/db/src/session_cancel/mod.rs`, its undo restoring the lesson; the weekly answer in the same window (FR-013, FR-034)
+- [X] T039 [US2] Teacher and room lists with search in `crates/app/templates/office/lesson_window.html`, with the link to absence and cover (FR-014, FR-015)
+- [X] T040 [US2] Cancel once through the 038 window, recorded in `timetable_changes` by `crates/db/src/session_cancel/mod.rs`, its undo restoring the lesson; the weekly answer in the same window (FR-013, FR-034)
 
 ## Phase 5: User Story 7, part 1 - Notices (P2)
 
@@ -102,14 +102,14 @@ the window says who will be told, so it must be true from the first release.
 
 **Independent test**: quickstart V9 and V10, without the card.
 
-- [ ] T041 [P] [US7] Tests in `tests/access/tests/timetable_changes.rs`: who is told, the person who changed is not, the box unticked, undone before and after, two changes to one lesson, changes that cancel out, link or enrolment ended before sending, one push for each child, start within two hours (FR-028 to FR-031, FR-033a, SC-005)
-- [ ] T042 [P] [US7] Every line in the demo mailbox in `crates/app/tests/demo_mailbox.rs`, and the time-sensitive push in `crates/worker/tests/inbox_push.test.mjs` (FR-033a, FR-053)
-- [ ] T043 [US7] `migrations/0151_timetable_change_alerts.sql`: data-model.md `inbox_alert_intents.feature_kind` and `inbox_feature_sources.source_table`
-- [ ] T044 [US7] Audience of a change in `crates/db/src/inbox/feature_scope.sql`, intents written by `apply.rs` and `undo.rs`, the last state people were told (FR-028 to FR-030)
-- [ ] T045 [US7] Events `lesson_changed`, `lesson_changed_soon`, `lesson_changed_weekly`, `lesson_change_undone` in `crates/domain/src/notifications.rs`; lines, email details and links in `crates/app/src/inbox/delivery.rs` and `locales/` (FR-031, FR-033, FR-033b)
-- [ ] T046 [US7] Delayed queue message and sweep in `crates/app/src/inbox/`; `not_before` in `crates/db/src/outbox.rs`, used by the 038 and 039 notices, which an undo cancels (FR-030)
-- [ ] T047 [US7] `crates/app/src/inbox/session_change.rs` waits for `not_before`, writes nothing for an undone change, and no longer sends its own push, so a guardian gets one. The message in «الرسائل» stays until the card replaces it in T065 (FR-030, FR-033a)
-- [ ] T048 [US7] Time-sensitive event in `crates/worker/src/push.js` and `push_payload`; Android channel «تغييرات عاجلة في الحصص» in `android/app/src/main/java/com/manbitna/app/inbox/PushRegistrations.kt` (R9)
+- [X] T041 [P] [US7] Tests in `tests/access/tests/timetable_changes.rs`: who is told, the person who changed is not, the box unticked, undone before and after, two changes to one lesson, changes that cancel out, link or enrolment ended before sending, one push for each child, start within two hours (FR-028 to FR-031, FR-033a, SC-005)
+- [X] T042 [P] [US7] Every line in the demo mailbox in `crates/app/tests/demo_mailbox.rs`, and the time-sensitive push in `crates/worker/tests/inbox_push.test.mjs` (FR-033a, FR-053)
+- [X] T043 [US7] `migrations/0151_timetable_change_alerts.sql`: data-model.md `inbox_alert_intents.feature_kind` and `inbox_feature_sources.source_table`
+- [X] T044 [US7] Audience of a change in `crates/db/src/inbox/feature_scope.sql`, intents written by `apply.rs` and `undo.rs`, the last state people were told (FR-028 to FR-030)
+- [X] T045 [US7] Events `lesson_changed`, `lesson_changed_soon`, `lesson_changed_weekly`, `lesson_change_undone` in `crates/domain/src/notifications.rs`; lines, email details and links in `crates/app/src/inbox/delivery.rs` and `locales/` (FR-031, FR-033, FR-033b)
+- [X] T046 [US7] Delayed queue message and sweep in `crates/app/src/inbox/`; `not_before` in `crates/db/src/outbox.rs`, used by the 038 and 039 notices, which an undo cancels (FR-030)
+- [X] T047 [US7] `crates/app/src/inbox/session_change.rs` waits for `not_before`, writes nothing for an undone change, and no longer sends its own push, so a guardian gets one. The message in «الرسائل» stays until the card replaces it in T065 (FR-030, FR-033a)
+- [X] T048 [US7] Time-sensitive event in `crates/worker/src/push.js` and `push_payload`; Android channel «تغييرات عاجلة في الحصص» in `android/app/src/main/java/com/manbitna/app/inbox/PushRegistrations.kt` (R9)
 - [ ] T049 [P] [US7] The push opens the changed lesson in the child's or the teacher's week: Android `inbox/InboxLink.kt`, iPhone `ios/Manbitna/Pages/Inbox/InboxLinkGate.swift`, web `/inbox/open` (FR-033)
 
 ## Phase 6: User Story 6 - Phones (P2)
@@ -134,15 +134,15 @@ the window says who will be told, so it must be true from the first release.
 
 **Independent test**: quickstart V11 and V12.
 
-- [ ] T057 [P] [US7] Tests in `tests/access/tests/timetable_changes.rs`: the card at each moment of FR-032a, one for each child, three changes at most, dismissed and changed again, a link that ended, another family, another school, the three sources (FR-032 to FR-032b, SC-010)
+- [X] T057 [P] [US7] Tests in `tests/access/tests/timetable_changes.rs`: the card at each moment of FR-032a, one for each child, three changes at most, dismissed and changed again, a link that ended, another family, another school, the three sources (FR-032 to FR-032b, SC-010)
 - [ ] T058 [P] [US7] `tests/e2e/family/change-card.spec.ts`: the card, «فهمت», the mark, right to left
-- [ ] T059 [US7] `migrations/0152_family_change_dismissals.sql`: the type and columns of data-model.md `family_change_dismissals.membership_id`, `family_change_dismissals.student_id`, `family_change_dismissals.source`, `family_change_dismissals.source_id`, `family_change_dismissals.dismissed_at`; tenant lists, erase, demo copy
-- [ ] T060 [US7] `crates/db/src/timetable_changes/family.rs`: the cards, read inside the guardian Home query, from changes, cancellations and extra sessions, and the dismissal (R10)
-- [ ] T061 [US7] Card on the web in `crates/app/templates/homes/guardian.html`, in `home_json` and the two family operations of contracts/openapi.yaml in `crates/app/src/api/family.rs`
-- [ ] T062 [US7] Marks «معدّلة», the old time and the moved place in the weeks of the child, the student and the teacher, and on the child's page: `crates/app/src/schedule.rs` and `crates/app/src/api/schedule.rs`; a weekly change only in its first week (FR-011, FR-032c)
+- [X] T059 [US7] `migrations/0152_family_change_dismissals.sql`: the type and columns of data-model.md `family_change_dismissals.membership_id`, `family_change_dismissals.student_id`, `family_change_dismissals.source`, `family_change_dismissals.source_id`, `family_change_dismissals.dismissed_at`; tenant lists, erase, demo copy
+- [X] T060 [US7] `crates/db/src/timetable_changes/family.rs`: the cards, read inside the guardian Home query, from changes, cancellations and extra sessions, and the dismissal (R10)
+- [X] T061 [US7] Card on the web in `crates/app/templates/homes/guardian.html`, in `home_json` and the two family operations of contracts/openapi.yaml in `crates/app/src/api/family.rs`
+- [X] T062 [US7] Marks «معدّلة», the old time and the moved place in the weeks of the child, the student and the teacher, and on the child's page: `crates/app/src/schedule.rs` and `crates/app/src/api/schedule.rs`; a weekly change only in its first week (FR-011, FR-032c)
 - [ ] T063 [P] [US7] Android card in `app/home/family/FamilyHomeScreen.kt` and marks in `FamilyWeek.kt`, `app/schedule/WeekTimetable.kt`, with a test in `app/home/family/`
 - [ ] T064 [P] [US7] iPhone card in `ios/Manbitna/Pages/Family/FamilyPages.swift` and marks in `FamilyWeekView.swift`, `Pages/Schedule/WeekAgendaView.swift`, with a test in `ios/ManbitnaTests/Pages/`
-- [ ] T065 [US7] Stop writing the message in «الرسائل» in `crates/app/src/inbox/session_change.rs`; messages already sent stay (FR-032)
+- [X] T065 [US7] Stop writing the message in «الرسائل» in `crates/app/src/inbox/session_change.rs`; messages already sent stay (FR-032)
 - [ ] T066 [US7] A card due today for a demo guardian in `tools/seed/src/demo/timetable.rs`; parity; amend 003 FR-025 for the card (FR-053, FR-054)
 
 **Checkpoint**: commit.

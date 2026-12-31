@@ -1,12 +1,10 @@
 // The timetable grid island (feature 003 US4 T072; research R10): drag and resize snap to 5 minutes, Arrow and
-// Shift+Arrow with the aria-live announcement, a clash shows a toast and the slot returns, the island loads only on
-// the editor page, `timetable-grid.js` is at most 4 KB compressed and the editor page's JavaScript (htmx included)
-// at most 30 KB compressed.
+// Shift+Arrow with the aria-live announcement, a clash shows a toast and the slot returns, and the island loads
+// only on the pages that need it.
 //
 // Desktop only: the island is for wide screens, the phone uses the day list (editor.spec.ts). It builds a special
 // timetable of its own under the `timetable` lock and discards it at the end, so nothing seeded changes. No
 // `toHaveScreenshot` (009 research R8): behaviour is asserted by attributes and text. Fictional data only.
-import { gzipSync } from 'node:zlib';
 import { test, expect, type Locator, type Page } from '@playwright/test';
 import { DIRECTOR, needsDatabase, sessionCookies } from '../auth/support';
 import { portOf, withLock } from '../locks';
@@ -22,8 +20,6 @@ test.use({ actionTimeout: 15_000, navigationTimeout: 20_000 });
 async function gesture(page: Page, body: () => Promise<void>) {
   await Promise.all([page.waitForResponse((r) => r.url().includes('/timetable-slots/') && r.request().method() === 'POST'), body()]);
 }
-
-const gz = (buffer: Buffer) => gzipSync(buffer, { level: 6 }).length;
 
 function slot(page: Page, group: string): Locator {
   return page.locator('.wg-slot', { hasText: group });
@@ -57,16 +53,8 @@ test('the island drags, resizes and moves slots by keyboard, shows a clash as a 
       await page.goto('/s/sidr/director/office/timetables/versions');
       await expect(page.locator('script[src$="timetable-grid.js"]')).toHaveCount(0);
 
-      // Budgets: the island at most 4 KB compressed, the editor page's JavaScript at most 30 KB.
+      // Its weight is measured on the built files (budget.spec.ts, `tokens budget`).
       await page.goto(editor);
-      const srcs = await page.locator('script[src]').evaluateAll((nodes) => nodes.map((n) => (n as HTMLScriptElement).getAttribute('src')!));
-      let total = 0;
-      for (const src of srcs) {
-        const body = await (await page.request.get(src)).body();
-        total += gz(body);
-        if (src.endsWith('timetable-grid.js')) expect(gz(body), 'the island, compressed').toBeLessThanOrEqual(4096);
-      }
-      expect(total, `the editor page's JavaScript, compressed (${srcs.join(', ')})`).toBeLessThanOrEqual(30 * 1024);
 
       const first = slot(page, 'الأولى أ');
       await expect(first).toHaveAttribute('data-start', '08:00');

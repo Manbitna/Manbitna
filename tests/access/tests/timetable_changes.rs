@@ -698,3 +698,265 @@ async fn the_second_school_changes_its_own_week() {
         .collect();
     assert_eq!(times, BTreeSet::from(["11:00".to_string()]));
 }
+
+// ---------------------------------------------------------------------------------------------
+// US7: who is told (FR-028 to FR-033b)
+
+const TEACHERS: &str = "session_changed_by_office";
+
+impl Week {
+    /// Everyone takes emails, so that a fan-out leaves one dispatch row for each reader and child.
+    async fn mail_everyone(&self) {
+        self.verify_links().await;
+        self.db
+            .owner
+            .batch_execute(
+                "INSERT INTO notification_email_preferences (school_id, membership_id, category, enabled) \
+                 SELECT m.school_id, m.id, c, true FROM memberships m CROSS JOIN unnest(ARRAY['school_notices', 'cover_action']) c \
+                 ON CONFLICT (school_id, membership_id, category) DO UPDATE SET enabled = true",
+            )
+            .await
+            .unwrap();
+    }
+
+    async fn verify_links(&self) {
+        self.db.owner.batch_execute("ALTER TABLE guardian_links DISABLE TRIGGER USER").await.unwrap();
+        self.db
+            .owner
+            .execute("UPDATE guardian_links SET verified_at = now(), verified_by = $1, verification_document = 'family_booklet' WHERE verified_at IS NULL AND school_id = $2", &[&DIRECTOR, &ids::SIDR])
+            .await
+            .unwrap();
+        self.db.owner.batch_execute("ALTER TABLE guardian_links ENABLE TRIGGER USER").await.unwrap();
+    }
+
+    /// The five minutes pass for the alerts still waiting, and they fan out. Returns `(event, membership, child)` of
+    /// what this round sends.
+    async fn send(&self) -> BTreeSet<(String, Uuid, Option<Uuid>)> {
+        let waiting: Vec<Uuid> = self
+            .db
+            .owner
+            .query("SELECT id FROM inbox_alert_intents WHERE feature_kind = 'timetable_change' AND NOT complete ORDER BY created_at, id", &[])
+            .await
+            .unwrap()
+            .iter()
+            .map(|r| r.get(0))
+            .collect();
+        let mut app = self.db.app().await;
+        for intent in &waiting {
+            self.db.owner.execute("UPDATE inbox_alert_intents SET feature_ready_at = now() WHERE id = $1", &[intent]).await.unwrap();
+            let job = db::context::begin_job(&mut app, ids::SIDR, new_id()).await.unwrap();
+            db::inbox::dispatch::expand(&job, *intent).await.unwrap();
+            job.commit().await.unwrap();
+        }
+        self.db
+            .owner
+            .query(
+                "SELECT i.event, d.feature_membership_id, d.feature_pupil_id FROM inbox_dispatches d \
+                   JOIN inbox_alert_intents i ON i.school_id = d.school_id AND i.id = d.intent_id WHERE i.id = ANY ($1)",
+                &[&waiting],
+            )
+            .await
+            .unwrap()
+            .iter()
+            .map(|r| (r.get(0), r.get(1), r.get(2)))
+            .collect()
+    }
+
+    /// The five minutes of what was confirmed so far are over.
+    async fn five_minutes_later(&self) {
+        self.db
+            .owner
+            .batch_execute(
+                "ALTER TABLE timetable_changes DISABLE TRIGGER USER; \
+                 UPDATE timetable_changes SET created_at = created_at - interval '6 minutes', notices_at = notices_at - interval '6 minutes'; \
+                 ALTER TABLE timetable_changes ENABLE TRIGGER USER",
+            )
+            .await
+            .unwrap();
+    }
+
+    /// The pupils of «الأولى أ» with a guardian who can be told.
+    async fn families(&self) -> BTreeSet<(Uuid, Uuid)> {
+        self.db
+            .owner
+            .query(
+                "SELECT m.id, e.student_id FROM group_enrolments e \
+                   JOIN students s ON s.id = e.student_id AND s.status = 'enrolled' \
+                   JOIN guardian_links l ON l.student_id = e.student_id AND l.verified_at IS NOT NULL AND daterange(l.starts_on, l.ends_on) @> current_date \
+                   JOIN guardians g ON g.id = l.guardian_id \
+                   JOIN memberships m ON m.person_id = g.person_id AND m.school_id = g.school_id AND m.role = 'guardian' AND m.status = 'active' AND m.account_id IS NOT NULL \
+                  WHERE e.group_id = $1 AND daterange(e.starts_on, e.ends_on) @> $2::date",
+                &[&gid::SIDR_FIRST_A, &self.sunday(1)],
+            )
+            .await
+            .unwrap()
+            .iter()
+            .map(|r| (r.get(0), r.get(1)))
+            .collect()
+    }
+}
+
+fn families_of(sent: &BTreeSet<(String, Uuid, Option<Uuid>)>) -> BTreeSet<(Uuid, Uuid)> {
+    sent.iter().filter_map(|(_, m, child)| child.map(|c| (*m, c))).collect()
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn a_change_tells_each_child_s_guardians_once_and_the_teacher_after_five_minutes() {
+    let Some(w) = week().await else { return };
+    w.mail_everyone().await;
+    let lesson = w.lesson("first_sun", w.sunday(1)).await;
+    w.apply(&move_to(lesson, w.sunday(1), "11:30", "12:30"), Scope::Once).await.unwrap();
+    assert_eq!(w.count("SELECT count(*) FROM inbox_alert_intents WHERE feature_kind = 'timetable_change' AND feature_ready_at > now() + interval '4 minutes'").await, 2);
+    assert_eq!(w.count("SELECT count(*) FROM attendance_outbox WHERE kind = 'session_change.notify'").await, 0, "no message");
+
+    let expected = w.families().await;
+    assert!(!expected.is_empty(), "the fixture has guardians");
+    let sent = w.send().await;
+    assert_eq!(families_of(&sent), expected);
+    assert!(sent.iter().all(|(e, m, c)| *m != DIRECTOR && (e == TEACHERS) == c.is_none()), "{sent:?}");
+    assert_eq!(sent.iter().filter(|(e, ..)| e == TEACHERS).count(), 1, "the lesson's teacher: {sent:?}");
+
+    // The line names the group, the new time and the old one, and one child only.
+    let dispatch: Uuid = w.db.owner.query_one("SELECT id FROM inbox_dispatches WHERE feature_pupil_id IS NOT NULL LIMIT 1", &[]).await.unwrap().get(0);
+    let mut app = w.db.app().await;
+    let job = db::context::begin_job(&mut app, ids::SIDR, new_id()).await.unwrap();
+    let alert = db::inbox::lesson_alert::for_dispatch(&job, dispatch).await.unwrap().unwrap();
+    assert!(alert.child.is_some() && !alert.cancelled && alert.weekly_from.is_none());
+    assert_eq!((alert.date, time_of(alert.start), alert.old_start.map(time_of)), (w.sunday(1), "11:30".into(), Some("08:00".into())));
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn the_box_unticked_tells_only_the_teachers_and_an_ended_link_is_not_told() {
+    let Some(w) = week().await else { return };
+    w.mail_everyone().await;
+    let change = move_to(w.lesson("first_sun", w.sunday(1)).await, w.sunday(1), "11:30", "12:30");
+    let shown = w.preview(&change).await.unwrap();
+    w.confirm(&change, &Confirm { notify_families: false, ..confirmation(&shown, Scope::Once) }).await.unwrap();
+    let sent = w.send().await;
+    assert!(families_of(&sent).is_empty() && sent.iter().any(|(e, ..)| e == TEACHERS), "{sent:?}");
+
+    // Ticked, and every guardian link ended before the notice leaves.
+    w.apply(&move_to(w.lesson("first_sun", w.sunday(2)).await, w.sunday(2), "11:30", "12:30"), Scope::Once).await.unwrap();
+    w.db.owner.batch_execute("ALTER TABLE guardian_links DISABLE TRIGGER USER; UPDATE guardian_links SET ends_on = current_date, ended_reason = 'x' WHERE starts_on < current_date; ALTER TABLE guardian_links ENABLE TRIGGER USER").await.unwrap();
+    assert!(families_of(&w.send().await).is_empty());
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn an_undo_is_silent_before_the_notice_leaves_and_told_after() {
+    let Some(w) = week().await else { return };
+    w.mail_everyone().await;
+    for scope in [Scope::Once, Scope::Weekly] {
+        let d = w.sunday(if scope == Scope::Once { 1 } else { 3 });
+        let id = w.apply(&move_to(w.lesson("first_sun", d).await, d, "11:30", "12:30"), scope).await.unwrap();
+        w.undo(id).await.unwrap();
+        assert_eq!(w.send().await, BTreeSet::new(), "{scope:?} undone before sending");
+        w.five_minutes_later().await;
+
+        let id = w.apply(&move_to(w.lesson("first_sun", d).await, d, "11:30", "12:30"), scope).await.unwrap();
+        let first = families_of(&w.send().await);
+        assert!(!first.is_empty(), "{scope:?}");
+        w.five_minutes_later().await;
+        w.undo(id).await.unwrap();
+        let undone = w.send().await;
+        assert_eq!(families_of(&undone), first, "{scope:?} undone after sending");
+        assert!(undone.iter().any(|(e, ..)| e == "lesson_change_undone"), "{undone:?}");
+        w.five_minutes_later().await;
+    }
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn two_changes_to_a_lesson_make_one_notice_and_changes_that_cancel_out_make_none() {
+    let Some(w) = week().await else { return };
+    w.mail_everyone().await;
+    let d = w.sunday(1);
+    let lesson = w.lesson("first_sun", d).await;
+    w.apply(&move_to(lesson, d, "11:30", "12:30"), Scope::Once).await.unwrap();
+    w.apply(&move_to(lesson, d, "13:00", "14:00"), Scope::Once).await.unwrap();
+    let sent = w.send().await;
+    assert_eq!(families_of(&sent), w.families().await);
+    assert_eq!(w.count("SELECT count(DISTINCT intent_id) FROM inbox_dispatches").await, 2, "only the newer change speaks");
+
+    w.five_minutes_later().await;
+    w.apply(&move_to(lesson, d, "14:00", "15:00"), Scope::Once).await.unwrap();
+    w.apply(&move_to(lesson, d, "13:00", "14:00"), Scope::Once).await.unwrap();
+    assert_eq!(w.send().await, BTreeSet::new());
+}
+
+// ---------------------------------------------------------------------------------------------
+// US7: the family card (FR-032 to FR-032b)
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn the_card_lists_what_the_families_were_told_until_it_is_closed() {
+    let Some(w) = week().await else { return };
+    w.verify_links().await;
+    let (guardian, child) = w.families().await.into_iter().next().unwrap();
+    let d = w.sunday(1);
+    let lesson = w.lesson("first_sun", d).await;
+    let id = w.apply(&move_to(lesson, d, "11:30", "12:30"), Scope::Once).await.unwrap();
+
+    let mut app = w.db.app().await;
+    let mine = async |app: &mut db::tokio_postgres::Client, who| {
+        let req = w.db.act_as(app, who).await;
+        let items = db::timetable_changes::family::told(&req).await.unwrap();
+        req.commit().await.unwrap();
+        items
+    };
+    assert!(mine(&mut app, guardian).await.is_empty(), "nothing before the notice leaves");
+    w.five_minutes_later().await;
+    let items = mine(&mut app, guardian).await;
+    let item = items.iter().find(|i| i.student_id == child).unwrap();
+    assert_eq!((item.source.as_str(), item.source_id, item.session_id, item.old_start.map(time_of)), ("timetable_change", id, lesson, Some("08:00".into())));
+    assert!(mine(&mut app, DIRECTOR).await.is_empty(), "no one else's card");
+
+    // «فهمت», then the lesson changes again.
+    let req = w.db.act_as(&mut app, guardian).await;
+    assert!(db::timetable_changes::family::dismiss(&req, child, &[(item.source.clone(), id)]).await.unwrap());
+    assert!(!db::timetable_changes::family::dismiss(&req, new_id(), &[(item.source.clone(), id)]).await.unwrap(), "not their child");
+    req.commit().await.unwrap();
+    assert!(mine(&mut app, guardian).await.iter().all(|i| i.student_id != child));
+    w.apply(&move_to(lesson, d, "13:00", "14:00"), Scope::Once).await.unwrap();
+    w.five_minutes_later().await;
+    assert!(mine(&mut app, guardian).await.iter().any(|i| i.student_id == child && time_of(i.start) == "13:00"));
+
+    // A weekly change shows its first lesson, with what was usual.
+    w.apply(&move_to(w.lesson("first_sun", w.sunday(3)).await, w.sunday(3), "11:30", "12:30"), Scope::Weekly).await.unwrap();
+    w.five_minutes_later().await;
+    let weekly: Vec<_> = mine(&mut app, guardian).await.into_iter().filter(|i| i.student_id == child && i.weekly_from.is_some()).collect();
+    assert_eq!(weekly.len(), 1, "{weekly:?}");
+    // It takes effect from the first week that has not started (FR-016), whichever week was picked.
+    assert_eq!((weekly[0].date, weekly[0].old_start.map(time_of)), (w.sunday(0), Some("08:00".into())));
+
+    // FR-032c: the weeks mark the moved lesson, a weekly change in its first week only.
+    let req = w.db.act_as(&mut app, DIRECTOR).await;
+    let week = db::timetable::reads::family_week(&req.tx, Uuid::nil(), db::timetable::reads::Reach::Office, child, w.from, w.from, w.sunday(5)).await.unwrap().unwrap();
+    let usual = |date| week.sessions.iter().find(|v| v.date == date && time_of(v.start) == "11:30").and_then(|v| v.usual_start).map(time_of);
+    assert_eq!((usual(w.sunday(0)), usual(w.sunday(2))), (Some("08:00".into()), Some("11:30".into())));
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn a_lesson_added_every_week_runs_to_the_end_tells_its_families_and_can_be_undone() {
+    let Some(w) = week().await else { return };
+    w.mail_everyone().await;
+    let add = db::timetable_changes::add::AddRequest {
+        group_id: gid::SIDR_FIRST_A,
+        date: w.sunday(1),
+        start: NaiveTime::from_hms_opt(15, 0, 0).unwrap(),
+        end: NaiveTime::from_hms_opt(16, 0, 0).unwrap(),
+        teacher_id: None,
+        room_id: None,
+    };
+    let lessons = "SELECT count(*) FROM sessions WHERE start_time = '15:00' AND status <> 'withdrawn' AND group_id = '01930000-0000-7000-8000-0000000c0011'";
+    let mut app = w.db.app().await;
+    let req = w.db.act_as(&mut app, DIRECTOR).await;
+    let shown = db::timetable_changes::add::preview(&req, &add).await.unwrap();
+    assert!(shown.weekly.allowed && !shown.once.allowed, "{:?}", shown.weekly.findings);
+    let confirm = confirmation(&shown, Scope::Weekly);
+    let done = db::timetable_changes::add::apply(&req, &add, &confirm).await.unwrap();
+    req.commit().await.unwrap();
+    assert!(w.count(lessons).await > 30, "one a week to the end");
+    let sent = w.send().await;
+    assert_eq!(families_of(&sent), w.families().await, "{sent:?}");
+
+    w.undo(done.id).await.unwrap();
+    assert_eq!(w.count(lessons).await, 0);
+}

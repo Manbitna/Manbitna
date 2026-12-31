@@ -250,6 +250,21 @@ pub struct WeekLesson {
     pub highlighted: bool,
     /// Where pressing it leads.
     pub href: String,
+    /// The `blocks` address of a lesson that can be dragged; empty when it cannot.
+    pub movable: String,
+}
+
+/// A time offered to the lesson being moved: a button of the form around the week.
+#[derive(Clone, Debug)]
+pub struct WeekPlace {
+    pub date: NaiveDate,
+    pub start: NaiveTime,
+    pub end: NaiveTime,
+    /// The form field it sends, and its value.
+    pub field: &'static str,
+    pub value: String,
+    pub note: String,
+    pub warn: bool,
 }
 
 /// What [`week_axis`] draws.
@@ -266,6 +281,8 @@ pub struct AxisInput<'a> {
     /// The lesson hours, read from the regular lessons; overlaps and repeats are fine.
     pub hours: &'a [(NaiveTime, NaiveTime)],
     pub lessons: &'a [WeekLesson],
+    /// Choosing a new time: every day is then as wide as the others.
+    pub places: &'a [WeekPlace],
 }
 
 #[derive(Clone, Debug, Default)]
@@ -293,6 +310,7 @@ pub struct AxisDay {
     pub head: GridDay,
     pub narrow: bool,
     pub lessons: Vec<AxisLesson>,
+    pub places: Vec<AxisPlace>,
     /// The placement of the current-time line, on today only.
     pub now: Option<String>,
 }
@@ -316,6 +334,17 @@ pub struct AxisLesson {
     pub href: String,
     /// It shares its time with another lesson.
     pub shared: bool,
+    pub movable: String,
+}
+
+#[derive(Clone, Debug, Default)]
+pub struct AxisPlace {
+    pub classes: String,
+    pub range: String,
+    pub field: &'static str,
+    pub value: String,
+    pub note: String,
+    pub warn: bool,
 }
 
 /// Lanes rules exist for in `schedule.css`.
@@ -362,8 +391,8 @@ pub fn week_axis(input: AxisInput<'_>, tr: Translator, fmt: &SchoolFormat) -> We
     // Half an hour before the first lesson hour to an hour after the last, farther for a lesson outside (FR-002).
     let first = hours.first().map(|h| h.0.saturating_sub(30));
     let last = hours.iter().map(|h| h.1).max().map(|m| (m + 60).min(24 * 60));
-    let lo = first.into_iter().chain(shown.iter().map(|l| minute(l.start))).min().unwrap_or(8 * 60) / 5 * 5;
-    let hi = last.into_iter().chain(shown.iter().map(|l| minute(l.end).div_ceil(5) * 5)).max().unwrap_or(16 * 60).max(lo + 60);
+    let lo = first.into_iter().chain(shown.iter().map(|l| minute(l.start))).chain(input.places.iter().map(|x| minute(x.start))).min().unwrap_or(8 * 60) / 5 * 5;
+    let hi = last.into_iter().chain(shown.iter().map(|l| minute(l.end).div_ceil(5) * 5)).chain(input.places.iter().map(|x| minute(x.end).div_ceil(5) * 5)).max().unwrap_or(16 * 60).max(lo + 60);
     // The classes count from the top of the axis, not from midnight.
     let top = |m: u32| format!("wg-h{} wg-m{}", (m - lo) / 60, (m - lo) % 60 / 5);
     let tall = |len: u32| format!("wg-lh{} wg-lm{}", len / 60, len % 60 / 5);
@@ -433,11 +462,31 @@ pub fn week_axis(input: AxisInput<'_>, tr: Translator, fmt: &SchoolFormat) -> We
                     highlighted: l.highlighted,
                     href: l.href.clone(),
                     shared: count > 1,
+                    movable: l.movable.clone(),
                 }
             })
             .collect();
         let now = minute(input.now.time());
-        axis.days.push(AxisDay { now: (head.is_today && (lo..hi).contains(&now)).then(|| top(now)), head, lessons, narrow: false });
+        let mut offered: Vec<&WeekPlace> = input.places.iter().filter(|x| x.date == date).collect();
+        offered.sort_by_key(|x| (x.start, x.end));
+        let at: Vec<(u32, u32)> = offered.iter().map(|x| (minute(x.start) / 5 * 5, minute(x.end).div_ceil(5) * 5)).collect();
+        let places = offered
+            .iter()
+            .zip(lanes(&at))
+            .zip(&at)
+            .map(|((x, (lane, count, width)), &(a, b))| {
+                let count = count.min(MAX_LANES);
+                AxisPlace {
+                    classes: format!("{} wg-i{} wg-n{count} wg-w{}", place(a, b), lane.min(count - 1), width.min(count)),
+                    range: span(fmt, x.start, x.end),
+                    field: x.field,
+                    value: x.value.clone(),
+                    note: x.note.clone(),
+                    warn: x.warn,
+                }
+            })
+            .collect();
+        axis.days.push(AxisDay { now: (head.is_today && (lo..hi).contains(&now)).then(|| top(now)), head, lessons, places, narrow: false });
     }
 
     // Today opens first, otherwise the first teaching day (FR-004).
@@ -445,7 +494,10 @@ pub fn week_axis(input: AxisInput<'_>, tr: Translator, fmt: &SchoolFormat) -> We
     let default = axis.days.iter().filter(teaches).find(|d| d.head.is_today).or_else(|| axis.days.iter().find(teaches));
     let default = default.map_or_else(|| input.from.weekday().number_from_monday() as i16, |d| d.head.weekday);
     axis.selected_day = WeekGrid::selected(input.open, default);
-    axis.one_open = axis.lanes > 2;
+    axis.one_open = axis.lanes > 2 && input.places.is_empty();
+    if !input.places.is_empty() {
+        axis.lanes = 1;
+    }
     for day in &mut axis.days {
         day.narrow = axis.one_open && day.head.weekday != axis.selected_day;
     }
@@ -550,12 +602,16 @@ pub fn row(view: &SessionView, tr: Translator, fmt: &SchoolFormat, change_href: 
                     },
                 });
             }
+            // 064 FR-032c: moved to another day.
+            if let Some(day) = view.moved_from {
+                notes.push(tr.t_args("schedule-mark-moved", &Args::new().str("date", fmt.session_day(day))));
+            }
             crate::extra_sessions::push_notes(view, tr, &mut notes);
             if view.cover {
                 ("excused", tr.t("cover-badge"))
             } else if view.extra {
                 ("extra", tr.t("extra-mark"))
-            } else if !marks.is_empty() {
+            } else if !marks.is_empty() || view.moved_from.is_some() {
                 ("neutral", tr.t("schedule-chip-changed"))
             } else {
                 ("", String::new())
@@ -755,6 +811,8 @@ pub fn session_json(v: &SessionView, tr: Translator) -> serde_json::Value {
         "extra_session": crate::extra_sessions::session_json(v, tr),
         "changes": changes,
         "needs_teacher": v.needs_teacher,
+        // 064 FR-032c: the day a moved lesson was on; its old hours are in `changes`.
+        "moved_from": v.moved_from.map(|d| d.to_string()),
         // The teacher of record is the substitute when it comes from cover (004 T073); 019 shows it as cover.
         "cover": v.teacher_id.filter(|_| v.cover).map(|id| json!({ "staff_id": id, "name": v.teacher_name })),
     })
@@ -919,6 +977,7 @@ mod tests {
             needs_teacher: "none".into(),
             editable: true,
             cover: false,
+            moved_from: None,
         }
     }
 
@@ -1009,6 +1068,7 @@ mod tests {
             cancelled: false,
             highlighted: false,
             href: format!("/lesson/{id}"),
+            movable: String::new(),
         }
     }
 
@@ -1020,7 +1080,7 @@ mod tests {
     fn axis_of(lessons: &[WeekLesson], open: Option<&str>, now: NaiveDateTime) -> WeekAxis {
         let (tr, fmt) = setup();
         let hours = [(time(8, 0), time(9, 0)), (time(9, 0), time(10, 0)), (time(14, 0), time(16, 0))];
-        week_axis(AxisInput { from: sunday(), now, open, base: "/week?by=all", calendar: &[], hours: &hours, lessons }, tr, &fmt)
+        week_axis(AxisInput { from: sunday(), now, open, base: "/week?by=all", calendar: &[], hours: &hours, lessons, places: &[] }, tr, &fmt)
     }
 
     #[test]

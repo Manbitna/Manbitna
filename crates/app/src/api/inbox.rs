@@ -1371,6 +1371,12 @@ async fn link(
         .await.map_err(|e| auth.internal(e))?
     {
         let mut target = json!({"membershipId": membership, "destination": kind});
+        // 064: the week of the changed lesson.
+        if matches!(kind.as_str(), "family_week" | "teacher_week")
+            && let Some(date) = db::inbox::lesson_alert::linked_date(&req, recipient).await.map_err(|e| auth.internal(e))?
+        {
+            target["destinationDate"] = json!(date.to_string());
+        }
         if let Some(id) = id {
             target["destinationId"] = json!(id);
             if kind == "voice_lesson"

@@ -316,7 +316,9 @@ pub async fn cancel(req: &Request<'_>, session: Uuid, input: &Cancel<'_>) -> Out
         change.at_once = v.facts.minutes_to_start <= 120;
         change.write(req).await?;
     }
-    let outbox = if notify { vec![enqueue(req, input.id).await?] } else { Vec::new() };
+    // 064 FR-030: what the recent changes can undo waits five minutes, so that an undo stays silent.
+    let wait = v.facts.office && !v.facts.extra && decision.is_none() && v.facts.minutes_to_start > 120;
+    let outbox = if notify { vec![enqueue(req, input.id, wait).await?] } else { Vec::new() };
     // 039 pushes its own staff rows; the cover desk's decision tells the absent teacher and the substitute.
     let alerts = match (v.facts.office, v.facts.extra && decision.is_none(), decision) {
         (_, true, _) | (true, _, Some(_)) => Vec::new(),
@@ -348,7 +350,7 @@ pub async fn restore(req: &Request<'_>, session: Uuid, channel: Channel) -> Outc
     if let Some(last) = v.last.as_ref() {
         undone(req, last.id, id, channel).await?;
     }
-    let outbox = if notify { vec![enqueue(req, id).await?] } else { Vec::new() };
+    let outbox = if notify { vec![enqueue(req, id, false).await?] } else { Vec::new() };
     let teachers = teachers_of(req, session).await?;
     let alerts = tell(req, session, Event::SessionChangedByOffice, ROUTE, &teachers).await?;
     Ok(Done { cancellation_id: id, replayed: false, outbox, alerts })
@@ -418,14 +420,14 @@ async fn record(
     Ok(())
 }
 
-async fn enqueue(req: &Request<'_>, cancellation: Uuid) -> Result<Uuid> {
+async fn enqueue(req: &Request<'_>, cancellation: Uuid, wait: bool) -> Result<Uuid> {
     let rows = req
         .tx
         .query_typed(
-            "INSERT INTO attendance_outbox (id, school_id, kind, dedupe_key, payload) \
+            "INSERT INTO attendance_outbox (id, school_id, kind, dedupe_key, payload, not_before) \
              VALUES (app.uuid_v7(), (SELECT app.current_school_id()), 'session_cancel.notify', 'session_cancel:' || $1::uuid::text, \
-                     jsonb_build_object('cancellation_id', $1::uuid::text)) RETURNING id",
-            &[(&cancellation, Type::UUID)],
+                     jsonb_build_object('cancellation_id', $1::uuid::text), CASE WHEN $2 THEN now() + interval '5 minutes' END) RETURNING id",
+            &[(&cancellation, Type::UUID), (&wait, Type::BOOL)],
         )
         .await?;
     Ok(rows[0].try_get(0)?)

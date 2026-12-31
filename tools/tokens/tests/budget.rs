@@ -51,6 +51,7 @@ fn tree(name: &str) -> PathBuf {
         write(&root, page, &format!("{{% extends \"layouts/app.html\" %}}{{% block page_head %}}{island}{{% endblock %}}"));
     }
     write(&root, "static/js/ui.js", "var u = 1;\n");
+    write(&root, "static/js/install.js", "var i = 1;\n");
     write(&root, budget::GRID_ISLAND, "var g = 1;\n");
     root
 }

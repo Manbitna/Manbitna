@@ -244,6 +244,8 @@ async fn dates_move_by_exactly_the_week_shift_and_times_do_not() {
                 // 038: keyed by the cancellation (and who opened it), with one timestamp each.
                 "session_cancellation_notices",
                 "session_cancellation_seen",
+                // 064: keyed by who closed which item of the card.
+                "family_change_dismissals",
                 // 047: keyed by activity and pupil.
                 "activity_students",
                 // 037: platform daily rollup table keyed by (day, school_id, channel, category, event), no id column.

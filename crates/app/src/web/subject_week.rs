@@ -444,6 +444,7 @@ async fn draft_week(req: &Request<'_>, auth: &Auth, rows: &[db::timetable::versi
             needs_teacher: "none".into(),
             editable: false,
             cover: false,
+            moved_from: None,
         })
         .collect())
 }

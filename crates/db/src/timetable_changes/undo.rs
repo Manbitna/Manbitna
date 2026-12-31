@@ -10,6 +10,7 @@ use uuid::Uuid;
 
 use super::apply::{Next, SessionWrite, Split, Touch, publication, split_slots, touch_sessions, write_draft, write_sessions};
 use super::facts::{self, Lesson, Slot, time};
+use super::tell::{family_event, tell};
 use super::{Action, Outcome, Record, Refusal, Scope, lock, replayed};
 use crate::changes::publish::settle;
 use crate::context::Request;
@@ -35,6 +36,8 @@ pub struct Done {
     pub replayed: bool,
     /// What 038 has to announce, when the change was a cancellation.
     pub restored: Option<session_cancel::Done>,
+    /// The alerts to announce after the commit: who was told of the change is told of the undo (FR-030).
+    pub intents: Vec<Uuid>,
 }
 
 /// The change to take back, with what was done since.
@@ -140,6 +143,11 @@ pub async fn undo(req: &Request<'_>, change_id: Uuid, undo: &Undo<'_>) -> Outcom
         Scope::Weekly => weekly(req, &o, undo).await?,
         Scope::Once if o.cancelled_session.is_some() => cancelled(req, &o, undo, &mut done).await?,
         Scope::Once => once(req, &o, undo).await?,
+    }
+    // A restored cancellation has 038's own notices; a lesson added once, 039's.
+    if done.restored.is_none() {
+        let family = family_event(true, false, o.scope == Scope::Weekly);
+        done.intents = tell(req, &[undo.change_id], true, Some(family)).await?;
     }
     Ok(done)
 }
@@ -280,7 +288,8 @@ async fn weekly(req: &Request<'_>, o: &Original, undo: &Undo<'_>) -> Outcome<()>
     refuse(state)?;
 
     let mut splits = Vec::new();
-    let mut groups = Vec::new();
+    // The groups of the rows it made: a lesson added every week ended none.
+    let mut groups: Vec<Uuid> = ctx.slots.iter().filter(|s| s.added_by == Some(o.id)).map(|s| s.group_id).collect();
     for s in ctx.slots.iter().filter(|s| s.timetable_id == version.id) {
         let at = s.from.map_or(o.from, |f| f.max(o.from));
         if s.to.is_none_or(|t| t > at) {

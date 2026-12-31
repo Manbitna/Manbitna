@@ -1460,3 +1460,60 @@ async fn voice_simulation_uses_the_web_roster_and_copy_mailbox() {
     assert!(site.get(&guest, &guardian, false).await.body.contains("data-ended=\"true\""));
     assert_eq!(site.post(&guest, &mut guardian, &format!("command=join&child={pupil}"), address).await.status, StatusCode::CONFLICT);
 }
+
+/// 064 FR-053: a changed lesson's alert lands in the copy's mailbox, with its line, and nowhere else.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn a_moved_lesson_reaches_the_copys_mailbox_with_its_new_time() {
+    use access_tests::new_id;
+    use app::inbox::delivery;
+    use db::timetable_changes::apply::{self, Confirm};
+    use db::timetable_changes::preview::{self, ChangeRequest};
+    use db::timetable_changes::{Action, Scope};
+    use serde_json::json;
+
+    let Some(site) = site().await else { return };
+    let address = "192.0.2.52";
+    let (browser, slug) = site.enter("guardian", address).await;
+    let guardian = site.membership(&slug, "guardian").await;
+    let director = site.membership(&slug, "director").await;
+    let school: uuid::Uuid = site.db.owner.query_one("SELECT id FROM schools WHERE slug = $1", &[&slug]).await.unwrap().get(0);
+    site.everyone_wants_email(school).await;
+    let result = site.inbox_api(Method::POST, &format!("/api/v1/m/{guardian}/inbox/devices"), &browser, &json!({"kind": "demo"}), new_id()).await;
+    assert_eq!(result.status, StatusCode::CREATED, "{}", result.body);
+    let lesson = site.db.owner.query_one(
+        "SELECT s.id, s.session_date FROM memberships m JOIN guardians g ON g.school_id = m.school_id AND g.person_id = m.person_id
+         JOIN guardian_links l ON l.school_id = g.school_id AND l.guardian_id = g.id AND l.verified_at IS NOT NULL AND l.ends_on IS NULL
+         JOIN group_enrolments e ON e.school_id = l.school_id AND e.student_id = l.student_id
+         JOIN sessions s ON s.school_id = e.school_id AND s.group_id = e.group_id AND daterange(e.starts_on, e.ends_on) @> s.session_date
+         WHERE m.id = $1 AND s.status = 'scheduled' AND s.locked_at IS NULL AND s.session_date > current_date + 1
+         ORDER BY s.session_date, s.start_time, s.id LIMIT 1", &[&guardian],
+    ).await.unwrap();
+    let (session, date): (uuid::Uuid, chrono::NaiveDate) = (lesson.get(0), lesson.get(1));
+    let at = |h| chrono::NaiveTime::from_hms_opt(h, 0, 0).unwrap();
+
+    let mut conn = site.db.app().await;
+    let req = site.db.act_as(&mut conn, director).await;
+    let change = ChangeRequest { date: Some(date), start: Some(at(21)), end: Some(at(22)), ..ChangeRequest::new(Action::Move, session) };
+    let shown = preview::preview(&req, &change).await.unwrap();
+    assert!(shown.once.allowed, "{:?}", shown.once.findings);
+    let confirm = Confirm { client_id: new_id(), scope: Scope::Once, notify_families: true, replace: false, fingerprints: shown.fingerprints, channel: "web",
+        change_id: new_id(), publication_id: new_id(), assignment_id: new_id() };
+    let done = apply::apply(&req, &change, &confirm).await.unwrap();
+    req.commit().await.unwrap();
+
+    let db = Db::new(TestSource(site.db.clone()));
+    let (_, _, ports) = app::demo::mailer::outbound(db.clone(), clock);
+    let settings = ServiceSettings { app_origin: "http://localhost:8857".into(), otp_pepper: "test-pepper".into(), check_in_secret: "fictional-check-in-secret".into() };
+    let mut work: std::collections::VecDeque<_> = std::collections::VecDeque::new();
+    for intent_id in done.intents.into_iter().flatten() {
+        site.db.owner.execute("UPDATE inbox_alert_intents SET feature_ready_at = now() WHERE id = $1", &[&intent_id]).await.unwrap();
+        work.push_back(delivery::Work::InboxFanout { school_id: school, intent_id });
+    }
+    while let Some(message) = work.pop_front() {
+        work.extend(delivery::process(&db, &ports, &settings, message, clock()).await.unwrap());
+    }
+    let bodies: Vec<String> = site.db.owner
+        .query("SELECT body FROM demo_mailbox WHERE school_id = $1 AND kind = 'inbox_push'", &[&school])
+        .await.unwrap().iter().map(|r| r.get(0)).collect();
+    assert!(bodies.iter().any(|b| b.contains("21:00") || b.contains("٢١:٠٠")), "{bodies:?}");
+}

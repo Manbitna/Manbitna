@@ -1621,11 +1621,6 @@
     <string name="changes_help_fields">غيّر ما تريد من الغرفة والوقت والمعلّم. يُطبَّق كل ما غيّرته معًا.</string>
     <string name="changes_notify_families">إشعار أولياء الأمور</string>
     <string name="changes_notify_help">يُبلَّغ المعلّمون المعنيّون دائمًا. يذكر الإشعار المجموعة واليوم والوقت والغرفة، دون السبب.</string>
-    <string name="change_notice_title">تغيّر في حصة «%1$s»</string>
-    <string name="change_notice_body">تغيّرت حصة «%1$s» يوم %2$s: من %3$s إلى %4$s في %5$s.</string>
-    <string name="change_notice_body_no_room">تغيّرت حصة «%1$s» يوم %2$s: من %3$s إلى %4$s.</string>
-    <string name="change_notice_cancelled">أُلغيت حصة «%1$s» يوم %2$s من %3$s إلى %4$s.</string>
-    <string name="change_notice_week">يظهر التغيير في جدول الأسبوع.</string>
     <string name="change_notice_holiday_title">عطلة: %1$s</string>
     <string name="change_notice_holiday_day">لا حصص يوم %1$s بمناسبة «%2$s».</string>
     <string name="change_notice_holiday_days">لا حصص من %1$s إلى %2$s بمناسبة «%3$s».</string>
@@ -1703,6 +1698,7 @@
     <string name="schedule_mark_room">%1$s بدل %2$s</string>
     <string name="schedule_mark_room_new">%1$s (لا غرفة معتادة)</string>
     <string name="schedule_mark_room_removed">بلا غرفة بدل %1$s</string>
+    <string name="schedule_mark_moved">معدّلة: كانت يوم %1$s</string>
     <string name="schedule_mark_time">%1$s بدل %2$s</string>
     <string name="schedule_mark_teacher">المعلّم %1$s بدل %2$s</string>
     <string name="schedule_mark_teacher_new">المعلّم %1$s</string>
@@ -6311,6 +6307,7 @@
     <string name="change_card_title">تغيّر في جدول %1$s</string>
     <string name="change_card_moved">حصة %1$s: %2$s بدل %3$s</string>
     <string name="change_card_new">حصة %1$s: %2$s</string>
+    <string name="change_card_cancelled">%1$s: أُلغيت الحصة</string>
     <string name="change_card_room">الغرفة: %1$s</string>
     <string name="change_card_once">هذه المرة فقط</string>
     <string name="change_card_weekly">كل أسبوع، ابتداءً من %1$s</string>
@@ -6318,4 +6315,29 @@
     <string name="change_card_open">جدول %1$s</string>
     <string name="change_card_seen">فهمت</string>
     <string name="change_channel_urgent">تغييرات عاجلة في الحصص</string>
+    <string name="change_lesson_of">حصة %1$s</string>
+    <string name="change_who_teaches">من سيدرّس هذه الحصة؟</string>
+    <string name="change_which_room">في أي غرفة؟</string>
+    <string name="change_find_teacher">ابحث عن معلّم أو مادة</string>
+    <string name="change_find_room">ابحث عن غرفة</string>
+    <string name="change_find_none">لا نتائج. جرّب كلمة أخرى.</string>
+    <string name="change_report_absence">المعلّم غائب؟ أبلغ عن غيابه وابحث عن بديل</string>
+    <string name="change_move_ask">إلى أي وقت تنقل حصة %1$s؟ اضغط على الوقت الجديد.</string>
+    <string name="change_type_time">كتابة الوقت</string>
+    <string name="change_move_stop">إلغاء النقل</string>
+    <string name="change_regular_link">الجداول المعتادة</string>
+    <string name="change_moved_to">نُقلت إلى %1$s</string>
+    <string name="change_clash_week">تعارض في أسبوع %1$s.</string>
+    <string name="change_show_school">كل المدرسة</string>
+    <string name="change_show_button">عرض</string>
+    <string name="lesson_alert_changed">حصة «%1$s» أصبحت يوم %2$s من %3$s إلى %4$s</string>
+    <string name="lesson_alert_added">حصة جديدة لـ«%1$s» يوم %2$s من %3$s إلى %4$s</string>
+    <string name="lesson_alert_cancelled">أُلغيت حصة «%1$s» يوم %2$s من %3$s إلى %4$s</string>
+    <string name="lesson_alert_room">، في %1$s</string>
+    <string name="lesson_alert_teacher">، مع %1$s</string>
+    <string name="lesson_alert_was">، بدل %1$s</string>
+    <string name="lesson_alert_weekly">كل أسبوع ابتداءً من %1$s: %2$s</string>
+    <string name="lesson_alert_undone">أُلغي التغيير السابق. %1$s</string>
+    <string name="lesson_alert_child">%1$s: %2$s</string>
+    <string name="change_taken">مشغول</string>
 </resources>

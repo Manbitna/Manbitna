@@ -52,6 +52,7 @@ pub fn routes() -> Router<Config> {
         .merge(attendance::routes())
         .merge(statement::routes())
         .route("/s/{slug}/{role}/profile", get(student_profile))
+        .route("/s/{slug}/{role}/child/{student_id}/changes/seen", axum::routing::post(seen))
 }
 
 /// Whether a student is in current enrolment: `applicant` and `enrolled`. The others are shown with
@@ -107,6 +108,35 @@ struct FamilyHome {
     duties: Vec<crate::web::activities::supervisor::Card>,
     /// 059: «إبلاغ عن غياب» for the selected child; empty without a verified link.
     absence_href: String,
+    /// 064 FR-032: the changed lessons of the guardian's children.
+    changes: Vec<ChangeCard>,
+}
+
+struct ChangeCard {
+    card: crate::family_changes::Card,
+    /// What «فهمت» posts back: `source:id` of each line.
+    items: String,
+    seen_href: String,
+    week_href: String,
+    more: String,
+}
+
+async fn seen(auth: Auth, axum::extract::Extension(db): axum::extract::Extension<Db>, Path(p): Path<HashMap<String, String>>, body: axum::body::Bytes) -> Result<Response, Problem> {
+    let student = p.get("student_id").and_then(|v| Uuid::parse_str(v).ok()).ok_or_else(|| auth.problem(ProblemCode::NotFound))?;
+    let items: Vec<(String, Uuid)> = crate::forms::Form::parse(&body)
+        .text("items")
+        .split(' ')
+        .filter_map(|i| i.split_once(':').and_then(|(source, id)| Some((source.to_string(), Uuid::parse_str(id).ok()?))))
+        .filter(|(source, _)| matches!(source.as_str(), "timetable_change" | "session_cancellation" | "extra_session"))
+        .collect();
+    let mut conn = db.lease().await.map_err(|e| auth.internal(e))?;
+    let req = auth.begin(&mut conn).await?;
+    if req.actor.role != domain::Role::Guardian || !db::timetable_changes::family::dismiss(&req, student, &items).await.map_err(|e| auth.internal(e))? {
+        return Err(auth.problem(ProblemCode::Forbidden));
+    }
+    let home = home_path(&req.actor.school.slug, req.actor.role);
+    req.commit().await.map_err(|e| auth.internal(e))?;
+    Ok(no_store(axum::response::IntoResponse::into_response(axum::response::Redirect::to(&home))))
 }
 
 #[derive(Template)]
@@ -193,6 +223,23 @@ pub async fn guardian_home(auth: &Auth, req: Request<'_>, child: Option<&str>, h
     // 040 behaviour notes: the open notes' Home cards (FR-014).
     let behaviour = crate::web::behaviour::home_cards(&req, tr, &names).await.unwrap_or_default();
     // 006: the statement link, also for someone billed who is no longer anyone's payer today.
+    let changes = crate::family_changes::cards(&req, tr).await.map_err(|e| auth.internal(e))?;
+    let changes = changes
+        .into_iter()
+        .map(|card| {
+            let child = format!("{}child/{}", home_path(&actor.school.slug, actor.role), card.student_id);
+            ChangeCard {
+                items: card.items.iter().map(|l| format!("{}:{}", l.source, l.id)).collect::<Vec<_>>().join(" "),
+                seen_href: format!("{child}/changes/seen"),
+                week_href: card.items.first().map(|l| format!("{child}/schedule?week={}", l.week)).unwrap_or_default(),
+                more: match card.more {
+                    0 => String::new(),
+                    n => tr.t_args("change-card-more", &Args::new().num("count", n as i64)),
+                },
+                card,
+            }
+        })
+        .collect();
     let pays = linked.iter().any(|c| c.is_payer)
         || db::tuition::reads::has_account(&req.tx, actor.person_id).await.map_err(|e| auth.internal(e))?;
     let voice_cards = crate::web::voice_lessons::cards(&req, auth, chosen, config).await?;
@@ -223,7 +270,7 @@ pub async fn guardian_home(auth: &Auth, req: Request<'_>, child: Option<&str>, h
         crate::page::role_title(tr, actor.role, actor.form_of_address.as_deref()),
         children.iter().map(|c| c.name.as_str()).collect::<Vec<_>>().join("، ")
     );
-    let response = page(auth, &actor, tr, &memberships, person, if children.is_empty() { String::new() } else { sub }, children, family, enquiry_child, notice_rows, tr.t("empty-child-chooser"), now, pays, presence, voice_cards, behaviour, activities, duties, absence_href)?;
+    let response = page(changes, auth, &actor, tr, &memberships, person, if children.is_empty() { String::new() } else { sub }, children, family, enquiry_child, notice_rows, tr.t("empty-child-chooser"), now, pays, presence, voice_cards, behaviour, activities, duties, absence_href)?;
     Ok(match (child, chosen) {
         (Some(_), Some(id)) => home::remember_child(response, &actor, id),
         _ => response,
@@ -269,6 +316,7 @@ async fn child_day(
 
 #[allow(clippy::too_many_arguments)]
 fn page(
+    changes: Vec<ChangeCard>,
     auth: &Auth,
     actor: &db::context::Actor,
     tr: Translator,
@@ -320,6 +368,7 @@ fn page(
         answered,
         duties,
         absence_href,
+        changes,
         tr,
     };
     Ok(no_store(render(StatusCode::OK, &page, &HeaderMap::new())?))
@@ -349,7 +398,7 @@ pub async fn student_home(auth: &Auth, req: Request<'_>, now: chrono::DateTime<c
     let voice_cards = crate::web::voice_lessons::cards(&req, auth, own.as_ref().map(|o| o.record.student_id), config).await?;
     req.commit().await.map_err(|e| auth.internal(e))?;
     let person = crate::page::display_name_for(tr.lang, actor.person_name_ar.as_deref(), actor.person_name_latin.as_deref());
-    page(auth, &actor, tr, &memberships, person, String::new(), Vec::new(), family, enquiry_child, notices, tr.t("home-no-access"), now, false, Vec::new(), voice_cards, Vec::new(), Vec::new(), Vec::new(), String::new())
+    page(Vec::new(), auth, &actor, tr, &memberships, person, String::new(), Vec::new(), family, enquiry_child, notices, tr.t("home-no-access"), now, false, Vec::new(), voice_cards, Vec::new(), Vec::new(), Vec::new(), String::new())
 }
 
 /// The details list of a student record, for the family pages.

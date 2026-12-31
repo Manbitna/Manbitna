@@ -146,7 +146,7 @@ pub async fn due_for_sweep(tx: &impl GenericClient, now: DateTime<Utc>, limit: i
         .query_typed(
             &format!(
                 "{SELECT_ROWS} WHERE school_id = (SELECT app.current_school_id()) \
-                   AND processed_at IS NULL AND attempts < $3 \
+                   AND processed_at IS NULL AND (not_before IS NULL OR not_before <= $1::timestamptz) AND attempts < $3 \
                    AND coalesce(enqueued_at, created_at) < $1::timestamptz - make_interval(mins => 2 << attempts::integer) \
                  ORDER BY created_at, id LIMIT $2"
             ),
@@ -174,7 +174,7 @@ pub async fn scan(tx: &impl GenericClient, now: DateTime<Utc>, limit: i64) -> Re
                  SELECT id, kind::text AS kind, dedupe_key, payload, created_at, enqueued_at, processed_at, attempts \
                    FROM attendance_outbox \
                   WHERE school_id = (SELECT app.current_school_id()) \
-                    AND processed_at IS NULL AND attempts < $3 \
+                    AND processed_at IS NULL AND (not_before IS NULL OR not_before <= $1::timestamptz) AND attempts < $3 \
                     AND coalesce(enqueued_at, created_at) < $1::timestamptz - make_interval(mins => 2 << attempts::integer) \
                   ORDER BY created_at, id LIMIT $2), \
              ex AS ( \

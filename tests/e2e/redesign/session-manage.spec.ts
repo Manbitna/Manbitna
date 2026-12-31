@@ -22,10 +22,10 @@ test.describe('027 US2: session management', () => {
         return page;
       };
       const stale = await open(`sessions/${id}/cancel`);
-      // 038 FR-047: the change page links to the one confirmation in place of a cancel option of its own.
+      // The old change address leads to the lesson's window on the week (064 FR-001), read only once it has started.
       const page = await open(`office/sessions/${id}/change`);
-      await expect(page.locator('input[name=kind][value=cancel]')).toHaveCount(0);
-      await page.getByTestId('session-cancel-link').click();
+      await expect(page.getByTestId('lesson-window')).toBeVisible();
+      await page.goto(`${director}/sessions/${id}/cancel`);
 
       // The reason is required: the confirmation answers on the field and keeps the session as it was.
       await page.getByTestId('btn-confirm-cancel').click();

@@ -117,5 +117,11 @@
 {% if is_published && publish %}
 {{ fb::dialog("withdraw-dialog", tr.t("timetable-withdraw-title"), tr.t("timetable-withdraw-body"), tr.t("timetable-withdraw"), tr.t("action-cancel"), withdraw_action, true, tr.t("field-reason-required"), tr.t("sched-reason-hint"), true) }}
 {% endif %}
+{% if !weekly_changes.is_empty() %}
+<section class="card stack" aria-labelledby="weekly-h" data-testid="weekly-changes">
+  <h2 class="t-heading" id="weekly-h">{{ tr.t("change-recent-title") }}</h2>
+  <ul class="rows">{% for (text, by) in weekly_changes %}<li class="row"><div class="row-main"><span class="row-text"><span class="row-primary">{{ text }}</span><span class="row-secondary">{{ by }}</span></span></div></li>{% endfor %}</ul>
+</section>
+{% endif %}
 <p><a class="link" href="{{ history_href }}">{{ tr.t("publication-title") }}</a></p>
 {% endblock %}

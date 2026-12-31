@@ -1573,11 +1573,6 @@
     <string name="changes_help_fields">Changez la salle, l\'heure ou l\'enseignant. Tout ce que vous changez s\'applique ensemble.</string>
     <string name="changes_notify_families">Prévenir les parents</string>
     <string name="changes_notify_help">Les enseignants concernés sont toujours prévenus. L\'avis indique le groupe, le jour, l\'heure et la salle, sans le motif.</string>
-    <string name="change_notice_title">Changement pour « %1$s »</string>
-    <string name="change_notice_body">La séance de « %1$s » du %2$s a changé : de %3$s à %4$s en %5$s.</string>
-    <string name="change_notice_body_no_room">La séance de « %1$s » du %2$s a changé : de %3$s à %4$s.</string>
-    <string name="change_notice_cancelled">La séance de « %1$s » du %2$s, de %3$s à %4$s, est annulée.</string>
-    <string name="change_notice_week">Le changement apparaît dans l\'emploi du temps de la semaine.</string>
     <string name="change_notice_holiday_title">Congé : %1$s</string>
     <string name="change_notice_holiday_day">Pas de cours le %1$s : « %2$s ».</string>
     <string name="change_notice_holiday_days">Pas de cours du %1$s au %2$s : « %3$s ».</string>
@@ -1656,6 +1651,7 @@
     <string name="schedule_mark_room">%1$s au lieu de %2$s</string>
     <string name="schedule_mark_room_new">%1$s (pas de salle habituelle)</string>
     <string name="schedule_mark_room_removed">Aucune salle au lieu de %1$s</string>
+    <string name="schedule_mark_moved">Déplacée du %1$s</string>
     <string name="schedule_mark_time">%1$s au lieu de %2$s</string>
     <string name="schedule_mark_teacher">Enseignant %1$s au lieu de %2$s</string>
     <string name="schedule_mark_teacher_new">Enseignant %1$s</string>
@@ -6131,6 +6127,7 @@
     <string name="change_card_title">L’emploi du temps de %1$s a changé</string>
     <string name="change_card_moved">%1$s : %2$s au lieu de %3$s</string>
     <string name="change_card_new">%1$s : %2$s</string>
+    <string name="change_card_cancelled">%1$s : annulée</string>
     <string name="change_card_room">Salle : %1$s</string>
     <string name="change_card_once">Cette fois seulement</string>
     <string name="change_card_weekly">Chaque semaine, à partir du %1$s</string>
@@ -6138,4 +6135,29 @@
     <string name="change_card_open">Emploi du temps de %1$s</string>
     <string name="change_card_seen">J’ai compris</string>
     <string name="change_channel_urgent">Changements de cours urgents</string>
+    <string name="change_lesson_of">Cours de %1$s</string>
+    <string name="change_who_teaches">Qui assurera ce cours ?</string>
+    <string name="change_which_room">Dans quelle salle ?</string>
+    <string name="change_find_teacher">Chercher un enseignant ou une matière</string>
+    <string name="change_find_room">Chercher une salle</string>
+    <string name="change_find_none">Aucun résultat. Essayez un autre mot.</string>
+    <string name="change_report_absence">Enseignant absent ? Signaler l’absence et trouver un remplaçant</string>
+    <string name="change_move_ask">À quelle heure déplacer le cours de %1$s ? Appuyez sur le nouvel horaire.</string>
+    <string name="change_type_time">Saisir l’horaire</string>
+    <string name="change_move_stop">Ne pas déplacer</string>
+    <string name="change_regular_link">Emplois du temps habituels</string>
+    <string name="change_moved_to">Déplacé au %1$s</string>
+    <string name="change_clash_week">Conflit la semaine du %1$s.</string>
+    <string name="change_show_school">Toute l’école</string>
+    <string name="change_show_button">Afficher</string>
+    <string name="lesson_alert_changed">La séance de « %1$s » a désormais lieu le %2$s, de %3$s à %4$s</string>
+    <string name="lesson_alert_added">Nouvelle séance pour « %1$s » le %2$s, de %3$s à %4$s</string>
+    <string name="lesson_alert_cancelled">La séance de « %1$s » du %2$s, de %3$s à %4$s, est annulée</string>
+    <string name="lesson_alert_room">, en %1$s</string>
+    <string name="lesson_alert_teacher">, avec %1$s</string>
+    <string name="lesson_alert_was">, au lieu de %1$s</string>
+    <string name="lesson_alert_weekly">Chaque semaine à partir du %1$s : %2$s</string>
+    <string name="lesson_alert_undone">La modification précédente est annulée. %1$s</string>
+    <string name="lesson_alert_child">%1$s : %2$s</string>
+    <string name="change_taken">Occupé</string>
 </resources>

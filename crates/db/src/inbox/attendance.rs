@@ -124,7 +124,7 @@ proj AS ( \
     SELECT o.id AS event_id, o.kind::text AS kind, o.payload, t.notice_id, t.body, cur.school_day, o.created_at, o.center_eligible \
       FROM unnest($2::uuid[], $3::uuid[], $4::text[]) AS t (event_id, notice_id, body) \
       JOIN cur ON true \
-      JOIN attendance_outbox o ON o.school_id = cur.school_id AND o.id = t.event_id AND o.processed_at IS NULL), \
+      JOIN attendance_outbox o ON o.school_id = cur.school_id AND o.id = t.event_id AND o.processed_at IS NULL AND (o.not_before IS NULL OR o.not_before <= now())), \
 staff_targets AS ( \
     SELECT p.event_id, a.staff_id FROM proj p \
       JOIN teacher_absences a ON a.school_id = (SELECT school_id FROM cur) AND a.id = (p.payload->>'absence_id')::uuid \
@@ -230,7 +230,7 @@ intents AS ( \
     RETURNING id), \
 processed AS ( \
     UPDATE attendance_outbox SET processed_at = now() \
-     WHERE school_id = (SELECT school_id FROM cur) AND id = ANY($1) AND processed_at IS NULL \
+     WHERE school_id = (SELECT school_id FROM cur) AND id = ANY($1) AND processed_at IS NULL AND (not_before IS NULL OR not_before <= now()) \
     RETURNING id) \
 SELECT ARRAY(SELECT id FROM intents), (SELECT count(*) FROM processed)";
 

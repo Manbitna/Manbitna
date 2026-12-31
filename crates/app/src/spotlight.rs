@@ -246,7 +246,7 @@ const TASKS: &[Def] = &[
     def!("cancel-lesson", Some(Kind::Session), "calendar", "session_cancellation", "sessions/{id}/cancel", STAFF, false),
     def!("cancel-group-lesson", Some(Kind::Group), "calendar", "session_cancellation", "", STAFF, false),
     def!("cancel-teacher-lesson", Some(Kind::Staff), "calendar", "session_cancellation", "", OFFICE, false),
-    def!("move-lesson", Some(Kind::Session), "calendar", "session_change", "office/sessions/{id}/change", OFFICE, false),
+    def!("move-lesson", Some(Kind::Session), "calendar", "session_change", "office/timetable-lessons/{id}", OFFICE, false),
     def!("cover-lesson", Some(Kind::Staff), "user", "cover_options", "cover", STAFF, false),
     def!("teacher-absence", Some(Kind::Staff), "user", "report_absence", "absences/new?staff={id}", STAFF, false),
     def!("group-notice", Some(Kind::Group), "file-text", "compose", "inbox/compose?groups={id}", STAFF, false),

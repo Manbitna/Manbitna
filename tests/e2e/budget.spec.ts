@@ -25,6 +25,15 @@ test('022 home and account stay within the full compressed page budget', () => {
   }
 });
 
+test('064 week page: the grid island stays within 3.8 KB and the page within the page budget', () => {
+  const island = gzipSize('static/js/timetable-grid.js');
+  expect(island, 'static/js/timetable-grid.js <= 3.8 KB gzip').toBeLessThanOrEqual(3.8 * KB);
+  // The week page leaves the web push scripts out and carries the install offer of a school's address.
+  const base = ['htmx.min.js', 'browser-telemetry.js', 'ui.js', 'forms.js', 'install.js', 'toast.js']
+    .reduce((total, file) => total + gzipSize('static/js/' + file), 0);
+  expect(base + island, 'week page total JS <= 30 KB gzip').toBeLessThanOrEqual(30 * KB);
+});
+
 test('046 data view island stays within 3 KB and its list page within the page budget', () => {
   const island = gzipSize('static/js/data-view.js');
   expect(island, 'static/js/data-view.js <= 3 KB gzip').toBeLessThanOrEqual(3 * KB);

@@ -5,6 +5,7 @@ pub mod delivery;
 pub mod message;
 // 039 exceptional session
 pub mod extra_sessions;
+pub mod lesson_alert;
 pub mod session_cancel;
 pub mod session_change;
 

@@ -1575,11 +1575,6 @@
     <string name="changes_help_fields">Change the room, the time or the teacher. Everything you change is applied together.</string>
     <string name="changes_notify_families">Notify the guardians</string>
     <string name="changes_notify_help">The teachers concerned are always told. The notice gives the group, day, time and room, never the reason.</string>
-    <string name="change_notice_title">A change for “%1$s”</string>
-    <string name="change_notice_body">The session of “%1$s” on %2$s has changed: %3$s to %4$s in %5$s.</string>
-    <string name="change_notice_body_no_room">The session of “%1$s” on %2$s has changed: %3$s to %4$s.</string>
-    <string name="change_notice_cancelled">The session of “%1$s” on %2$s, %3$s to %4$s, is cancelled.</string>
-    <string name="change_notice_week">The change shows in the week\'s timetable.</string>
     <string name="change_notice_holiday_title">Holiday: %1$s</string>
     <string name="change_notice_holiday_day">No sessions on %1$s: “%2$s”.</string>
     <string name="change_notice_holiday_days">No sessions from %1$s to %2$s: “%3$s”.</string>
@@ -1658,6 +1653,7 @@
     <string name="schedule_mark_room">%1$s instead of %2$s</string>
     <string name="schedule_mark_room_new">%1$s (no usual room)</string>
     <string name="schedule_mark_room_removed">No room instead of %1$s</string>
+    <string name="schedule_mark_moved">Moved from %1$s</string>
     <string name="schedule_mark_time">%1$s instead of %2$s</string>
     <string name="schedule_mark_teacher">Teacher %1$s instead of %2$s</string>
     <string name="schedule_mark_teacher_new">Teacher %1$s</string>
@@ -6131,6 +6127,7 @@
     <string name="change_card_title">%1$s’s timetable changed</string>
     <string name="change_card_moved">%1$s: %2$s instead of %3$s</string>
     <string name="change_card_new">%1$s: %2$s</string>
+    <string name="change_card_cancelled">%1$s: cancelled</string>
     <string name="change_card_room">Room: %1$s</string>
     <string name="change_card_once">This time only</string>
     <string name="change_card_weekly">Every week, from %1$s</string>
@@ -6138,4 +6135,29 @@
     <string name="change_card_open">%1$s’s timetable</string>
     <string name="change_card_seen">Got it</string>
     <string name="change_channel_urgent">Urgent lesson changes</string>
+    <string name="change_lesson_of">%1$s lesson</string>
+    <string name="change_who_teaches">Who will teach this lesson?</string>
+    <string name="change_which_room">Which room?</string>
+    <string name="change_find_teacher">Search a teacher or a subject</string>
+    <string name="change_find_room">Search a room</string>
+    <string name="change_find_none">No results. Try another word.</string>
+    <string name="change_report_absence">Teacher absent? Report the absence and find cover</string>
+    <string name="change_move_ask">Where do you move the %1$s lesson? Press the new time.</string>
+    <string name="change_type_time">Type the time</string>
+    <string name="change_move_stop">Do not move it</string>
+    <string name="change_regular_link">Usual timetables</string>
+    <string name="change_moved_to">Moved to %1$s</string>
+    <string name="change_clash_week">Clash in the week of %1$s.</string>
+    <string name="change_show_school">Whole school</string>
+    <string name="change_show_button">Show</string>
+    <string name="lesson_alert_changed">The lesson of “%1$s” is now on %2$s, %3$s to %4$s</string>
+    <string name="lesson_alert_added">New lesson for “%1$s” on %2$s, %3$s to %4$s</string>
+    <string name="lesson_alert_cancelled">The lesson of “%1$s” on %2$s, %3$s to %4$s, is cancelled</string>
+    <string name="lesson_alert_room">, in %1$s</string>
+    <string name="lesson_alert_teacher">, with %1$s</string>
+    <string name="lesson_alert_was">, instead of %1$s</string>
+    <string name="lesson_alert_weekly">Every week from %1$s: %2$s</string>
+    <string name="lesson_alert_undone">The earlier change was undone. %1$s</string>
+    <string name="lesson_alert_child">%1$s: %2$s</string>
+    <string name="change_taken">Busy</string>
 </resources>

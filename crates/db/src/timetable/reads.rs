@@ -191,6 +191,8 @@ pub struct SessionView {
     pub editable: bool,
     /// True when the teacher of record comes from an active cover assignment (`source = 'cover'`, 004 T073).
     pub cover: bool,
+    /// 064 FR-032c: the day the lesson was on before it moved; set by `timetable_changes::family::mark`.
+    pub moved_from: Option<NaiveDate>,
 }
 
 /// 039: what the week views show of an extra session (FR-017).
@@ -252,7 +254,9 @@ const COLUMNS: &str = "s.id, s.group_id, g.label, s.session_date, s.start_time, 
              THEN 'absent_uncovered' \
              ELSE 'none' END AS needs, \
         ((s.status IN ('scheduled', 'changed') OR (s.status = 'cancelled' AND s.cancel_reason = 'office')) AND s.locked_at IS NULL AND s.taught_at IS NULL), \
-        (sor.source = 'cover'), xt.default_key::text, xt.label, xs.note";
+        (sor.source = 'cover'), xt.default_key::text, xt.label, xs.note, \
+        (sl.id IS NOT NULL AND (s.slot_date <> s.session_date OR EXISTS (SELECT 1 FROM timetable_changes tc WHERE tc.school_id = s.school_id \
+              AND tc.scope = 'weekly' AND tc.action <> 'undo' AND tc.replaced @> jsonb_build_array(jsonb_build_object('key', s.slot_key))))) AS to_mark";
 
 const FROM: &str = "sessions s \
         JOIN app.session_teacher_of_record sor ON sor.school_id = s.school_id AND sor.session_id = s.id \
@@ -269,6 +273,18 @@ const FROM: &str = "sessions s \
         LEFT JOIN extra_session_types xt ON xt.school_id = xs.school_id AND xt.id = xs.type_id";
 
 const ORDER: &str = "ORDER BY s.session_date, s.start_time, g.label, s.id";
+
+/// 064 FR-032c. The lessons to look at are told by the week's own query, so a week with no change costs nothing
+/// more. `o` is where `COLUMNS` starts in the rows.
+async fn mark_moved(tx: &impl GenericClient, rows: &[tokio_postgres::Row], o: usize, views: &mut [SessionView]) -> Result<()> {
+    let mut ids = Vec::new();
+    for r in rows {
+        if r.try_get::<_, Option<bool>>(o + 30)? == Some(true) {
+            ids.push(r.try_get::<_, Uuid>(o)?);
+        }
+    }
+    crate::timetable_changes::family::mark(tx, &ids, views).await
+}
 
 fn view_of(r: &tokio_postgres::Row) -> Result<SessionView> {
     Ok(SessionView {
@@ -303,6 +319,7 @@ fn view_of(r: &tokio_postgres::Row) -> Result<SessionView> {
         needs_teacher: r.try_get(24)?,
         editable: r.try_get(25)?,
         cover: r.try_get(26)?,
+        moved_from: None,
         extra_info: extra_info(r, 0)?,
     })
 }
@@ -373,7 +390,9 @@ pub async fn teacher_sessions(tx: &impl GenericClient, person_id: Uuid, from: Na
             &[(&from, Type::DATE), (&to, Type::DATE), (&person_id, Type::UUID)],
         )
         .await?;
-    rows.iter().map(view_of).collect()
+    let mut views: Vec<SessionView> = rows.iter().map(view_of).collect::<Result<_>>()?;
+    mark_moved(tx, &rows, 0, &mut views).await?;
+    Ok(views)
 }
 
 /// How the reader reaches a child's schedule (decided by the access policy before the read): the office reads
@@ -473,6 +492,7 @@ pub async fn family_week(tx: &impl GenericClient, person_id: Uuid, reach: Reach,
         }
     }
     week.holidays.dedup();
+    mark_moved(tx, &rows, 3, &mut week.sessions).await?;
     // 038 FR-050: why a session was cancelled is for the direction and its teacher, never for a family.
     if !matches!(reach, Reach::Office) {
         for s in &mut week.sessions {
@@ -520,6 +540,7 @@ fn view_of_offset(r: &tokio_postgres::Row, o: usize) -> Result<SessionView> {
         needs_teacher: r.try_get(o + 24)?,
         editable: r.try_get(o + 25)?,
         cover: r.try_get(o + 26)?,
+        moved_from: None,
         extra_info: extra_info(r, o)?,
     })
 }

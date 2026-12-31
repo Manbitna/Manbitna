@@ -88,7 +88,7 @@
       AND daterange(enrol.starts_on, enrol.ends_on) @> e.due_on
       AND (NOT FEATURE_DISPATCH OR e.withdrawn OR NOT EXISTS (SELECT FROM progress_exercises newer
           WHERE newer.school_id = e.school_id AND newer.root_id = e.root_id AND newer.position > e.position AND newer.withdrawn))
-), feature_audience AS (
+)TIMETABLE_CHANGE_SCOPE, feature_audience AS (
     SELECT fm.id AS membership_id, 'voice_lesson'::text AS destination_kind,
            eligible.lesson_id AS destination_id, eligible.pupil_id
     FROM feature_sources f
@@ -200,4 +200,33 @@
         WHERE g.school_id = m.school_id AND g.person_id = m.person_id AND l.student_id = p.student_id
           AND l.verified_at IS NOT NULL AND daterange(l.starts_on, l.ends_on) @> m.school_day
     )
+    UNION
+    -- 064: the guardians of the pupils of a changed lesson's group on its date, one row for each child.
+    SELECT m.id, 'family_week', e.student_id, e.student_id
+    FROM feature_intent i
+    JOIN lesson_told l ON l.intent_id = i.id
+    JOIN group_enrolments e ON e.school_id = l.school_id AND e.group_id = l.group_id AND daterange(e.starts_on, e.ends_on) @> l.date
+    JOIN students st ON st.school_id = e.school_id AND st.id = e.student_id AND st.status = 'enrolled'
+    JOIN guardian_links g_l ON g_l.school_id = e.school_id AND g_l.student_id = e.student_id AND g_l.verified_at IS NOT NULL
+      AND daterange(g_l.starts_on, g_l.ends_on) @> l.date
+    JOIN guardians g ON g.school_id = g_l.school_id AND g.id = g_l.guardian_id
+    JOIN feature_members m ON m.school_id = g.school_id AND m.person_id = g.person_id AND m.role = 'guardian'
+    WHERE i.feature_kind = 'timetable_change' AND i.event <> 'session_changed_by_office'
+      AND daterange(g_l.starts_on, g_l.ends_on) @> m.school_day
+      AND NOT EXISTS (SELECT FROM memberships actor WHERE actor.school_id = l.school_id AND actor.id = l.created_by AND actor.person_id = m.person_id)
+    UNION
+    -- 064: the teachers who had or now have a changed lesson; never the person who changed it.
+    SELECT m.id, 'teacher_week', NULL::uuid, NULL::uuid
+    FROM feature_intent i
+    JOIN lesson_told l ON l.intent_id = i.id
+    CROSS JOIN LATERAL (
+        SELECT l.teacher_id AS staff_id
+        UNION SELECT l.old_teacher_id
+        UNION SELECT ca.substitute_staff_id FROM cover_assignments ca
+            WHERE ca.school_id = l.school_id AND ca.session_id = l.session_id AND ca.ended_at IS NULL
+    ) t
+    JOIN staff st ON st.school_id = l.school_id AND st.id = t.staff_id
+    JOIN feature_members m ON m.school_id = st.school_id AND m.person_id = st.person_id AND m.role = 'teacher'
+    WHERE i.feature_kind = 'timetable_change' AND i.event = 'session_changed_by_office'
+      AND NOT EXISTS (SELECT FROM memberships actor WHERE actor.school_id = l.school_id AND actor.id = l.created_by AND actor.person_id = m.person_id)
 )

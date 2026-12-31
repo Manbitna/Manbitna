@@ -10,6 +10,7 @@ use uuid::Uuid;
 
 use super::facts::{Later, Slot};
 use super::preview::{ChangeRequest, Evaluation, Weekly, evaluate};
+use super::tell::{family_event, tell};
 use super::{Action, Outcome, Record, Refusal, Scope, lock, replayed};
 use crate::changes::publish::{settle, write_publication};
 use crate::context::Request;
@@ -37,12 +38,15 @@ pub struct Applied {
     pub id: Uuid,
     /// This `client_id` was applied before: nothing was written.
     pub replayed: bool,
+    /// The alerts to announce to the queue after the commit, `delay` seconds from now.
+    pub intents: [Option<Uuid>; 2],
+    pub delay: u32,
 }
 
 pub async fn apply(req: &Request<'_>, change: &ChangeRequest, confirm: &Confirm) -> Outcome<Applied> {
     lock(req).await?;
     if let Some(id) = replayed(req, confirm.client_id).await? {
-        return Ok(Applied { id, replayed: true });
+        return Ok(Applied { id, replayed: true, intents: [None; 2], delay: 0 });
     }
     if confirm.scope == Scope::Once && change.action == Action::Cancel {
         // Cancelling one lesson is 038's.
@@ -56,8 +60,14 @@ pub async fn apply(req: &Request<'_>, change: &ChangeRequest, confirm: &Confirm)
         Scope::Once => once(req, change, confirm, &ev).await?,
         Scope::Weekly => weekly(req, change, confirm, &ev).await?,
     }
-    Ok(Applied { id: confirm.change_id, replayed: false })
+    let soon = ev.preview.leaves_at_once;
+    let family = family_event(false, soon, confirm.scope == Scope::Weekly);
+    let mut told = tell(req, &[confirm.change_id], true, Some(family)).await?.into_iter();
+    Ok(Applied { id: confirm.change_id, replayed: false, intents: [told.next(), told.next()], delay: if soon { 0 } else { NOTICE_DELAY } })
 }
+
+/// FR-030: how long the notices wait, so that an undo stays silent.
+pub const NOTICE_DELAY: u32 = 300;
 
 /// The values one dated lesson takes, and the rows of `session_changes` that say so.
 pub(crate) struct SessionWrite {

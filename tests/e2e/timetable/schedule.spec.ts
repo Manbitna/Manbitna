@@ -102,7 +102,7 @@ test('V18 V20 the teacher, the guardian and the director each see their own time
     await expect(needs).toHaveCount(1);
     await expect(needs).toContainText('الثالثة أ');
     await rowAction(needs, 'تعديل');
-    await expect(director.getByTestId('change-form')).toBeVisible();
+    await expect(director.getByTestId('lesson-window')).toBeVisible();
     // The director's home shows today's sessions (012 FR-021: the timeline replaces the groups list).
     await director.goto('/s/sidr/director/');
     // On a phone the classes-now block takes the day table's place (033 FR-026).

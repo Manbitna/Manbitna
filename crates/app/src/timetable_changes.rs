@@ -194,6 +194,18 @@ pub enum Subject {
     Room(Uuid),
 }
 
+impl Subject {
+    /// Whether the lesson is in this week.
+    pub fn shows(self, l: &Lesson) -> bool {
+        match self {
+            Subject::School => true,
+            Subject::Group(id) => l.group.id == id,
+            Subject::Teacher(id) => l.cover.or(l.teacher_id()) == Some(id),
+            Subject::Room(id) => l.room_id() == Some(id),
+        }
+    }
+}
+
 /// openapi `Week`; `None` when the school has no such group, teacher or room.
 pub async fn week(req: &Request<'_>, tr: Translator, week: Option<NaiveDate>, subject: Subject) -> db::Result<Option<Value>> {
     let today = req.actor.school.today;
@@ -210,12 +222,7 @@ pub async fn week(req: &Request<'_>, tr: Translator, week: Option<NaiveDate>, su
     if !known {
         return Ok(None);
     }
-    let mine = |l: &Lesson| match subject {
-        Subject::School => true,
-        Subject::Group(id) => l.group.id == id,
-        Subject::Teacher(id) => l.cover.or(l.teacher_id()) == Some(id),
-        Subject::Room(id) => l.room_id() == Some(id),
-    };
+    let mine = |l: &Lesson| subject.shows(l);
     let fmt = SchoolFormat::new(&req.actor.school, tr);
     let loaded = facts::lessons(&req.tx, from, to, &[]).await?;
     let here = |d: NaiveDate| d >= from && d < to;
@@ -259,4 +266,16 @@ pub async fn week(req: &Request<'_>, tr: Translator, week: Option<NaiveDate>, su
         }),
     );
     Ok(Some(body))
+}
+
+/// After the commit: the alerts of a change, `delay` seconds from now (064 FR-030). What is lost here, or sent
+/// before its time, is picked up by the inbox sweep.
+pub async fn announce(queue: Option<&crate::jobs::EventsQueue>, school: uuid::Uuid, intents: impl IntoIterator<Item = uuid::Uuid>, delay: u32) {
+    let intents: Vec<uuid::Uuid> = intents.into_iter().collect();
+    if delay == 0 {
+        crate::inbox::delivery::announce_all(queue, school, intents).await;
+    } else if let Some(queue) = queue.filter(|_| !intents.is_empty()) {
+        let work: Vec<_> = intents.into_iter().map(|intent_id| crate::inbox::delivery::Work::InboxFanout { school_id: school, intent_id }).collect();
+        let _ = queue.send_inbox_delayed(&work, delay).await;
+    }
 }

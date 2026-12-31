@@ -560,7 +560,7 @@ async fn every_stage_2_link_opens_its_page_with_its_values() {
         "register sessions/{id}/register",
         "staff_member office/staff/{id}/timetable",
         "student_timetable students/{id}/timetable",
-        "session_change office/sessions/{id}/change",
+        "session_change office/timetable-lessons/{id}",
         "session_cancellation sessions/{id}/cancel",
         "cover_options cover/sessions/{id}",
         "report_absence absences/new",

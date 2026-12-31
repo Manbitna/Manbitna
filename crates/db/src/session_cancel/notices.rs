@@ -51,7 +51,7 @@ pub async fn facts(job: &Job<'_>, ids: &[Uuid]) -> Result<Vec<Facts>> {
                JOIN sessions s ON s.school_id = c.school_id AND s.id = c.session_id \
                JOIN groups g ON g.school_id = s.school_id AND g.id = s.group_id \
               WHERE o.school_id = (SELECT app.current_school_id()) AND o.id = ANY ($1) AND o.kind = 'session_cancel.notify' \
-                AND o.processed_at IS NULL \
+                AND o.processed_at IS NULL AND (o.not_before IS NULL OR o.not_before <= now()) \
               ORDER BY o.created_at, o.id",
             &[(&ids, Type::UUID_ARRAY)],
         )
@@ -153,7 +153,7 @@ pub async fn processed(job: &Job<'_>, ids: &[Uuid]) -> Result<()> {
     job.tx
         .execute_typed(
             "UPDATE attendance_outbox SET processed_at = now() \
-              WHERE school_id = (SELECT app.current_school_id()) AND id = ANY ($1) AND kind = 'session_cancel.notify' AND processed_at IS NULL",
+              WHERE school_id = (SELECT app.current_school_id()) AND id = ANY ($1) AND kind = 'session_cancel.notify' AND processed_at IS NULL AND (not_before IS NULL OR not_before <= now())",
             &[(&ids, Type::UUID_ARRAY)],
         )
         .await?;

@@ -913,3 +913,105 @@ dialog.sheet:not([open]):target {
 .wg-w47 { --wg-w: 47; }
 .wg-n48 { --wg-n: 48; }
 .wg-w48 { --wg-w: 48; }
+/* 064: the office's week, a lesson's window and the drag. */
+.wg-move {
+display: flex;
+flex-wrap: wrap;
+align-items: center;
+gap: var(--mb-space-3);
+padding: var(--mb-space-3);
+border: 1px solid var(--mb-main);
+border-radius: var(--mb-r-card);
+background-color: var(--mb-main-tint);
+}
+.wg-move > p {
+flex: 1;
+min-inline-size: 14rem;
+}
+.wg-moving .wg-slot:not(.wg-place) {
+pointer-events: none;
+opacity: 0.45;
+}
+.wg-place {
+border: 1px dashed var(--mb-main);
+background-color: var(--mb-surface);
+text-align: start;
+font: inherit;
+color: inherit;
+cursor: pointer;
+}
+.wg-place[data-warn] {
+border-color: var(--mb-late);
+}
+[data-red] {
+outline: 2px solid var(--mb-absent);
+}
+.wg-col [data-faded] {
+opacity: 0.35;
+}
+.wg-busy {
+position: absolute;
+inset-inline: 0;
+background-color: color-mix(in srgb, var(--mb-absent) 18%, transparent);
+pointer-events: none;
+}
+.wg-busy[data-warn] {
+background-color: color-mix(in srgb, var(--mb-late) 18%, transparent);
+}
+.wg-busy[data-fits] {
+background-color: color-mix(in srgb, var(--mb-main) 14%, transparent);
+}
+.wg-tip {
+position: fixed;
+z-index: var(--mb-z-sheet);
+max-inline-size: 18rem;
+padding: var(--mb-space-1) var(--mb-space-3);
+border-radius: var(--mb-r-card);
+background-color: var(--mb-ink);
+color: var(--mb-surface);
+font-size: 0.875rem;
+pointer-events: none;
+}
+.wg-ba {
+display: flex;
+gap: var(--mb-space-3);
+}
+.wg-ba dd {
+white-space: pre-line;
+}
+.wg-ba dt {
+flex: none;
+min-inline-size: 4rem;
+}
+.wg-ba[data-new] {
+font-weight: var(--mb-body-strong-weight);
+}
+.wg-say {
+display: flex;
+gap: var(--mb-space-1);
+}
+.wg-say[data-tone="no"] {
+color: var(--mb-absent);
+}
+.wg-line {
+display: block;
+}
+.wg-confirm:has([value="weekly"]:checked) [data-for="once"],
+.wg-confirm:not(:has([value="weekly"]:checked)) [data-for="weekly"] {
+display: none;
+}
+.row-bare {
+inline-size: 100%;
+border: 0;
+background: none;
+font: inherit;
+color: inherit;
+text-align: start;
+cursor: pointer;
+}
+.wg-danger {
+color: var(--mb-absent);
+}
+.row-taken {
+opacity: 0.55;
+}

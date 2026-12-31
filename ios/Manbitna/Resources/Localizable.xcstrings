@@ -27572,6 +27572,29 @@
         }
       }
     },
+    "change-card-cancelled" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@: أُلغيت الحصة"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@: cancelled"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@ : annulée"
+          }
+        }
+      }
+    },
     "change-card-more" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -27798,6 +27821,29 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Changements de cours urgents"
+          }
+        }
+      }
+    },
+    "change-clash-week" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "تعارض في أسبوع %1$@."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Clash in the week of %1$@."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Conflit la semaine du %1$@."
           }
         }
       }
@@ -28124,6 +28170,75 @@
         }
       }
     },
+    "change-find-none" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "لا نتائج. جرّب كلمة أخرى."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No results. Try another word."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Aucun résultat. Essayez un autre mot."
+          }
+        }
+      }
+    },
+    "change-find-room" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ابحث عن غرفة"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Search a room"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Chercher une salle"
+          }
+        }
+      }
+    },
+    "change-find-teacher" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ابحث عن معلّم أو مادة"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Search a teacher or a subject"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Chercher un enseignant ou une matière"
+          }
+        }
+      }
+    },
     "change-fits" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -28170,6 +28285,29 @@
         }
       }
     },
+    "change-lesson-of" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "حصة %1$@"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@ lesson"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cours de %1$@"
+          }
+        }
+      }
+    },
     "change-mark" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -28193,6 +28331,52 @@
         }
       }
     },
+    "change-move-ask" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "إلى أي وقت تنقل حصة %1$@؟ اضغط على الوقت الجديد."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Where do you move the %1$@ lesson? Press the new time."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "À quelle heure déplacer le cours de %1$@ ? Appuyez sur le nouvel horaire."
+          }
+        }
+      }
+    },
+    "change-move-stop" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "إلغاء النقل"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Do not move it"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ne pas déplacer"
+          }
+        }
+      }
+    },
     "change-moved-room" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -28212,6 +28396,29 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Salle proposée : %1$@"
+          }
+        }
+      }
+    },
+    "change-moved-to" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "نُقلت إلى %1$@"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Moved to %1$@"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Déplacé au %1$@"
           }
         }
       }
@@ -28281,75 +28488,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Le changement n’a pas été enregistré. Réessayez."
-          }
-        }
-      }
-    },
-    "change-notice-body" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "ar" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "تغيّرت حصة «%1$@» يوم %2$@: من %3$@ إلى %4$@ في %5$@."
-          }
-        },
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "The session of “%1$@” on %2$@ has changed: %3$@ to %4$@ in %5$@."
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "La séance de « %1$@ » du %2$@ a changé : de %3$@ à %4$@ en %5$@."
-          }
-        }
-      }
-    },
-    "change-notice-body-no-room" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "ar" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "تغيّرت حصة «%1$@» يوم %2$@: من %3$@ إلى %4$@."
-          }
-        },
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "The session of “%1$@” on %2$@ has changed: %3$@ to %4$@."
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "La séance de « %1$@ » du %2$@ a changé : de %3$@ à %4$@."
-          }
-        }
-      }
-    },
-    "change-notice-cancelled" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "ar" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "أُلغيت حصة «%1$@» يوم %2$@ من %3$@ إلى %4$@."
-          }
-        },
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "The session of “%1$@” on %2$@, %3$@ to %4$@, is cancelled."
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "La séance de « %1$@ » du %2$@, de %3$@ à %4$@, est annulée."
           }
         }
       }
@@ -28465,52 +28603,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "La notification part tout de suite, la séance est proche."
-          }
-        }
-      }
-    },
-    "change-notice-title" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "ar" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "تغيّر في حصة «%1$@»"
-          }
-        },
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "A change for “%1$@”"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Changement pour « %1$@ »"
-          }
-        }
-      }
-    },
-    "change-notice-week" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "ar" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "يظهر التغيير في جدول الأسبوع."
-          }
-        },
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "The change shows in the week's timetable."
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Le changement apparaît dans l'emploi du temps de la semaine."
           }
         }
       }
@@ -28879,6 +28971,52 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Derniers changements"
+          }
+        }
+      }
+    },
+    "change-regular-link" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "الجداول المعتادة"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Usual timetables"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Emplois du temps habituels"
+          }
+        }
+      }
+    },
+    "change-report-absence" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "المعلّم غائب؟ أبلغ عن غيابه وابحث عن بديل"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Teacher absent? Report the absence and find cover"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Enseignant absent ? Signaler l’absence et trouver un remplaçant"
           }
         }
       }
@@ -29274,6 +29412,52 @@
         }
       }
     },
+    "change-show-button" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "عرض"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Show"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Afficher"
+          }
+        }
+      }
+    },
+    "change-show-school" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "كل المدرسة"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Whole school"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Toute l’école"
+          }
+        }
+      }
+    },
     "change-single-keep" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -29385,6 +29569,29 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Échanger avec une autre séance"
+          }
+        }
+      }
+    },
+    "change-taken" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "مشغول"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Busy"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Occupé"
           }
         }
       }
@@ -29550,6 +29757,29 @@
         }
       }
     },
+    "change-type-time" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "كتابة الوقت"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Type the time"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Saisir l’horaire"
+          }
+        }
+      }
+    },
     "change-undo" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -29707,6 +29937,52 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Quand ?"
+          }
+        }
+      }
+    },
+    "change-which-room" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "في أي غرفة؟"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Which room?"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dans quelle salle ?"
+          }
+        }
+      }
+    },
+    "change-who-teaches" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "من سيدرّس هذه الحصة؟"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Who will teach this lesson?"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Qui assurera ce cours ?"
           }
         }
       }
@@ -68654,6 +68930,213 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Français"
+          }
+        }
+      }
+    },
+    "lesson-alert-added" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "حصة جديدة لـ«%1$@» يوم %2$@ من %3$@ إلى %4$@"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "New lesson for “%1$@” on %2$@, %3$@ to %4$@"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nouvelle séance pour « %1$@ » le %2$@, de %3$@ à %4$@"
+          }
+        }
+      }
+    },
+    "lesson-alert-cancelled" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "أُلغيت حصة «%1$@» يوم %2$@ من %3$@ إلى %4$@"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The lesson of “%1$@” on %2$@, %3$@ to %4$@, is cancelled"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "La séance de « %1$@ » du %2$@, de %3$@ à %4$@, est annulée"
+          }
+        }
+      }
+    },
+    "lesson-alert-changed" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "حصة «%1$@» أصبحت يوم %2$@ من %3$@ إلى %4$@"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The lesson of “%1$@” is now on %2$@, %3$@ to %4$@"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "La séance de « %1$@ » a désormais lieu le %2$@, de %3$@ à %4$@"
+          }
+        }
+      }
+    },
+    "lesson-alert-child" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@: %2$@"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@: %2$@"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@ : %2$@"
+          }
+        }
+      }
+    },
+    "lesson-alert-room" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "، في %1$@"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : ", in %1$@"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : ", en %1$@"
+          }
+        }
+      }
+    },
+    "lesson-alert-teacher" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "، مع %1$@"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : ", with %1$@"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : ", avec %1$@"
+          }
+        }
+      }
+    },
+    "lesson-alert-undone" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "أُلغي التغيير السابق. %1$@"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The earlier change was undone. %1$@"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "La modification précédente est annulée. %1$@"
+          }
+        }
+      }
+    },
+    "lesson-alert-was" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "، بدل %1$@"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : ", instead of %1$@"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : ", au lieu de %1$@"
+          }
+        }
+      }
+    },
+    "lesson-alert-weekly" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "كل أسبوع ابتداءً من %1$@: %2$@"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Every week from %1$@: %2$@"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Chaque semaine à partir du %1$@ : %2$@"
           }
         }
       }
@@ -108776,6 +109259,29 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Emploi du temps des cours"
+          }
+        }
+      }
+    },
+    "schedule-mark-moved" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "معدّلة: كانت يوم %1$@"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Moved from %1$@"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Déplacée du %1$@"
           }
         }
       }

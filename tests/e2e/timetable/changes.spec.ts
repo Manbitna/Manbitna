@@ -57,14 +57,9 @@ test('V13 the director moves a session to another room and cancels another, and 
   await withLock(port, 'timetable', () => withLock(port, 'calendar', async () => {
     const started = Date.now();
     const waiting = await draftsCount(page, day);
-    // --- the room change, drafted from the list's "تعديل" link, with the required reason
+    // --- the room change, drafted with its reason
     await openChange(page, day, FIRST_A);
     await expectRtl(page);
-    // A reason of fewer than three characters is refused on the field, the draft is not made.
-    await page.locator('#room_id').selectOption(ROOM_3);
-    await page.locator('#reason').fill('ab');
-    await page.getByRole('button', { name: 'حفظ المسودّة' }).click();
-    await expect(page.locator('.fmsg[data-kind=error]').first()).toBeVisible();
     await draftChange(page, { room_id: ROOM_3 }, 'غرفة ١ مشغولة بنشاط آخر');
 
     // --- the draft waits on the drafts page

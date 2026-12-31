@@ -14,7 +14,7 @@ test.describe('027 US2: weekly overview', () => {
     const ctx = await browser.newContext({ baseURL: url });
     await ctx.addCookies(await sessionCookies(browser, url, DIRECTOR));
     const page = await ctx.newPage();
-    await page.goto('/s/sidr/director/office/timetables');
+    await page.goto('/s/sidr/director/office/timetables/regular');
     const overview = page.getByTestId('week-overview');
     await expect(overview.locator('thead th[scope=col]')).toHaveCount(8);
     const cells = await overview.locator('tbody td').evaluateAll((all) => all.map((td) => td.querySelectorAll('[data-testid=overview-lesson]').length));

@@ -67,7 +67,7 @@ pub struct ScopePreview {
 }
 
 impl ScopePreview {
-    fn closed(from: NaiveDate) -> ScopePreview {
+    pub(crate) fn closed(from: NaiveDate) -> ScopePreview {
         ScopePreview { allowed: false, from, until: None, findings: Vec::new(), clash_week: None, single_changes: Vec::new(), teacher_joins_group: false, prepared: "none" }
     }
 }

@@ -285,7 +285,8 @@ fn landing(req: &Request<'_>, auth: &Auth, id: Uuid, notice: &str) -> String {
     let to = format!("{}?notice={notice}", session_href(req, id));
     match auth.return_to(&req.actor.school.slug) {
         // Started from the cover desk or an absence: back there (004 FR-041).
-        Some(r) if ["/cover", "/absences/"].iter().any(|p| r.nav_path.contains(p)) => with_notice(&r.href, notice),
+        // And from the week, where a lesson is cancelled once (064 FR-013).
+        Some(r) if ["/cover", "/absences/"].iter().any(|p| r.nav_path.contains(p)) || r.nav_path.ends_with("/office/timetables") => with_notice(&r.href, notice),
         Some(r) => with_return(&to, &r.href),
         None => to,
     }

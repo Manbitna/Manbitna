@@ -48,13 +48,14 @@ pub struct Change {
 }
 
 /// One change, or the page of those whose lessons have not started. An undo is not listed.
-async fn read(req: &Request<'_>, one: Option<Uuid>, limit: i64, offset: i64) -> Result<Vec<Change>> {
+async fn read(req: &Request<'_>, one: Option<Uuid>, of: Option<Uuid>, limit: i64, offset: i64) -> Result<Vec<Change>> {
     let rows = req
         .tx
         .query_typed(
             "WITH sc AS (SELECT id, (now() AT TIME ZONE timezone) AS now FROM schools WHERE id = (SELECT app.current_school_id())), \
              c AS (SELECT c.*, sc.now FROM timetable_changes c JOIN sc ON sc.id = c.school_id \
-                    WHERE CASE WHEN $1::uuid IS NOT NULL THEN c.id = $1 ELSE c.action <> 'undo' AND ( \
+                    WHERE CASE WHEN $1::uuid IS NOT NULL THEN c.id = $1 \
+                        WHEN $4::uuid IS NOT NULL THEN c.action <> 'undo' AND c.scope = 'weekly' AND c.timetable_id = $4 ELSE c.action <> 'undo' AND ( \
                         (c.scope = 'weekly' AND c.effective_from >= sc.now::date) \
                         OR EXISTS (SELECT 1 FROM sessions s WHERE s.school_id = c.school_id AND s.session_date + s.start_time > sc.now \
                               AND s.id IN (SELECT x.session_id FROM session_changes x WHERE x.change_id = c.id \
@@ -74,7 +75,7 @@ async fn read(req: &Request<'_>, one: Option<Uuid>, limit: i64, offset: i64) -> 
                               'session', (SELECT s.id FROM sessions s WHERE s.school_id = c.school_id AND s.slot_key = o.slot_key AND s.slot_date >= c.effective_from \
                                             AND s.status <> 'withdrawn' ORDER BY s.slot_date LIMIT 1)) ORDER BY o.weekday, o.start_time, o.id), '[]') \
                        FROM (SELECT DISTINCT ON (sl.slot_key) sl.* FROM jsonb_array_elements(c.replaced) e \
-                               JOIN timetable_slots sl ON sl.school_id = c.school_id AND sl.id = (e->>'slot')::uuid \
+                               JOIN timetable_slots sl ON sl.school_id = c.school_id AND sl.id = coalesce(e->>'slot', e->>'added')::uuid \
                               WHERE c.action <> 'undo' ORDER BY sl.slot_key, sl.valid_from NULLS FIRST) o \
                        JOIN groups g ON g.school_id = c.school_id AND g.id = o.group_id), \
                     (SELECT coalesce(jsonb_object_agg(n.id, jsonb_build_array(n.ar, n.latin)), '{}') FROM ( \
@@ -84,7 +85,7 @@ async fn read(req: &Request<'_>, one: Option<Uuid>, limit: i64, offset: i64) -> 
                LEFT JOIN memberships m ON m.school_id = c.school_id AND m.id = c.created_by \
                LEFT JOIN persons pn ON pn.school_id = m.school_id AND pn.id = m.person_id \
               ORDER BY c.created_at DESC, c.id DESC",
-            &[(&one, Type::UUID), (&limit, Type::INT8), (&offset, Type::INT8)],
+            &[(&one, Type::UUID), (&limit, Type::INT8), (&offset, Type::INT8), (&of, Type::UUID)],
         )
         .await?;
     let week_start = domain::calendar::week_start(&req.actor.school.weekend_days);
@@ -150,7 +151,9 @@ async fn read(req: &Request<'_>, one: Option<Uuid>, limit: i64, offset: i64) -> 
             }
 
             let can_undo = !undone
-                && !matches!(action, Action::Undo | Action::Add)
+                && action != Action::Undo
+                // A lesson added by a published draft is taken back by cancelling it.
+                && (action != Action::Add || scope == Scope::Weekly)
                 && match scope {
                     // Neither the first lesson at the new time nor at the old one has started.
                     Scope::Weekly => items.iter().all(|i| {
@@ -184,10 +187,15 @@ async fn read(req: &Request<'_>, one: Option<Uuid>, limit: i64, offset: i64) -> 
 
 /// The recent changes; `limit` from `offset`.
 pub async fn recent(req: &Request<'_>, limit: i64, offset: i64) -> Result<Vec<Change>> {
-    read(req, None, limit, offset).await
+    read(req, None, None, limit, offset).await
+}
+
+/// The weekly changes made to one timetable, whatever their dates (064 FR-020).
+pub async fn of_timetable(req: &Request<'_>, timetable: Uuid, limit: i64) -> Result<Vec<Change>> {
+    read(req, None, Some(timetable), limit, 0).await
 }
 
 /// One change. For an undo, its items are those of its dated rows.
 pub async fn get(req: &Request<'_>, id: Uuid) -> Result<Option<Change>> {
-    Ok(read(req, Some(id), 1, 0).await?.pop())
+    Ok(read(req, Some(id), None, 1, 0).await?.pop())
 }

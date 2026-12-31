@@ -244,6 +244,21 @@ test('APNs treats a network failure as retryable and refuses unsafe input before
   }
 });
 
+// 064 FR-033a: a changed lesson that starts within two hours is shown at once; one for later is not.
+test('APNs marks a lesson changed soon time-sensitive', async () => {
+  const key = await apnsKey();
+  const alert = (event) => JSON.stringify({ id: 'x', title: 'Fictional School', prompt: 'Line', path: '/inbox/open/n3', category: 'school_notices', event });
+  await withApns([{ status: 200 }], async (calls) => {
+    for (const event of ['lesson_changed_soon', 'lesson_changed']) {
+      assert.equal(await sendInboxApns('TEAM123456', 'KEY1234567', key.pem, 'com.manbitna.app',
+        'api.sandbox.push.apple.com', apnsToken, 600, 'dispatch-3', alert(event)), 'accepted');
+    }
+    const [soon, later] = calls.map((call) => JSON.parse(call.body));
+    assert.equal(soon.aps['interruption-level'], 'time-sensitive');
+    assert.equal(later.aps['interruption-level'], undefined);
+  });
+});
+
 // 037 FR-016 (amended 2026-12-20): only urgent presence requests are time-sensitive; every alert
 // carries its category next to the path, never inside aps.
 test('APNs marks only urgent presence requests time-sensitive and carries the category', async () => {

@@ -209,10 +209,15 @@ pub enum Event {
     PupilAbsenceCancelled,
     /// 006 (2026-12-30): a tuition payment was recorded (payer guardians only).
     TuitionPaymentRecorded,
+    /// 064 (R8, R9): a changed lesson told to its families, and the same when it starts within two hours.
+    LessonChanged,
+    LessonChangedSoon,
+    LessonChangedWeekly,
+    LessonChangeUndone,
 }
 
 impl Event {
-    pub const ALL: [Self; 30] = [
+    pub const ALL: [Self; 34] = [
         Self::UrgentRequestSent,
         Self::UrgentRequestReminded,
         Self::UrgentRequestEscalated,
@@ -243,6 +248,10 @@ impl Event {
         Self::PupilAbsenceChanged,
         Self::PupilAbsenceCancelled,
         Self::TuitionPaymentRecorded,
+        Self::LessonChanged,
+        Self::LessonChangedSoon,
+        Self::LessonChangedWeekly,
+        Self::LessonChangeUndone,
     ];
 
     pub const fn code(self) -> &'static str {
@@ -277,6 +286,10 @@ impl Event {
             Self::PupilAbsenceChanged => "pupil_absence_changed",
             Self::PupilAbsenceCancelled => "pupil_absence_cancelled",
             Self::TuitionPaymentRecorded => "tuition_payment_recorded",
+            Self::LessonChanged => "lesson_changed",
+            Self::LessonChangedSoon => "lesson_changed_soon",
+            Self::LessonChangedWeekly => "lesson_changed_weekly",
+            Self::LessonChangeUndone => "lesson_change_undone",
         }
     }
 
@@ -301,7 +314,12 @@ impl Event {
             | Self::ActivityInvitation
             | Self::ActivityReminder
             | Self::SupervisorRequested
-            | Self::ActivityReply => Category::SchoolNotices,
+            | Self::ActivityReply
+            // 064 FR-033b: the existing optional category.
+            | Self::LessonChanged
+            | Self::LessonChangedSoon
+            | Self::LessonChangedWeekly
+            | Self::LessonChangeUndone => Category::SchoolNotices,
             // 047 research R6: a family may otherwise turn up on the wrong day.
             Self::ActivityChanged | Self::ActivityCancelled => Category::EssentialNotices,
             Self::NoteToGuardians | Self::NoteToDirection | Self::NoteAnsweredToAuthor | Self::AuthorAnswerToFamily => Category::TeacherNotes,
@@ -330,7 +348,12 @@ impl Event {
             Self::NoteToDirection => Recipients::DirectionInRole,
             Self::NoteAnsweredToAuthor => Recipients::AuthorWhileReaching,
             Self::AuthorAnswerToFamily => Recipients::ThreadGuardiansStillLinked,
-            Self::ExtraSessionLive | Self::SessionCancelled => Recipients::GroupGuardiansOnDate,
+            Self::ExtraSessionLive
+            | Self::SessionCancelled
+            | Self::LessonChanged
+            | Self::LessonChangedSoon
+            | Self::LessonChangedWeekly
+            | Self::LessonChangeUndone => Recipients::GroupGuardiansOnDate,
             Self::ExtraSessionChanged => Recipients::FirstNoticeGuardiansStillEligible,
             Self::ExtraSessionCancelled | Self::SessionRestored => Recipients::FirstNoticeGuardiansStillLinked,
             Self::ExtraSessionByTeacher
@@ -488,6 +511,10 @@ mod tests {
             (PupilAbsenceChanged, Category::Attendance, "push-neutral"),
             (PupilAbsenceCancelled, Category::Attendance, "push-neutral"),
             (TuitionPaymentRecorded, Category::Tuition, "push-neutral"),
+            (LessonChanged, Category::SchoolNotices, "push-neutral"),
+            (LessonChangedSoon, Category::SchoolNotices, "push-neutral"),
+            (LessonChangedWeekly, Category::SchoolNotices, "push-neutral"),
+            (LessonChangeUndone, Category::SchoolNotices, "push-neutral"),
         ] {
             assert_eq!(event.category(), category, "{event:?}");
             assert_eq!(event.prompt_key(), prompt, "{event:?}");

@@ -1081,7 +1081,7 @@ components:
         noticeId: {"type":"string","format":"uuid","description":"Present for every notice link. Absent for a staff alert (Foundation 038–040, 2026-12-20)."}
         childItem: {"$ref":"#/components/schemas/ChildItemRef"}
         staffAlert: {"$ref":"#/components/schemas/StaffAlertRef"}
-        destination: {"type":"string","enum":["conversation","thread","handover","suggestions","progress","activity","activity_office","voice_lesson","statement","register","cover_desk","office_absence","my_absence","family_attendance"]}
+        destination: {"type":"string","enum":["conversation","thread","handover","suggestions","progress","activity","activity_office","voice_lesson","statement","register","cover_desk","office_absence","my_absence","family_attendance","family_week","teacher_week"]}
         destinationId: {"type":"string","format":"uuid"}
         destinationDate: {"type":"string","format":"date","description":"ISO date for date-scoped destinations such as cover_desk."}
         webPath: {"type":"string","description":"School-relative web path for browser-handoff destinations such as voice_lesson."}

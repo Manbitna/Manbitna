@@ -48,6 +48,7 @@ pub mod demo;
 pub mod design;
 pub mod design_forms;
 pub mod family;
+pub mod family_changes;
 pub mod forms;
 pub mod grants;
 pub mod groups;

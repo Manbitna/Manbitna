@@ -24,7 +24,7 @@ test.describe('027: session links from the office pages', () => {
       own.forEach((h) => hrefs.set(h, from));
     };
 
-    await page.goto(`${ROOT}/office/timetables`);
+    await page.goto(`${ROOT}/office/timetables/regular`);
     await collect('overview', '[data-testid=overview-lesson]');
     // Only a cell of four lessons or more opens the list (027 FR-006); the others name theirs.
     if (await page.getByTestId('overview-many').count()) {
@@ -45,9 +45,6 @@ test.describe('027: session links from the office pages', () => {
     const day = (n: number) => new Date(Date.now() + n * 86_400_000).toISOString().slice(0, 10);
     await page.goto(`${ROOT}/office/sessions?from=${day(0)}&from_to=${day(7)}`);
     await collect('search', '[data-testid=session-row] a.dv-id');
-    await page.goto(`${ROOT}/office/sessions/week`);
-    await toNextWeek(page);
-    await collect('sessions week', '.wg-wrap a[href*="/sessions/"]');
     await page.goto(`${ROOT}/registers/outstanding?view=week`);
     if (await page.locator('tbody .dv-r a.dv-id').count()) await collect('late list', 'tbody .dv-r a.dv-id');
 
@@ -91,11 +88,11 @@ test.describe('027: no internal link or form action on the office pages is dead'
     const ctx = await browser.newContext({ baseURL: url });
     await ctx.addCookies(await sessionCookies(browser, url, DIRECTOR));
     const page = await ctx.newPage();
-    for (const [label, path] of [['home', `${ROOT}/`], ['today', `${ROOT}/office/today`], ['late list', `${ROOT}/registers/outstanding`], ['search', `${ROOT}/office/sessions`], ['sessions week', `${ROOT}/office/sessions/week`], ['overview', `${ROOT}/office/timetables`], ['calendar years', `${ROOT}/office/calendar`], ['calendar exceptions', `${ROOT}/office/calendar?tab=exceptions`], ['calendar programmes', `${ROOT}/office/calendar?tab=programmes`], ['calendar rooms', `${ROOT}/office/calendar?tab=rooms`], ['messages', `${ROOT}/inbox`], ['drafts', `${ROOT}/inbox/drafts`], ['threads', `${ROOT}/inbox/threads`], ['groups', `${ROOT}/office/groups`]]) {
+    for (const [label, path] of [['home', `${ROOT}/`], ['today', `${ROOT}/office/today`], ['late list', `${ROOT}/registers/outstanding`], ['search', `${ROOT}/office/sessions`], ['week', `${ROOT}/office/timetables`], ['overview', `${ROOT}/office/timetables/regular`], ['calendar years', `${ROOT}/office/calendar`], ['calendar exceptions', `${ROOT}/office/calendar?tab=exceptions`], ['calendar programmes', `${ROOT}/office/calendar?tab=programmes`], ['calendar rooms', `${ROOT}/office/calendar?tab=rooms`], ['messages', `${ROOT}/inbox`], ['drafts', `${ROOT}/inbox/drafts`], ['threads', `${ROOT}/inbox/threads`], ['groups', `${ROOT}/office/groups`]]) {
       await page.goto(path);
       await crawl(page, label);
     }
-    await page.goto(`${ROOT}/office/timetables`);
+    await page.goto(`${ROOT}/office/timetables/regular`);
     if (await page.getByTestId('overview-many').count()) {
       await page.getByTestId('overview-many').first().click();
       await crawl(page, 'overview pick');
@@ -133,7 +130,7 @@ test.describe('027: no internal link or form action on the office pages is dead'
       const id = href.match(/sessions\/([0-9a-f-]+)\/register/)![1];
       await page.goto(`/s/nour/director/office/sessions/${id}/change`);
       await crawl(page, 'management page');
-      await page.getByTestId('session-cancel-link').click();
+      await page.goto(`/s/nour/director/sessions/${id}/cancel`);
       await expect(page.getByTestId('session-cancel-form')).toBeVisible();
       await crawl(page, 'cancel confirmation');
       await page.locator('input[name=reason][value=other]').check();
@@ -143,8 +140,8 @@ test.describe('027: no internal link or form action on the office pages is dead'
       await expect(page.getByTestId('session-cancelled')).toBeVisible();
       await crawl(page, 'cancelled session');
       const next = new Date(Date.now() + 8 * 864e5).toISOString().slice(0, 10);
-      await page.goto(`/s/nour/director/office/sessions/week?week=${next}`);
-      const upcoming = await page.locator('.wg-wrap a[href*="/register"]').first().getAttribute('href');
+      await page.goto(`/s/nour/director/office/sessions?from=${next}&from_to=${next}`);
+      const upcoming = await page.locator('[data-testid=session-row] a.dv-id').first().getAttribute('href');
       expect(upcoming, 'next week has a session').toBeTruthy();
       {
         await page.goto(upcoming);
