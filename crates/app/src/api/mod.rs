@@ -50,6 +50,7 @@ pub mod schedule;
 pub mod staff;
 pub mod students;
 pub mod timetable;
+pub mod timetable_changes;
 pub mod tuition;
 // 038 guardian presence request
 pub mod presence;
@@ -84,6 +85,7 @@ pub fn routes() -> Router<Config> {
         .merge(inventory::routes())
         .merge(suggestions::routes())
         .merge(timetable::routes())
+        .merge(timetable_changes::routes())
         .merge(changes::routes())
         .merge(schedule::routes())
         .merge(registers::routes())

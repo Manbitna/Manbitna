@@ -235,7 +235,7 @@ pub async fn restore(req: &Request<'_>, session: Uuid, channel: Channel) -> Resu
     finish(req, done, None).await
 }
 
-async fn finish(req: &Request<'_>, done: Done, group: Option<GroupSent>) -> Result<Sent, Failure> {
+pub(crate) async fn finish(req: &Request<'_>, done: Done, group: Option<GroupSent>) -> Result<Sent, Failure> {
     // An extra session queues its own notice and staff alerts (039).
     let mut pending = crate::extra_sessions::pending(&req.tx).await?;
     pending.outbox.extend(done.outbox);

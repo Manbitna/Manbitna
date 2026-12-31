@@ -2013,6 +2013,53 @@ pub const TOOLS: &[ToolDef] = &[
         true,
         "Cancel an open presence request with a required reason; guardians of an urgent request are told it is cancelled."
     ),
+    // 064 FR-047: changing lessons from the week. The same API, rules and record as the screens; a change is
+    // confirmed with the fingerprints of its preview, so a preview cannot be skipped.
+    read_tool!(
+        "timetable_week_get",
+        "/timetable/week",
+        [],
+        ["week", "subject", "subjectId"],
+        "The week the office can change: days, lesson hours and lessons with their `sessionId`, group, teacher, room and `fingerprint`. `week` is any date in it (YYYY-MM-DD); `subject` is school (default), group, teacher or room, with `subjectId`."
+    ),
+    read_tool!(
+        "lesson_change_options",
+        "/timetable/lessons/{sessionId}/options",
+        ["sessionId"],
+        ["week"],
+        "Where one lesson fits in the week, what it could be swapped with, why other times do not fit, and the free and busy teachers and rooms."
+    ),
+    write_tool!(
+        "lesson_change_preview",
+        Post,
+        "/timetable/changes/preview",
+        [],
+        false,
+        "What a change would do, for this time only and for every week. `action`: move (with `sessionId`, `date`, `start`, `end`), teacher (`teacherId`), room (`roomId`), swap (`withSessionId`) or cancel (every week only). Writes nothing. Show it to the person before applying."
+    ),
+    write_tool!(
+        "lesson_change_apply",
+        Post,
+        "/timetable/changes",
+        [],
+        true,
+        "Apply a previewed change at once and tell those concerned. Pass the same fields as `lesson_change_preview`, its `fingerprints`, a new UUID as `clientId`, `scope` (once or weekly), `notifyFamilies`, and `singleChanges` (keep or replace). Repeating a clientId writes nothing more."
+    ),
+    read_tool!(
+        "lesson_changes_list",
+        "/timetable/changes",
+        [],
+        ["cursor"],
+        "Recent changes to lessons that have not started, newest first, each as a sentence, with whether it can be undone."
+    ),
+    write_tool!(
+        "lesson_change_undo",
+        Post,
+        "/timetable/changes/{changeId}/undo",
+        ["changeId"],
+        true,
+        "Undo one recent change, as a new record. Pass a new UUID as `clientId`."
+    ),
     // 038 FR-063: cancelling a dated session. `…/cancellation/seen` is left out: it only clears the
     // home's card for whoever opened the session on a screen.
     read_tool!(

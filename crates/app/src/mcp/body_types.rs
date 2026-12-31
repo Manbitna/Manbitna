@@ -57,6 +57,7 @@ const TABLE: &[(&str, &[(&str, Kind)])] = &[
     ("pupil_absence_notice_change", &[("version", Integer)]),
     ("pupil_absence_notice_cancel", &[("version", Integer)]),
     ("session_cancel", &[("notifyFamilies", Boolean), ("callGuardians", Boolean)]),
+    ("lesson_change_apply", &[("notifyFamilies", Boolean), ("fingerprints", Object)]),
     ("admin_grant_create", &[("scope", Object)]),
     ("admin_invitation_bulk", &[("person_ids", Array), ("student_ids", Array)]),
     ("admin_invitation_create", &[("grants", Array)]),

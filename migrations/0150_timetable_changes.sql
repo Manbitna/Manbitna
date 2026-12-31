@@ -172,6 +172,8 @@ CREATE TRIGGER sessions_slot_date_default BEFORE INSERT ON sessions
 ALTER TABLE sessions ADD CONSTRAINT sessions_slot_date_key CHECK ((slot_key IS NULL) = (slot_date IS NULL));
 DROP INDEX sessions_slot_date;
 CREATE UNIQUE INDEX sessions_slot_date ON sessions (school_id, slot_key, slot_date) WHERE slot_key IS NOT NULL;
+-- A lesson that changes weekday for every week keeps its row: its planned day moves with the slot.
+GRANT UPDATE (slot_date) ON sessions TO manbitna_app;
 
 -- ---------------------------------------------------------------------------------------------
 -- Dated changes and the outbox

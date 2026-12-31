@@ -333,6 +333,9 @@ fn every_message_without_arguments_or_with_standard_ones_formats() {
         // 064 lesson changes
         .str("groups", "3")
         .str("until", "3")
+        .str("before", "3")
+        .str("after", "3")
+        .str("text", "3")
         .gender(Gender::Female);
     for lang in Lang::ALL {
         for id in Catalog::message_ids(lang) {

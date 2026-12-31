@@ -489,3 +489,47 @@ async fn a_weekly_swap_reconciles_to_the_end_of_the_year_in_one_statement() {
     assert!(counts.updated >= 90 && counts.created == 0 && counts.withdrawn == 0, "{counts:?}");
     assert!(wire.count() <= 5, "{} round trips", wire.count());
 }
+
+/// 064 T022 (FR-052): a confirmation is a handful of round trips whatever the number of weeks it reaches.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn a_confirmed_change_stays_within_its_round_trips() {
+    use db::timetable_changes::apply::{self, Confirm};
+    use db::timetable_changes::preview::{self, ChangeRequest};
+    use db::timetable_changes::{Action, Scope};
+
+    let Some(db) = TestDb::start().await else {
+        return;
+    };
+    let (_, keys, sunday, _) = access_tests::timetable::published_sidr_week(&db, 7).await;
+    let mut wire = WireCounter::connect(db.app_config()).await;
+    let trips = wire.trips.clone();
+    for (scope, start, end, budget) in [(Scope::Once, "12:00", "13:00", 15), (Scope::Weekly, "14:00", "15:00", 15)] {
+        let lesson: Uuid = db
+            .owner
+            .query_one("SELECT id FROM sessions WHERE slot_key = $1 AND session_date = $2", &[&keys["first_sun"], &sunday])
+            .await
+            .unwrap()
+            .get(0);
+        let time = |t: &str| chrono::NaiveTime::parse_from_str(t, "%H:%M").unwrap();
+        let change = ChangeRequest { date: Some(sunday), start: Some(time(start)), end: Some(time(end)), ..ChangeRequest::new(Action::Move, lesson) };
+        let req = db.act_as(&mut wire.client, ids::MEMBERSHIP_SIDR_DIRECTOR).await;
+        let shown = preview::preview(&req, &change).await.unwrap();
+        trips.store(0, Ordering::SeqCst);
+        let confirm = Confirm {
+            client_id: new_id(),
+            scope,
+            notify_families: true,
+            replace: false,
+            fingerprints: shown.fingerprints,
+            channel: "web",
+            change_id: new_id(),
+            publication_id: new_id(),
+            assignment_id: new_id(),
+        };
+        apply::apply(&req, &change, &confirm).await.unwrap();
+        let used = trips.load(Ordering::SeqCst);
+        req.commit().await.unwrap();
+        println!("{scope:?} confirmation: {used} round trips");
+        assert!(used <= budget, "{scope:?}: {used} round trips (budget {budget})");
+    }
+}

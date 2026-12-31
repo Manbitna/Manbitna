@@ -128,6 +128,7 @@ mod support;
 mod teacher_reach;
 mod tenant_isolation;
 mod timetable;
+mod timetable_changes;
 mod timetable_constraints;
 mod timetable_isolation;
 mod timetable_jobs;

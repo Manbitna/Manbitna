@@ -20,6 +20,7 @@ use crate::extra_sessions::new_ids;
 use crate::registers::{RegisterMarks, has_marks};
 use crate::sessions::{self, CancelReason};
 use crate::staff_alerts::{StaffAlertTarget, enqueue_staff_alert};
+use crate::timetable_changes::{Action, Record, Scope};
 use crate::timetable::name_of;
 use crate::{Error, Result};
 
@@ -306,6 +307,15 @@ pub async fn cancel(req: &Request<'_>, session: Uuid, input: &Cancel<'_>) -> Out
     let reason = input.reason.as_ref().map(|(r, _)| r.code());
     let text = input.reason.as_ref().and_then(|(_, t)| t.clone());
     record(req, input.id, session, "cancelled", reason, text.as_deref(), input.channel, notify || v.facts.extra, decision, None).await?;
+    // 064 R5: the office's cancellation of a regular lesson is in the recent changes, and can be undone there.
+    if v.facts.office && !v.facts.extra && decision.is_none() {
+        let state = sessions::state(&req.tx, session, false).await?.ok_or(Refusal::NotFound)?;
+        let mut change = Record::new(input.id, input.id, Action::Cancel, Scope::Once, state.session_date, input.channel.as_str());
+        change.cancellation_id = Some(input.id);
+        change.notify_families = notify;
+        change.at_once = v.facts.minutes_to_start <= 120;
+        change.write(req).await?;
+    }
     let outbox = if notify { vec![enqueue(req, input.id).await?] } else { Vec::new() };
     // 039 pushes its own staff rows; the cover desk's decision tells the absent teacher and the substitute.
     let alerts = match (v.facts.office, v.facts.extra && decision.is_none(), decision) {
@@ -335,10 +345,33 @@ pub async fn restore(req: &Request<'_>, session: Uuid, channel: Channel) -> Outc
     let [id] = new_ids::<1>(&req.tx).await?;
     let notify = v.last.as_ref().is_some_and(|l| l.notify_families) && !v.facts.extra;
     record(req, id, session, "restored", None, None, channel, notify, None, v.last.as_ref().map(|l| l.id)).await?;
+    if let Some(last) = v.last.as_ref() {
+        undone(req, last.id, id, channel).await?;
+    }
     let outbox = if notify { vec![enqueue(req, id).await?] } else { Vec::new() };
     let teachers = teachers_of(req, session).await?;
     let alerts = tell(req, session, Event::SessionChangedByOffice, ROUTE, &teachers).await?;
     Ok(Done { cancellation_id: id, replayed: false, outbox, alerts })
+}
+
+/// The undo row of a restored cancellation, unless the undo from the timetable wrote it already (064).
+async fn undone(req: &Request<'_>, cancellation: Uuid, restoration: Uuid, channel: Channel) -> Result<()> {
+    let rows = req
+        .tx
+        .query_typed(
+            "SELECT c.id, c.effective_from, c.notify_families FROM timetable_changes c \
+              WHERE c.school_id = (SELECT app.current_school_id()) AND c.cancellation_id = $1 AND c.action = 'cancel' \
+                AND NOT EXISTS (SELECT 1 FROM timetable_changes u WHERE u.school_id = c.school_id AND u.undoes_id = c.id)",
+            &[(&cancellation, Type::UUID)],
+        )
+        .await?;
+    if let Some(r) = rows.first() {
+        let mut change = Record::new(restoration, restoration, Action::Undo, Scope::Once, r.try_get(1)?, channel.as_str());
+        change.undoes_id = Some(r.try_get(0)?);
+        change.notify_families = r.try_get(2)?;
+        change.write(req).await?;
+    }
+    Ok(())
 }
 
 fn timetable(e: crate::timetable::Refusal) -> Refusal {

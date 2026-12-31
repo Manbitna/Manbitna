@@ -454,6 +454,12 @@ pub enum ProblemCode {
     PresenceSlotsInvalid,
     PresenceAnswerKindInvalid,
     SessionCancelForbidden,
+    /// 064: refusals of a timetable change.
+    LessonChanged,
+    PlaceTaken,
+    LessonStarted,
+    RegisterMarked,
+    AlreadyUndone,
     SessionCancelCallForbidden,
     SessionAlreadyCancelled,
     SessionStarted,
@@ -547,6 +553,15 @@ impl ProblemCode {
         ProblemCode::SessionCancelReasonRequired,
     ];
 
+    /// 064: refusals of a timetable change.
+    pub const FEATURE_064: [ProblemCode; 5] = [
+        ProblemCode::LessonChanged,
+        ProblemCode::PlaceTaken,
+        ProblemCode::LessonStarted,
+        ProblemCode::RegisterMarked,
+        ProblemCode::AlreadyUndone,
+    ];
+
     /// The ledger refusal of a `db::tuition` problem code, if it is one of 006's.
     pub fn of_tuition(code: &str) -> Option<ProblemCode> {
         ProblemCode::FEATURE_006
@@ -638,6 +653,11 @@ impl ProblemCode {
             ProblemCode::PresenceSlotsInvalid => "presence_slots_invalid",
             ProblemCode::PresenceAnswerKindInvalid => "presence_answer_kind_invalid",
             ProblemCode::SessionCancelForbidden => "session_cancel_forbidden",
+            ProblemCode::LessonChanged => "lesson_changed",
+            ProblemCode::PlaceTaken => "place_taken",
+            ProblemCode::LessonStarted => "lesson_started",
+            ProblemCode::RegisterMarked => "register_marked",
+            ProblemCode::AlreadyUndone => "already_undone",
             ProblemCode::SessionCancelCallForbidden => "session_cancel_call_forbidden",
             ProblemCode::SessionAlreadyCancelled => "session_already_cancelled",
             ProblemCode::SessionStarted => "session_started",
@@ -737,6 +757,11 @@ impl ProblemCode {
             ProblemCode::PresenceSlotsInvalid => StatusCode::UNPROCESSABLE_ENTITY,
             ProblemCode::PresenceAnswerKindInvalid => StatusCode::UNPROCESSABLE_ENTITY,
             ProblemCode::SessionCancelForbidden => StatusCode::FORBIDDEN,
+            ProblemCode::LessonChanged => StatusCode::CONFLICT,
+            ProblemCode::PlaceTaken => StatusCode::CONFLICT,
+            ProblemCode::LessonStarted => StatusCode::CONFLICT,
+            ProblemCode::RegisterMarked => StatusCode::CONFLICT,
+            ProblemCode::AlreadyUndone => StatusCode::CONFLICT,
             ProblemCode::SessionCancelCallForbidden => StatusCode::FORBIDDEN,
             ProblemCode::SessionAlreadyCancelled => StatusCode::CONFLICT,
             ProblemCode::SessionStarted => StatusCode::CONFLICT,
@@ -831,6 +856,11 @@ impl ProblemCode {
             ProblemCode::PresenceSlotsInvalid => "presence-problem-slots-invalid",
             ProblemCode::PresenceAnswerKindInvalid => "presence-problem-answer-invalid",
             ProblemCode::SessionCancelForbidden => "session-cancel-refused-forbidden",
+            ProblemCode::LessonChanged => "change-error-lesson-changed",
+            ProblemCode::PlaceTaken => "change-error-place-taken",
+            ProblemCode::LessonStarted => "change-error-lesson-started",
+            ProblemCode::RegisterMarked => "change-error-register-marked",
+            ProblemCode::AlreadyUndone => "change-error-already-undone",
             ProblemCode::SessionCancelCallForbidden => "session-cancel-refused-call",
             ProblemCode::SessionAlreadyCancelled => "session-cancel-refused-cancelled",
             ProblemCode::SessionStarted => "session-cancel-refused-started",
@@ -1666,6 +1696,7 @@ mod tests {
         .chain(ProblemCode::FEATURE_004)
         .chain(ProblemCode::FEATURE_006)
         .chain(ProblemCode::FEATURE_038)
+        .chain(ProblemCode::FEATURE_064)
         {
             assert_ne!(tr.t(code.title_key()), code.title_key(), "{code:?}");
             let (t, b) = code.page_keys();

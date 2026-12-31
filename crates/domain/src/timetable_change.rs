@@ -9,7 +9,7 @@ use uuid::Uuid;
 use crate::timetable::times_overlap;
 
 /// How far outside the lesson hours a time may go before it is pointed out (FR-022).
-const HOURS_MARGIN: i64 = 15;
+pub const HOURS_MARGIN: i64 = 15;
 
 /// Why a place is refused or pointed out (contracts/openapi.yaml `Finding.code`).
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]

@@ -15,7 +15,7 @@ One pull request holds all the phases (founder, 2026-12-31). Each phase ends wit
 
 ## Phase 1: Setup
 
-- [ ] T001 Create `tests/access/tests/timetable_changes.rs` with its `mod` line in `tests/access/tests/main.rs`, and helpers for a published timetable with 40 weeks in both fixture schools (FR-049, FR-051)
+- [X] T001 Create `tests/access/tests/timetable_changes.rs` with its `mod` line in `tests/access/tests/main.rs`, and helpers for a published timetable with 40 weeks in both fixture schools (FR-049, FR-051)
 
 ## Phase 2: Foundational
 
@@ -56,21 +56,21 @@ One pull request holds all the phases (founder, 2026-12-31). Each phase ends wit
 
 ### Tests
 
-- [ ] T016 [P] [US1] In `tests/access/tests/timetable_changes.rs`: move once, to another day, every week; swap; a clash in a later week; kept and replaced single changes; a holiday week; a temporary timetable; an already published next timetable; a prepared timetable that follows or keeps its own; undo, each refusal, an undo when the old time has already passed, and the audit event of a change and of an undo (FR-011 to FR-013, FR-016 to FR-018, FR-024, FR-035)
-- [ ] T017 [P] [US1] In the same file: another school's lesson, teacher, group and room; teacher, guardian and student; a role ended before confirming; an old fingerprint; two confirmations at once; the same `clientId` twice (FR-025, FR-048, FR-049, SC-004)
-- [ ] T018 [P] [US1] `crates/app/tests/timetable_changes_api.rs`: each office operation of contracts/openapi.yaml with its problem codes
+- [X] T016 [P] [US1] In `tests/access/tests/timetable_changes.rs`: move once, to another day, every week; swap; a clash in a later week; kept and replaced single changes; a holiday week; a temporary timetable; an already published next timetable; a prepared timetable that follows or keeps its own; undo, each refusal, an undo when the old time has already passed, and the audit event of a change and of an undo (FR-011 to FR-013, FR-016 to FR-018, FR-024, FR-035)
+- [X] T017 [P] [US1] In the same file: another school's lesson, teacher, group and room; teacher, guardian and student; a role ended before confirming; an old fingerprint; two confirmations at once; the same `clientId` twice (FR-025, FR-048, FR-049, SC-004)
+- [X] T018 [P] [US1] `crates/app/tests/timetable_changes_api.rs`: each office operation of contracts/openapi.yaml with its problem codes
 - [ ] T019 [P] [US1] `tests/e2e/timetable/change-lesson.spec.ts`: drag, length, Escape, keyboard, press then new time, typed time, no JavaScript, right to left, narrow page (FR-008, FR-009, FR-045)
 
 ### Server
 
-- [ ] T020 [US1] `crates/db/src/timetable_changes/facts.rs`: in at most 5 round trips, the week, the lesson hours, and what one lesson's rules need, for once and for every later week (FR-003, FR-017, FR-052)
-- [ ] T021 [US1] `crates/db/src/timetable_changes/preview.rs`: before, after, both scopes, single changes, prepared timetable, audience, fingerprints (FR-010, FR-017, FR-018, FR-029)
-- [ ] T022 [US1] `crates/db/src/timetable_changes/apply.rs`: lock, compare, check again, write once or weekly in at most 15 round trips and one transaction, with the audit event and a line in `tests/access/tests/budget.rs`; carry weekly changes already planned for later dates (FR-012, FR-016, FR-025, FR-036)
-- [ ] T023 [US1] `crates/db/src/timetable_changes/undo.rs` and `list.rs` as data-model.md «Undoing a weekly change» describes (FR-034, FR-035)
-- [ ] T024 [US1] `crates/db/src/changes/publish.rs` writes a `timetable_changes` row for the changes published apps still send (R5)
-- [ ] T025 [US1] `crates/app/src/timetable_changes.rs`: sentences, findings and JSON shared by every surface; words in `locales/ar.ftl`, `fr.ftl` and `en.ftl`, then `cargo run -p i18n-export` (FR-021, FR-051)
-- [ ] T026 [US1] `crates/app/src/api/timetable_changes.rs`: week, options, preview, list, confirm, undo
-- [ ] T027 [P] [US1] Assistant tools `timetable_week_get`, `lesson_change_options`, `lesson_change_preview`, `lesson_change_apply`, `lesson_changes_list`, `lesson_change_undo` in `crates/app/src/mcp/catalog.rs` and `dispatch.rs`, with tests in `crates/app/tests/mcp.rs` (FR-047)
+- [X] T020 [US1] `crates/db/src/timetable_changes/facts.rs`: in at most 5 round trips, the week, the lesson hours, and what one lesson's rules need, for once and for every later week (FR-003, FR-017, FR-052)
+- [X] T021 [US1] `crates/db/src/timetable_changes/preview.rs`: before, after, both scopes, single changes, prepared timetable, audience, fingerprints (FR-010, FR-017, FR-018, FR-029)
+- [X] T022 [US1] `crates/db/src/timetable_changes/apply.rs`: lock, compare, check again, write once or weekly in at most 15 round trips and one transaction, with the audit event and a line in `tests/access/tests/budget.rs`; carry weekly changes already planned for later dates (FR-012, FR-016, FR-025, FR-036)
+- [X] T023 [US1] `crates/db/src/timetable_changes/undo.rs` and `list.rs` as data-model.md «Undoing a weekly change» describes (FR-034, FR-035)
+- [X] T024 [US1] `crates/db/src/changes/publish.rs` writes a `timetable_changes` row for the changes published apps still send (R5)
+- [X] T025 [US1] `crates/app/src/timetable_changes.rs`: sentences, findings and JSON shared by every surface; words in `locales/ar.ftl`, `fr.ftl` and `en.ftl`, then `cargo run -p i18n-export` (FR-021, FR-051)
+- [X] T026 [US1] `crates/app/src/api/timetable_changes.rs`: week, options, preview, list, confirm, undo
+- [X] T027 [P] [US1] Assistant tools `timetable_week_get`, `lesson_change_options`, `lesson_change_preview`, `lesson_change_apply`, `lesson_changes_list`, `lesson_change_undo` in `crates/app/src/mcp/catalog.rs` and `dispatch.rs`, with tests in `crates/app/tests/mcp.rs` (FR-047)
 
 ### Web
 
@@ -88,10 +88,10 @@ One pull request holds all the phases (founder, 2026-12-31). Each phase ends wit
 
 **Independent test**: change a teacher once and every week and a room once, cancel once and every week.
 
-- [ ] T035 [P] [US2] Tests in `tests/access/tests/timetable_changes.rs`: teacher and room once and weekly, a new assignment and its removal on undo, a teacher who already had one, cancel every week with registers kept (FR-013, FR-019)
+- [X] T035 [P] [US2] Tests in `tests/access/tests/timetable_changes.rs`: teacher and room once and weekly, a new assignment and its removal on undo, a teacher who already had one, cancel every week with registers kept (FR-013, FR-019)
 - [ ] T036 [P] [US2] `tests/e2e/timetable/change-people.spec.ts`: search without hamza, sections, a taken room, cancel once and every week (FR-013, FR-014)
-- [ ] T037 [US2] Teachers and rooms in `crates/db/src/timetable_changes/facts.rs`, reusing `crates/db/src/timetable/free.rs`: sections, who is inside, until when (FR-014, FR-050)
-- [ ] T038 [US2] Teacher, room and weekly cancel in `apply.rs` and `undo.rs`; assign the teacher through `crates/db/src/groups.rs` (FR-013, FR-019)
+- [X] T037 [US2] Teachers and rooms in `crates/db/src/timetable_changes/facts.rs`, reusing `crates/db/src/timetable/free.rs`: sections, who is inside, until when (FR-014, FR-050)
+- [X] T038 [US2] Teacher, room and weekly cancel in `apply.rs` and `undo.rs`; assign the teacher through `crates/db/src/groups.rs` (FR-013, FR-019)
 - [ ] T039 [US2] Teacher and room lists with search in `crates/app/templates/office/lesson_window.html`, with the link to absence and cover (FR-014, FR-015)
 - [ ] T040 [US2] Cancel once through the 038 window, recorded in `timetable_changes` by `crates/db/src/session_cancel/mod.rs`, its undo restoring the lesson; the weekly answer in the same window (FR-013, FR-034)
 
