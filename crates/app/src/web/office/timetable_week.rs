@@ -166,10 +166,19 @@ struct Section {
     people: Vec<Person>,
 }
 
+/// A lesson as a card: its hours, day, teacher and room. The flags say what differs from before.
+#[derive(Clone)]
 struct Line {
     label: String,
-    text: String,
+    time: String,
+    day: String,
+    who: String,
+    room: String,
     new: bool,
+    time_changed: bool,
+    day_changed: bool,
+    who_changed: bool,
+    room_changed: bool,
 }
 
 struct When {
@@ -185,6 +194,7 @@ struct When {
 #[derive(Default)]
 struct ConfirmView {
     lines: Vec<Line>,
+    shared: Vec<(&'static str, String)>,
     moved_room: String,
     whens: Vec<When>,
     /// Single changes already made to later lessons (FR-017).
@@ -211,6 +221,8 @@ enum Body {
         /// The 038 window, for a lesson that does not repeat; a weekly one is asked «متى؟» first.
         cancel_href: String,
         lesson_href: String,
+        /// The lesson as it is.
+        now: Box<Line>,
     },
     People { find: String, field: &'static str, sections: Vec<Section>, absence_href: String },
     Typed { dates: Vec<Choice>, date: String, start: String, end: String },
@@ -293,9 +305,17 @@ fn facts_of(tr: Translator, fmt: &SchoolFormat, l: &Lesson) -> String {
     [when(fmt, l.date, l.start, l.end), teacher_of(tr, l), room_of(tr, l)].join(" · ")
 }
 
-/// The confirmation's lines: the day, then the hours with who and where, so a time range never breaks.
-fn stacked(fmt: &SchoolFormat, date: NaiveDate, start: NaiveTime, end: NaiveTime, who: &str, room: &str) -> String {
-    format!("{}\n{} · {who} · {room}", fmt.session_day(date), fmt.time_range(start, end))
+fn card(fmt: &SchoolFormat, label: String, date: NaiveDate, start: NaiveTime, end: NaiveTime, who: String, room: String) -> Line {
+    Line { label, time: fmt.time_range(start, end), day: fmt.session_day(date), who, room, new: false, time_changed: false, day_changed: false, who_changed: false, room_changed: false }
+}
+
+/// The lesson after a change, each value that differs marked on both cards.
+fn compare(before: &mut Line, after: &mut Line) {
+    after.new = true;
+    (before.time_changed, after.time_changed) = (before.time != after.time, before.time != after.time);
+    (before.day_changed, after.day_changed) = (before.day != after.day, before.day != after.day);
+    (before.who_changed, after.who_changed) = (before.who != after.who, before.who != after.who);
+    (before.room_changed, after.room_changed) = (before.room != after.room, before.room != after.room);
 }
 
 /// Why a lesson opens for reading only.
@@ -556,10 +576,13 @@ async fn page(req: &Request<'_>, auth: &Auth, now_ms: u64, at: At, ask: Ask<'_>)
                         room_href: format!("{here}&view=room"),
                         cancel_href: if l.slot_key.is_none() { with_return(&crate::session_cancel::cancel_href(actor, l.id), &week_url) } else { String::new() },
                         lesson_href: with_return(&format!("{root_role}/sessions/{}/register", l.id), &week_url),
+                        now: Box::new(card(&fmt, String::new(), l.date, l.start, l.end, teacher_of(tr, l), room_of(tr, l))),
                     }
                 }
             };
-            let back_href = if matches!(body, Body::Choices { .. }) { String::new() } else { here };
+            // The choices show the lesson as a card instead of the line of facts.
+            let choices = matches!(body, Body::Choices { .. });
+            let (sub, back_href) = if choices { (String::new(), String::new()) } else { (sub, here) };
             Some(Window { title, sub, close_href: week_url.clone(), back_href, session: l.id.to_string(), body })
         }
         _ => match ask.new {
@@ -715,19 +738,21 @@ fn confirm_window(req: &Request<'_>, tr: Translator, fmt: &SchoolFormat, ctx: &C
     if let (true, Some(after)) = (adding, p.after.first()) {
         let who = p.teachers.first().map_or_else(|| tr.t("schedule-no-teacher"), |t| t.name.clone());
         let room = after.room.as_ref().map_or_else(|| tr.t("change-no-room"), |r| r.name.clone());
-        lines.push(Line { label: tr.t("change-after"), text: stacked(fmt, after.date, after.start, after.end, &who, &room), new: true });
+        lines.push(Line { new: true, ..card(fmt, tr.t("change-after"), after.date, after.start, after.end, who, room) });
     }
     for (i, before) in p.before.iter().enumerate() {
         let label = |key: &str| if p.before.len() > 1 { before.group.name.clone() } else { tr.t(key) };
         if action == Action::Cancel {
-            lines.push(Line { label: label("change-before"), text: stacked(fmt, before.date, before.start, before.end, &teacher_of(tr, before), &room_of(tr, before)), new: false });
+            lines.push(card(fmt, label("change-before"), before.date, before.start, before.end, teacher_of(tr, before), room_of(tr, before)));
             continue;
         }
         let Some(after) = p.after.get(i) else { continue };
-        lines.push(Line { label: label("change-before"), text: stacked(fmt, before.date, before.start, before.end, &teacher_of(tr, before), &room_of(tr, before)), new: false });
+        let mut old = card(fmt, label("change-before"), before.date, before.start, before.end, teacher_of(tr, before), room_of(tr, before));
         let room = after.room.as_ref().map_or_else(|| tr.t("change-no-room"), |r| r.name.clone());
         let who = teacher.clone().unwrap_or_else(|| teacher_of(tr, before));
-        lines.push(Line { label: label("change-after"), text: stacked(fmt, after.date, after.start, after.end, &who, &room), new: true });
+        let mut new = card(fmt, label("change-after"), after.date, after.start, after.end, who, room);
+        compare(&mut old, &mut new);
+        lines.extend([old, new]);
         if after.room_changed && change.room_id.is_none() {
             if let Some(room) = &after.room {
                 moved_room = t1(tr, "change-moved-room", "room", room.name.clone());
@@ -775,6 +800,14 @@ fn confirm_window(req: &Request<'_>, tr: Translator, fmt: &SchoolFormat, ctx: &C
         whens.push(When { value: "weekly", title: tr.t("change-weekly"), hint, allowed: w.allowed, checked: w.allowed && (adding || !once_allowed), findings: findings(w), notes });
     }
 
+    // What both answers would say is said once, above them.
+    let mut shared = Vec::new();
+    if let [a, b] = whens.as_mut_slice() {
+        shared = a.findings.iter().filter(|f| b.findings.contains(f)).cloned().collect();
+        a.findings.retain(|f| !shared.contains(f));
+        b.findings.retain(|f| !shared.contains(f));
+    }
+
     let mut hidden: Vec<(String, String)> = vec![("action".into(), action.as_str().into())];
     let mut put = |name: &str, value: Option<String>| {
         if let Some(v) = value {
@@ -798,6 +831,7 @@ fn confirm_window(req: &Request<'_>, tr: Translator, fmt: &SchoolFormat, ctx: &C
     let names = |list: &[db::timetable::preview::Named]| list.iter().map(|n| n.name.clone()).collect::<Vec<_>>().join("، ");
     let view = ConfirmView {
         lines,
+        shared,
         moved_room,
         once: whens.iter().any(|w| w.value == "once" && w.allowed),
         weekly: whens.iter().any(|w| w.value == "weekly" && w.allowed),
@@ -810,21 +844,6 @@ fn confirm_window(req: &Request<'_>, tr: Translator, fmt: &SchoolFormat, ctx: &C
         danger: action == Action::Cancel,
         added: adding,
     };
-    let here = match p.before.first() {
-        Some(first) => format!("{root}/timetable-lessons/{}?week={}", first.id, ctx.week_of(first.date)),
-        None => {
-            let id = |v: Option<Uuid>| v.map_or_else(String::new, |v| v.to_string());
-            format!(
-                "{root}/timetable-lessons/new?week={}&date={day}&start={}&end={}&group={}&teacher={}&room={}",
-                ctx.week_of(day),
-                change.start.map(hm).unwrap_or_default(),
-                change.end.map(hm).unwrap_or_default(),
-                id(p.groups.first().map(|g| g.id)),
-                id(change.teacher_id),
-                id(change.room_id.flatten()),
-            )
-        }
-    };
     Window {
         title: tr.t(match action {
             Action::Teacher => "change-teacher",
@@ -836,7 +855,8 @@ fn confirm_window(req: &Request<'_>, tr: Translator, fmt: &SchoolFormat, ctx: &C
         }),
         sub: p.groups.first().map(|g| g.name.clone()).unwrap_or_default(),
         close_href: week_url.to_string(),
-        back_href: here,
+        // The close button is enough.
+        back_href: String::new(),
         session: p.before.first().map(|l| l.id.to_string()).unwrap_or_default(),
         body: Body::Confirm(Box::new(view)),
     }

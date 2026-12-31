@@ -985,27 +985,178 @@ color: var(--mb-surface);
 font-size: 0.875rem;
 pointer-events: none;
 }
-.wg-ba {
-display: flex;
-gap: var(--mb-space-3);
+/* ---- The lesson's windows (066): the lesson as a card, the choices, before and after. ---- */
+.wg-diff {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(10rem, 1fr));
+  gap: var(--mb-space-2);
 }
-.wg-ba dd {
-white-space: pre-line;
+
+/* Before, the arrow, after. */
+.wg-diff:has(.wg-arrow) {
+  grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
 }
-.wg-ba dt {
-flex: none;
-min-inline-size: 4rem;
+
+.wg-arrow {
+  align-self: center;
+  color: var(--mb-main-text);
 }
-.wg-ba[data-new] {
-font-weight: var(--mb-body-strong-weight);
+
+.wg-card {
+  display: grid;
+  align-content: start;
+  gap: var(--mb-space-1);
+  padding: var(--mb-space-3);
+  border: var(--mb-hair) solid var(--mb-line);
+  border-radius: var(--mb-radius-control);
 }
+
+.wg-card[data-new] {
+  border: 2px solid var(--mb-main-text);
+  background: color-mix(in srgb, var(--mb-main-text) 8%, transparent);
+}
+
+.wg-tag {
+  font-size: var(--mb-caption-size);
+  color: var(--mb-main-text);
+}
+
+.wg-clock {
+  font-size: 1.375rem;
+  font-weight: var(--mb-body-strong-weight);
+  font-variant-numeric: tabular-nums;
+}
+
+.wg-fact {
+  display: flex;
+  align-items: center;
+  gap: var(--mb-space-2);
+}
+
+.wg-fact .icon,
+.wg-fact svg {
+  flex: none;
+  color: var(--mb-main-text);
+}
+
+/* What differs: struck through where it was, marked where it goes. */
+.wg-card:not([data-new]) [data-changed] {
+  text-decoration: line-through;
+  opacity: 0.7;
+}
+
+.wg-card[data-new] [data-changed] {
+  font-weight: var(--mb-body-strong-weight);
+  color: var(--mb-main-text);
+}
+
+.wg-confirm .wg-say,
 .wg-say {
-display: flex;
-gap: var(--mb-space-1);
+  display: flex;
+  align-items: center;
+  gap: var(--mb-space-2);
+  padding: var(--mb-space-2) var(--mb-space-3);
+  border-radius: var(--mb-radius-control);
+  background: color-mix(in srgb, var(--mb-late) 14%, transparent);
+  color: var(--mb-late);
+  font-weight: var(--mb-body-strong-weight);
 }
+
 .wg-say[data-tone="no"] {
-color: var(--mb-absent);
+  background: color-mix(in srgb, var(--mb-absent) 14%, transparent);
+  color: var(--mb-absent);
 }
+
+.wg-warnings {
+  display: grid;
+  gap: var(--mb-space-1);
+}
+
+.wg-when {
+  display: grid;
+  gap: var(--mb-space-2);
+  padding: var(--mb-space-2) var(--mb-space-3);
+  border: var(--mb-hair) solid var(--mb-line);
+  border-radius: var(--mb-radius-control);
+}
+
+.wg-when:has(input:checked) {
+  border: 2px solid var(--mb-main-text);
+}
+
+.wg-when:has(input:disabled) {
+  opacity: 0.7;
+}
+
+.wg-tell {
+  display: grid;
+  gap: var(--mb-space-2);
+  padding: var(--mb-space-3);
+  border-radius: var(--mb-radius-control);
+  background: color-mix(in srgb, var(--mb-main-text) 6%, transparent);
+}
+
+.wg-confirm > .btn {
+  inline-size: 100%;
+}
+
+.wg-menu {
+  display: grid;
+  gap: var(--mb-space-2);
+}
+
+.wg-menu form {
+  display: contents;
+}
+
+.wg-item {
+  display: flex;
+  align-items: center;
+  gap: var(--mb-space-3);
+  inline-size: 100%;
+  min-block-size: 4rem;
+  padding: var(--mb-space-2) var(--mb-space-3);
+  border: var(--mb-hair) solid var(--mb-line);
+  border-radius: var(--mb-radius-control);
+  background: none;
+  font: inherit;
+  color: inherit;
+  text-align: start;
+  text-decoration: none;
+  cursor: pointer;
+}
+
+.wg-item:hover,
+.wg-item:focus-visible {
+  border-color: var(--mb-main-text);
+  background: color-mix(in srgb, var(--mb-main-text) 6%, transparent);
+}
+
+.wg-tile {
+  display: grid;
+  place-items: center;
+  flex: none;
+  inline-size: 2.75rem;
+  block-size: 2.75rem;
+  border-radius: var(--mb-radius-control);
+  background: color-mix(in srgb, var(--mb-main-text) 12%, transparent);
+  color: var(--mb-main-text);
+}
+
+.wg-item-text {
+  display: grid;
+  flex: 1;
+}
+
+.wg-go {
+  color: var(--mb-fg2);
+}
+
+.wg-item.wg-danger .wg-tile {
+  background: color-mix(in srgb, var(--mb-absent) 12%, transparent);
+  color: var(--mb-absent);
+}
+
 .wg-line {
 display: block;
 }
