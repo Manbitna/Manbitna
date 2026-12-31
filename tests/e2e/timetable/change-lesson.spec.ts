@@ -1,4 +1,4 @@
-// Changing a lesson from the office's week (feature 064 US1, T019; FR-008, FR-009, FR-045): drag, length, Escape,
+// Changing a lesson from the office's week (feature 066 US1, T019; FR-008, FR-009, FR-045): drag, length, Escape,
 // keyboard, press then new time, typed time, no JavaScript, right to left and a narrow page. One change is confirmed
 // and undone, so the seeded week is left as it was. Fictional data only.
 import { test, expect, type Page } from '@playwright/test';
@@ -58,7 +58,7 @@ async function drag(page: Page, t: Target, minutes: number, grip = false) {
   await page.mouse.move(x, y + minutes * perMinute, { steps: 8 });
 }
 
-test.describe('064 US1: changing a lesson from the week', () => {
+test.describe('066 US1: changing a lesson from the week', () => {
   test.beforeEach(async ({ page, browser, baseURL }) => {
     await page.context().addCookies(await sessionCookies(browser, baseURL!, DIRECTOR));
   });

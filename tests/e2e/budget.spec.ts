@@ -25,7 +25,7 @@ test('022 home and account stay within the full compressed page budget', () => {
   }
 });
 
-test('064 week page: the grid island stays within 3.8 KB and the page within the page budget', () => {
+test('066 week page: the grid island stays within 3.8 KB and the page within the page budget', () => {
   const island = gzipSize('static/js/timetable-grid.js');
   expect(island, 'static/js/timetable-grid.js <= 3.8 KB gzip').toBeLessThanOrEqual(3.8 * KB);
   // The week page leaves the web push scripts out and carries the install offer of a school's address.

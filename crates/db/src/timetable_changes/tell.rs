@@ -1,4 +1,4 @@
-//! Telling people about a change (064 R8; FR-028 to FR-030): one feature alert for the teachers and one for the
+//! Telling people about a change (066 R8; FR-028 to FR-030): one feature alert for the teachers and one for the
 //! families, ready when the change's `notices_at` comes. Who is in each, and whether there is anything left to
 //! say, is read when it is sent (`db::inbox`, `timetable_change_scope.sql`).
 

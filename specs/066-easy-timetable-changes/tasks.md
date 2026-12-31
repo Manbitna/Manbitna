@@ -9,7 +9,7 @@
 migrations take the next free number when they are written; 0149 to 0152 are the numbers free today. In phone tasks, a path that starts with `app/` or `inbox/` is under
 `android/app/src/main/java/com/manbitna/`.
 
-**Screens**: built from the [mockup](../../design/mockups/064-easy-timetable-changes/index.html), after reading `DESIGN.md`.
+**Screens**: built from the [mockup](../../design/mockups/066-easy-timetable-changes/index.html), after reading `DESIGN.md`.
 
 One pull request holds all the phases (founder, 2026-12-31). Each phase ends with a commit that leaves the product working.
 
@@ -141,7 +141,7 @@ the window says who will be told, so it must be true from the first release.
 - [X] T061 [US7] Card on the web in `crates/app/templates/homes/guardian.html`, in `home_json` and the two family operations of contracts/openapi.yaml in `crates/app/src/api/family.rs`
 - [X] T062 [US7] Marks «معدّلة», the old time and the moved place in the weeks of the child, the student and the teacher, and on the child's page: `crates/app/src/schedule.rs` and `crates/app/src/api/schedule.rs`; a weekly change only in its first week (FR-011, FR-032c)
 - [X] T063 [P] [US7] Android card in `app/home/family/FamilyHomeScreen.kt` and marks in `FamilyWeek.kt`, `app/schedule/WeekTimetable.kt`, with a test in `app/home/family/`
-- [X] T064 [P] [US7] iPhone card in `ios/Manbitna/Pages/Family/FamilyPages.swift` and marks in `FamilyWeekView.swift`, `Pages/Schedule/WeekAgendaView.swift`, with a test in `ios/ManbitnaTests/Pages/`
+- [X] T066 [P] [US7] iPhone card in `ios/Manbitna/Pages/Family/FamilyPages.swift` and marks in `FamilyWeekView.swift`, `Pages/Schedule/WeekAgendaView.swift`, with a test in `ios/ManbitnaTests/Pages/`
 - [X] T065 [US7] Stop writing the message in «الرسائل» in `crates/app/src/inbox/session_change.rs`; messages already sent stay (FR-032)
 - [X] T066 [US7] A card due today for a demo guardian in `tools/seed/src/demo/timetable.rs`; parity; amend 003 FR-025 for the card (FR-053, FR-054)
 
@@ -197,7 +197,7 @@ the window says who will be told, so it must be true from the first release.
 - [ ] T089 [P] Check keyboard and screen reader on the web, TalkBack and VoiceOver on the phones, and the eight-lesson day at 1280 pixels (FR-005, FR-009, SC-006)
 - [ ] T090 [P] Arabic review of all new text by a school user
 - [ ] T091 Watch two or three office staff do the tasks of the quickstart, with times (SC-001, SC-002, SC-003, SC-008)
-- [ ] T092 Update the status of 064 in `specs/README.md` and `spec.md`
+- [ ] T092 Update the status of 066 in `specs/README.md` and `spec.md`
 
 ## Dependencies
 
@@ -217,7 +217,7 @@ Phase 2 ──> US1 ──> US2 ──> US7 notices ──> US6 phones ──> U
 - Phase 2: T002 to T005.
 - US1: T016 to T019; after T025, T027 beside the web tasks.
 - US2: T035 and T036. Notices: T041 and T042; T049 after T045.
-- Phones: Android (T050, T052) beside iPhone (T051, T053). The same split for T063 and T064, T071 and T072, T077 and T078.
+- Phones: Android (T050, T052) beside iPhone (T051, T053). The same split for T063 and T066, T071 and T072, T077 and T078.
 - US5: T080 and T081.
 
 ## Strategy

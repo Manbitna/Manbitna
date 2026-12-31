@@ -1,6 +1,6 @@
 import SwiftUI
 
-/// «الجدول» for the office (064 FR-045; Android `OfficeDayScreen`): one day of the week, whose lessons open the ways to
+/// «الجدول» for the office (066 FR-045; Android `OfficeDayScreen`): one day of the week, whose lessons open the ways to
 /// change them, then the recent changes with their undo.
 struct OfficeDayView: View {
     @State var model: LessonChangeModel

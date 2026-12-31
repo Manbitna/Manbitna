@@ -1,4 +1,4 @@
-//! JSON API of 064 (contracts/openapi.yaml, the office operations), for both apps and MCP. Every operation is
+//! JSON API of 066 (contracts/openapi.yaml, the office operations), for both apps and MCP. Every operation is
 //! the office's: the same action as the dated changes of 003.
 
 use std::collections::{BTreeMap, HashMap};

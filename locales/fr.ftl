@@ -6802,7 +6802,7 @@ paper-error-note-long = La note dépasse 280 caractères.
 paper-error-exercise = Vérifiez les informations de l’exercice.
 paper-error-availability = Impossible d’enregistrer les disponibilités.
 
-# 064: changing a lesson from the week
+# 066: changing a lesson from the week
 change-time = Déplacer à une autre heure
 change-teacher = Changer l’enseignant
 change-room = Changer la salle
@@ -6914,7 +6914,7 @@ change-clash-week = Conflit la semaine du { $date }.
 change-show-school = Toute l’école
 change-show-button = Afficher
 
-# 064: push and email of a changed lesson (FR-031).
+# 066: push and email of a changed lesson (FR-031).
 lesson-alert-changed = La séance de « { $group } » a désormais lieu le { $date }, de { $start } à { $to }
 lesson-alert-added = Nouvelle séance pour « { $group } » le { $date }, de { $start } à { $to }
 lesson-alert-cancelled = La séance de « { $group } » du { $date }, de { $start } à { $to }, est annulée

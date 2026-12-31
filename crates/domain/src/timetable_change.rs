@@ -1,4 +1,4 @@
-//! What fits where when a lesson is changed from the week (064; research R3, R6). The drag label, the windows,
+//! What fits where when a lesson is changed from the week (066; research R3, R6). The drag label, the windows,
 //! the phones' list of times, the assistant and the final check all ask these functions.
 //!
 //! Every date and time is the school's local one.

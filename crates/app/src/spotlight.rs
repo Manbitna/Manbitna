@@ -253,7 +253,7 @@ const TASKS: &[Def] = &[
     def!("pupil-message", Some(Kind::Student), "file-text", "compose", "inbox/compose?student={id}&recipients=guardians", STAFF, false),
     def!("paper-print", None, "printer", "paper_print", "office/sheets#print", OFFICE, false),
     def!("paper-enter", None, "file-text", "paper_sheets", "office/sheets#sheets", OFFICE, false),
-    // 064 FR-041: alone, or on a group or a teacher.
+    // 066 FR-041: alone, or on a group or a teacher.
     def!("add-extra-lesson", None, "calendar", "new_lesson", "office/timetable-lessons/new", OFFICE, false),
     def!("change-timetable", None, "calendar-days", "office_week", "office/timetables", OFFICE, false),
     def!("add-group-lesson", Some(Kind::Group), "calendar", "new_lesson", "office/timetable-lessons/new", OFFICE, false),
@@ -271,12 +271,12 @@ fn dated(key: &str) -> bool {
         || retimes(key)
 }
 
-/// Adding a lesson (064 FR-042): the one task that takes a typed time.
+/// Adding a lesson (066 FR-042): the one task that takes a typed time.
 fn adds(key: &str) -> bool {
     matches!(key, "add-extra-lesson" | "add-group-lesson" | "add-teacher-lesson")
 }
 
-/// Changing a timetable (064 FR-043).
+/// Changing a timetable (066 FR-043).
 fn retimes(key: &str) -> bool {
     matches!(key, "change-timetable" | "change-group-timetable" | "change-teacher-timetable")
 }
@@ -970,7 +970,7 @@ pub async fn run(req: &Request<'_>, params: &Params, now: DateTime<Utc>) -> db::
         None
     };
 
-    // Before typing, the office starts with the two timetable actions, after a register waiting (064 FR-041).
+    // Before typing, the office starts with the two timetable actions, after a register waiting (066 FR-041).
     if free && q.is_empty() {
         ranked.sort_by_key(|r| match task_key(r) {
             Some("register") if r.record.is_some() => 0,
@@ -1509,7 +1509,7 @@ struct Ctx<'a> {
     role: Role,
     /// The typed date, which the dated tasks carry (FR-013).
     date: Option<NaiveDate>,
-    /// The typed time, which a new lesson starts at (064 FR-043).
+    /// The typed time, which a new lesson starts at (066 FR-043).
     time: Option<chrono::NaiveTime>,
     /// The typed recipients, which a notice to a group carries (FR-017).
     recipients: Option<GroupRecipients>,
@@ -1532,7 +1532,7 @@ fn target_of(d: &Def, record: Option<&Found>, ctx: &Ctx<'_>) -> Target {
     let path = id.map_or_else(|| d.path.to_string(), |id| d.path.replace("{id}", &id.to_string()));
     let mut target = Target { screen: d.screen, id, query: Vec::new(), web_path: format!("{root}/{path}") };
     match (d.key, id) {
-        // The new lesson window, or the week, on the group or teacher named (064 FR-043).
+        // The new lesson window, or the week, on the group or teacher named (066 FR-043).
         (key, _) if adds(key) || retimes(key) => {
             let subject = d.target.zip(id).map(|(kind, id)| (if kind == Kind::Group { "group" } else { "teacher" }, id.to_string()));
             let mut web = Vec::new();

@@ -81,7 +81,7 @@ pub(crate) fn slot_of(r: &tokio_postgres::Row) -> Result<SlotRow> {
     })
 }
 
-/// The slots of a version (not removed) that hold on `on`, by day and time. A weekly change (064) leaves the
+/// The slots of a version (not removed) that hold on `on`, by day and time. A weekly change (066) leaves the
 /// earlier row of a slot in the version, so every reader says which day it means.
 pub async fn list(tx: &impl GenericClient, timetable_id: Uuid, on: NaiveDate) -> Result<Vec<SlotRow>> {
     let rows = tx.query_typed(&format!("SELECT {SLOT_COLUMNS} {SLOT_FROM} WHERE sl.timetable_id = $1 AND sl.removed_at IS NULL \
@@ -95,7 +95,7 @@ pub struct PreviewSlot {
     pub programme_id: Uuid,
     pub term_from: NaiveDate,
     pub term_to: NaiveDate,
-    /// The days this row of the slot holds (064).
+    /// The days this row of the slot holds (066).
     pub valid_from: Option<NaiveDate>,
     pub valid_to: Option<NaiveDate>,
 }
@@ -467,7 +467,7 @@ pub struct HourChange {
 }
 
 /// Changes the lesson hours of a draft: every lesson of an old hour takes the new one, on every day, in one
-/// statement (064 FR-039). A lesson that matches no hour is left alone. Returns how many lessons moved.
+/// statement (066 FR-039). A lesson that matches no hour is left alone. Returns how many lessons moved.
 pub async fn change_hours(req: &Request<'_>, id: Uuid, hours: &[HourChange]) -> Outcome<u64> {
     let timetable = crate::timetable::versions::get(&req.tx, id).await?.ok_or(Refusal::NotFound)?;
     if timetable.status != "draft" {
@@ -497,7 +497,7 @@ pub async fn change_hours(req: &Request<'_>, id: Uuid, hours: &[HourChange]) -> 
         .map_err(classify)
 }
 
-/// Puts one lesson of a draft back as the timetable it was copied from has it (064 FR-040): `was` is that row,
+/// Puts one lesson of a draft back as the timetable it was copied from has it (066 FR-040): `was` is that row,
 /// none for a lesson the draft added.
 pub async fn reset(req: &Request<'_>, id: Uuid, slot_key: Uuid, was: Option<&SlotRow>, new_id: Uuid) -> Outcome<()> {
     let timetable = crate::timetable::versions::get(&req.tx, id).await?.ok_or(Refusal::NotFound)?;

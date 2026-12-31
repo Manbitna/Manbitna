@@ -678,7 +678,7 @@ async fn a_finance_officer_finds_payers_and_the_apps_get_no_receipts_task() {
     assert!(!teacher.to_string().contains(&payer.to_string()), "{teacher}");
 }
 
-/// 064 US4 (FR-041 to FR-044): the two timetable actions, first before typing, filled with what was typed in any
+/// 066 US4 (FR-041 to FR-044): the two timetable actions, first before typing, filled with what was typed in any
 /// order, offered on each of two similar names, found in three languages, and never to a teacher.
 #[tokio::test]
 async fn the_timetable_actions_take_typed_values_and_belong_to_the_office() {

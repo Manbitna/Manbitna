@@ -305,7 +305,7 @@ async fn a_stale_revision_is_refused_and_a_slot_edit_during_a_publish_waits_and_
 }
 
 // ---------------------------------------------------------------------------------------------
-// 064: dated rows of a published timetable
+// 066: dated rows of a published timetable
 
 /// Adds a row of `key` to a published timetable from `from`, copying the slot `of` and moving it to `weekday`.
 async fn dated_row(db: &TestDb, of: Uuid, key_of: Option<Uuid>, weekday: i16, from: chrono::NaiveDate, change: Option<Uuid>) -> Result<u64, tokio_postgres::Error> {

@@ -1,4 +1,4 @@
-// Adding a lesson from the office's week (feature 064 US3, T067; FR-026, FR-027): the header button, a press and a
+// Adding a lesson from the office's week (feature 066 US3, T067; FR-026, FR-027): the header button, a press and a
 // drag on an empty place. Nothing is confirmed, so the seeded week is left as it was. Fictional data only.
 import { test, expect } from '@playwright/test';
 import { DIRECTOR, needsDatabase, sessionCookies } from '../auth/support';

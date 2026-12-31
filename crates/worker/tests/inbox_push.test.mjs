@@ -244,7 +244,7 @@ test('APNs treats a network failure as retryable and refuses unsafe input before
   }
 });
 
-// 064 FR-033a: a changed lesson that starts within two hours is shown at once; one for later is not.
+// 066 FR-033a: a changed lesson that starts within two hours is shown at once; one for later is not.
 test('APNs marks a lesson changed soon time-sensitive', async () => {
   const key = await apnsKey();
   const alert = (event) => JSON.stringify({ id: 'x', title: 'Fictional School', prompt: 'Line', path: '/inbox/open/n3', category: 'school_notices', event });

@@ -35,7 +35,7 @@ import com.manbitna.app.ui.theme.LocalMbSpacing
 import com.manbitna.app.ui.theme.LocalMbType
 import kotlinx.coroutines.launch
 
-/** 064 FR-032: the cards of the guardian's Home. The school decides which show and for how long. */
+/** 066 FR-032: the cards of the guardian's Home. The school decides which show and for how long. */
 class FamilyChangeCardsModel(private val api: SchedulingApi) : PresenceState() {
     var cards by mutableStateOf<List<FamilyCard>>(emptyList())
         private set

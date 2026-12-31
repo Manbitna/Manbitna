@@ -1,4 +1,4 @@
-//! The words of a timetable change's push and email (064 FR-031, FR-033): group, day, time, what moved and who
+//! The words of a timetable change's push and email (066 FR-031, FR-033): group, day, time, what moved and who
 //! teaches now. No reason and no other pupil's name.
 
 use db::inbox::lesson_alert::LessonAlert;

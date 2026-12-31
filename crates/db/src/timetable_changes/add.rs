@@ -1,4 +1,4 @@
-//! A lesson added every week (064 FR-027): a new slot from the first week that has not started. A lesson added once
+//! A lesson added every week (066 FR-027): a new slot from the first week that has not started. A lesson added once
 //! is 039's extra session. Apart from [`super::preview`] because there is no lesson to start from.
 
 use chrono::{Days, NaiveDate, NaiveTime, TimeDelta};

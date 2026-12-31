@@ -1,4 +1,4 @@
-//! 064 timetable changes as every surface says them: the JSON of contracts/openapi.yaml, the findings and the
+//! 066 timetable changes as every surface says them: the JSON of contracts/openapi.yaml, the findings and the
 //! sentence of a change, over `db::timetable_changes`.
 
 use chrono::{DateTime, Days, NaiveDate, NaiveTime, Utc};
@@ -268,7 +268,7 @@ pub async fn week(req: &Request<'_>, tr: Translator, week: Option<NaiveDate>, su
     Ok(Some(body))
 }
 
-/// After the commit: the alerts of a change, `delay` seconds from now (064 FR-030). What is lost here, or sent
+/// After the commit: the alerts of a change, `delay` seconds from now (066 FR-030). What is lost here, or sent
 /// before its time, is picked up by the inbox sweep.
 pub async fn announce(queue: Option<&crate::jobs::EventsQueue>, school: uuid::Uuid, intents: impl IntoIterator<Item = uuid::Uuid>, delay: u32) {
     let intents: Vec<uuid::Uuid> = intents.into_iter().collect();

@@ -60,7 +60,7 @@ internal fun changeProblemText(problem: ApiProblem): String {
     return if (code != null && (problem.code == "lesson_changed" || problem.title.isBlank())) stringResource(code) else problemText(problem)
 }
 
-/** The lesson's bottom sheet (064 FR-007, FR-010, FR-014): the choices, the lists and the confirmation. */
+/** The lesson's bottom sheet (066 FR-007, FR-010, FR-014): the choices, the lists and the confirmation. */
 @Composable
 internal fun LessonChangeSheets(
     vm: LessonChangeViewModel,

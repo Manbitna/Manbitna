@@ -1222,7 +1222,7 @@ async fn director_private_message_tools() {
     assert!(!tools["result"]["tools"].as_array().unwrap().iter().any(|t| t["name"].as_str().is_some_and(|n| n.starts_with("conversation") && n.contains("review"))));
 }
 
-/// 064 FR-047: changing a lesson through the assistant is the same code, record and channel rules.
+/// 066 FR-047: changing a lesson through the assistant is the same code, record and channel rules.
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn a_lesson_is_moved_and_put_back_through_the_assistant() {
     let Some(s) = site().await else { return };

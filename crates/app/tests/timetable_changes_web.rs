@@ -1,5 +1,5 @@
-//! The web pages of feature 064: the week, a lesson's window, the confirmation, the undo and the old addresses
-//! (specs/064-easy-timetable-changes/contracts/screens.md; FR-001, FR-007 to FR-014, FR-034).
+//! The web pages of feature 066: the week, a lesson's window, the confirmation, the undo and the old addresses
+//! (specs/066-easy-timetable-changes/contracts/screens.md; FR-001, FR-007 to FR-014, FR-034).
 //!
 //! Skips cleanly without `DATABASE_URL_OWNER` unless `MANBITNA_REQUIRE_DB=1`. Every name is invented.
 

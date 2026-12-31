@@ -23,7 +23,7 @@
 {% include "voice_lessons/_live.html" %}
 {#- Only what cannot wait goes above the child's day (005 FR-033). -#}
 {% if !urgent.is_empty() %}{% let presence = &urgent %}<section aria-label="{{ tr.t("presence-app-urgent") }}" data-block="urgent">{% include "presence/_guardian_cards.html" %}</section>{% endif %}
-{#- 064 FR-032: what changed in each child's timetable, one card a child. -#}
+{#- 066 FR-032: what changed in each child's timetable, one card a child. -#}
 {% for c in changes %}
 <section class="card home-card" data-block="timetable-change" data-testid="change-card">
   <h2 class="home-card-title">{{ tr.t_args("change-card-title", &i18n::Args::new().str("child", c.card.child_name.clone())) }}</h2>

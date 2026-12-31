@@ -561,7 +561,7 @@ dialog.sheet:not([open]):target {
   z-index: var(--mb-z-sheet);
 }
 
-/* ---- The week to scale (064 FR-002 to FR-005, `schedule::week_axis`) ----
+/* ---- The week to scale (066 FR-002 to FR-005, `schedule::week_axis`) ----
    Positions count from the top of the axis. `wg-i`, `wg-n` and `wg-w` are a lesson's lane, the lanes and the
    lanes it takes. Narrower containers keep the one-day rules above. */
 .wg-cal .wg-axis,
@@ -913,7 +913,7 @@ dialog.sheet:not([open]):target {
 .wg-w47 { --wg-w: 47; }
 .wg-n48 { --wg-n: 48; }
 .wg-w48 { --wg-w: 48; }
-/* 064: the office's week, a lesson's window and the drag. */
+/* 066: the office's week, a lesson's window and the drag. */
 .wg-move {
 display: flex;
 flex-wrap: wrap;

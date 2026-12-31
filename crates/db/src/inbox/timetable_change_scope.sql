@@ -1,5 +1,5 @@
 
--- 064 R8: what a timetable change told now would say. Read at fan-out and again at claim, after
+-- 066 R8: what a timetable change told now would say. Read at fan-out and again at claim, after
 -- `feature_intent` (school_id, id, event) and `feature_sources`. One row per changed lesson of the intent.
 -- A change still waiting when a newer one touched the same lesson says nothing; the newer one compares with
 -- the state before the oldest of them, and says nothing when they cancel out.

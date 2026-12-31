@@ -1,8 +1,8 @@
 import Observation
 import SwiftUI
 
-/// «+» on the office day (064 story 3; Android `LessonAddSheet`). The fields, the check, the teachers and rooms and the
-/// once case are 039's own form; «كل أسبوع» is a 064 change: previewed, then confirmed.
+/// «+» on the office day (066 story 3; Android `LessonAddSheet`). The fields, the check, the teachers and rooms and the
+/// once case are 039's own form; «كل أسبوع» is a 066 change: previewed, then confirmed.
 @Observable @MainActor
 final class LessonAddModel {
     let form: ExtraFormModel

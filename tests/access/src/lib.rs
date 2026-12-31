@@ -97,7 +97,7 @@ pub const TIMETABLE_TABLES: [(&str, &str); 15] = [
     ("sessions", "school_id"),
     ("timetable_publications", "school_id"),
     ("session_changes", "school_id"),
-    // 064
+    // 066
     ("timetable_changes", "school_id"),
     ("family_change_dismissals", "school_id"),
     // 039 exceptional session

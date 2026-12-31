@@ -19,7 +19,7 @@ import java.util.UUID
 data class Added(val date: String, val change: TimetableChange?)
 
 /**
- * 064 US3 (FR-026, FR-027): the form behind «+». Once it is an extra session under 039, every week it is a
+ * 066 US3 (FR-026, FR-027): the form behind «+». Once it is an extra session under 039, every week it is a
  * timetable change; the school checks either one while the form is filled.
  */
 class LessonAddViewModel(

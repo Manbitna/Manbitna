@@ -47,7 +47,7 @@ class InboxRegistrationTest {
     @Test
     fun categoriesRouteToTheirDedicatedChannels() {
         assertEquals(inboxUrgentChannel, inboxChannelFor(mapOf("category" to "urgent_presence_requests")))
-        // 064 R9: the event, not the category, raises a lesson change that is about to happen.
+        // 066 R9: the event, not the category, raises a lesson change that is about to happen.
         assertEquals(inboxLessonUrgentChannel, inboxChannelFor(mapOf("category" to "school_notices", "event" to "lesson_changed_soon")))
         assertEquals(inboxAlertChannel, inboxChannelFor(mapOf("category" to "school_notices", "event" to "lesson_changed")))
         assertEquals(inboxCoverChannel, inboxChannelFor(mapOf("category" to "cover_action")))

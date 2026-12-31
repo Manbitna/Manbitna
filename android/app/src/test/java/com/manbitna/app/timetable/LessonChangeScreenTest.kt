@@ -29,7 +29,7 @@ import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 
-/** 064 T052: from the day to the confirmation, through the sheet. Fictional data. */
+/** 066 T052: from the day to the confirmation, through the sheet. Fictional data. */
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [34], qualifiers = "ar-rDZ-w411dp-h891dp-xxhdpi")
 class LessonChangeScreenTest {

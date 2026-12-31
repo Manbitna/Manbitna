@@ -1,4 +1,4 @@
-{# A new lesson (064 FR-026, FR-027). Any change asks the server again, which checks the time; «هذه المرة فقط» is
+{# A new lesson (066 FR-026, FR-027). Any change asks the server again, which checks the time; «هذه المرة فقط» is
    039's own form with these answers filled in, and «كل أسبوع» is confirmed like any change. #}
 <form method="get" action="{{ f.action }}" class="stack form-body" data-testid="new-lesson" hx-get="{{ f.action }}" hx-trigger="change" hx-target="#lesson-window" hx-select="#lesson-window" hx-swap="outerHTML">
   <input type="hidden" name="week" value="{{ week }}"><input type="hidden" name="subject" value="{{ pick }}"><input type="hidden" name="auto" value="{{ f.auto }}">

@@ -191,7 +191,7 @@ pub struct SessionView {
     pub editable: bool,
     /// True when the teacher of record comes from an active cover assignment (`source = 'cover'`, 004 T073).
     pub cover: bool,
-    /// 064 FR-032c: the day the lesson was on before it moved; set by `timetable_changes::family::mark`.
+    /// 066 FR-032c: the day the lesson was on before it moved; set by `timetable_changes::family::mark`.
     pub moved_from: Option<NaiveDate>,
 }
 
@@ -274,7 +274,7 @@ const FROM: &str = "sessions s \
 
 const ORDER: &str = "ORDER BY s.session_date, s.start_time, g.label, s.id";
 
-/// 064 FR-032c. The lessons to look at are told by the week's own query, so a week with no change costs nothing
+/// 066 FR-032c. The lessons to look at are told by the week's own query, so a week with no change costs nothing
 /// more. `o` is where `COLUMNS` starts in the rows.
 async fn mark_moved(tx: &impl GenericClient, rows: &[tokio_postgres::Row], o: usize, views: &mut [SessionView]) -> Result<()> {
     let mut ids = Vec::new();

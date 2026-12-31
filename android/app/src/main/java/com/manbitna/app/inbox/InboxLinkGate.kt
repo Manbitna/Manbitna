@@ -29,9 +29,9 @@ internal fun LinkTarget.schoolRoute(): SchoolRoute? = when (destination?.value) 
     "office_absence" -> destinationId?.let { SchoolRoute(SchoolPage.OfficeAbsence, it) }
     "my_absence" -> destinationId?.let { SchoolRoute(SchoolPage.MyAbsence, it) }
     "family_attendance" -> destinationId?.let { SchoolRoute(SchoolPage.FamilyAttendance, it) }
-    // 064 FR-033: the child's week, on the day of the changed lesson.
+    // 066 FR-033: the child's week, on the day of the changed lesson.
     "family_week" -> destinationId?.let { SchoolRoute(SchoolPage.FamilyWeek, it, date = destinationDate?.toString()) }
-    // 064 FR-033: the teacher's own week, on the day of the changed lesson.
+    // 066 FR-033: the teacher's own week, on the day of the changed lesson.
     "teacher_week" -> SchoolRoute(SchoolPage.Week, date = destinationDate?.toString())
     null -> noticeId?.let { id ->
         childItem?.let { com.manbitna.app.presence.childItemRoute(it.itemType, id) }

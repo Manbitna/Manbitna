@@ -69,7 +69,7 @@ pub fn routes() -> Router<Config> {
         .route(&format!("{o}/sessions/{{id}}/apply"), axum::routing::post(apply))
 }
 
-/// The week of one-off changes is now the week where the timetable is changed (064 FR-001).
+/// The week of one-off changes is now the week where the timetable is changed (066 FR-001).
 async fn week(auth: Auth, Extension(db): Extension<Db>, Query(query): Query<HashMap<String, String>>) -> Result<Response, Problem> {
     begin!(auth, db, conn, req, Action::ViewSchedule);
     let date = query.get("week").and_then(|v| v.parse::<NaiveDate>().ok());
@@ -631,7 +631,7 @@ async fn apply(
     Ok(no_store(render(status, &page, &HeaderMap::new())?))
 }
 
-/// The change page is the lesson's window on the week (064 FR-001, contracts/screens.md).
+/// The change page is the lesson's window on the week (066 FR-001, contracts/screens.md).
 async fn change_form(auth: Auth, Path(params): Path<HashMap<String, String>>, Extension(db): Extension<Db>) -> Result<Response, Problem> {
     let id = id_of(&params, "id", &auth)?;
     begin!(auth, db, conn, req, Action::ManageSessionChanges);

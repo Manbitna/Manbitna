@@ -165,7 +165,7 @@ fun GuardianHomeScreen(
     onOpenSearch: (() -> Unit)? = null,
     /** 047: a guardian who supervises an activity. */
     onOpenSupervision: (String) -> Unit = {},
-    /** 064: the child's timetable, from a change card. */
+    /** 066: the child's timetable, from a change card. */
     onOpenWeek: (studentId: String) -> Unit = {},
 ) {
     val canMessage = com.manbitna.app.home.rememberCanMessageSchool(api, context.membershipId, context.role)
@@ -446,7 +446,7 @@ fun FamilyHomeContent(
     mayAsk: Boolean = true,
     /** 059: «إبلاغ عن غياب» for the selected child. */
     absences: com.manbitna.app.api.AbsenceNoticesApi? = null,
-    /** 064: the changed lessons of the guardian's children. */
+    /** 066: the changed lessons of the guardian's children. */
     changes: FamilyChangeCardsModel? = null,
     onOpenChangedWeek: (studentId: String) -> Unit = {},
 ) {

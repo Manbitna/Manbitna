@@ -1,4 +1,4 @@
-/* 064 mockup: one small engine drives every frame (web, Android, iPhone), so each frame can be clicked on from
+/* 066 mockup: one small engine drives every frame (web, Android, iPhone), so each frame can be clicked on from
    where it opens. Fictional demo school. The clash checks are real, on the data below; nothing is saved. */
 const MIN = (t) => +t.slice(0, 2) * 60 + +t.slice(3), HM = (m) => String(m / 60 | 0).padStart(2, "0") + ":" + String(m % 60).padStart(2, "0");
 const DAYS = ["الأحد", "الاثنين", "الثلاثاء", "الأربعاء", "الخميس"];

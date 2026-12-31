@@ -307,7 +307,7 @@ pub async fn cancel(req: &Request<'_>, session: Uuid, input: &Cancel<'_>) -> Out
     let reason = input.reason.as_ref().map(|(r, _)| r.code());
     let text = input.reason.as_ref().and_then(|(_, t)| t.clone());
     record(req, input.id, session, "cancelled", reason, text.as_deref(), input.channel, notify || v.facts.extra, decision, None).await?;
-    // 064 R5: the office's cancellation of a regular lesson is in the recent changes, and can be undone there.
+    // 066 R5: the office's cancellation of a regular lesson is in the recent changes, and can be undone there.
     if v.facts.office && !v.facts.extra && decision.is_none() {
         let state = sessions::state(&req.tx, session, false).await?.ok_or(Refusal::NotFound)?;
         let mut change = Record::new(input.id, input.id, Action::Cancel, Scope::Once, state.session_date, input.channel.as_str());
@@ -316,7 +316,7 @@ pub async fn cancel(req: &Request<'_>, session: Uuid, input: &Cancel<'_>) -> Out
         change.at_once = v.facts.minutes_to_start <= 120;
         change.write(req).await?;
     }
-    // 064 FR-030: what the recent changes can undo waits five minutes, so that an undo stays silent.
+    // 066 FR-030: what the recent changes can undo waits five minutes, so that an undo stays silent.
     let wait = v.facts.office && !v.facts.extra && decision.is_none() && v.facts.minutes_to_start > 120;
     let outbox = if notify { vec![enqueue(req, input.id, wait).await?] } else { Vec::new() };
     // 039 pushes its own staff rows; the cover desk's decision tells the absent teacher and the substitute.
@@ -356,7 +356,7 @@ pub async fn restore(req: &Request<'_>, session: Uuid, channel: Channel) -> Outc
     Ok(Done { cancellation_id: id, replayed: false, outbox, alerts })
 }
 
-/// The undo row of a restored cancellation, unless the undo from the timetable wrote it already (064).
+/// The undo row of a restored cancellation, unless the undo from the timetable wrote it already (066).
 async fn undone(req: &Request<'_>, cancellation: Uuid, restoration: Uuid, channel: Channel) -> Result<()> {
     let rows = req
         .tx

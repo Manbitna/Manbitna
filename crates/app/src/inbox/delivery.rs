@@ -480,7 +480,7 @@ async fn deliver(
         line = Some(tr.t_args("voice-alert-started", &i18n::Args::new()
             .str("child", pupil).str("group", words.group).str("teacher", words.teacher)));
     }
-    // 064 FR-031: a changed lesson says what changed.
+    // 066 FR-031: a changed lesson says what changed.
     let changed_lesson = !staff && target.feature && target.event.as_deref().is_some_and(|e| e.starts_with("lesson_change") || e == "session_changed_by_office");
     if changed_lesson && let Some(alert) = db::inbox::lesson_alert::for_dispatch(&job, id).await? {
         let fmt = crate::render::SchoolFormat::of(tr, &alert.month_names, &alert.calendar_display, "");

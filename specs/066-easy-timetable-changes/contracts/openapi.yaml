@@ -1,6 +1,6 @@
 openapi: 3.1.0
 info:
-  title: Easy timetable changes (064)
+  title: Easy timetable changes (066)
   version: 1.0.0
   description: >
     Additive to the 003 API. Conventions of 001 and 003 apply: bearer session, one membership, problem+json with a stable
@@ -113,6 +113,34 @@ paths:
         '409':
           description: '`place_taken`, `lesson_started`, `register_marked`, `already_undone`'
           content: { application/problem+json: { schema: { $ref: '#/components/schemas/ChangeProblem' } } }
+  /m/{membershipId}/timetables/{timetableId}/hours:
+    post:
+      summary: Change the lesson hours of a prepared timetable (FR-039)
+      parameters:
+        - { name: membershipId, in: path, required: true, schema: { type: string, format: uuid } }
+        - { name: timetableId, in: path, required: true, schema: { type: string, format: uuid } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [hours]
+              properties:
+                hours:
+                  type: array
+                  items:
+                    type: object
+                    required: [wasStart, wasEnd, start, end]
+                    properties:
+                      wasStart: { type: string }
+                      wasEnd: { type: string }
+                      start: { type: string }
+                      end: { type: string }
+      responses:
+        '204': { description: Every lesson of the old hours has the new ones }
+        '409': { description: Not a draft, or two lessons would clash }
+        '422': { description: Two hours overlap, or a time is wrong }
   /m/{membershipId}/family/timetable-changes:
     parameters: [{ $ref: '#/components/parameters/Membership' }]
     get:

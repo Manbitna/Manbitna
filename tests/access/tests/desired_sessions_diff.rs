@@ -52,7 +52,7 @@ async fn draft_with_slots(db: &TestDb, rng: &mut Lcg, kind: &str, label: &str, f
         let hour = rng.range(7, 16) as u32;
         let (start, end) = (NaiveTime::from_hms_opt(hour, 0, 0).unwrap(), NaiveTime::from_hms_opt(hour + 1, 0, 0).unwrap());
         let removed = rng.below(6) == 0;
-        // Some rows hold only for a while, as after a weekly change (064): from a date, to a date, or both.
+        // Some rows hold only for a while, as after a weekly change (066): from a date, to a date, or both.
         let valid_from = (rng.below(3) == 0).then(|| from + Duration::days(rng.range(-10, 60)));
         let valid_to = valid_from.filter(|_| rng.below(2) == 0).map(|f| f + Duration::days(rng.range(0, 30)));
         let _ = db

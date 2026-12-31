@@ -372,7 +372,7 @@ pub async fn load_editor(req: &Request<'_>, id: Uuid) -> std::result::Result<Edi
 
 use db::timetable::slots::HourChange;
 
-/// Changes the lesson hours of a draft (064 FR-039): two hours that would overlap are named and nothing changes;
+/// Changes the lesson hours of a draft (066 FR-039): two hours that would overlap are named and nothing changes;
 /// hours that only touch are fine.
 pub async fn change_hours(req: &Request<'_>, id: Uuid, hours: &[HourChange]) -> Outcome<()> {
     for (i, a) in hours.iter().enumerate() {

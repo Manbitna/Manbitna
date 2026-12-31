@@ -54,7 +54,7 @@ import com.manbitna.app.ui.timeRange
 import java.time.LocalDate
 import kotlinx.coroutines.launch
 
-/** «الجدول» for the office on a phone (064 FR-045): one day at a time, and a lesson opens its sheet. */
+/** «الجدول» for the office on a phone (066 FR-045): one day at a time, and a lesson opens its sheet. */
 @Composable
 internal fun OfficeDayScreen(
     vm: LessonChangeViewModel,

@@ -34,7 +34,7 @@ import kotlinx.coroutines.launch
 
 private const val NONE = "none"
 
-/** «+» on the office day (064 FR-026, FR-027): group, teacher, room, day and time, and «متى؟». */
+/** «+» on the office day (066 FR-026, FR-027): group, teacher, room, day and time, and «متى؟». */
 @Composable
 internal fun LessonAddSheet(
     vm: LessonAddViewModel,

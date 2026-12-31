@@ -483,7 +483,7 @@ async fn change_slot(
     }
 }
 
-/// The lesson hours of a draft changed once (064 FR-039): `{"hours":[{"wasStart","wasEnd","start","end"}]}`.
+/// The lesson hours of a draft changed once (066 FR-039): `{"hours":[{"wasStart","wasEnd","start","end"}]}`.
 async fn change_hours(
     auth: Auth,
     Path(params): Path<HashMap<String, String>>,

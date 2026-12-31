@@ -136,7 +136,7 @@ pub(crate) async fn audience_counts(tx: &impl GenericClient, groups: &[Uuid], fr
 }
 
 /// What a draft changes, against the version it would replace or, for a limited period, the regular one that
-/// governs its first day (064 FR-038, FR-040).
+/// governs its first day (066 FR-038, FR-040).
 pub async fn draft_changes(tx: &impl GenericClient, draft: &TimetableRow) -> Result<Vec<SlotChangeRow>> {
     let base = match draft.kind.as_str() {
         "regular" => {

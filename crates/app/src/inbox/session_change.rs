@@ -1,5 +1,5 @@
 //! The consumer of `session_change.notify` outbox rows (003 FR-025): one school notice per published holiday, in
-//! the school's language. A changed lesson has no message (064 FR-032): the alerts written with the publication
+//! the school's language. A changed lesson has no message (066 FR-032): the alerts written with the publication
 //! are only announced here. On the pattern of 038's
 //! (`super::session_cancel`); the rows are locked and marked processed in the transaction that writes them.
 

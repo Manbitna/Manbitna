@@ -1,5 +1,5 @@
 //! The values typed into the Spotlight field (feature 044 stage 2): a date (FR-013), an amount
-//! (FR-015) and the recipients of a message (FR-017), and the time of a lesson (064 FR-042).
+//! (FR-015) and the recipients of a message (FR-017), and the time of a lesson (066 FR-042).
 //!
 //! Pure, with a fixed `today`: the caller passes the school's day, its currency's minor units and the
 //! words of the person's language. Each value comes back with the query without it and, when it can

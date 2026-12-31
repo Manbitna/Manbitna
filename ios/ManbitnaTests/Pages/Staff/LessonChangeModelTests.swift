@@ -2,7 +2,7 @@ import Foundation
 import Testing
 @testable import Manbitna
 
-/// Changing a lesson on the phone (064 FR-045; Android `LessonChangeViewModelTest`): the list of times, a swap, a typed
+/// Changing a lesson on the phone (066 FR-045; Android `LessonChangeViewModelTest`): the list of times, a swap, a typed
 /// time, the confirmation, a refusal, no connection and undo. The school decides what fits; these tests pin what the
 /// model sends and keeps.
 @MainActor

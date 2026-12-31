@@ -27,7 +27,7 @@ import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 
-/** 064 T071 (US3, FR-026, FR-027): once is an extra session (039), every week joins the timetable. */
+/** 066 T071 (US3, FR-026, FR-027): once is an extra session (039), every week joins the timetable. */
 @RunWith(RobolectricTestRunner::class) // org.json
 @Config(sdk = [34])
 class LessonAddViewModelTest {

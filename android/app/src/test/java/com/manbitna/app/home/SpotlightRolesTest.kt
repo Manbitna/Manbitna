@@ -106,7 +106,7 @@ class SpotlightRolesTest {
         assertEquals(SchoolRoute(SchoolPage.Enquiry, "c1"), spotlightOpen(Target("enquiry", "c1", emptyMap(), ""), "guardian", guardian::allows))
     }
 
-    /** 064 FR-043: both timetable actions open the office's day, carrying what was typed. */
+    /** 066 FR-043: both timetable actions open the office's day, carrying what was typed. */
     @Test fun theTimetableActionsOpenTheOfficeDayWithTheirValues() {
         val office = SchoolAccess("director", emptyList())
         val query = mapOf("group" to "g1", "date" to "2027-01-06", "start" to "09:15", "once" to "1")

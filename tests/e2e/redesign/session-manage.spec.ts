@@ -22,7 +22,7 @@ test.describe('027 US2: session management', () => {
         return page;
       };
       const stale = await open(`sessions/${id}/cancel`);
-      // The old change address leads to the lesson's window on the week (064 FR-001), read only once it has started.
+      // The old change address leads to the lesson's window on the week (066 FR-001), read only once it has started.
       const page = await open(`office/sessions/${id}/change`);
       await expect(page.getByTestId('lesson-window')).toBeVisible();
       await page.goto(`${director}/sessions/${id}/cancel`);

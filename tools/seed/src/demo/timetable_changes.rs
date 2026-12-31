@@ -1,4 +1,4 @@
-//! 064 (FR-053): what the office changed from the week. One change of each kind, one undone, a day with eight
+//! 066 (FR-053): what the office changed from the week. One change of each kind, one undone, a day with eight
 //! lessons at one hour, a lesson added every week, a change whose family card is up today, and a Ramadan
 //! timetable being prepared. The rows are written directly: the rules of a change read the real clock, which the
 //! template's dates do not follow.

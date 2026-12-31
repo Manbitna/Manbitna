@@ -1,4 +1,4 @@
-import Changes064
+import Changes066
 import Directories018
 import Foundation
 import OpenAPIRuntime
@@ -14,7 +14,7 @@ private typealias SC = Scheduling003.Components.Schemas
 struct LiveSchedulingService: StaffService, GroupsService, TimetableService, ChangesService, CalendarService {
     let membershipId: String
     let scheduling: Scheduling003.Client
-    let lessonChanges: Changes064.Client
+    let lessonChanges: Changes066.Client
     let students: Students002.Client
     let workspace: Workspace001.Client
     let directories: Directories018.Client

@@ -18,7 +18,7 @@ struct FamilyHomeView: View {
     @State private var childItems: ChildItemsModel
     /// 038: the state of each open presence request on Home.
     @State private var presence: PresenceItemStates
-    /// 064: the changed lessons of the guardian's children.
+    /// 066: the changed lessons of the guardian's children.
     @State private var changes: FamilyChangeCardsModel
     /// 047 FR-009: the invitations to come.
     @State private var activities: FamilyActivitiesModel

@@ -1,4 +1,4 @@
-//! What a change would do, for this time only and for every week (064 FR-010, FR-017, FR-018). [`evaluate`] is
+//! What a change would do, for this time only and for every week (066 FR-010, FR-017, FR-018). [`evaluate`] is
 //! also the check of the confirmation, so the two cannot disagree (research R6).
 
 use std::collections::{BTreeMap, BTreeSet};

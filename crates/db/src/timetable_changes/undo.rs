@@ -1,4 +1,4 @@
-//! Taking a change back, as a new record (064 FR-035; data-model.md "Undoing a weekly change"). A closed slot
+//! Taking a change back, as a new record (066 FR-035; data-model.md "Undoing a weekly change"). A closed slot
 //! row is never reopened: a copy of it takes its place from the same date.
 
 use chrono::{Days, NaiveDate};

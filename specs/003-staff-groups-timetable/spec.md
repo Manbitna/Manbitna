@@ -273,12 +273,12 @@ correct sessions for today and this week, including a one-off room change.
 
 - **FR-011**: The office MUST be able to create recurring weekly slots (day, start, end, group,
   teacher, optional room) in a draft that only the office sees.
-  *Amended 2026-12-31 by 064: the office changes a lesson of a published timetable from the week, once or every week, without a draft (064 FR-012, FR-016).*
+  *Amended 2026-12-31 by 066: the office changes a lesson of a published timetable from the week, once or every week, without a draft (066 FR-012, FR-016).*
 - **FR-012**: System MUST block double-booking of a group, a room or a teacher, and MUST flag
   students whose memberships overlap in time.
 - **FR-013**: Before publication, system MUST show who is affected: teachers, groups and counts of
   students and guardians.
-  *Amended 2026-12-31 by 064: a single weekly change needs no draft or publish preview; its confirmation window says who is told (064 FR-010, FR-029).*
+  *Amended 2026-12-31 by 066: a single weekly change needs no draft or publish preview; its confirmation window says who is told (066 FR-010, FR-029).*
 - **FR-014**: The office MUST be able to make one-off changes (room, time, teacher), cancel a
   session, add an extra one-off session, add a holiday, and apply a temporary timetable for a date range: a separate timetable
   (for example for Ramadan or exams) that replaces the regular one for that period, is drafted and
@@ -289,7 +289,7 @@ correct sessions for today and this week, including a one-off room change.
   *(Amended 2026-12-22, 038 FR-047, FR-050.)* Cancelling a session is no longer one kind of change in the
   change form: it has its own confirmation, applies at once without a draft, and takes a reason from a
   short list.
-  *Amended 2026-12-31 by 064: a change made once may move a lesson to another day and asks for no reason (064 FR-011, FR-013).*
+  *Amended 2026-12-31 by 066: a change made once may move a lesson to another day and asks for no reason (066 FR-011, FR-013).*
 - **FR-024** *(2026-12-29)*: A one-off change MUST apply every value the person changed or refuse with a
   message; it never reports success when nothing changed. Saving a slot or a change never clears a room or
   teacher the person did not touch, even when it is archived or has left.
@@ -297,7 +297,7 @@ correct sessions for today and this week, including a one-off room change.
   the publisher unticks it, the guardians of the affected groups. The notice states group, day, date, time and
   room, with no reason and no pupil name; a holiday's states its name and its first and last day. Several changes to one group on one day make one notice. Past
   sessions send nothing, and publishing a timetable version stays silent.
-  *Amended 2026-12-31 by 064: weekly changes made from the week tell people, notices may wait five minutes, and families get a push and a Home card instead of a message in «الرسائل» (064 FR-030, FR-032).*
+  *Amended 2026-12-31 by 066: weekly changes made from the week tell people, notices may wait five minutes, and families get a push and a Home card instead of a message in «الرسائل» (066 FR-030, FR-032).*
 - **FR-026** *(2026-12-29)*: Every employee picker lists teachers first and other employees after them, in a
   group of their own.
 - **FR-027** *(2026-12-29)*: Ending an employment links to the sessions left without a teacher, and those

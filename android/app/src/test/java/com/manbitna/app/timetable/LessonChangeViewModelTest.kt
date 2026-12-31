@@ -29,7 +29,7 @@ import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 
-/** 064 T050 (US6, FR-045): a day at a time, a list of times, confirm, refusal, no connection, undo. */
+/** 066 T050 (US6, FR-045): a day at a time, a list of times, confirm, refusal, no connection, undo. */
 @RunWith(RobolectricTestRunner::class) // org.json
 @Config(sdk = [34])
 class LessonChangeViewModelTest {

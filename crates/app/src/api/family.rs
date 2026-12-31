@@ -126,7 +126,7 @@ pub async fn home_json(req: &Request<'_>) -> db::Result<Value> {
     Ok(body)
 }
 
-/// 064 FR-032: the change cards of the guardian's Home.
+/// 066 FR-032: the change cards of the guardian's Home.
 async fn change_cards(auth: Auth, Extension(db): Extension<Db>) -> Result<Response, Problem> {
     let mut conn = db.lease().await.map_err(|e| auth.internal(e))?;
     let req = auth.begin(&mut conn).await?;
@@ -151,7 +151,7 @@ struct ItemRef {
     id: Uuid,
 }
 
-/// «فهمت» (064 FR-032b).
+/// «فهمت» (066 FR-032b).
 async fn dismiss_changes(auth: Auth, Extension(db): Extension<Db>, body: axum::body::Bytes) -> Result<Response, Problem> {
     let body: Dismiss = serde_json::from_slice(&body).map_err(|_| auth.problem(ProblemCode::ValidationFailed))?;
     let known = |s: &str| matches!(s, "timetable_change" | "session_cancellation" | "extra_session");

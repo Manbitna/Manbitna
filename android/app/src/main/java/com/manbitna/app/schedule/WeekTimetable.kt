@@ -102,7 +102,7 @@ internal fun SessionWeekTable(
         val notes = buildList {
             if (isCancelled && !s.cancelNote.isNullOrBlank()) add(stringResource(R.string.schedule_cancel_note, s.cancelNote))
             s.changes.forEach { add(formatMark(s, it)) }
-            // 064 FR-032c: moved to another day.
+            // 066 FR-032c: moved to another day.
             s.movedFrom?.let { from -> runCatching { LocalDate.parse(from) }.getOrNull() }?.let {
                 add(stringResource(R.string.schedule_mark_moved, "${weekdayName(it, language)} ${formatShortDate(it, language, monthNames, digits)}"))
             }

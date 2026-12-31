@@ -1,4 +1,4 @@
-//! The recent changes (064 FR-034): changes to lessons that have not started, newest first, with what the
+//! The recent changes (066 FR-034): changes to lessons that have not started, newest first, with what the
 //! app layer needs to say each as a sentence. Before and after are read from the dated changes and slot rows.
 
 use std::collections::HashMap;
@@ -190,7 +190,7 @@ pub async fn recent(req: &Request<'_>, limit: i64, offset: i64) -> Result<Vec<Ch
     read(req, None, None, limit, offset).await
 }
 
-/// The weekly changes made to one timetable, whatever their dates (064 FR-020).
+/// The weekly changes made to one timetable, whatever their dates (066 FR-020).
 pub async fn of_timetable(req: &Request<'_>, timetable: Uuid, limit: i64) -> Result<Vec<Change>> {
     read(req, None, Some(timetable), limit, 0).await
 }

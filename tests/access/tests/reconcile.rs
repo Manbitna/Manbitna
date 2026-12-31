@@ -485,7 +485,7 @@ async fn publish_clone_discard_and_withdraw_are_audited_with_who_what_and_why() 
 }
 
 // ---------------------------------------------------------------------------------------------
-// 064: the planned date is the key, and a weekly change reconciles only its slots
+// 066: the planned date is the key, and a weekly change reconciles only its slots
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn a_lesson_moved_to_another_day_is_not_generated_again_and_a_holiday_on_its_new_day_cancels_it() {

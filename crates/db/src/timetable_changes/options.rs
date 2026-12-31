@@ -1,4 +1,4 @@
-//! Where a lesson fits and who is free, for the sheet and the drag of the week (064 FR-008, FR-014, FR-021 to
+//! Where a lesson fits and who is free, for the sheet and the drag of the week (066 FR-008, FR-014, FR-021 to
 //! FR-024). The same rules as the preview ([`super::preview`]), over the week asked for.
 
 use chrono::{Days, NaiveDate, NaiveTime, TimeDelta};

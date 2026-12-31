@@ -1,4 +1,4 @@
-//! The change cards of a guardian's Home (064 FR-032 to FR-032b), one for each linked child, for the web page and
+//! The change cards of a guardian's Home (066 FR-032 to FR-032b), one for each linked child, for the web page and
 //! the phones.
 
 use db::context::Request;

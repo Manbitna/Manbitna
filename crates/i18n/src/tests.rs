@@ -330,7 +330,7 @@ fn every_message_without_arguments_or_with_standard_ones_formats() {
         .str("teacher", "3")
         .str("pages", "3")
         .str("title", "3")
-        // 064 lesson changes
+        // 066 lesson changes
         .str("groups", "3")
         .str("until", "3")
         .str("before", "3")

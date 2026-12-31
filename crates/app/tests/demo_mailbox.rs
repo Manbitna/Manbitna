@@ -1461,7 +1461,7 @@ async fn voice_simulation_uses_the_web_roster_and_copy_mailbox() {
     assert_eq!(site.post(&guest, &mut guardian, &format!("command=join&child={pupil}"), address).await.status, StatusCode::CONFLICT);
 }
 
-/// 064 FR-053: a changed lesson's alert lands in the copy's mailbox, with its line, and nowhere else.
+/// 066 FR-053: a changed lesson's alert lands in the copy's mailbox, with its line, and nowhere else.
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn a_moved_lesson_reaches_the_copys_mailbox_with_its_new_time() {
     use access_tests::new_id;

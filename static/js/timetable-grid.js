@@ -1,4 +1,4 @@
-/* 064: the office's week. A mouse or the arrow keys move a lesson (`data-move` is the address of its `blocks`);
+/* 066: the office's week. A mouse or the arrow keys move a lesson (`data-move` is the address of its `blocks`);
    the server says where it may go and its page confirms. Dragging an empty place asks for a new lesson there. Touch only scrolls. Also the search of the lists. */
 (() => {
   const $ = (s, r = document) => r.querySelector(s);

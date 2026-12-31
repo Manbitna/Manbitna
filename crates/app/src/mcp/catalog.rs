@@ -2021,7 +2021,7 @@ pub const TOOLS: &[ToolDef] = &[
         true,
         "Cancel an open presence request with a required reason; guardians of an urgent request are told it is cancelled."
     ),
-    // 064 FR-047: changing lessons from the week. The same API, rules and record as the screens; a change is
+    // 066 FR-047: changing lessons from the week. The same API, rules and record as the screens; a change is
     // confirmed with the fingerprints of its preview, so a preview cannot be skipped.
     read_tool!(
         "timetable_week_get",

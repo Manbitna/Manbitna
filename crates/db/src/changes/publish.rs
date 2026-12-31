@@ -338,7 +338,7 @@ async fn apply(req: &Request<'_>, marks: &impl RegisterMarksPort, publication_id
     })
 }
 
-/// The record of a change that published apps still send through a draft (064 research R5). A restore takes a
+/// The record of a change that published apps still send through a draft (066 research R5). A restore takes a
 /// cancellation back and is not a change of its own.
 async fn record(req: &Request<'_>, change: &ChangeRow) -> Outcome<Option<Uuid>> {
     use crate::timetable_changes::{Action, Record, Scope};

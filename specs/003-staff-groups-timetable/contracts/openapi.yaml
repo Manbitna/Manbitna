@@ -4463,7 +4463,7 @@ components:
         moved_from:
           type: [string, 'null']
           format: date
-          description: 064 FR-032c, the day a moved lesson was on; its old hours and room are in `changes`.
+          description: 066 FR-032c, the day a moved lesson was on; its old hours and room are in `changes`.
         id:
           type: string
           format: uuid

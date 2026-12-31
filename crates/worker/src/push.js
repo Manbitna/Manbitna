@@ -162,7 +162,7 @@ export async function sendInboxApns(teamId, keyId, pem, topic, host, token, ttl,
   try {
     const alert = JSON.parse(payload);
     const aps = { alert: { title: alert.title, body: alert.prompt }, sound: "default" };
-    // 037 FR-016 and 064 FR-033a: urgent presence requests and a lesson that starts within two hours break
+    // 037 FR-016 and 066 FR-033a: urgent presence requests and a lesson that starts within two hours break
     // through as time-sensitive; never critical.
     if (alert.category === "urgent_presence_requests" || alert.event === "lesson_changed_soon") aps["interruption-level"] = "time-sensitive";
     // 038 FR-031: the notification category whose quick replies need the phone unlocked.

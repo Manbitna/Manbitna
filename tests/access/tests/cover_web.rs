@@ -225,7 +225,7 @@ async fn deliver_changes(site: &AttendanceSite) -> Vec<String> {
     rows.iter().map(|r| r.get(0)).collect()
 }
 
-/// The change form as it is now. Its address leads to the week (064), so it is read from the answer to a
+/// The change form as it is now. Its address leads to the week (066), so it is read from the answer to a
 /// form filled on a version of the lesson that no longer stands.
 async fn dialog(site: &AttendanceSite, session: Uuid, filled: &str) -> String {
     let apply = format!("/s/sidr/director/office/sessions/{session}/apply");
@@ -264,7 +264,7 @@ async fn a_change_applies_every_value_and_reaches_the_people_it_concerns() {
     let alerted = "SELECT count(*) FROM staff_alerts WHERE target_id = $1 AND event = 'session_changed_by_office'";
     let count: i64 = site.db.owner.query_one(alerted, &[&first]).await.unwrap().get(0);
     assert_eq!(count, 2, "the teacher before and the teacher now");
-    // 064: the families get one alert for the change, a push and not a message.
+    // 066: the families get one alert for the change, a push and not a message.
     let families = "SELECT count(*) FROM inbox_alert_intents WHERE feature_kind = 'timetable_change' AND category = 'school_notices'";
     let count: i64 = site.db.owner.query_one(families, &[]).await.unwrap().get(0);
     assert_eq!(count, 1);

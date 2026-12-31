@@ -11,7 +11,7 @@ use crate::inbox::{Refusal, commands::reserve};
 
 const SCOPE: &str = include_str!("dispatch_scope.sql");
 const FEATURE_SCOPE: &str = include_str!("feature_scope.sql");
-/// 064: the changed lessons of a timetable change intent; also read for the line and the link.
+/// 066: the changed lessons of a timetable change intent; also read for the line and the link.
 pub(crate) const TIMETABLE_CHANGE_SCOPE: &str = include_str!("timetable_change_scope.sql");
 
 fn feature_scope(intent: &str, member_filter: &str, dispatch: bool) -> String {

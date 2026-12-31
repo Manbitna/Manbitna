@@ -446,7 +446,7 @@ pub struct ExceptionData {
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct VersionSlot {
     pub timetable_id: Uuid,
-    /// The days the row holds (064): from `valid_from`, up to and not including `valid_to`; none means unbounded.
+    /// The days the row holds (066): from `valid_from`, up to and not including `valid_to`; none means unbounded.
     pub valid_from: Option<NaiveDate>,
     pub valid_to: Option<NaiveDate>,
     pub data: SlotData,

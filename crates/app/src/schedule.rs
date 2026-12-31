@@ -231,7 +231,7 @@ fn shade_day(day: &mut GridDay, date: NaiveDate, calendar: &[db::timetable::read
 }
 
 // ---------------------------------------------------------------------------------------------
-// The week drawn to scale (064 FR-002 to FR-005): the server places everything, in classes.
+// The week drawn to scale (066 FR-002 to FR-005): the server places everything, in classes.
 
 /// One lesson of the week shown.
 #[derive(Clone, Debug)]
@@ -605,7 +605,7 @@ pub fn row(view: &SessionView, tr: Translator, fmt: &SchoolFormat, change_href: 
                     },
                 });
             }
-            // 064 FR-032c: moved to another day.
+            // 066 FR-032c: moved to another day.
             if let Some(day) = view.moved_from {
                 notes.push(tr.t_args("schedule-mark-moved", &Args::new().str("date", fmt.session_day(day))));
             }
@@ -814,7 +814,7 @@ pub fn session_json(v: &SessionView, tr: Translator) -> serde_json::Value {
         "extra_session": crate::extra_sessions::session_json(v, tr),
         "changes": changes,
         "needs_teacher": v.needs_teacher,
-        // 064 FR-032c: the day a moved lesson was on; its old hours are in `changes`.
+        // 066 FR-032c: the day a moved lesson was on; its old hours are in `changes`.
         "moved_from": v.moved_from.map(|d| d.to_string()),
         // The teacher of record is the substitute when it comes from cover (004 T073); 019 shows it as cover.
         "cover": v.teacher_id.filter(|_| v.cover).map(|id| json!({ "staff_id": id, "name": v.teacher_name })),

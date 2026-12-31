@@ -1,4 +1,4 @@
-//! What a change needs to know, in few round trips (064 FR-052): the lessons of a week, the school's facts
+//! What a change needs to know, in few round trips (066 FR-052): the lessons of a week, the school's facts
 //! around them, and the later weeks a weekly change touches.
 
 use std::collections::HashMap;

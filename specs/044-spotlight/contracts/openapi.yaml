@@ -89,7 +89,7 @@ components:
                 students or both), staff and staffName (with report_absence: a coordinator may
                 not read the staff record), absence (with cover_options, which always carries the
                 desk's date).
-                064: new_lesson (query: group or teacher, date, start as HH:MM, once) and office_week
+                066: new_lesson (query: group or teacher, date, start as HH:MM, once) and office_week
                 (query: group or teacher, date); neither has an id.
                 Guardians (issue 168): enquiry (id: the child; writing to the school about them) and
                 statement (no id; the payer's statement).

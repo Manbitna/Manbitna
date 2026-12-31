@@ -1,4 +1,4 @@
-//! What a family and a week see of a change (064 FR-032 to FR-032c; research R10). The card is a read: the
+//! What a family and a week see of a change (066 FR-032 to FR-032c; research R10). The card is a read: the
 //! lessons of a linked child that the families were told about, from timetable changes, 038's cancellations
 //! and 039's extra sessions. When it shows is `domain::timetable_change::card_visible`.
 

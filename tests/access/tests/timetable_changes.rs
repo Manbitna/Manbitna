@@ -1,4 +1,4 @@
-//! 064: changing a lesson from the week. What one change does once and every week, what it refuses, how it is
+//! 066: changing a lesson from the week. What one change does once and every week, what it refuses, how it is
 //! undone, and who may not reach it (FR-010 to FR-019, FR-024, FR-025, FR-035, FR-048, FR-049, FR-051,
 //! SC-004, SC-009).
 
@@ -662,7 +662,7 @@ async fn a_draft_publication_and_a_cancellation_are_recent_changes_that_can_be_u
     }
 }
 
-/// 064 FR-051: the second school, with its own days.
+/// 066 FR-051: the second school, with its own days.
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn the_second_school_changes_its_own_week() {
     let Some(db) = TestDb::start().await else { return };

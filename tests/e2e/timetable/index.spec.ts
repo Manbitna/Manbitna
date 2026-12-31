@@ -20,7 +20,7 @@ test('013 dense concurrent slots remain readable and selectable side by side', a
         await expect(page.locator('.banner').first()).toContainText('أُضيفت الحصة');
       }
       await page.goto(`${editor}?day=3`);
-      // The lessons share the open day's width side by side, none hidden behind a count (064 FR-004).
+      // The lessons share the open day's width side by side, none hidden behind a count (066 FR-004).
       const lessons = page.locator('.wg-col[data-weekday="3"] .wg-lesson:visible');
       await expect(lessons).toHaveCount(4);
       await lessons.first().click();

@@ -143,7 +143,7 @@ private struct TeacherWeekPage: View {
     let today: LocalDate
     let weekendDays: [Int]
     let monthNames: String?
-    /// 064 FR-033: the day a notification names; its week shows.
+    /// 066 FR-033: the day a notification names; its week shows.
     var date: String?
     let open: (SchoolRoute) -> Void
 

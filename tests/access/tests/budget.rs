@@ -424,7 +424,7 @@ fn editor_page_javascript_stays_within_30kb_compressed_budget() {
     assert!(island.bytes <= tokens::budget::GRID_ISLAND_GZIP_MAX, "timetable-grid.js is {} bytes compressed (budget ≤ {} bytes)", island.bytes, tokens::budget::GRID_ISLAND_GZIP_MAX);
 }
 
-/// 064 T015 (FR-052): a weekly swap reconciles its two slots to the end of the year in one statement.
+/// 066 T015 (FR-052): a weekly swap reconciles its two slots to the end of the year in one statement.
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn a_weekly_swap_reconciles_to_the_end_of_the_year_in_one_statement() {
     let Some(db) = TestDb::start().await else {
@@ -490,7 +490,7 @@ async fn a_weekly_swap_reconciles_to_the_end_of_the_year_in_one_statement() {
     assert!(wire.count() <= 5, "{} round trips", wire.count());
 }
 
-/// 064 T022 (FR-052): a confirmation is a handful of round trips whatever the number of weeks it reaches.
+/// 066 T022 (FR-052): a confirmation is a handful of round trips whatever the number of weeks it reaches.
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn a_confirmed_change_stays_within_its_round_trips() {
     use db::timetable_changes::apply::{self, Confirm};

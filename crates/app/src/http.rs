@@ -454,7 +454,7 @@ pub enum ProblemCode {
     PresenceSlotsInvalid,
     PresenceAnswerKindInvalid,
     SessionCancelForbidden,
-    /// 064: refusals of a timetable change.
+    /// 066: refusals of a timetable change.
     LessonChanged,
     PlaceTaken,
     LessonStarted,
@@ -553,8 +553,8 @@ impl ProblemCode {
         ProblemCode::SessionCancelReasonRequired,
     ];
 
-    /// 064: refusals of a timetable change.
-    pub const FEATURE_064: [ProblemCode; 5] = [
+    /// 066: refusals of a timetable change.
+    pub const FEATURE_066: [ProblemCode; 5] = [
         ProblemCode::LessonChanged,
         ProblemCode::PlaceTaken,
         ProblemCode::LessonStarted,
@@ -1696,7 +1696,7 @@ mod tests {
         .chain(ProblemCode::FEATURE_004)
         .chain(ProblemCode::FEATURE_006)
         .chain(ProblemCode::FEATURE_038)
-        .chain(ProblemCode::FEATURE_064)
+        .chain(ProblemCode::FEATURE_066)
         {
             assert_ne!(tr.t(code.title_key()), code.title_key(), "{code:?}");
             let (t, b) = code.page_keys();

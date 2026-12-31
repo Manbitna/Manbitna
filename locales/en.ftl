@@ -6790,7 +6790,7 @@ paper-error-note-long = The note exceeds 280 characters.
 paper-error-exercise = Check the exercise details.
 paper-error-availability = Could not save availability windows.
 
-# 064: changing a lesson from the week
+# 066: changing a lesson from the week
 change-time = Move to another time
 change-teacher = Change the teacher
 change-room = Change the room
@@ -6902,7 +6902,7 @@ change-clash-week = Clash in the week of { $date }.
 change-show-school = Whole school
 change-show-button = Show
 
-# 064: push and email of a changed lesson (FR-031).
+# 066: push and email of a changed lesson (FR-031).
 lesson-alert-changed = The lesson of “{ $group }” is now on { $date }, { $start } to { $to }
 lesson-alert-added = New lesson for “{ $group }” on { $date }, { $start } to { $to }
 lesson-alert-cancelled = The lesson of “{ $group }” on { $date }, { $start } to { $to }, is cancelled

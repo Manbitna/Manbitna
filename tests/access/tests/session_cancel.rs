@@ -102,7 +102,7 @@ async fn deliver(site: &AttendanceSite, session: Uuid) -> usize {
     if outbox_ids.is_empty() {
         return 0;
     }
-    // 064: the five minutes in which the office can undo are over.
+    // 066: the five minutes in which the office can undo are over.
     site.db.owner.execute("UPDATE attendance_outbox SET not_before = NULL WHERE id = ANY ($1)", &[&outbox_ids]).await.unwrap();
     let message = EventsMessage { school_id: ids::SIDR, outbox_ids };
     let now = chrono::Utc::now().timestamp_millis() as u64;

@@ -1,4 +1,4 @@
-import Changes064
+import Changes066
 import Observation
 import SwiftUI
 
@@ -118,9 +118,9 @@ private struct FamilyBand: View {
     }
 }
 
-// MARK: - 064 change cards
+// MARK: - 066 change cards
 
-/// The guardian's Home cards of changed lessons (064 FR-032 to FR-032b): the school says which show and writes the times.
+/// The guardian's Home cards of changed lessons (066 FR-032 to FR-032b): the school says which show and writes the times.
 protocol FamilyChangeService: Sendable {
     func cards() async throws -> [LessonWire.FamilyCard]
     func dismiss(studentId: String, items: [LessonWire.ItemRef]) async throws

@@ -1,4 +1,4 @@
-//! Confirming a change (064 FR-012, FR-016, FR-025): one at a time in the school, checked again against the
+//! Confirming a change (066 FR-012, FR-016, FR-025): one at a time in the school, checked again against the
 //! timetable as it is, and applied completely or not at all (the caller drops the request on a refusal).
 
 use std::collections::BTreeMap;

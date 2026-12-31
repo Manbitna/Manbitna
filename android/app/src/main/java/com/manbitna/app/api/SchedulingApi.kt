@@ -23,7 +23,7 @@ interface SchedulingApi : com.manbitna.app.followup.QueueSource {
     override suspend fun print(path: String, body: JSONObject): ByteArray = error("no list")
     override suspend fun act(path: String, body: JSONObject): Unit = error("no list")
 
-    // 064: the week the office can change. Fakes that show no lessons leave them.
+    // 066: the week the office can change. Fakes that show no lessons leave them.
     suspend fun getTimetableWeek(week: String?, subject: String, subjectId: String?): TimetableWeek = error("no week")
     suspend fun getLessonOptions(sessionId: String, week: String): LessonOptions = error("no week")
     suspend fun previewTimetableChange(change: LessonChange): ChangePreview = error("no week")
@@ -225,7 +225,7 @@ class HttpSchedulingApi(
             }
         }
 
-    // ── 064 ──
+    // ── 066 ──
     override suspend fun getTimetableWeek(week: String?, subject: String, subjectId: String?): TimetableWeek {
         val query = listOfNotNull(week?.let { "week=${enc(it)}" }, "subject=$subject", subjectId?.let { "subjectId=${enc(it)}" })
         return parseTimetableWeek(JSONObject(request("GET", "/timetable/week?${query.joinToString("&")}")))

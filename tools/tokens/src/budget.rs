@@ -40,7 +40,7 @@ pub const FONT_MAX: u64 = 100 * KB;
 pub const SPRITE_GZIP_MAX: u64 = 15 * KB;
 pub const PAGE_JS_GZIP_MAX: u64 = 30 * KB;
 /// The week-grid island of the timetable editor (feature 003 research R10).
-/// What is left for it on the week page (064 research R7): 3.8 KB.
+/// What is left for it on the week page (066 research R7): 3.8 KB.
 pub const GRID_ISLAND_GZIP_MAX: u64 = 38 * KB / 10;
 pub const GRID_ISLAND: &str = "static/js/timetable-grid.js";
 /// Feature 004 islands and service worker (plan.md Performance Goals, research R5, R13).
@@ -69,10 +69,10 @@ pub const BASE_LAYOUT: &str = "crates/app/templates/layouts/base.html";
 pub const APP_LAYOUT: &str = "crates/app/templates/layouts/app.html";
 /// Product pages that load an island of their own, measured like the `/design` pages (base layout,
 /// app layout, the page's own scripts): feature 002's import pages carry `import.js`, 003's timetable editor `timetable-grid.js`.
-/// The week where the timetable is changed (064): its install script is counted too (research R7).
+/// The week where the timetable is changed (066): its install script is counted too (research R7).
 const WEEK_PAGE: &str = "crates/app/templates/office/timetable_week.html";
 pub const PRODUCT_PAGES: [(&str, &str); 13] = [
-    ("/office/timetables (064)", WEEK_PAGE),
+    ("/office/timetables (066)", WEEK_PAGE),
     // The data view (046): the same scripts on every list.
     ("/students (046)", "crates/app/templates/students/index.html"),
     ("/students/new", "crates/app/templates/students/new.html"),

@@ -1,4 +1,4 @@
--- 0150: easy timetable changes, the ground (064; data-model.md; research R1, R2, R4, R5). Forward-only.
+-- 0150: easy timetable changes, the ground (066; data-model.md; research R1, R2, R4, R5). Forward-only.
 --
 -- A weekly change closes a slot row of the published timetable on a date and adds a row with the same
 -- slot_key from that date. A session is identified by the date the timetable planned (slot_date), so it

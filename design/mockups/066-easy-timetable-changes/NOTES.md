@@ -1,7 +1,7 @@
-# 064 · Easy timetable changes: mockup notes
+# 066 · Easy timetable changes: mockup notes
 
 Status: approved by the founder on 2026-12-31 (round 6), with the recommended answers below. The spec is
-[064](../../../specs/064-easy-timetable-changes/spec.md); where the two differ, the spec wins.
+[066](../../../specs/066-easy-timetable-changes/spec.md); where the two differ, the spec wins.
 
 Open `index.html` over HTTP from the repo root. Every frame is live: it opens at the step in its caption and can be
 clicked on from there. `overview.png` is the whole page. `app.js` holds the screens and real clash checks on the demo

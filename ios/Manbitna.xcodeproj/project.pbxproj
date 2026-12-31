@@ -25,7 +25,7 @@
 		B10000000000000000000140 /* Behaviour040 in Frameworks */ = {isa = PBXBuildFile; productRef = B10000000000000000000240 /* Behaviour040 */; };
 		B10000000000000000000141 /* NotificationCenter041 in Frameworks */ = {isa = PBXBuildFile; productRef = B10000000000000000000241 /* NotificationCenter041 */; };
 		B10000000000000000000159 /* PupilAbsences059 in Frameworks */ = {isa = PBXBuildFile; productRef = B10000000000000000000259 /* PupilAbsences059 */; };
-		B1000000000000000000F064 /* Changes064 in Frameworks */ = {isa = PBXBuildFile; productRef = B1000000000000000000F164 /* Changes064 */; };
+		B1000000000000000000F064 /* Changes066 in Frameworks */ = {isa = PBXBuildFile; productRef = B1000000000000000000F164 /* Changes066 */; };
 		B10000000000000000000142 /* Spotlight044 in Frameworks */ = {isa = PBXBuildFile; productRef = B10000000000000000000242 /* Spotlight044 */; };
 		B1000000000000000000010E /* Notifications037 in Frameworks */ = {isa = PBXBuildFile; productRef = B1000000000000000000020E /* Notifications037 */; };
 		B10000000000000000000107 /* Home012 in Frameworks */ = {isa = PBXBuildFile; productRef = B10000000000000000000207 /* Home012 */; };
@@ -115,7 +115,7 @@
 				B10000000000000000000141 /* NotificationCenter041 in Frameworks */,
 				B10000000000000000000142 /* Spotlight044 in Frameworks */,
 				B10000000000000000000159 /* PupilAbsences059 in Frameworks */,
-				B1000000000000000000F064 /* Changes064 in Frameworks */,
+				B1000000000000000000F064 /* Changes066 in Frameworks */,
 				B1000000000000000000010E /* Notifications037 in Frameworks */,
 				B10000000000000000000107 /* Home012 in Frameworks */,
 				B10000000000000000000110 /* Sentry in Frameworks */,
@@ -210,7 +210,7 @@
 				B10000000000000000000241 /* NotificationCenter041 */,
 				B10000000000000000000242 /* Spotlight044 */,
 				B10000000000000000000259 /* PupilAbsences059 */,
-				B1000000000000000000F164 /* Changes064 */,
+				B1000000000000000000F164 /* Changes066 */,
 				B1000000000000000000020E /* Notifications037 */,
 				B10000000000000000000207 /* Home012 */,
 				B10000000000000000000210 /* Sentry */,
@@ -679,9 +679,9 @@
 			isa = XCSwiftPackageProductDependency;
 			productName = PupilAbsences059;
 		};
-		B1000000000000000000F164 /* Changes064 */ = {
+		B1000000000000000000F164 /* Changes066 */ = {
 			isa = XCSwiftPackageProductDependency;
-			productName = Changes064;
+			productName = Changes066;
 		};
 		B10000000000000000000242 /* Spotlight044 */ = {
 			isa = XCSwiftPackageProductDependency;

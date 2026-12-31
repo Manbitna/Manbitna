@@ -131,7 +131,7 @@ A member opens search on a phone and can type, read results and start a task wit
 | Announcement or conversation | Open permitted item, view acknowledgements, reply through the existing channel |
 | School | Enrol pupil, invite staff, create group, publish notice, open authorised services including Messages, notifications, settings and finance |
 
-*Amended 2026-12-31 (064 FR-041 to FR-043)*: the director and administrator are also offered adding an extra lesson and changing the timetable, alone or on a group or a teacher. A group, teacher, day and typed time fill the new lesson.
+*Amended 2026-12-31 (066 FR-041 to FR-043)*: the director and administrator are also offered adding an extra lesson and changing the timetable, alone or on a group or a teacher. A group, teacher, day and typed time fill the new lesson.
 
 *Amended 2026-12-22 (038 FR-052)*: cancellation is also offered on a group and on a teacher, then asks which dated lesson. Teachers get it for lessons they may cancel (038 FR-049). It opens the cancel confirmation directly, not the change form.
 
@@ -156,7 +156,7 @@ A member opens search on a phone and can type, read results and start a task wit
   *Amended 2026-12-23*: with no query, up to eight entries show; on phones the first four are tiles and the rest a list. «عرض الكل» adds the other results to the same list, with no back row. A task or person chosen is left through its removable choice in the field, or Back. When the best match is a person, it carries up to three of that person's permitted actions, in FR-010 order, and «المزيد» for all of them; these are the actions counted in the initial limit. When the words name both a task and a person, that task is the best match. A task chosen before its target, or a person being browsed, shows as a removable choice in the field.
   *Amended 2026-12-29*: a page row is left out when a task row of the answer opens the same thing, and a child is named, never called «ابني».
   *Amended 2026-12-29*: on Android and iPhone the receipts task is not offered until those apps show receipts (006). A tuition holder who may not search guardians finds payers, and the row opens the payer account.
-  *Amended 2026-12-31 (064 FR-041)*: before typing, the office sees «إضافة حصة استثنائية» and «تغيير الجدول» first, after a register waiting and pinned tasks.
+  *Amended 2026-12-31 (066 FR-041)*: before typing, the office sees «إضافة حصة استثنائية» and «تغيير الجدول» first, after a register waiting and pinned tasks.
 - **FR-012** Allow pinning, reordering and removing task types, disabling usage ranking and clearing usage across devices. Remove these preferences and usage records on membership retirement under the school retention policy. Keep only task preferences, counts and last-opened times per member, school and role to support ordering. Count intentional task openings only. Never store targets with pins. Disabling usage stops collection and removes its influence. Clearing deletes counts and times.
 
 #### Expressive commands and review

@@ -216,7 +216,7 @@ pub async fn published_sidr_week(db: &crate::TestDb, from_offset: i64) -> (Uuid,
 }
 
 /// A weekly change record written by the owner, for the tests that add or close slot rows of a published
-/// timetable (064).
+/// timetable (066).
 pub async fn owner_change(owner: &Client, school: Uuid, membership: Uuid) -> Uuid {
     let id = new_id();
     owner

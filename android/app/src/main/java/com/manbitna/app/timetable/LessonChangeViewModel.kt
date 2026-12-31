@@ -20,7 +20,7 @@ import java.util.UUID
 enum class LessonStep { Menu, Times, Typed, Teachers, Rooms, Confirm }
 
 /**
- * 064 US6 (FR-045): the office changes one lesson from the day on a phone. The server decides what
+ * 066 US6 (FR-045): the office changes one lesson from the day on a phone. The server decides what
  * fits; the confirmation always shows its preview, and nothing is saved before [confirm].
  */
 class LessonChangeViewModel(private val api: SchedulingApi) : PresenceState() {
@@ -55,7 +55,7 @@ class LessonChangeViewModel(private val api: SchedulingApi) : PresenceState() {
     var added by mutableStateOf(false)
         private set
     var adding by mutableStateOf(false)
-    /** The date and time the first form of «+» starts from, when a search result named them (064 FR-043). */
+    /** The date and time the first form of «+» starts from, when a search result named them (066 FR-043). */
     var asked: Map<String, String> = emptyMap()
 
     /** Starts on what a search result names: whose week, which day and, with `once`, the new lesson form. */

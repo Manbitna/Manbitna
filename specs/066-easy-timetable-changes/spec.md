@@ -1,6 +1,6 @@
 # Feature Specification: Easy timetable changes
 
-**Feature Branch**: `064-easy-timetable-changes`
+**Feature Branch**: `066-easy-timetable-changes`
 
 **Created**: 2026-12-31
 
@@ -8,8 +8,8 @@
 
 **Input**: User description: "I want to make changing the timetables a lot easier than today, which is painfully difficult to do, with a seamless way to make changes to timetables for the audience we're targeting (not tech savvies)."
 
-**Approved screens**: [mockup](../../design/mockups/064-easy-timetable-changes/index.html) and
-[notes](../../design/mockups/064-easy-timetable-changes/NOTES.md) (founder, round 6, 2026-12-31).
+**Approved screens**: [mockup](../../design/mockups/066-easy-timetable-changes/index.html) and
+[notes](../../design/mockups/066-easy-timetable-changes/NOTES.md) (founder, round 6, 2026-12-31).
 
 Words used below:
 

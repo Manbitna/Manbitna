@@ -1,4 +1,4 @@
--- 064 R10: «فهمت» on the family Home card, one row for a guardian, a child and an item. The card itself is a read.
+-- 066 R10: «فهمت» on the family Home card, one row for a guardian, a child and an item. The card itself is a read.
 CREATE TYPE family_change_source AS ENUM ('timetable_change', 'session_cancellation', 'extra_session');
 CREATE TABLE family_change_dismissals (
     school_id     uuid NOT NULL REFERENCES schools (id),

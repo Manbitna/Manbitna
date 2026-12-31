@@ -522,7 +522,7 @@ async fn an_untouched_slot_keeps_its_archived_room_and_departed_teacher() {
     assert!(warnings.contains(&format!("slot={slot}#slot-sheet")) && warnings.contains("الأولى أ"), "{warnings}");
 }
 
-/// 064 FR-037 to FR-040: a copy with its lesson hours changed once, one line put back, and nobody else told.
+/// 066 FR-037 to FR-040: a copy with its lesson hours changed once, one line put back, and nobody else told.
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn the_hours_of_a_draft_change_at_once_and_one_line_goes_back() {
     let Some(site) = site().await else { return };

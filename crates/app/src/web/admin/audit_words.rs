@@ -106,7 +106,7 @@ const FIELDS: &[(&str, &str, As)] = &[
     ("end", "audit-field-end-time", Plain),
     ("month", "audit-field-month", Plain),
     // Statuses and kinds
-    // A timetable change (064): what was asked, for which weeks, and the change an undo takes back.
+    // A timetable change (066): what was asked, for which weeks, and the change an undo takes back.
     ("action", "audit-field-timetable-change", Code(&["audit-timetable-change-"])),
     ("scope", "audit-field-timetable-scope", Code(&["audit-timetable-scope-"])),
     ("undoes_id", "audit-field-timetable-change", Hidden),

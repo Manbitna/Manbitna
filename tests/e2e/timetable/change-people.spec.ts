@@ -1,4 +1,4 @@
-// Choosing another teacher or room, and cancelling (feature 064 US2, T036; FR-013, FR-014): the search ignores
+// Choosing another teacher or room, and cancelling (feature 066 US2, T036; FR-013, FR-014): the search ignores
 // hamza and vowels, the sections, a taken room, cancel once and every week. Nothing is confirmed, so the seeded
 // week is left as it was. Fictional data only.
 import { test, expect } from '@playwright/test';
@@ -11,7 +11,7 @@ test.use({ actionTimeout: 15_000, navigationTimeout: 20_000 });
 
 const WEEK = '/s/sidr/director/office/timetables';
 
-test.describe('064 US2: who teaches, where, and cancelling', () => {
+test.describe('066 US2: who teaches, where, and cancelling', () => {
   test.beforeEach(async ({ page, browser, baseURL }) => {
     await page.context().addCookies(await sessionCookies(browser, baseURL!, DIRECTOR));
     await page.goto(`${WEEK}?week=${nextWeekday(7, 14)}`);

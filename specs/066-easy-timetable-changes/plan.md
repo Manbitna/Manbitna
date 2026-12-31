@@ -1,8 +1,8 @@
 # Implementation Plan: Easy timetable changes
 
-**Branch**: `064-easy-timetable-changes` | **Date**: 2026-12-31 | **Spec**: [spec.md](spec.md)
+**Branch**: `066-easy-timetable-changes` | **Date**: 2026-12-31 | **Spec**: [spec.md](spec.md)
 
-**Input**: Feature specification from `/specs/064-easy-timetable-changes/spec.md`
+**Input**: Feature specification from `/specs/066-easy-timetable-changes/spec.md`
 
 ## Summary
 
@@ -67,7 +67,7 @@ Details and alternatives are in [research.md](research.md).
 ### Documentation (this feature)
 
 ```text
-specs/064-easy-timetable-changes/
+specs/066-easy-timetable-changes/
 ├── plan.md
 ├── research.md
 ├── data-model.md

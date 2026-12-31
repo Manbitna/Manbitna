@@ -25,7 +25,7 @@ internal const val inboxUrgentChannel = "presence_urgent"
 internal const val inboxCoverChannel = "cover_and_schedule"
 internal const val inboxMessagesChannel = "messages"
 
-/** 064 R9: a lesson that changes within two hours. */
+/** 066 R9: a lesson that changes within two hours. */
 internal const val inboxLessonUrgentChannel = "lesson_changes_urgent"
 
 private val allInboxChannels =

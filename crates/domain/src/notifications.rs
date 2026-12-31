@@ -209,7 +209,7 @@ pub enum Event {
     PupilAbsenceCancelled,
     /// 006 (2026-12-30): a tuition payment was recorded (payer guardians only).
     TuitionPaymentRecorded,
-    /// 064 (R8, R9): a changed lesson told to its families, and the same when it starts within two hours.
+    /// 066 (R8, R9): a changed lesson told to its families, and the same when it starts within two hours.
     LessonChanged,
     LessonChangedSoon,
     LessonChangedWeekly,
@@ -315,7 +315,7 @@ impl Event {
             | Self::ActivityReminder
             | Self::SupervisorRequested
             | Self::ActivityReply
-            // 064 FR-033b: the existing optional category.
+            // 066 FR-033b: the existing optional category.
             | Self::LessonChanged
             | Self::LessonChangedSoon
             | Self::LessonChangedWeekly

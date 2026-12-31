@@ -7046,7 +7046,7 @@ paper-error-note-long = تجاوزت الملاحظة 280 حرفًا.
 paper-error-exercise = تحقّق من بيانات التمرين.
 paper-error-availability = تعذّر حفظ أوقات التوفّر.
 
-# 064: changing a lesson from the week
+# 066: changing a lesson from the week
 change-time = نقلها إلى وقت آخر
 change-teacher = تغيير المعلّم
 change-room = تغيير القاعة
@@ -7158,7 +7158,7 @@ change-clash-week = تعارض في أسبوع { $date }.
 change-show-school = كل المدرسة
 change-show-button = عرض
 
-# 064: push and email of a changed lesson (FR-031).
+# 066: push and email of a changed lesson (FR-031).
 lesson-alert-changed = حصة «{ $group }» أصبحت يوم { $date } من { $start } إلى { $to }
 lesson-alert-added = حصة جديدة لـ«{ $group }» يوم { $date } من { $start } إلى { $to }
 lesson-alert-cancelled = أُلغيت حصة «{ $group }» يوم { $date } من { $start } إلى { $to }

@@ -1,7 +1,7 @@
 import Testing
 @testable import Manbitna
 
-/// The guardian's change card and the push that opens a changed lesson (064 FR-032 to FR-033).
+/// The guardian's change card and the push that opens a changed lesson (066 FR-032 to FR-033).
 @MainActor
 struct FamilyChangeCardsTests {
     private final class Script: FamilyChangeService, @unchecked Sendable {

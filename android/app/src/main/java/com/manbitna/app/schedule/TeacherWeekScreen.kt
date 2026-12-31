@@ -30,7 +30,7 @@ internal fun TeacherWeekScreen(
     arabicIndic: Boolean,
     onOpenSession: (SessionView) -> Unit,
     modifier: Modifier = Modifier,
-    /** 064 FR-033: the day a notification names; its week shows, that day selected. */
+    /** 066 FR-033: the day a notification names; its week shows, that day selected. */
     date: LocalDate? = null,
 ) {
     val space = LocalMbSpacing.current

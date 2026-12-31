@@ -1,4 +1,4 @@
-//! The office's week, where the timetable is changed (064 FR-001 to FR-019, FR-034; contracts/screens.md):
+//! The office's week, where the timetable is changed (066 FR-001 to FR-019, FR-034; contracts/screens.md):
 //! the week to scale, the window of a lesson, the choice of a new time, the confirmation and the undo. Every
 //! rule is `db::timetable_changes`; without JavaScript each lesson is a link to its window.
 

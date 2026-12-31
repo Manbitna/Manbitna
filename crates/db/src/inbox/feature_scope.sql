@@ -201,7 +201,7 @@
           AND l.verified_at IS NOT NULL AND daterange(l.starts_on, l.ends_on) @> m.school_day
     )
     UNION
-    -- 064: the guardians of the pupils of a changed lesson's group on its date, one row for each child.
+    -- 066: the guardians of the pupils of a changed lesson's group on its date, one row for each child.
     SELECT m.id, 'family_week', e.student_id, e.student_id
     FROM feature_intent i
     JOIN lesson_told l ON l.intent_id = i.id
@@ -215,7 +215,7 @@
       AND daterange(g_l.starts_on, g_l.ends_on) @> m.school_day
       AND NOT EXISTS (SELECT FROM memberships actor WHERE actor.school_id = l.school_id AND actor.id = l.created_by AND actor.person_id = m.person_id)
     UNION
-    -- 064: the teachers who had or now have a changed lesson; never the person who changed it.
+    -- 066: the teachers who had or now have a changed lesson; never the person who changed it.
     SELECT m.id, 'teacher_week', NULL::uuid, NULL::uuid
     FROM feature_intent i
     JOIN lesson_told l ON l.intent_id = i.id

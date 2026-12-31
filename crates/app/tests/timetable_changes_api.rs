@@ -1,4 +1,4 @@
-//! JSON API of feature 064, the office operations (specs/064-easy-timetable-changes/contracts/openapi.yaml):
+//! JSON API of feature 066, the office operations (specs/066-easy-timetable-changes/contracts/openapi.yaml):
 //! shapes, problem codes, who may call, and another school's ids (FR-048, FR-049, SC-009).
 //!
 //! Skips cleanly without `DATABASE_URL_OWNER` unless `MANBITNA_REQUIRE_DB=1`. Every name is invented.

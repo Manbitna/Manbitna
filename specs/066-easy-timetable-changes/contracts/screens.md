@@ -1,6 +1,6 @@
 # Web routes, screens and messages
 
-The approved screens are in the [mockup](../../../design/mockups/064-easy-timetable-changes/index.html). This file adds what
+The approved screens are in the [mockup](../../../design/mockups/066-easy-timetable-changes/index.html). This file adds what
 a drawing does not say.
 
 ## Web routes

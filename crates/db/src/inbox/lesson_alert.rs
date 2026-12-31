@@ -1,4 +1,4 @@
-//! 064 FR-031: the one lesson a timetable change's push or email names, for this dispatch's child (or teacher),
+//! 066 FR-031: the one lesson a timetable change's push or email names, for this dispatch's child (or teacher),
 //! and the day its link opens. Read from the same rows as the audience (`timetable_change_scope.sql`).
 
 use chrono::{NaiveDate, NaiveTime};

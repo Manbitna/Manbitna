@@ -41,7 +41,7 @@ SELECT DISTINCT ON (coalesce(t.one, m.id), m.id) t.session_id, m.id \
 pub struct Announced {
     pub outbox: Vec<Uuid>,
     pub alerts: Vec<Uuid>,
-    /// 064: the families' alerts of the changed lessons.
+    /// 066: the families' alerts of the changed lessons.
     pub intents: Vec<Uuid>,
 }
 
@@ -73,7 +73,7 @@ pub async fn announce(req: &Request<'_>, publication: Uuid, notify_families: boo
             )
             .await?;
         out.outbox.push(rows[0].try_get(0)?);
-        // 064 FR-032: the changed lessons are told by push, card and mark, one push for each child.
+        // 066 FR-032: the changed lessons are told by push, card and mark, one push for each child.
         let changes = req
             .tx
             .query_typed(
@@ -104,7 +104,7 @@ pub struct School {
 /// One notice to write.
 #[derive(Clone, Debug)]
 pub enum Subject {
-    /// A published holiday or closure; `last` is its last day. A changed lesson has no message (064 FR-032):
+    /// A published holiday or closure; `last` is its last day. A changed lesson has no message (066 FR-032):
     /// its families get a push, a card and a mark.
     Holiday { exception_id: Uuid, label: String, first: NaiveDate, last: NaiveDate },
 }
@@ -116,7 +116,7 @@ pub struct Pending {
     pub publication_id: Uuid,
     pub school: School,
     pub subjects: Vec<Subject>,
-    /// 064: the alerts of the publication's changed lessons, for the queue.
+    /// 066: the alerts of the publication's changed lessons, for the queue.
     pub intents: Vec<Uuid>,
 }
 

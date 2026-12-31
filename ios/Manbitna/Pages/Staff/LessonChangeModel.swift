@@ -1,9 +1,9 @@
-import Changes064
+import Changes066
 import Foundation
 import Observation
 
-/// The generated types of the 064 contract: the school decides what fits and writes every sentence.
-typealias LessonWire = Changes064.Components.Schemas
+/// The generated types of the 066 contract: the school decides what fits and writes every sentence.
+typealias LessonWire = Changes066.Components.Schemas
 
 /// What «الجدول» shows: the whole school, or one group, teacher or room.
 enum LessonSubject: Equatable, Hashable, Sendable {
@@ -42,7 +42,7 @@ enum LessonSubject: Equatable, Hashable, Sendable {
     }
 }
 
-/// 064: the week the office can change (Android `LessonChangeViewModel`).
+/// 066: the week the office can change (Android `LessonChangeViewModel`).
 protocol LessonChangeService: Sendable {
     /// The week that holds `date`; the current one without it.
     func week(_ date: String?, subject: LessonSubject) async throws -> LessonWire.Week
@@ -94,7 +94,7 @@ extension LiveSchedulingService: LessonChangeService {
     }
 }
 
-/// The phone's way to change a lesson (064 stories 1, 2 and 6): a day at a time, four choices, a list of the times that
+/// The phone's way to change a lesson (066 stories 1, 2 and 6): a day at a time, four choices, a list of the times that
 /// fit, one confirmation. The model only sends and shows what the school answers; it decides nothing about what fits.
 @Observable @MainActor
 final class LessonChangeModel {
@@ -145,7 +145,7 @@ final class LessonChangeModel {
     private let service: any LessonChangeService
     private let today: String
 
-    /// The new lesson a search result asked for (064 FR-043), taken once by the page.
+    /// The new lesson a search result asked for (066 FR-043), taken once by the page.
     private var asked: [String: String]?
 
     init(service: any LessonChangeService, today: String, query: [String: String] = [:]) {

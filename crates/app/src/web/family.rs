@@ -108,7 +108,7 @@ struct FamilyHome {
     duties: Vec<crate::web::activities::supervisor::Card>,
     /// 059: «إبلاغ عن غياب» for the selected child; empty without a verified link.
     absence_href: String,
-    /// 064 FR-032: the changed lessons of the guardian's children.
+    /// 066 FR-032: the changed lessons of the guardian's children.
     changes: Vec<ChangeCard>,
 }
 

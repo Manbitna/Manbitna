@@ -271,7 +271,7 @@ struct FamilySession: Identifiable, Equatable, Sendable {
     var teacherLeft = false
     /// 039 R13: the type and the note of an extra session.
     var extraSession: ExtraMark? = nil
-    /// 064 FR-032c: the day a moved lesson was on.
+    /// 066 FR-032c: the day a moved lesson was on.
     var movedFrom: String? = nil
 }
 
@@ -307,7 +307,7 @@ enum FamilyWeekLogic {
                 notes.append(l10n.t("schedule-cancel-note", note))
             }
             notes += session.changes.map { describe($0, of: session, l10n: l10n, digits: digits) }
-            // 064 FR-032c: moved to another day.
+            // 066 FR-032c: moved to another day.
             if let from = session.movedFrom.flatMap({ LocalDate(iso: $0) }) {
                 notes.append(l10n.t("schedule-mark-moved", formatDayDate(from, language: l10n.language.rawValue, monthNames: monthNames, digits: digits)))
             }

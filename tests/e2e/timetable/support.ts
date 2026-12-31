@@ -108,7 +108,7 @@ export async function openChange(page: Page, date: string, group: string) {
 
 /**
  * Drafts a one-off change of that session: the fields that change (003 FR-024) and the reason. The office's change
- * page now leads to the week (064), which applies at once, so drafts are made through the API.
+ * page now leads to the week (066), which applies at once, so drafts are made through the API.
  */
 export async function draftChange(page: Page, fields: Record<string, string>, reason: string) {
   const token = (await page.context().cookies()).find((c) => c.name === '__Host-mb_session')!.value;

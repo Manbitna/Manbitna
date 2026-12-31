@@ -1,4 +1,4 @@
-//! Changing the timetable from the week (064): read what one change needs ([`facts`]), say what it would do
+//! Changing the timetable from the week (066): read what one change needs ([`facts`]), say what it would do
 //! ([`preview`]), do it ([`apply`]), take it back ([`undo`]) and list it ([`list`]). What fits is decided by
 //! `domain::timetable_change`; SQL reads facts and keeps the constraints.
 

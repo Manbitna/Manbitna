@@ -1265,7 +1265,7 @@ async fn link(
                 let school = school_path(&req.actor.school.slug, format_args!("/{}", req.actor.role.as_str()));
                 match (kind.as_str(), id) {
                     ("thread", Some(id)) => format!("{inbox}/threads/{id}"),
-                    // 064 FR-033: the changed lesson in the child's or the teacher's week.
+                    // 066 FR-033: the changed lesson in the child's or the teacher's week.
                     ("family_week" | "teacher_week", child) => {
                         let week = db::inbox::lesson_alert::linked_date(&req, recipient).await.map_err(|e| auth.internal(e))?
                             .map(|d| format!("?week={d}")).unwrap_or_default();

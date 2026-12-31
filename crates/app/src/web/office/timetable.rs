@@ -108,7 +108,7 @@ pub fn routes() -> Router<Config> {
     let o = "/s/{slug}/{role}/office";
     Router::new()
         .route(&format!("{o}/timetables"), post(create))
-        // 064: «الجدول» is the week (timetable_week.rs); the list of timetables it replaced.
+        // 066: «الجدول» is the week (timetable_week.rs); the list of timetables it replaced.
         .route(&format!("{o}/timetables/regular"), get(list))
         // «النسخ والمسوّدات» (051 FR-007): the versions, apart from the week.
         .route(&format!("{o}/timetables/versions"), get(list_versions))
@@ -871,7 +871,7 @@ fn slot_cancel(actor: &Actor, editor: &Editor, slot: Uuid, here: &str) -> String
     }
 }
 
-/// The version as a week to scale (064 FR-038): a prepared one takes the same gestures as the week; a published
+/// The version as a week to scale (066 FR-038): a prepared one takes the same gestures as the week; a published
 /// one is only read. The days shown are the first week it holds from today.
 fn axis_of(tr: Translator, fmt: &SchoolFormat, actor: &Actor, editor: &Editor, asked_day: Option<&str>, live: &HashMap<Uuid, Uuid>) -> (NaiveDate, WeekAxis) {
     use chrono::Datelike;
@@ -980,7 +980,7 @@ struct EditorPage {
     withdraw_action: String,
     publish_href: String,
     history_href: String,
-    /// The weekly changes made to it from the week (064 FR-020), each with who and when.
+    /// The weekly changes made to it from the week (066 FR-020), each with who and when.
     weekly_changes: Vec<(String, String)>,
 }
 

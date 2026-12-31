@@ -114,7 +114,7 @@ pub async fn reconcile_window(tx: &impl GenericClient, from: NaiveDate, to: Naiv
 }
 
 /// [`reconcile_window`] for some slots only, in one statement whatever the range: what a weekly change
-/// applies to the end of the year (064, research R2).
+/// applies to the end of the year (066, research R2).
 pub async fn reconcile_slots(tx: &impl GenericClient, from: NaiveDate, to: NaiveDate, slot_keys: &[Uuid]) -> Result<Counts> {
     reconcile(tx, from, to, Some(slot_keys)).await
 }
