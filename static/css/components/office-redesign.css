@@ -337,6 +337,81 @@
   margin: 0;
 }
 
+.of-week-head {
+  min-block-size: auto;
+  padding: var(--mb-space-4) var(--mb-space-5);
+  gap: var(--mb-space-3) var(--mb-space-4);
+  border-block-end: var(--mb-hair) solid var(--mb-line);
+}
+
+.of-week-range {
+  margin: 0;
+  flex: 1 1 16rem;
+  min-inline-size: 0;
+  font-size: var(--mb-body-size);
+  font-weight: 600;
+  line-height: var(--mb-body-line);
+  color: var(--mb-fg);
+  font-variant-numeric: tabular-nums;
+}
+
+.of-week-nav {
+  display: inline-flex;
+  flex: none;
+  align-items: stretch;
+  overflow: hidden;
+  background-color: var(--mb-surface);
+  border: var(--mb-hair) solid var(--mb-line-strong);
+  border-radius: var(--mb-radius-control);
+}
+
+.of-week-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--mb-space-2);
+  min-block-size: var(--mb-target);
+  padding-inline: var(--mb-space-3);
+  font-size: var(--mb-small-size);
+  font-weight: 600;
+  line-height: 1;
+  color: var(--mb-fg);
+  text-decoration: none;
+  white-space: nowrap;
+}
+
+.of-week-btn + .of-week-btn {
+  border-inline-start: var(--mb-hair) solid var(--mb-line-strong);
+}
+
+.of-week-btn[aria-current="true"] {
+  background-color: var(--mb-main-tint);
+  color: var(--mb-main-text);
+}
+
+@media (hover: hover) {
+  .of-week-btn:hover {
+    background-color: var(--mb-sunken);
+  }
+
+  .of-week-btn[aria-current="true"]:hover {
+    background-color: var(--mb-main-tint);
+  }
+}
+
+.of-week-btn:focus-visible {
+  outline: var(--mb-focus-width) solid var(--mb-main);
+  outline-offset: -2px;
+}
+
+@media (max-width: 640px) {
+  .of-week-nav {
+    display: grid;
+    inline-size: 100%;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+
 .of-week th[data-today],th[data-today] .cell-sub{background:var(--mb-main);color:var(--mb-on-main)}
 .of-lesson { display: grid; padding: 4px; border: var(--mb-hair) solid var(--mb-line); border-radius: 12px; background-color: var(--mb-main-tint); color: var(--mb-main-text); text-align: center; text-decoration: none; }
 .of-lesson[data-many] { color: color-mix(in srgb, var(--mb-late) 85%, var(--mb-fg)); background-color: color-mix(in srgb, var(--mb-second) 26%, var(--mb-surface)); }

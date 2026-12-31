@@ -558,6 +558,7 @@ pub async fn child_profile(tx: &impl GenericClient, person_id: Uuid, student_id:
     let is_payer: bool = r.try_get(12)?;
     let record = crate::students::Record {
         insured: false,
+        email: None,
         student_id: r.try_get(0)?,
         person_id: r.try_get(1)?,
         school_number: r.try_get(2)?,

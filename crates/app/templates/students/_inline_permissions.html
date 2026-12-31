@@ -1,34 +1,31 @@
-{% import "components/date.html" as permission_dates %}
 <form method="post" action="{{ f.action }}" class="inline-permissions" data-inline-permissions>
   <input type="hidden" name="inline_permissions" value="1">
   {% if guardian_permissions %}<input type="hidden" name="guardian_page" value="1">{% endif %}
+  <input type="hidden" name="effective_on" value="{{ f.effective_on }}">
   <div class="inline-permissions-grid">
     <label class="inline-permissions-field guardian-flag">
       <span>{{ tr.t("guardians-flag-attendance") }}</span>
-      <span class="inline-permissions-value" data-permission-value>{% if f.attendance %}{{ tr.t("guardians-flag-yes") }}{% else %}{{ tr.t("guardians-flag-no") }}{% endif %}</span>
-      <span class="field-wrap select-wrap" data-permission-control hidden><select class="field-input" name="attendance"><option value="true"{% if f.attendance %} selected{% endif %}>{{ tr.t("guardians-flag-yes") }}</option><option value="false"{% if !f.attendance %} selected{% endif %}>{{ tr.t("guardians-flag-no") }}</option></select><span class="select-chevron" aria-hidden="true"><svg class="icon icon-md"><use href="#i-chevron-down"/></svg></span></span>
+      <span class="perm-switch">
+        <input class="perm-switch-input" type="checkbox" role="switch" name="attendance" value="true"{% if f.attendance %} checked{% endif %} data-permission-switch>
+        <input type="hidden" name="attendance" value="false">
+        <span class="perm-switch-track" aria-hidden="true"><span class="perm-switch-thumb"></span></span>
+      </span>
     </label>
     <label class="inline-permissions-field guardian-flag">
       <span>{{ tr.t("guardians-flag-charges") }}</span>
-      <span class="inline-permissions-value" data-permission-value>{% if f.charges %}{{ tr.t("guardians-flag-yes") }}{% else %}{{ tr.t("guardians-flag-no") }}{% endif %}</span>
-      <span class="field-wrap select-wrap" data-permission-control hidden><select class="field-input" name="charges"><option value="true"{% if f.charges %} selected{% endif %}>{{ tr.t("guardians-flag-yes") }}</option><option value="false"{% if !f.charges %} selected{% endif %}>{{ tr.t("guardians-flag-no") }}</option></select><span class="select-chevron" aria-hidden="true"><svg class="icon icon-md"><use href="#i-chevron-down"/></svg></span></span>
+      <span class="perm-switch">
+        <input class="perm-switch-input" type="checkbox" role="switch" name="charges" value="true"{% if f.charges %} checked{% endif %} data-permission-switch>
+        <input type="hidden" name="charges" value="false">
+        <span class="perm-switch-track" aria-hidden="true"><span class="perm-switch-thumb"></span></span>
+      </span>
     </label>
     <label class="inline-permissions-field guardian-flag">
       <span>{{ tr.t("guardians-flag-payer") }}</span>
-      <span class="inline-permissions-value" data-permission-value>{% if f.payer %}{{ tr.t("guardians-flag-yes") }}{% else %}{{ tr.t("guardians-flag-no") }}{% endif %}</span>
-      <span class="field-wrap select-wrap" data-permission-control hidden><select class="field-input" name="payer"><option value="true"{% if f.payer %} selected{% endif %}>{{ tr.t("guardians-flag-yes") }}</option><option value="false"{% if !f.payer %} selected{% endif %}>{{ tr.t("guardians-flag-no") }}</option></select><span class="select-chevron" aria-hidden="true"><svg class="icon icon-md"><use href="#i-chevron-down"/></svg></span></span>
+      <span class="perm-switch">
+        <input class="perm-switch-input" type="checkbox" role="switch" name="payer" value="true"{% if f.payer %} checked{% endif %} data-permission-switch>
+        <input type="hidden" name="payer" value="false">
+        <span class="perm-switch-track" aria-hidden="true"><span class="perm-switch-thumb"></span></span>
+      </span>
     </label>
-    <span class="inline-permissions-actions">
-      <a class="btn" data-variant="quiet" href="{{ f.action }}" data-permission-edit>{{ tr.t("action-edit") }}</a>
-      <span data-permission-control hidden><button type="button" class="btn" data-variant="primary" data-permission-save>{{ tr.t("action-save") }}</button><button type="button" class="btn" data-variant="quiet" data-permission-cancel>{{ tr.t("action-cancel") }}</button></span>
-    </span>
   </div>
-  <dialog class="dialog" data-permission-confirm aria-labelledby="{{ f.dialog_id }}-permissions-title">
-    <div class="dialog-form">
-      <h2 class="dialog-title t-title" id="{{ f.dialog_id }}-permissions-title">{{ tr.t("guardians-flags-label") }}</h2>
-      {% call permission_dates::date("effective_on", tr.t("links-field-effective-on"), f.date_cfg, f.effective_on, false, "", tr.t("links-effective-help"), "", true, false, f.dialog_id) %}{% endcall %}
-      <div class="field"><label class="field-label" for="{{ f.uid }}permissions-reason">{{ tr.t("field-reason") }}</label><textarea class="field-input" id="{{ f.uid }}permissions-reason" name="reason" rows="3" required minlength="3" maxlength="500" dir="auto"></textarea></div>
-      <div class="dialog-actions"><button type="button" class="btn" data-variant="secondary" data-permission-confirm-cancel>{{ tr.t("action-cancel") }}</button><button type="submit" class="btn" data-variant="primary">{{ tr.t("links-change-confirm") }}</button></div>
-    </div>
-  </dialog>
 </form>

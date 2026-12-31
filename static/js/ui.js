@@ -40,6 +40,29 @@
     const ok = area.closest("dialog")?.querySelector("[data-confirm]");
     if (ok) ok.disabled = area.value.trim().length < 3;
   };
+  const floatNotice = (el) => {
+    if (el.dataset.toastBound) return;
+    el.dataset.toastBound = "1";
+    let timer = 0;
+    let left = el.querySelector(".banner-action") ? 8000 : 4000;
+    let started = 0;
+    const run = (ms) => {
+      clearTimeout(timer);
+      left = ms;
+      started = Date.now();
+      timer = setTimeout(() => el.remove(), ms);
+    };
+    const pause = () => {
+      clearTimeout(timer);
+      left -= Date.now() - started;
+    };
+    const resume = () => run(Math.max(left, 1000));
+    el.addEventListener("mouseenter", pause);
+    el.addEventListener("mouseleave", resume);
+    el.addEventListener("focusin", pause);
+    el.addEventListener("focusout", resume);
+    run(left);
+  };
   const init = (root) => {
     root.querySelectorAll("dialog:is(.sheet, [data-modal])[open], dialog.sheet:target").forEach((d) =>
       modal(d, document.querySelector(`[href="#${CSS.escape(d.id)}"]`)),
@@ -48,6 +71,7 @@
     root.querySelectorAll('.tab[aria-selected="true"]').forEach((t) =>
       t.scrollIntoView({ inline: "center", block: "nearest" }),
     );
+    root.querySelectorAll('.app-page .banner[data-kind="success"]:has(.banner-close)').forEach(floatNotice);
     focusError(root);
   };
   const native = "commandForElement" in HTMLButtonElement.prototype;
@@ -209,6 +233,13 @@
     if (d) modal(d);
   });
   init(document);
+  if (location.search.includes("notice=")) {
+    const url = new URL(location.href);
+    if (url.searchParams.has("notice")) {
+      url.searchParams.delete("notice");
+      history.replaceState(history.state, "", url.pathname + url.search + url.hash);
+    }
+  }
 
   // A portrait that cannot be loaded leaves the initial under it (the CSP refuses inline handlers).
   const broken = (img) => img.matches?.(".profile-avatar img") && img.remove();

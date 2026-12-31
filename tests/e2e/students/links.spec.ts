@@ -156,7 +156,7 @@ test('V15: change a number and correct it, verify at the desk, and no field take
   await expect(page.locator('[data-testid="number-chip"]')).toHaveText('رقم غير موثّق');
 
   // Verify at the desk with the family booklet: identity, the number and the link.
-  await page.locator('[data-testid="guardian-verify"] summary').click();
+  await page.locator('[data-testid="guardian-verify-trigger"]').click();
   await expect(page.locator('input[name="document_number"], input[name="id_number"]')).toHaveCount(0);
   await page.getByLabel('دفتر العائلة').check();
   await page.getByRole('button', { name: 'تسجيل التحقّق' }).click();
@@ -171,17 +171,15 @@ test('V15: change a number and correct it, verify at the desk, and no field take
     [numbers[0], 'رقم جديد'],
     [numbers[1], 'خطأ في الإدخال'],
   ]) {
-    await page.locator('[data-testid="number-form"] summary').click();
+    const comms = page.locator('[aria-labelledby="g-comms-h"]');
+    await comms.locator('[data-inline-edit]').click();
     await page.fill('#phone', phone);
+    await comms.locator('[type="submit"]').click();
     await page.locator('[data-testid="number-form"] textarea[name="reason"]').fill(reason);
     await page.getByRole('button', { name: 'حفظ الرقم الجديد' }).click();
     await expect(page.locator('.banner')).toContainText('تم تغيير الرقم');
   }
   await expect(page.locator('[data-testid="number-chip"]')).toHaveText('رقم غير موثّق');
-  const history = page.locator('[data-testid="number-history"]');
-  await expect(history).toContainText('…');
-  await expect(history).toContainText('صُحّح في اليوم نفسه');
-  await expect(history).not.toContainText('٠٥٥٥');
   await noHorizontalScroll(page);
 });
 
@@ -200,7 +198,7 @@ test('Nour: the guardian record is Arabic and RTL, and has no number controls wi
     await expect(page.locator('[data-testid="current-number"]')).toHaveCount(0);
     await expect(page.locator('input[name="email"]')).toHaveCount(0);
     // The desk verification still works for identity and links, without the number tick.
-    await expect(page.locator('[data-testid="guardian-verify"]')).toBeVisible();
+    await expect(page.locator('[data-testid="guardian-verify-trigger"]')).toBeVisible();
     await expect(page.locator('input[name="verify_number"]')).toHaveCount(0);
     await noHorizontalScroll(page);
   });

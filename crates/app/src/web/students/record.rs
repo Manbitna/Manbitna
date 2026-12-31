@@ -65,6 +65,7 @@ pub struct InlineStudent {
     pub birth: String,
     pub birth_label: String,
     pub latin: String,
+    pub email: String,
     pub insured: bool,
     pub insurance_edit: bool,
     pub insurance_label: String,
@@ -74,23 +75,7 @@ pub struct InlineStudent {
     pub reason: String,
 }
 
-/// The guardian to call first, at the top of the overview (FR-030).
-pub struct FirstGuardian {
-    pub name: String,
-    pub relationship: String,
-    /// The guardian's record (office only; empty otherwise).
-    pub href: String,
-    /// Whether the relationship is verified, for the office; `None` for the others.
-    pub verified: Option<bool>,
-    pub call: Option<CallSheet>,
-    /// The caller may see numbers and there is none.
-    pub no_number: bool,
-}
-
 pub struct OverviewView {
-    pub first: Option<FirstGuardian>,
-    /// Said, with the way to add one, when the pupil has no guardian; the office only.
-    pub no_guardian: Option<String>,
     pub inline: Option<InlineStudent>,
     pub details: Vec<Detail>,
     /// 057 FR-005: the pupil's own account, under the details.
@@ -177,6 +162,7 @@ pub struct ReorderForm {
     pub ids: Vec<Uuid>,
 }
 
+/// The guardian rows for the student overview card.
 pub struct GuardiansView {
     pub rows: Vec<GuardianRow>,
     pub reorder_action: String,
@@ -186,6 +172,8 @@ pub struct GuardiansView {
     pub show_flags: bool,
     pub show_verified: bool,
     pub add_href: String,
+    /// Said, with the way to add one, when the pupil has no guardian; the office only.
+    pub no_guardian: Option<String>,
     /// 038 FR-022: the presence band, for request handlers only.
     pub presence: Option<crate::web::presence::RecordBand>,
 }
@@ -347,12 +335,6 @@ struct StatusOpPage {
 struct OverviewPanel {
     tr: Translator,
     overview: OverviewView,
-}
-
-#[derive(Template)]
-#[template(path = "students/_tab_guardians.html")]
-struct GuardiansPanel {
-    tr: Translator,
     guardians: GuardiansView,
 }
 
@@ -381,6 +363,9 @@ fn overview_view(tr: Translator, fmt: &SchoolFormat, loaded: &Loaded, edit_href:
         ltr: false,
     });
     if loaded.perms.write {
+        if let Some(email) = r.email.as_deref().filter(|e| !e.is_empty()) {
+            details.push(Detail { label: tr.t("field-email"), value: email.to_string(), ltr: true });
+        }
         let account = match &r.account {
             None => tr.t("students-account-none"),
             Some(a) => tr.t(match a.status.as_str() {
@@ -397,6 +382,7 @@ fn overview_view(tr: Translator, fmt: &SchoolFormat, loaded: &Loaded, edit_href:
         birth: r.date_of_birth.to_string(),
         birth_label: fmt.date(r.date_of_birth),
         latin: r.name_latin.clone().unwrap_or_default(),
+        email: r.email.clone().unwrap_or_default(),
         insured: r.insured,
         insurance_edit: false,
         insurance_label: tr.t(if r.insured { "insurance-yes" } else { "insurance-no" }),
@@ -405,27 +391,7 @@ fn overview_view(tr: Translator, fmt: &SchoolFormat, loaded: &Loaded, edit_href:
         problem: None,
         reason: String::new(),
     });
-    OverviewView { inline, first: None, no_guardian: None, details, invite: Default::default(), edit_href, links: Vec::new(), money: None }
-}
-
-/// The first guardian in call order, or what the office is told when there is none.
-fn first_guardian(tr: Translator, loaded: &Loaded, actor: &db::context::Actor, add_href: &str) -> (Option<FirstGuardian>, Option<String>) {
-    let perms = &loaded.perms;
-    let Some(g) = loaded.guardians.iter().find(|g| g.relationship != "self") else {
-        let missing = perms.write && !loaded.record.adult_learner && !loaded.record.status.is_archived();
-        return (None, missing.then(|| add_href.to_string()));
-    };
-    let gender = if loaded.record.sex.is_female() { i18n::Gender::Female } else { i18n::Gender::Male };
-    let relationship = domain::students::Relationship::parse(&g.relationship).map_or("relationship-other", |r| r.message_key());
-    let first = FirstGuardian {
-        name: display_name(g.name_ar.as_deref(), g.name_latin.as_deref()),
-        relationship: tr.t_args(relationship, &Args::new().gender(gender)),
-        href: if perms.write { school_path(&actor.school.slug, format_args!("/{}/guardians/{}", actor.role.as_str(), g.guardian_id)) } else { String::new() },
-        verified: (perms.flags && perms.write).then_some(g.link_verification.is_some()),
-        call: call_sheet(tr, loaded.record.sex, &actor.school.phone_region, g),
-        no_number: g.contact.as_ref().is_some_and(|c| c.number.is_none()),
-    };
-    (Some(first), None)
+    OverviewView { inline, details, invite: Default::default(), edit_href, links: Vec::new(), money: None }
 }
 
 /// What the guardian rows need beyond the loaded record: the actor (links and dialogs), the school's
@@ -504,12 +470,15 @@ fn guardians_view(tr: Translator, loaded: &Loaded, add_href: String, region: &st
             }
         })
         .collect();
-    GuardiansView { rows, reorder_action: if perms.write && !loaded.record.status.is_archived() && order.len() > 1 { reorder_action } else { String::new() }, reorder_snapshot: loaded.guardians.iter().map(|g| g.link_id).collect(), show_flags: perms.flags, show_verified: perms.flags && perms.write, add_href, presence: None }
+    let missing = perms.write
+        && !loaded.record.adult_learner
+        && !loaded.record.status.is_archived()
+        && !loaded.guardians.iter().any(|g| g.relationship != "self");
+    GuardiansView { rows, reorder_action: if perms.write && !loaded.record.status.is_archived() && order.len() > 1 { reorder_action } else { String::new() }, reorder_snapshot: loaded.guardians.iter().map(|g| g.link_id).collect(), show_flags: perms.flags, show_verified: perms.flags && perms.write, no_guardian: missing.then(|| add_href.clone()), add_href, presence: None }
 }
 
 fn tab_of(query: &HashMap<String, String>) -> &'static str {
     match query.get("tab").map(String::as_str) {
-        Some("guardians") => "guardians",
         Some("groups") => "groups",
         Some("history") => "history",
         Some("behaviour") => "behaviour",
@@ -792,6 +761,7 @@ async fn record(auth: Auth, headers: HeaderMap, db: Db, student_id: Uuid, tab: &
             inline.sex = f.values.sex;
             inline.birth = f.values.date_of_birth;
             inline.latin = f.values.name_latin;
+            inline.email = f.values.email;
             if let Some(insured) = f.insured { inline.insured = insured; }
             inline.reason = f.values.reason;
             inline.errors = f.errors;
@@ -812,14 +782,12 @@ async fn record(auth: Auth, headers: HeaderMap, db: Db, student_id: Uuid, tab: &
     let people: Vec<Uuid> = guardians.rows.iter().map(|row| row.person_id).chain([pupil]).collect();
     let accounts = crate::web::invite::accounts(&req, &people).await.map_err(|e| auth.internal(e))?;
     for row in &mut guardians.rows {
-        let back = format!("{record_href}?tab=guardians");
-        row.invite = crate::web::invite::offer(actor, tr, accounts.get(&row.person_id), row.person_id, Some(domain::Role::Guardian), &back);
+        row.invite = crate::web::invite::offer(actor, tr, accounts.get(&row.person_id), row.person_id, Some(domain::Role::Guardian), &record_href);
     }
-    // The pupil's own: under the details, never in the header (057 FR-005, FR-006).
+    // The pupil's own: invite sits in the header band, state inside details (057 FR-005, FR-006).
     if !loaded.record.status.is_archived() {
         overview.invite = crate::web::invite::offer(actor, tr, accounts.get(&pupil), pupil, None, &record_href);
     }
-    (overview.first, overview.no_guardian) = first_guardian(tr, &loaded, actor, &guardians.add_href);
     if !loaded.record.status.is_archived() {
         guardians.presence = crate::web::presence::record_band(&req, tr, student_id).await.map_err(|e| auth.internal(e))?;
     }
@@ -872,11 +840,10 @@ async fn record(auth: Auth, headers: HeaderMap, db: Db, student_id: Uuid, tab: &
     }
     if panel_only {
         let response = match tab {
-            "guardians" => render(StatusCode::OK, &GuardiansPanel { tr, guardians }, &headers)?,
             "groups" => render(StatusCode::OK, &GroupsPanel { tr, groups }, &headers)?,
             "history" => render(StatusCode::OK, &HistoryPanel { tr, history }, &headers)?,
             "behaviour" => render(StatusCode::OK, &BehaviourPanel { tr, behaviour }, &headers)?,
-            _ => render(StatusCode::OK, &OverviewPanel { tr, overview }, &headers)?,
+            _ => render(StatusCode::OK, &OverviewPanel { tr, overview, guardians }, &headers)?,
         };
         return Ok(no_store(response));
     }
@@ -889,7 +856,7 @@ async fn record(auth: Auth, headers: HeaderMap, db: Db, student_id: Uuid, tab: &
         from_list.as_deref().map_or_else(|| href.clone(), |list| crate::page::with_return(&href, list))
     };
     let tab_link = |key: &str, label: &str| Tab { label: tr.t(label), href: tab_href(key), selected: tab == key, badge: String::new() };
-    let mut tabs = vec![tab_link("overview", "students-tab-overview"), tab_link("guardians", "students-tab-guardians")];
+    let mut tabs = vec![tab_link("overview", "students-tab-overview")];
     if can_groups {
         tabs.push(tab_link("groups", "students-tab-groups"));
     }
@@ -1127,6 +1094,7 @@ async fn status_save(
 struct EditForm {
     name_ar: String,
     name_latin: String,
+    email: String,
     sex: String,
     date_of_birth: String,
     school_number: String,
@@ -1212,6 +1180,7 @@ async fn edit_form(
     let form = EditForm {
         name_ar: r.name_ar.unwrap_or_default(),
         name_latin: r.name_latin.unwrap_or_default(),
+        email: r.email.unwrap_or_default(),
         sex: r.sex.as_str().to_string(),
         date_of_birth: r.date_of_birth.to_string(),
         school_number: r.school_number,
@@ -1236,6 +1205,15 @@ async fn edit_save(
     let tr = crate::page::translator_for_actor(&req.actor);
     let f = Form::parse(&body);
     let inline = f.get("inline") == Some("1");
+    let submitted_email = if inline { f.get("email").map(|_| f.text("email")) } else { None };
+    let (new_email, email_error) = match submitted_email.as_deref().map(str::trim) {
+        None => (None, None),
+        Some("") => (Some(None), None),
+        Some(raw) => match crate::code::normalise_email(raw) {
+            Some(normalised) => (Some(Some(normalised)), None),
+            None => (None, Some(("validation-email-invalid", StatusCode::UNPROCESSABLE_ENTITY))),
+        },
+    };
     let input = CorrectionInput {
         name_ar: (!inline).then(|| f.text("name_ar")),
         name_latin: f.get("name_latin").map(|_| f.text("name_latin")),
@@ -1251,6 +1229,7 @@ async fn edit_save(
     let values = EditForm {
         name_ar: input.name_ar.clone().or_else(|| existing.as_ref().and_then(|r| r.name_ar.clone())).unwrap_or_default(),
         name_latin: input.name_latin.clone().or_else(|| existing.as_ref().and_then(|r| r.name_latin.clone())).unwrap_or_default(),
+        email: submitted_email.clone().or_else(|| existing.as_ref().and_then(|r| r.email.clone())).unwrap_or_default(),
         sex: input.sex.clone().or_else(|| existing.as_ref().map(|r| r.sex.as_str().to_string())).unwrap_or_default(),
         date_of_birth: input.date_of_birth.clone().or_else(|| existing.as_ref().map(|r| r.date_of_birth.to_string())).unwrap_or_default(),
         school_number: input.school_number.clone().or_else(|| existing.as_ref().map(|r| r.school_number.clone())).unwrap_or_default(),
@@ -1259,6 +1238,46 @@ async fn edit_save(
     };
     match crate::students::correct(&req, student_id, &input, (config.now_ms)()).await.map_err(|e| auth.internal(e))? {
         CorrectOutcome::Saved { warnings, .. } => {
+            if inline && let Some((key, err_status)) = email_error {
+                let mut errors = FormErrors::default();
+                errors.put("email", tr.t(key));
+                let insured = f.get("insurance").and_then(crate::web::listing::insured_value);
+                req.rollback().await.map_err(|e| auth.internal(e))?;
+                drop(conn);
+                return record(auth, HeaderMap::new(), db, student_id, "overview", HashMap::new(),
+                    Some(InlineFailure { values, errors, problem: None, insured, status: err_status })).await;
+            }
+            if inline && let Some(next_email) = new_email {
+                let existing_email = existing
+                    .as_ref()
+                    .and_then(|r| r.email.as_deref())
+                    .map(|e| crate::code::normalise_email(e.trim()).unwrap_or_else(|| e.trim().to_ascii_lowercase()));
+                if next_email != existing_email {
+                    let Some(person_id) = existing.as_ref().map(|r| r.person_id) else {
+                        return Err(auth.problem(ProblemCode::NotFound));
+                    };
+                    match db::persons::set_person_email(&req.tx, person_id, next_email.as_deref()).await.map_err(|e| auth.internal(e))? {
+                        db::persons::EmailChange::NoSuchPerson => return Err(auth.problem(ProblemCode::NotFound)),
+                        db::persons::EmailChange::Taken => {
+                            let mut errors = FormErrors::default();
+                            errors.put("email", tr.t("validation-email-taken"));
+                            let insured = f.get("insurance").and_then(crate::web::listing::insured_value);
+                            req.rollback().await.map_err(|e| auth.internal(e))?;
+                            drop(conn);
+                            return record(auth, HeaderMap::new(), db, student_id, "overview", HashMap::new(),
+                                Some(InlineFailure { values, errors, problem: None, insured, status: StatusCode::CONFLICT })).await;
+                        }
+                        db::persons::EmailChange::Changed { old } => {
+                            let event = db::audit::AuditEvent::new("person.updated", "person", person_id).change(
+                                "person.has_email",
+                                serde_json::json!(old.is_some()),
+                                serde_json::json!(next_email.is_some()),
+                            );
+                            db::audit::audit(&req.tx, &req, req.request_id, &event).await.map_err(|e| auth.internal(e))?;
+                        }
+                    }
+                }
+            }
             if inline && let Some(value) = f.get("insurance") {
                 allow(&auth, &req.actor, Action::ManageInsurance)?;
                 let insured = crate::web::listing::insured_value(value).ok_or_else(|| auth.problem(ProblemCode::ValidationFailed))?;
@@ -1274,7 +1293,10 @@ async fn edit_save(
         }
         CorrectOutcome::NotFound => Err(auth.problem(ProblemCode::NotFound)),
         CorrectOutcome::Invalid(errors) => {
-            let errors = FormErrors::from_errors(&errors, tr);
+            let mut errors = FormErrors::from_errors(&errors, tr);
+            if inline && let Some((key, _)) = email_error {
+                errors.put("email", tr.t(key));
+            }
             if inline {
                 let insured = f.get("insurance").and_then(crate::web::listing::insured_value);
                 req.rollback().await.map_err(|e| auth.internal(e))?;
@@ -1287,6 +1309,9 @@ async fn edit_save(
         }
         CorrectOutcome::Problem(code) => {
             let mut errors = FormErrors::default();
+            if inline && let Some((key, _)) = email_error {
+                errors.put("email", tr.t(key));
+            }
             let problem = if code == Code::SchoolNumberTaken {
                 errors.put("school_number", code_text(code, tr));
                 None

@@ -11,12 +11,12 @@
 <div class="of-page">
 <section class="of-panel" aria-labelledby="week-h" data-testid="subject-week">
   <h2 class="visually-hidden" id="week-h">{{ title }}</h2>
-  <div class="of-panel-head">
-    <p class="t-heading" data-testid="week-label"><bdi>{{ gw.range }}</bdi></p>
-    <nav class="of-actions" aria-label="{{ tr.t("schedule-week-nav") }}" data-testid="week-nav">
-      <a class="btn" data-variant="secondary" href="{{ gw.nav.previous }}" data-testid="week-prev"><svg class="icon icon-md" aria-hidden="true" data-mirror="true"><use href="#i-arrow-left"/></svg><span class="btn-label">{{ tr.t("schedule-week-prev-label") }}</span></a>
-      <a class="btn" data-variant="secondary" href="{{ gw.nav.current }}" data-testid="week-current">{{ tr.t("schedule-week-this-label") }}</a>
-      <a class="btn" data-variant="secondary" href="{{ gw.nav.next }}" data-testid="week-next"><span class="btn-label">{{ tr.t("schedule-week-next-label") }}</span><svg class="icon icon-md" aria-hidden="true" data-mirror="true"><use href="#i-arrow-right"/></svg></a>
+  <div class="of-panel-head of-week-head">
+    <p class="of-week-range" data-testid="week-label"><bdi>{{ gw.range }}</bdi></p>
+    <nav class="of-week-nav" aria-label="{{ tr.t("schedule-week-nav") }}" data-testid="week-nav">
+      <a class="of-week-btn" href="{{ gw.nav.previous }}" data-testid="week-prev"><svg class="icon icon-sm" aria-hidden="true" data-mirror="true"><use href="#i-arrow-left"/></svg><span>{{ tr.t("schedule-week-prev-label") }}</span></a>
+      <a class="of-week-btn" href="{{ gw.nav.current }}" data-testid="week-current"{% if gw.is_current %} aria-current="true"{% endif %}><span>{{ tr.t("schedule-week-this-label") }}</span></a>
+      <a class="of-week-btn" href="{{ gw.nav.next }}" data-testid="week-next"><span>{{ tr.t("schedule-week-next-label") }}</span><svg class="icon icon-sm" aria-hidden="true" data-mirror="true"><use href="#i-arrow-right"/></svg></a>
     </nav>
   </div>
   {% if inactive %}<p class="t-small of-pad" data-testid="subject-week-inactive">{{ tr.t("subject-week-inactive") }}</p>{% endif %}

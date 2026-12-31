@@ -75,18 +75,18 @@ async function setWindow(page: Page, row: number, weekday: string, from: string,
   await page.locator(`[name="win-${row}_to"]`).fill(to);
 }
 
-/** The change and phone forms and the end of a stint live in the edit dialog (048). */
+/** Inline editing of staff facts and phone lives inside the first card (048 FR-014). */
 async function openEdit(page: Page) {
-  await page.getByRole('link', { name: 'تعديل البيانات' }).click();
-  await expect(page.locator('#edit-dialog')).toBeVisible();
+  await page.locator('[data-testid=staff-facts] [data-inline-edit]').click();
+  await expect(page.locator('#staff-inline-form')).toBeVisible();
 }
 
 async function setPhone(page: Page, phone: string) {
   await openEdit(page);
   const block = page.locator('[data-testid=staff-phone]');
   await block.locator('input[name=contact_phone]').fill(phone);
-  await block.getByRole('button', { name: 'حفظ الرقم' }).click();
-  await expect(page.locator('.banner')).toContainText('حُفظ رقم الهاتف');
+  await page.locator('#staff-inline-form .guardian-inline-save').click();
+  await expect(page.locator('.banner')).toContainText('حُفظ');
 }
 
 /** The directory's search and filters are a plain GET form (htmx only makes it live where it is loaded). */
@@ -220,21 +220,22 @@ test('the administrator without contact_visibility sees the directory and the re
     await page.goto(`${STAFF}/${id}`);
     await expect(page.locator('[data-testid=staff-phone-number]')).toHaveText(phone);
     await expect(page.locator('[data-testid=staff-phone-number]')).toHaveAttribute('dir', 'ltr');
-    // Replacing a number asks for a reason, and the old number stays in the history (002).
+    // Replacing a number prompts for a reason, and the old number stays in the history (002).
     await openEdit(page);
     await page.locator('input[name=contact_phone]').fill('0555 90 20 02');
-    await page.getByRole('button', { name: 'حفظ الرقم' }).click();
-    await expect(page.locator('.fmsg[data-kind=error]').first()).toBeVisible();
-    await page.locator('input[name=contact_phone]').fill('0555 90 20 02');
-    await page.locator('input[name=contact_reason]').fill('رقم جديد');
-    await page.getByRole('button', { name: 'حفظ الرقم' }).click();
-    await expect(page.locator('.banner')).toContainText('حُفظ رقم الهاتف');
+    await page.locator('#staff-inline-form .guardian-inline-save').click();
+    await expect(page.locator('#staff-phone-reason')).toBeVisible();
+    await page.locator('#staff-phone-reason-input').fill('رقم جديد');
+    await page.locator('#staff-phone-reason [data-confirm]').click();
+    await expect(page.locator('.banner')).toContainText('حُفظ');
     await expect(page.locator('[data-testid=staff-phone-number]')).toContainText('0555 90 20 02');
     await openEdit(page);
     // A number that is not a number is refused with the same words as for guardians.
     await page.locator('input[name=contact_phone]').fill('abc');
-    await page.locator('input[name=contact_reason]').fill('خطأ');
-    await page.getByRole('button', { name: 'حفظ الرقم' }).click();
+    await page.locator('#staff-inline-form .guardian-inline-save').click();
+    await expect(page.locator('#staff-phone-reason')).toBeVisible();
+    await page.locator('#staff-phone-reason-input').fill('خطأ');
+    await page.locator('#staff-phone-reason [data-confirm]').click();
     await expect(page.locator('.fmsg[data-kind=error]').first()).toContainText('رقم الهاتف غير صحيح');
   });
 });
@@ -304,8 +305,8 @@ test('048 the week of free times is drawn, changed and discarded on the grid; th
     await expect(page.locator('.freeweek-block')).toHaveCount(2);
 
     await openEdit(page);
-    await page.locator('#change_title').fill('معلّمة التجويد');
-    await page.locator('#edit-dialog').getByRole('button', { name: 'حفظ', exact: true }).click();
+    await page.locator('input[name=change_title]').fill('معلّمة التجويد');
+    await page.locator('#staff-inline-form .guardian-inline-save').click();
     await expect(page.locator('.page-header .page-sub')).toHaveText('معلّمة التجويد');
     await noHorizontalScroll(page);
   });

@@ -1,16 +1,73 @@
 .inline-permissions-grid {
   display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr)) auto;
-  gap: 12px;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: var(--mb-space-3);
   align-items: end;
 }
-.inline-permissions-field { display: grid; gap: 4px; min-inline-size: 0; }
-.inline-permissions-field > span:first-child { color: var(--mb-fg2); font-size: var(--mb-small-size); }
-.inline-permissions-value, .inline-permissions-field .field-wrap { block-size: var(--mb-control); align-content: center; }
-.inline-permissions-value { display: flex; align-items: center; font-weight: 600; }
-.inline-permissions [hidden] { display: none !important; }
-.inline-permissions-actions { inline-size: 154px; min-block-size: var(--mb-control); display: flex; align-items: center; }
-.inline-permissions-actions [data-permission-control]:not([hidden]) { display: flex; gap: 4px; }
+.inline-permissions[data-submitting="true"] {
+  pointer-events: none;
+  opacity: 0.65;
+}
+.inline-permissions-field {
+  display: grid;
+  gap: var(--mb-space-1);
+  min-inline-size: 0;
+  align-items: center;
+  justify-items: start;
+}
+.inline-permissions-field > span:first-child {
+  color: var(--mb-fg2);
+  font-size: var(--mb-small-size);
+}
+.perm-switch {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  block-size: var(--mb-control);
+  cursor: pointer;
+}
+.perm-switch-input {
+  position: absolute;
+  opacity: 0;
+  inline-size: 44px;
+  block-size: 26px;
+  margin: 0;
+  cursor: inherit;
+}
+.perm-switch-track {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  inline-size: 44px;
+  block-size: 24px;
+  padding: 2px;
+  border-radius: var(--mb-radius-pill);
+  background-color: var(--mb-sunken);
+  border: var(--mb-hair) solid var(--mb-stone);
+  transition: background-color 140ms ease, border-color 140ms ease;
+}
+.perm-switch-thumb {
+  inline-size: 18px;
+  block-size: 18px;
+  border-radius: var(--mb-radius-pill);
+  background-color: var(--mb-fg2);
+  transition: transform 140ms ease, background-color 140ms ease;
+}
+.perm-switch-input:checked ~ .perm-switch-track {
+  background-color: var(--mb-main);
+  border-color: var(--mb-main);
+}
+.perm-switch-input:checked ~ .perm-switch-track .perm-switch-thumb {
+  background-color: var(--mb-on-main);
+  transform: translateX(-20px);
+}
+.perm-switch-input:checked:dir(ltr) ~ .perm-switch-track .perm-switch-thumb {
+  transform: translateX(20px);
+}
+.perm-switch-input:focus-visible ~ .perm-switch-track {
+  outline: var(--mb-focus-width) solid var(--mb-main);
+  outline-offset: 2px;
+}
 @media (max-width: 600px) {
   .inline-permissions-grid { grid-template-columns: 1fr; }
 }

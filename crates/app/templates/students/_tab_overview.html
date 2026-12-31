@@ -1,71 +1,64 @@
-{# The overview tab of the student record (feature 002 T039): the follow-up links (048 FR-015)
-   beside the details list (#30). Variables: `tr`, `overview` (OverviewView). Date of birth and sex
-   are in the list only when the access policy allows them for the caller. The edit action is for
-   director and administrator. #}
+{# The overview tab of the student record (feature 002 T039, 058): balanced 2-column card grid
+   with details (#30, inline icon edit including email) and first guardian in the main column,
+   and follow-up links (048 FR-015) and tuition summary in the side column. Variables: `tr`,
+   `overview` (OverviewView). Date of birth and sex are in the list only when the access policy
+   allows them for the caller. The edit action is for director and administrator. #}
 {% import "components/content.html" as content %}
 {% import "components/feedback.html" as fb %}
 {% import "components/invite.html" as inviting %}
-{% if let Some(g) = &overview.first %}
-<section class="stack first-guardian" aria-labelledby="first-guardian-h" data-testid="first-guardian">
-  <h2 class="t-heading" id="first-guardian-h">{{ tr.t("students-first-guardian") }}</h2>
-  <div class="guardian-row">
-    <div class="guardian-row-main">
-      <div class="guardian-row-name">{% if g.href.is_empty() %}{{ g.name }}{% else %}<a class="link" href="{{ g.href }}">{{ g.name }}</a>{% endif %}</div>
-      <div class="guardian-row-detail"><span>{{ g.relationship }}</span>{% if let Some(on) = g.verified %}<span class="verified-chip" data-verified="{{ on }}">{% if *on %}{{ tr.t("link-verified") }}{% else %}{{ tr.t("link-unverified") }}{% endif %}</span>{% endif %}{% if g.no_number %}<span>{{ tr.t("call-no-number") }}</span>{% endif %}</div>
-    </div>
-    {% if let Some(c) = &g.call %}<div class="guardian-row-end"><a class="btn" data-variant="primary" href="#{{ c.id }}" data-call-open="{{ c.id }}" aria-label="{{ c.open_aria }}"><svg class="icon icon-md" aria-hidden="true"><use href="#i-phone"/></svg><span class="btn-label">{{ c.call_label }}</span></a></div>{% endif %}
-  </div>
-  {% if let Some(c) = &g.call %}{% include "students/_call_sheet.html" %}{% endif %}
-</section>
-{% else if let Some(add) = &overview.no_guardian %}
-<div data-testid="no-guardian">{{ fb::banner("warning", tr.t("guardians-none"), tr.t("guardians-add-action"), add) }}</div>
-{% endif %}
-<div class="record-split">
-  {% if !overview.links.is_empty() || overview.money.is_some() %}
-  <div class="stack">
-  {% if !overview.links.is_empty() %}
-  <section class="stack" aria-labelledby="follow-h" data-testid="student-follow-up">
-    <h2 class="t-heading" id="follow-h">{{ tr.t("students-follow-up") }}</h2>
-    <ul class="rows">{% for l in overview.links %}{{ content::row(l.0, "", l.2, l.1, "", "", "", "", true) }}{% endfor %}</ul>
-  </section>
-  {% endif %}
-  {% if let Some(m) = &overview.money %}
-  <section class="stack" aria-labelledby="money-h" data-testid="student-money">
-    <h2 class="t-heading" id="money-h">{{ tr.t("tuition-home-title") }}</h2>
-    {% if m.owed.is_empty() %}<p class="t-body">{{ tr.t("tuition-nothing-due") }}</p>{% else %}{% for d in m.owed %}<p class="t-body">{{ d.label }}: <bdi>{{ d.value }}</bdi></p>{% endfor %}{% endif %}
-    <ul class="rows">{% for l in m.links %}{{ content::row(l.0, "", l.2, l.1, "", "", "", "", true) }}{% endfor %}</ul>
-  </section>
-  {% endif %}
-  </div>
-  {% endif %}
-  <section class="stack" aria-labelledby="record-data-h">
-    {% if let Some(inline) = overview.inline %}
-    <div class="student-inline" data-student-inline data-editing="{{ inline.editing }}">
-      <div class="guardian-inline-head"><h2 class="t-heading" id="record-data-h">{{ tr.t("students-record-data") }}</h2>
-        <a class="btn" data-variant="quiet" href="{{ overview.edit_href }}" data-inline-edit hidden>{{ tr.t("students-edit-action") }}</a>
-        <form method="post" action="{{ overview.edit_href }}" id="student-inline-form" class="guardian-inline-actions" data-inline-actions hidden>
-          <input type="hidden" name="inline" value="1">
-          <button type="submit" class="btn" data-variant="primary">{{ tr.t("action-save") }}</button>
-          <button type="button" class="btn" data-variant="quiet" data-inline-cancel>{{ tr.t("action-cancel") }}</button>
-        </form>
+<div class="student-overview-grid">
+  <div class="student-overview-main">
+    <section class="stack" aria-labelledby="record-data-h">
+      {% if let Some(inline) = overview.inline %}
+      <div class="student-inline" data-student-inline data-editing="{{ inline.editing }}">
+        <div class="guardian-inline-head">
+          <h2 class="t-heading" id="record-data-h">{{ tr.t("students-record-data") }}</h2>
+          <a class="icon-btn guardian-inline-edit" href="{{ overview.edit_href }}" data-inline-edit aria-label="{{ tr.t("students-edit-action") }}" title="{{ tr.t("students-edit-action") }}"{% if inline.editing %} hidden{% endif %}><svg class="icon icon-md" aria-hidden="true"><use href="#i-pencil"/></svg></a>
+          <form method="post" action="{{ overview.edit_href }}" id="student-inline-form" class="guardian-inline-actions" data-inline-actions{% if !inline.editing %} hidden{% endif %}>
+            <input type="hidden" name="inline" value="1">
+            <button type="submit" class="icon-btn guardian-inline-save" aria-label="{{ tr.t("action-save") }}" title="{{ tr.t("action-save") }}"><svg class="icon icon-md" aria-hidden="true"><use href="#i-check"/></svg></button>
+            <button type="button" class="icon-btn" data-inline-cancel aria-label="{{ tr.t("action-cancel") }}" title="{{ tr.t("action-cancel") }}"><svg class="icon icon-md" aria-hidden="true"><use href="#i-x"/></svg></button>
+          </form>
+        </div>
+        {% if let Some(problem) = inline.problem %}<p role="alert">{{ problem }}</p>{% endif %}
+        {% for key in ["name_latin", "email", "sex", "date_of_birth", "reason"] %}{% if !inline.errors.get(key).is_empty() %}<p class="fmsg" data-kind="error" role="alert">{{ inline.errors.get(key) }}</p>{% endif %}{% endfor %}
+        <dl class="guardian-inline-details student-inline-details">
+          <div><dt>{{ tr.t("students-detail-dob") }}</dt><dd><span data-inline-value>{{ inline.birth_label }}</span><span class="field-wrap" data-inline-field{% if !inline.editing %} hidden{% endif %}><input class="field-input" type="date" name="date_of_birth" value="{{ inline.birth }}" form="student-inline-form" aria-label="{{ tr.t("students-detail-dob") }}" required></span></dd></div>
+          <div><dt>{{ tr.t("students-detail-sex") }}</dt><dd><span data-inline-value>{{ inline.sex_label }}</span><span class="field-wrap select-wrap" data-inline-field{% if !inline.editing %} hidden{% endif %}><select class="field-input" name="sex" form="student-inline-form" aria-label="{{ tr.t("students-detail-sex") }}"><option value="male"{% if inline.sex == "male" %} selected{% endif %}>{{ tr.t("sex-male") }}</option><option value="female"{% if inline.sex == "female" %} selected{% endif %}>{{ tr.t("sex-female") }}</option></select><span class="select-chevron" aria-hidden="true"><svg class="icon icon-md"><use href="#i-chevron-down"/></svg></span></span></dd></div>
+          {% if inline.insurance_edit %}
+          <div><dt>{{ tr.t("insurance-col") }}</dt><dd><span data-inline-value>{{ inline.insurance_label }}</span><span class="field-wrap select-wrap" data-inline-field{% if !inline.editing %} hidden{% endif %}><select class="field-input" name="insurance" form="student-inline-form" aria-label="{{ tr.t("insurance-col") }}"><option value="insured"{% if inline.insured %} selected{% endif %}>{{ tr.t("insurance-yes") }}</option><option value="not-insured"{% if !inline.insured %} selected{% endif %}>{{ tr.t("insurance-no") }}</option></select><span class="select-chevron" aria-hidden="true"><svg class="icon icon-md"><use href="#i-chevron-down"/></svg></span></span></dd></div>
+          {% endif %}
+          <div><dt>{{ tr.t("students-detail-latin") }}</dt><dd><span data-inline-value>{% if inline.latin.is_empty() %}{{ tr.t("guardians-detail-none") }}{% else %}<bdi dir="ltr">{{ inline.latin }}</bdi>{% endif %}</span><span class="field-wrap" data-inline-field{% if !inline.editing %} hidden{% endif %}><input class="field-input" type="text" name="name_latin" value="{{ inline.latin }}" form="student-inline-form" aria-label="{{ tr.t("students-detail-latin") }}" dir="ltr"></span></dd></div>
+          <div><dt>{{ tr.t("field-email") }}</dt><dd><span data-inline-value>{% if inline.email.is_empty() %}{{ tr.t("guardians-detail-none") }}{% else %}<bdi dir="ltr">{{ inline.email }}</bdi>{% endif %}</span><span class="field-wrap" data-inline-field{% if !inline.editing %} hidden{% endif %}><input class="field-input" type="email" name="email" value="{{ inline.email }}" form="student-inline-form" aria-label="{{ tr.t("field-email") }}" dir="ltr"></span></dd></div>
+          {% if !overview.invite.chip_label.is_empty() %}
+          <div><dt>{{ tr.t("students-detail-account") }}</dt><dd>{{ inviting::meta_state(overview.invite) }}</dd></div>
+          {% endif %}
+        </dl>
+        <dialog class="dialog" id="student-inline-reason" aria-labelledby="student-inline-reason-title"><div class="dialog-form"><h2 class="dialog-title t-title" id="student-inline-reason-title">{{ tr.t("field-reason-required") }}</h2><label class="field-label" for="student-inline-reason-value">{{ tr.t("field-reason") }}</label><textarea class="field-input" id="student-inline-reason-value" name="reason" form="student-inline-form" maxlength="500">{{ inline.reason }}</textarea><div class="guardian-inline-actions"><button class="btn" data-variant="primary" type="submit" form="student-inline-form">{{ tr.t("action-save") }}</button><button class="btn" data-variant="quiet" type="button" data-reason-cancel>{{ tr.t("action-cancel") }}</button></div></div></dialog>
       </div>
-      {% if let Some(problem) = inline.problem %}<p role="alert">{{ problem }}</p>{% endif %}
-      {% for key in ["name_latin", "sex", "date_of_birth", "reason"] %}{% if !inline.errors.get(key).is_empty() %}<p class="fmsg" data-kind="error" role="alert">{{ inline.errors.get(key) }}</p>{% endif %}{% endfor %}
-      <dl class="guardian-inline-details student-inline-details">
-        <div><dt>{{ tr.t("students-detail-dob") }}</dt><dd><span data-inline-value>{{ inline.birth_label }}</span><span class="field-wrap" data-inline-field hidden><input class="field-input" type="date" name="date_of_birth" value="{{ inline.birth }}" form="student-inline-form" aria-label="{{ tr.t("students-detail-dob") }}" required></span></dd></div>
-        <div><dt>{{ tr.t("students-detail-sex") }}</dt><dd><span data-inline-value>{{ inline.sex_label }}</span><span class="field-wrap select-wrap" data-inline-field hidden><select class="field-input" name="sex" form="student-inline-form" aria-label="{{ tr.t("students-detail-sex") }}"><option value="male"{% if inline.sex == "male" %} selected{% endif %}>{{ tr.t("sex-male") }}</option><option value="female"{% if inline.sex == "female" %} selected{% endif %}>{{ tr.t("sex-female") }}</option></select><span class="select-chevron" aria-hidden="true"><svg class="icon icon-md"><use href="#i-chevron-down"/></svg></span></span></dd></div>
-        {% if inline.insurance_edit %}
-        <div><dt>{{ tr.t("insurance-col") }}</dt><dd><span{% if inline.insurance_edit %} data-inline-value{% endif %}>{{ inline.insurance_label }}</span>{% if inline.insurance_edit %}<span class="field-wrap select-wrap" data-inline-field hidden><select class="field-input" name="insurance" form="student-inline-form" aria-label="{{ tr.t("insurance-col") }}"><option value="insured"{% if inline.insured %} selected{% endif %}>{{ tr.t("insurance-yes") }}</option><option value="not-insured"{% if !inline.insured %} selected{% endif %}>{{ tr.t("insurance-no") }}</option></select><span class="select-chevron" aria-hidden="true"><svg class="icon icon-md"><use href="#i-chevron-down"/></svg></span></span>{% endif %}</dd></div>
-        {% endif %}
-        <div><dt>{{ tr.t("students-detail-latin") }}</dt><dd><span data-inline-value><bdi dir="ltr">{{ inline.latin }}</bdi></span><span class="field-wrap" data-inline-field hidden><input class="field-input" type="text" name="name_latin" value="{{ inline.latin }}" form="student-inline-form" aria-label="{{ tr.t("students-detail-latin") }}" dir="ltr"></span></dd></div>
-      </dl>
-      <dialog class="dialog" id="student-inline-reason" aria-labelledby="student-inline-reason-title"><div class="dialog-form"><h2 class="dialog-title t-title" id="student-inline-reason-title">{{ tr.t("field-reason-required") }}</h2><label class="field-label" for="student-inline-reason-value">{{ tr.t("field-reason") }}</label><textarea class="field-input" id="student-inline-reason-value" name="reason" form="student-inline-form" maxlength="500">{{ inline.reason }}</textarea><div class="guardian-inline-actions"><button class="btn" data-variant="primary" type="submit" form="student-inline-form">{{ tr.t("action-save") }}</button><button class="btn" data-variant="quiet" type="button" data-reason-cancel>{{ tr.t("action-cancel") }}</button></div></div></dialog>
-    </div>
-    <div class="student-inline-fallback"><h2 class="t-heading">{{ tr.t("students-record-data") }}</h2><p><a class="btn" data-variant="secondary" href="{{ overview.edit_href }}">{{ tr.t("students-edit-action") }}</a></p>{{ content::details(overview.details) }}</div>
-    {% else %}
-    <h2 class="t-heading" id="record-data-h">{{ tr.t("students-record-data") }}</h2>
-    {{ content::details(overview.details) }}
+      {% else %}
+      <h2 class="t-heading" id="record-data-h">{{ tr.t("students-record-data") }}</h2>
+      {{ content::details(overview.details) }}
+      {% if !overview.invite.chip_label.is_empty() %}<dl class="guardian-inline-details"><div><dt>{{ tr.t("students-detail-account") }}</dt><dd>{{ inviting::meta_state(overview.invite) }}</dd></div></dl>{% endif %}
+      {% endif %}
+    </section>
+    <div id="student-guardians-slot">{% include "students/_guardians_card.html" %}</div>
+  </div>
+  {% if !overview.links.is_empty() || overview.money.is_some() %}
+  <div class="student-overview-side">
+    {% if !overview.links.is_empty() %}
+    <section class="stack" aria-labelledby="follow-h" data-testid="student-follow-up">
+      <h2 class="t-heading" id="follow-h">{{ tr.t("students-follow-up") }}</h2>
+      <ul class="rows">{% for l in overview.links %}{{ content::row(l.0, "", l.2, l.1, "", "", "", "", true) }}{% endfor %}</ul>
+    </section>
     {% endif %}
-    {{ inviting::record(overview.invite) }}
-  </section>
+    {% if let Some(m) = &overview.money %}
+    <section class="stack" aria-labelledby="money-h" data-testid="student-money">
+      <h2 class="t-heading" id="money-h">{{ tr.t("tuition-home-title") }}</h2>
+      {% if m.owed.is_empty() %}<p class="t-body">{{ tr.t("tuition-nothing-due") }}</p>{% else %}{% for d in m.owed %}<p class="t-body">{{ d.label }}: <bdi>{{ d.value }}</bdi></p>{% endfor %}{% endif %}
+      <ul class="rows">{% for l in m.links %}{{ content::row(l.0, "", l.2, l.1, "", "", "", "", true) }}{% endfor %}</ul>
+    </section>
+    {% endif %}
+  </div>
+  {% endif %}
 </div>

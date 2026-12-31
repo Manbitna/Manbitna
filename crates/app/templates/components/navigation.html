@@ -141,7 +141,7 @@
    mirrored back button at the start; `actions` is a list of up to two ui::HeaderAction at the end;
    `home` uses the display size for home screens. #}
 {% macro header_action(a, labelled=false) %}
-<a class="{% if labelled %}hdr-btn header-action{% else %}hdr-btn{% endif %}" href="{{ a.href }}"{% if a.href.starts_with("#") %} data-sheet-open aria-haspopup="dialog"{% endif %}{% if !labelled %} aria-label="{{ a.label }}"{% endif %}><svg class="icon icon-lg" aria-hidden="true"><use href="#i-{{ a.icon }}"/></svg>{% if labelled %}<span>{{ a.label }}</span>{% endif %}</a>
+<a class="{% if labelled %}hdr-btn header-action{% else %}hdr-btn{% endif %}" href="{{ a.href }}"{% if a.href.starts_with("#") %} data-sheet-open aria-haspopup="dialog"{% endif %} aria-label="{{ a.label }}" title="{{ a.label }}"><svg class="icon {% if labelled %}icon-md{% else %}icon-lg{% endif %}" aria-hidden="true"><use href="#i-{{ a.icon }}"/></svg>{% if labelled %}<span class="header-action-label">{{ a.label }}</span>{% endif %}</a>
 {% endmacro %}
 
 {% macro page_header(title, actions, back_href="", back_label="", subtitle="", home=false, labelled=false) %}

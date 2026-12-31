@@ -872,6 +872,12 @@ struct DetailPage {
     shell: Shell,
     title: String,
     job_title: String,
+    kind_label: String,
+    dates_label: String,
+    roles_label: String,
+    ended_reason: Option<String>,
+    email: String,
+    inline_editing: bool,
     actions: Vec<HeaderAction>,
     back_href: String,
     notice: Option<String>,
@@ -950,12 +956,6 @@ async fn build_detail(req: &Request<'_>, auth: &Auth, id: Uuid, view: &View) -> 
     let typed = view.typed.as_ref();
     let order = week_days(actor);
 
-    let change = FormView::new(
-        "change",
-        format!("{base}/{id}"),
-        &[("title", row.title.clone().unwrap_or_default()), ("kind", row.kind.clone()), ("starts_on", row.starts_on.to_string())],
-    )
-    .overlay(typed);
     let end = FormView::new(
         "end",
         format!("{base}/{id}/end"),
@@ -1021,6 +1021,20 @@ async fn build_detail(req: &Request<'_>, auth: &Auth, id: Uuid, view: &View) -> 
     } else {
         None
     };
+    let change = FormView::new(
+        "change",
+        format!("{base}/{id}"),
+        &[
+            ("title", row.title.clone().unwrap_or_default()),
+            ("kind", row.kind.clone()),
+            ("starts_on", row.starts_on.to_string()),
+            ("email", detail.email.clone().unwrap_or_default()),
+            ("phone", contact.as_ref().map(|c| c.display.clone()).unwrap_or_default()),
+            ("reason", String::new()),
+            ("insurance", if insurance.as_ref().is_some_and(|i| i.insured) { "insured" } else { "not-insured" }.to_string()),
+        ],
+    )
+    .overlay(typed);
     let write = crate::web::conversations::Writer::load(req)
         .await
         .map_err(|e| auth.internal(e))?
@@ -1060,12 +1074,17 @@ async fn build_detail(req: &Request<'_>, auth: &Auth, id: Uuid, view: &View) -> 
         shell,
         title: row.name(),
         job_title: row.title.clone().unwrap_or_default(),
-        // 048 FR-014: the week (019 FR-001, teachers only) and the edit dialog are header buttons.
+        kind_label: tr.t(&format!("staff-kind-{}", row.kind)),
+        dates_label: dates_text(tr, &fmt, row),
+        roles_label: if row.roles.is_empty() { tr.t("staff-no-account") } else { roles_text(tr, &row.roles) },
+        ended_reason: row.ended_reason.clone().filter(|_| row.ends_on.is_some()),
+        email: detail.email.clone().unwrap_or_default(),
+        inline_editing: typed.is_some_and(|t| t.key == "change" || t.key == "contact"),
+        // 048 FR-014: the week (teachers only) and direct message stay in the hero; edit moved into the card.
         actions: (row.teaching && may(actor, Action::ViewSchedule))
             .then(|| HeaderAction { href: format!("{base}/{id}/timetable"), icon: "calendar".into(), label: tr.t("subject-timetable-action") })
             .into_iter()
             .chain(write)
-            .chain(manage.then(|| HeaderAction { href: "#edit-dialog".into(), icon: "pencil".into(), label: tr.t("staff-change") }))
             .collect(),
         back_href: directory_href,
         notice: view.notice.clone(),
@@ -1202,6 +1221,7 @@ fn back_to(auth: &Auth, id: Uuid, notice: &str) -> String {
 
 async fn update(
     auth: Auth,
+    State(config): State<Config>,
     Path(params): Path<HashMap<String, String>>,
     Extension(db): Extension<Db>,
     body: Bytes,
@@ -1209,19 +1229,99 @@ async fn update(
     let id = id_of(&params, &auth)?;
     begin!(auth, db, conn, req, Action::ManageStaff);
     let all = Form::parse(&body);
+    let inline = all.get("inline") == Some("1");
     let form = all.scoped("change_");
+    let merged_form = || {
+        if !inline {
+            return form.clone();
+        }
+        let mut pairs: Vec<String> = form
+            .pairs()
+            .map(|(k, v)| format!("{}={}", crate::forms::url_encode(k), crate::forms::url_encode(v)))
+            .collect();
+        if all.get("contact_phone").is_some() {
+            pairs.push(format!("phone={}", crate::forms::url_encode(&all.text("contact_phone"))));
+        }
+        if all.get("contact_reason").is_some() {
+            pairs.push(format!("reason={}", crate::forms::url_encode(&all.text("contact_reason"))));
+        }
+        Form::parse(pairs.join("&").as_bytes())
+    };
     let starts_on = Some(form.text("starts_on")).filter(|date| !date.is_empty());
     let input = UpdateForm { title: Some(form.text("title")), kind: Some(form.text("kind")), starts_on, ..UpdateForm::default() };
-    match staff::update(&req, id, &input).await {
-        Ok(_) => {
-            req.commit().await.map_err(|e| auth.internal(e))?;
-            Ok(see_other(&back_to(&auth, id, "saved")))
-        }
+    let updated = match staff::update(&req, id, &input).await {
+        Ok(row) => row,
         Err(refused) => {
             req.rollback().await.map_err(|e| auth.internal(e))?;
-            refuse(&auth, &mut conn, refused, Back::Detail(id), Typed { key: "change".into(), form, errors: BTreeMap::new() }).await
+            return refuse(&auth, &mut conn, refused, Back::Detail(id), Typed { key: "change".into(), form: merged_form(), errors: BTreeMap::new() }).await;
+        }
+    };
+    if inline && may(&req.actor, Action::ChangeContactNumber) {
+        let today = db::staff::today(&req).await.map_err(|e| auth.internal(e))?;
+        if all.get("contact_phone").is_some() {
+            let raw_phone = all.text("contact_phone");
+            let phone_reason = all.text("contact_reason");
+            let existing = db::staff::contact::read(&req.tx, updated.person_id, today).await.map_err(|e| auth.internal(e))?;
+            let existing_display = existing.as_ref().map(|c| domain::phone::display(&c.number_e164, &req.actor.school.phone_region));
+            let trimmed = raw_phone.trim();
+            if !trimmed.is_empty() && existing_display.as_deref() != Some(trimmed) {
+                match staff::phone_e164(&req.actor, trimmed) {
+                    Some(e164) => {
+                        if existing.as_ref().map(|c| c.number_e164.as_str()) != Some(e164.as_str())
+                            && let Err(refused) = staff::set_contact(&req, id, &e164, &phone_reason, uuid_v7((config.now_ms)())).await
+                        {
+                            req.rollback().await.map_err(|e| auth.internal(e))?;
+                            return refuse(&auth, &mut conn, refused, Back::Detail(id), Typed { key: "change".into(), form: merged_form(), errors: BTreeMap::new() }).await;
+                        }
+                    }
+                    None => {
+                        req.rollback().await.map_err(|e| auth.internal(e))?;
+                        return refuse(&auth, &mut conn, Refused::Invalid(BTreeMap::from([("phone", "problem-phone-invalid")])), Back::Detail(id), Typed { key: "change".into(), form: merged_form(), errors: BTreeMap::new() }).await;
+                    }
+                }
+            }
+        }
+        if form.get("email").is_some() {
+            let raw_email = form.text("email");
+            let trimmed = raw_email.trim();
+            let next_email = if trimmed.is_empty() {
+                None
+            } else {
+                match crate::code::normalise_email(trimmed) {
+                    Some(email) => Some(email),
+                    None => {
+                        req.rollback().await.map_err(|e| auth.internal(e))?;
+                        return refuse(&auth, &mut conn, Refused::Invalid(BTreeMap::from([("email", "validation-email-invalid")])), Back::Detail(id), Typed { key: "change".into(), form: merged_form(), errors: BTreeMap::new() }).await;
+                    }
+                }
+            };
+            let existing_email = db::staff::contact::email(&req.tx, updated.person_id).await.map_err(|e| auth.internal(e))?
+                .map(|e| crate::code::normalise_email(e.trim()).unwrap_or_else(|| e.trim().to_ascii_lowercase()));
+            if next_email != existing_email {
+                match db::persons::set_person_email(&req.tx, updated.person_id, next_email.as_deref()).await.map_err(|e| auth.internal(e))? {
+                    db::persons::EmailChange::NoSuchPerson => return Err(auth.problem(ProblemCode::NotFound)),
+                    db::persons::EmailChange::Taken => {
+                        req.rollback().await.map_err(|e| auth.internal(e))?;
+                        return refuse(&auth, &mut conn, Refused::Invalid(BTreeMap::from([("email", "validation-email-taken")])), Back::Detail(id), Typed { key: "change".into(), form: merged_form(), errors: BTreeMap::new() }).await;
+                    }
+                    db::persons::EmailChange::Changed { old } => {
+                        let event = db::audit::AuditEvent::new("person.updated", "person", updated.person_id).change(
+                            "person.has_email",
+                            serde_json::json!(old.is_some()),
+                            serde_json::json!(next_email.is_some()),
+                        );
+                        db::audit::audit(&req.tx, &req, req.request_id, &event).await.map_err(|e| auth.internal(e))?;
+                    }
+                }
+            }
         }
     }
+    if inline && let Some(value) = form.get("insurance") && may(&req.actor, Action::ManageInsurance) {
+        let insured = listing::insured_value(value).ok_or_else(|| auth.problem(ProblemCode::ValidationFailed))?;
+        listing::mark_insured(&req, db::insurance::Rows::Staff, &[id], insured).await.map_err(|e| auth.internal(e))?;
+    }
+    req.commit().await.map_err(|e| auth.internal(e))?;
+    Ok(see_other(&back_to(&auth, id, "saved")))
 }
 
 async fn end(

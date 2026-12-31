@@ -1,12 +1,8 @@
 {% extends "layouts/app.html" %}
-{# The guardian record (feature 002 T098; web-routes.md "Guardians"; US4, FR-005, FR-007, FR-008):
-   details (009 #30), the children with the relationship, flags and any change already scheduled,
-   the registered number with its masked history and the shared-number notice, the desk
-   verification (radio 009 #11 for the document kind, ticks for what it covers; the number tick
-   exists only with `contact_visibility`), a correction form and the link to 001's invitation page.
-   Numbers and emails are rendered only for a caller who holds `contact_visibility`: without it the
-   markup is not emitted at all. Nothing asks for a document number. Components #4 field, #10
-   checkbox, #11 radio group, #22 list row, #24 chip, #30 details, #33 banner, #35 form sections. #}
+{# The guardian record (feature 002 T098, 058): hero holds identity status and call/invite/verify
+   actions; details edits names inline; communication edits phone (reason modal when changed), email
+   and language through a single edit button; children and merge sit below. Numbers and emails are
+   rendered only for a caller who holds `contact_visibility`. Nothing asks for a document number. #}
 {% import "components/invite.html" as inviting %}
 {% import "components/inputs.html" as inputs %}
 {% import "components/actions.html" as actions %}
@@ -14,37 +10,124 @@
 {% import "components/content.html" as content %}
 {% import "components/feedback.html" as fb %}
 {% import "components/navigation.html" as nav %}
-{% block page_head %}<link rel="stylesheet" href="/css/link-permissions.css"><script src="/js/link-permissions.js" defer></script><script src="/js/date-picker.js" defer></script><script src="/js/toast.js" defer></script><script src="/js/invite.js" defer></script><script src="/js/guardian-inline.js" defer></script></div>
+{% block page_head %}<link rel="stylesheet" href="/css/link-permissions.css"><script src="/js/link-permissions.js" defer></script><script src="/js/date-picker.js" defer></script><script src="/js/toast.js" defer></script><script src="/js/invite.js" defer></script><script src="/js/guardian-inline.js" defer></script>
 {% endblock %}
 {% block page %}
-{{ nav::page_header(title, no_actions, back_href, tr.t("action-back")) }}
+{% let has_call = contact && !number.number.is_empty() %}
+{% let has_verify = write && !identity_verified %}
+<header class="page-header band lattice guardian-hero-band">
+  {% if !back_href.is_empty() %}<a class="hdr-btn" href="{{ back_href }}" aria-label="{{ tr.t("action-back") }}"><svg class="icon icon-lg" aria-hidden="true" data-mirror="true"><use href="#i-arrow-left"/></svg></a>{% endif %}
+  <div class="page-titles band-titles">
+    <div class="guardian-hero-title">
+      <h1 class="page-title t-title">{{ title }}</h1>
+      <span class="guardian-hero-chip" data-verified="{{ identity_verified }}" data-testid="identity-chip"{% if !identity_by.is_empty() %} tabindex="0" aria-describedby="identity-by-tip"{% endif %}>{% if identity_verified %}<svg class="icon verified-chip-icon" aria-hidden="true"><use href="#i-check"/></svg>{% endif %}{{ identity_label }}{% if !identity_by.is_empty() %}<span class="guardian-hero-tip" id="identity-by-tip" role="tooltip">{{ identity_by }}</span>{% endif %}</span>
+    </div>
+  </div>
+  {% if has_call || invite.button.is_some() || has_verify || !no_actions.is_empty() %}<div class="page-actions band-actions">
+    {% if has_call %}<a class="hdr-btn header-action" href="tel:{{ number.tel }}"><svg class="icon icon-md" aria-hidden="true"><use href="#i-phone"/></svg><span>{{ tr.t("call-action") }}</span></a>{% endif %}
+    {% if let Some(a) = &invite.button %}{{ inviting::header_action(a) }}{% endif %}
+    {% if has_verify %}<button type="button" class="hdr-btn header-action" command="show-modal" commandfor="guardian-verify-sheet" aria-haspopup="dialog" data-testid="guardian-verify-trigger"><svg class="icon icon-md" aria-hidden="true"><use href="#i-shield-check"/></svg><span>{{ tr.t("guardians-verify-open") }}</span></button>{% endif %}
+    {% for a in no_actions %}{{ nav::header_action(a, true) }}{% endfor %}
+  </div>{% endif %}
+</header>
 {% if let Some(text) = notice %}{{ fb::banner("success", text, "", "", tr.t("action-close")) }}{% endif %}
 {% if let Some(text) = problem %}{{ fb::banner("error", text) }}{% endif %}
 {% if let Some(m) = merged_into %}{{ fb::banner("info", tr.t("problem-guardian-merged"), m.0, m.1) }}{% endif %}
-<div class="student-header-meta">
-  <span class="verified-chip" data-verified="{{ identity_verified }}" data-testid="identity-chip">{% if identity_verified %}<svg class="icon verified-chip-icon" aria-hidden="true"><use href="#i-check"/></svg>{% endif %}{{ identity_label }}</span>
-  {% if !identity_by.is_empty() %}<span>{{ identity_by }}</span>{% endif %}
-</div>
 
 <div class="guardian-record-grid">
-<section class="stack" aria-labelledby="g-details-h" data-guardian-inline data-editing="{{ inline_correction }}">
-  <div class="guardian-inline-head"><h2 class="t-heading" id="g-details-h">{{ tr.t("guardians-section-details") }}</h2>
-    {% if write %}<a class="btn guardian-inline-edit" data-variant="quiet" href="#g-edit-h" data-inline-edit hidden>{{ tr.t("students-edit-action") }}</a>
-    <form method="post" action="{{ correct_action }}" id="guardian-inline-form" class="guardian-inline-actions" data-inline-actions {% if !inline_correction %}hidden{% endif %}>
+<section class="stack" aria-labelledby="g-details-h" data-guardian-inline data-inline-card data-editing="{{ inline_correction }}">
+  <div class="guardian-inline-head">
+    <h2 class="t-heading" id="g-details-h">{{ tr.t("guardians-section-details") }}</h2>
+    {% if write %}
+    <button type="button" class="icon-btn guardian-inline-edit" data-inline-edit aria-label="{{ tr.t("students-edit-action") }}" title="{{ tr.t("students-edit-action") }}"{% if inline_correction %} hidden{% endif %}><svg class="icon icon-md" aria-hidden="true"><use href="#i-pencil"/></svg></button>
+    <form method="post" action="{{ correct_action }}" id="guardian-inline-form" class="guardian-inline-actions" data-inline-actions{% if !inline_correction %} hidden{% endif %}>
       <input type="hidden" name="inline" value="1">
-      <button class="btn" data-variant="primary" type="submit">{{ tr.t("students-submit-save") }}</button>
-      <button class="btn" data-variant="quiet" type="button" data-inline-cancel>{{ tr.t("action-cancel") }}</button>
-    </form>{% endif %}
+      <button class="icon-btn guardian-inline-save" type="submit" aria-label="{{ tr.t("students-submit-save") }}" title="{{ tr.t("students-submit-save") }}"><svg class="icon icon-md" aria-hidden="true"><use href="#i-check"/></svg></button>
+      <button class="icon-btn" type="button" data-inline-cancel aria-label="{{ tr.t("action-cancel") }}" title="{{ tr.t("action-cancel") }}"><svg class="icon icon-md" aria-hidden="true"><use href="#i-x"/></svg></button>
+    </form>
+    {% endif %}
   </div>
-  {% if write %}<dl class="guardian-inline-details" data-inline-details>
-    <div><dt>{{ tr.t("field-name-ar") }}</dt><dd><span data-inline-value>{% if correction.name_ar.is_empty() %}{{ tr.t("guardians-detail-none") }}{% else %}{{ correction.name_ar }}{% endif %}</span><span class="field-wrap" data-inline-field {% if !inline_correction %}hidden{% endif %}><input class="field-input" name="name_ar" form="guardian-inline-form" aria-label="{{ tr.t("field-name-ar") }}" value="{{ correction.name_ar }}" dir="auto"></span>{% if inline_correction && !correction.errors.get("name_ar").is_empty() %}<span class="fmsg" data-kind="error">{{ correction.errors.get("name_ar") }}</span>{% endif %}</dd></div>
-    <div><dt>{{ tr.t("guardians-detail-language") }}</dt><dd><span data-inline-value>{{ language_label }}</span><span class="field-wrap select-wrap" data-inline-field {% if !inline_correction %}hidden{% endif %}><select class="field-input" name="language" form="guardian-inline-form" aria-label="{{ tr.t("guardians-detail-language") }}">{% for choice in languages %}<option value="{{ choice.value }}"{% if choice.value == correction.language %} selected{% endif %}>{{ choice.label }}</option>{% endfor %}</select><span class="select-chevron" aria-hidden="true"><svg class="icon icon-md"><use href="#i-chevron-down"/></svg></span></span></dd></div>
-    {% if contact %}<div><dt>{{ tr.t("guardians-detail-email") }}</dt><dd><span{% if can_change_number %} data-inline-value{% endif %}>{% if correction.email.is_empty() %}{{ tr.t("guardians-detail-none") }}{% else %}<bdi dir="ltr">{{ correction.email }}</bdi>{% endif %}</span>{% if can_change_number %}<span class="field-wrap" data-inline-field {% if !inline_correction %}hidden{% endif %}><input class="field-input" type="email" name="email" form="guardian-inline-form" aria-label="{{ tr.t("guardians-detail-email") }}" value="{{ correction.email }}" dir="ltr"></span>{% endif %}{% if inline_correction && !correction.errors.get("email").is_empty() %}<span class="fmsg" data-kind="error">{{ correction.errors.get("email") }}</span>{% endif %}</dd></div>{% endif %}
-    <div><dt>{{ tr.t("guardians-col-identity") }}</dt><dd>{{ identity_label }}</dd></div>
-  </dl><div class="guardian-inline-fallback">{{ content::details(details) }}</div>{% else %}{{ content::details(details) }}{% endif %}
-  {% if invite.chip_label.is_empty() %}<p><span data-testid="guardian-invite-ask">{{ tr.t("guardians-invitation-ask") }}</span></p>{% endif %}
+  <dl class="guardian-inline-details" data-inline-details>
+    <div>
+      <dt>{{ tr.t("field-name-ar") }}</dt>
+      <dd>
+        <span data-inline-value>{% if correction.name_ar.is_empty() %}{{ tr.t("guardians-detail-none") }}{% else %}{{ correction.name_ar }}{% endif %}</span>
+        {% if write %}<span class="field-wrap" data-inline-field{% if !inline_correction %} hidden{% endif %}><input class="field-input" name="name_ar" form="guardian-inline-form" aria-label="{{ tr.t("field-name-ar") }}" value="{{ correction.name_ar }}" dir="auto"></span>{% if inline_correction && !correction.errors.get("name_ar").is_empty() %}<span class="fmsg" data-kind="error">{{ correction.errors.get("name_ar") }}</span>{% endif %}{% endif %}
+      </dd>
+    </div>
+    <div>
+      <dt>{{ tr.t("field-name-latin") }}</dt>
+      <dd>
+        <span data-inline-value>{% if correction.name_latin.is_empty() %}{{ tr.t("guardians-detail-none") }}{% else %}<bdi dir="ltr">{{ correction.name_latin }}</bdi>{% endif %}</span>
+        {% if write %}<span class="field-wrap" data-inline-field{% if !inline_correction %} hidden{% endif %}><input class="field-input" name="name_latin" form="guardian-inline-form" aria-label="{{ tr.t("field-name-latin") }}" value="{{ correction.name_latin }}" dir="ltr"></span>{% if inline_correction && !correction.errors.get("name_latin").is_empty() %}<span class="fmsg" data-kind="error">{{ correction.errors.get("name_latin") }}</span>{% endif %}{% endif %}
+      </dd>
+    </div>
+    <div class="guardian-detail-full">
+      <dt>{{ tr.t("students-detail-account") }}</dt>
+      <dd>
+        {% if !invite.chip_label.is_empty() %}{{ inviting::meta_state(invite) }}{% else %}<span class="t-small" data-testid="guardian-invite-ask">{{ tr.t("guardians-invitation-ask") }}</span>{% endif %}
+      </dd>
+    </div>
+  </dl>
 </section>
-<div class="guardian-record-account">{{ inviting::record(invite) }}</div>
+
+<section class="stack" aria-labelledby="g-comms-h" data-inline-card data-editing="{{ comms_correction }}">
+  <div class="guardian-inline-head">
+    <h2 class="t-heading" id="g-comms-h">{{ tr.t("guardians-section-comms") }}</h2>
+    {% if write %}
+    <button type="button" class="icon-btn guardian-inline-edit" data-inline-edit aria-label="{{ tr.t("students-edit-action") }}" title="{{ tr.t("students-edit-action") }}"{% if comms_correction %} hidden{% endif %}><svg class="icon icon-md" aria-hidden="true"><use href="#i-pencil"/></svg></button>
+    <form method="post" action="{{ correct_action }}" id="guardian-comms-form" class="guardian-inline-actions" data-inline-actions{% if !comms_correction %} hidden{% endif %}>
+      <input type="hidden" name="inline" value="comms">
+      <button class="icon-btn guardian-inline-save" type="submit" aria-label="{{ tr.t("students-submit-save") }}" title="{{ tr.t("students-submit-save") }}"><svg class="icon icon-md" aria-hidden="true"><use href="#i-check"/></svg></button>
+      <button class="icon-btn" type="button" data-inline-cancel aria-label="{{ tr.t("action-cancel") }}" title="{{ tr.t("action-cancel") }}"><svg class="icon icon-md" aria-hidden="true"><use href="#i-x"/></svg></button>
+    </form>
+    {% endif %}
+  </div>
+  <dl class="guardian-inline-details guardian-comms-details" data-inline-details>
+    {% if contact %}
+    <div class="guardian-comms-phone" data-testid="guardian-number">
+      <dt>{{ tr.t("guardians-section-number") }}</dt>
+      <dd>
+        <span class="guardian-phone-main"{% if write && can_change_number %} data-inline-value{% endif %}>
+          {% if number.number.is_empty() %}
+          <span class="t-body">{{ tr.t("call-no-number") }}</span>
+          {% else %}
+          <bdi dir="ltr" class="student-number" data-testid="current-number">{{ number.number }}</bdi>
+          {% if write && !number.verified %}
+          <button type="button" class="verified-chip verified-chip-action" command="show-modal" commandfor="guardian-verify-sheet" aria-haspopup="dialog" data-verified="false" data-testid="number-chip">{{ number.verified_label }}</button>
+          {% else %}
+          <span class="verified-chip" data-verified="{{ number.verified }}" data-testid="number-chip">{% if number.verified %}<svg class="icon verified-chip-icon" aria-hidden="true"><use href="#i-check"/></svg>{% endif %}{{ number.verified_label }}</span>
+          {% endif %}
+          {% endif %}
+        </span>
+        {% if write && can_change_number %}
+        <input type="hidden" name="phone_was" value="{{ number.number }}" form="guardian-comms-form">
+        <span class="field-wrap" data-inline-field{% if !comms_correction %} hidden{% endif %}><input class="field-input" id="phone" type="tel" name="phone" form="guardian-comms-form" aria-label="{{ tr.t("guardians-field-phone") }}" value="{{ number_input }}" dir="ltr" autocomplete="off"></span>
+        {% if !number_form.errors.get("phone").is_empty() %}<span class="fmsg" data-kind="error">{{ number_form.errors.get("phone") }}</span>{% endif %}
+        {% endif %}
+      </dd>
+      {% if !number.shared.is_empty() %}
+      <div class="guardian-shared" data-testid="shared-number-notice">{{ fb::banner("warning", tr.t("guardians-shared-notice")) }}
+        <ul class="history-list">{% for n in number.shared %}<li class="history-item">{{ n }}</li>{% endfor %}</ul></div>
+      {% endif %}
+    </div>
+    <div>
+      <dt>{{ tr.t("guardians-detail-email") }}</dt>
+      <dd>
+        <span{% if write && can_change_number %} data-inline-value{% endif %}>{% if correction.email.is_empty() %}{{ tr.t("guardians-detail-none") }}{% else %}<bdi dir="ltr">{{ correction.email }}</bdi>{% endif %}</span>
+        {% if write && can_change_number %}<span class="field-wrap" data-inline-field{% if !comms_correction %} hidden{% endif %}><input class="field-input" type="email" name="email" form="guardian-comms-form" aria-label="{{ tr.t("guardians-detail-email") }}" value="{{ correction.email }}" dir="ltr"></span>{% if comms_correction && !correction.errors.get("email").is_empty() %}<span class="fmsg" data-kind="error">{{ correction.errors.get("email") }}</span>{% endif %}{% endif %}
+      </dd>
+    </div>
+    {% endif %}
+    <div>
+      <dt>{{ tr.t("guardians-detail-language") }}</dt>
+      <dd>
+        <span data-inline-value>{{ language_label }}</span>
+        {% if write %}<span class="field-wrap select-wrap" data-inline-field{% if !comms_correction %} hidden{% endif %}><select class="field-input" name="language" form="guardian-comms-form" aria-label="{{ tr.t("guardians-detail-language") }}">{% for choice in languages %}<option value="{{ choice.value }}"{% if choice.value == correction.language %} selected{% endif %}>{{ choice.label }}</option>{% endfor %}</select><span class="select-chevron" aria-hidden="true"><svg class="icon icon-md"><use href="#i-chevron-down"/></svg></span></span>{% endif %}
+      </dd>
+    </div>
+  </dl>
+</section>
 
 <section class="stack" aria-labelledby="g-children-h">
   <h2 class="t-heading" id="g-children-h">{{ tr.t("guardians-section-children") }}</h2>
@@ -55,7 +138,11 @@
       <div class="guardian-row-main">
         <div class="guardian-row-name"><a class="link" href="{{ c.href }}">{{ c.name }}</a></div>
         <div class="guardian-row-detail"><span>{{ c.relationship }}</span><span class="student-id">{{ c.school_number }}</span><span>{{ c.status }}</span>
-          <span class="verified-chip" data-verified="{{ c.verified }}">{% if c.verified %}<svg class="icon verified-chip-icon" aria-hidden="true"><use href="#i-check"/></svg>{% endif %}{{ c.verified_label }}</span></div>
+          {% if write && !c.verified %}
+          <button type="button" class="verified-chip verified-chip-action" command="show-modal" commandfor="guardian-verify-sheet" aria-haspopup="dialog" data-verified="false">{{ c.verified_label }}</button>
+          {% else %}
+          <span class="verified-chip" data-verified="{{ c.verified }}">{% if c.verified %}<svg class="icon verified-chip-icon" aria-hidden="true"><use href="#i-check"/></svg>{% endif %}{{ c.verified_label }}</span>
+          {% endif %}</div>
         {% if let Some(f) = &c.permissions %}
         {% let guardian_permissions = true %}
         {% include "students/_inline_permissions.html" %}
@@ -71,50 +158,52 @@
   </ul>
 </section>
 
-{% if contact %}
-<section class="stack" aria-labelledby="g-number-h" data-testid="guardian-number">
-  <h2 class="t-heading" id="g-number-h">{{ tr.t("guardians-section-number") }}</h2>
-  {% if number.number.is_empty() %}
-  <p class="t-body">{{ tr.t("call-no-number") }}</p>
-  {% else %}
-  <p class="t-body"><bdi dir="ltr" class="student-number" data-testid="current-number">{{ number.number }}</bdi>
-    <span class="verified-chip" data-verified="{{ number.verified }}" data-testid="number-chip">{% if number.verified %}<svg class="icon verified-chip-icon" aria-hidden="true"><use href="#i-check"/></svg>{% endif %}{{ number.verified_label }}</span>
-    <a class="btn" data-variant="secondary" href="tel:{{ number.tel }}"><svg class="icon icon-md" aria-hidden="true"><use href="#i-phone"/></svg><span>{{ tr.t("call-action") }}</span></a></p>
-  {% endif %}
-  {% if !number.shared.is_empty() %}
-  <div data-testid="shared-number-notice">{{ fb::banner("warning", tr.t("guardians-shared-notice")) }}
-    <ul class="history-list">{% for n in number.shared %}<li class="history-item">{{ n }}</li>{% endfor %}</ul></div>
-  {% endif %}
-  {% if !number.history.is_empty() %}
-  <h3 class="t-caption">{{ tr.t("guardians-number-history") }}</h3>
-  <ul class="history-list" data-testid="number-history">
-    {% for h in number.history %}<li class="history-item"><bdi dir="ltr">{{ h.text }}</bdi> <span class="history-meta">{{ h.verified_label }}{% if !h.reason.is_empty() %} · {{ h.reason }}{% endif %}</span></li>{% endfor %}
-  </ul>
-  {% endif %}
-  {% if write && can_change_number %}
-  <details class="record-form"{% if number_open %} open{% endif %} data-testid="number-form">
-    <summary class="btn" data-variant="secondary">{{ tr.t("guardians-number-change") }}</summary>
-    <form method="post" action="{{ number_action }}" class="stack student-form" novalidate>
-      {% if !number_form.conflict.is_empty() %}
-      {{ fb::banner("warning", tr.t("guardians-number-conflict")) }}
-      <ul class="history-list">{% for n in number_form.conflict %}<li class="history-item">{{ n }}</li>{% endfor %}</ul>
-      {% call choices::checkbox("confirm_phone", tr.t("guardians-number-confirm-shared"), number_form.confirm_shared) %}{% endcall %}
-      {% endif %}
-      {% call inputs::field("phone", tr.t("guardians-field-phone"), "ltr", number_form.phone, tr.t("guardians-number-unverified-help"), number_form.errors.get("phone"), true, false, false, "", "tel", "off") %}{% endcall %}
-      {% call inputs::textarea("reason", tr.t("field-reason"), 500, number_form.reason, "", number_form.errors.get("reason"), true) %}{% endcall %}
-      {% call actions::button(tr.t("guardians-number-change-confirm"), "primary", "submit") %}{% endcall %}
-    </form>
-  </details>
-  {% endif %}
+{% if write && !merge_href.is_empty() %}
+<section class="stack" aria-labelledby="g-merge-h">
+  <h2 class="t-heading" id="g-merge-h">{{ tr.t("guardians-merge-section") }}</h2>
+  <p class="t-small">{{ tr.t("guardians-merge-hint") }}</p>
+  <p><a class="btn" data-variant="secondary" href="{{ merge_href }}" data-testid="guardian-merge">{{ tr.t("guardians-merge-action") }}</a></p>
 </section>
 {% endif %}
+</div>
 
-{% if write %}
-<section class="stack" aria-labelledby="g-verify-h" data-testid="guardian-verify">
-  <h2 class="t-heading" id="g-verify-h">{{ tr.t("guardians-section-verify") }}</h2>
-  <details class="record-form"{% if verify_open %} open{% endif %}>
-    <summary class="btn" data-variant="secondary">{{ tr.t("guardians-verify-open") }}</summary>
-    <form method="post" action="{{ verify_action }}" class="stack student-form" novalidate>
+{% if contact && write && can_change_number %}
+<dialog class="sheet" id="guardian-phone-reason" data-testid="number-form" aria-labelledby="guardian-phone-reason-title"{% if number_open %} open{% endif %}>
+  <div class="sheet-handle" aria-hidden="true"></div>
+  <div class="sheet-head">
+    <h2 class="sheet-title t-heading" id="guardian-phone-reason-title">{{ tr.t("guardians-number-change") }}</h2>
+    <button type="button" class="sheet-close" data-reason-cancel aria-label="{{ tr.t("action-close") }}"><svg class="icon icon-lg" aria-hidden="true"><use href="#i-x"/></svg></button>
+  </div>
+  <div class="sheet-body stack">
+    {% if !number_form.conflict.is_empty() %}
+    {{ fb::banner("warning", tr.t("guardians-number-conflict")) }}
+    <ul class="history-list">{% for n in number_form.conflict %}<li class="history-item">{{ n }}</li>{% endfor %}</ul>
+    <label class="check"><input class="check-input" type="checkbox" name="confirm_phone" value="1" form="guardian-comms-form"{% if number_form.confirm_shared %} checked{% endif %}><span class="check-mark" aria-hidden="true"><svg class="icon icon-sm" aria-hidden="true"><use href="#i-check"/></svg></span><span class="check-label">{{ tr.t("guardians-number-confirm-shared") }}</span></label>
+    {% endif %}
+    {% if !number_form.errors.get("phone").is_empty() %}{{ fb::banner("error", number_form.errors.get("phone")) }}{% endif %}
+    <div class="field">
+      <label class="field-label" for="guardian-phone-reason-input">{{ tr.t("field-reason") }} <span class="req" aria-hidden="true">*</span></label>
+      <textarea class="field-input dialog-reason-input" id="guardian-phone-reason-input" name="reason" form="guardian-comms-form" maxlength="500" dir="auto" data-reason>{{ number_form.reason }}</textarea>
+      <p class="fmsg" data-kind="help">{{ tr.t("guardians-number-unverified-help") }}</p>
+      {% if !number_form.errors.get("reason").is_empty() %}<p class="fmsg" data-kind="error">{{ number_form.errors.get("reason") }}</p>{% endif %}
+    </div>
+    <div class="sheet-actions">
+      <button class="btn" data-variant="secondary" type="button" data-reason-cancel>{{ tr.t("action-cancel") }}</button>
+      <button class="btn" data-variant="primary" type="submit" form="guardian-comms-form" data-confirm>{{ tr.t("guardians-number-change-confirm") }}</button>
+    </div>
+  </div>
+</dialog>
+{% endif %}
+
+{% if write && (needs_verification || verify_open) %}
+<dialog class="sheet" id="guardian-verify-sheet" data-testid="guardian-verify" aria-labelledby="guardian-verify-sheet-title"{% if verify_open %} open{% endif %}>
+  <div class="sheet-handle" aria-hidden="true"></div>
+  <div class="sheet-head">
+    <h2 class="sheet-title t-heading" id="guardian-verify-sheet-title">{{ tr.t("guardians-section-verify") }}</h2>
+    <form method="dialog"><button class="sheet-close" aria-label="{{ tr.t("action-close") }}" formnovalidate><svg class="icon icon-lg" aria-hidden="true"><use href="#i-x"/></svg></button></form>
+  </div>
+  <div class="sheet-body">
+    <form method="post" action="{{ verify_action }}" class="stack" novalidate>
       {% call choices::radio_group("document", tr.t("guardians-verify-document"), documents, verify_form.document, verify_form.errors.get("document"), false, true) %}{% endcall %}
       <p class="t-small">{{ tr.t("guardians-verify-covers") }}</p>
       {% call choices::checkbox("identity_always", tr.t("guardians-verify-identity"), true, false, true) %}{% endcall %}
@@ -122,33 +211,12 @@
       <label class="check"><input class="check-input" type="checkbox" name="student_id" value="{{ l.student_id }}"{% if l.checked %} checked{% endif %}><span class="check-mark" aria-hidden="true"><svg class="icon icon-sm" aria-hidden="true"><use href="#i-check"/></svg></span><span class="check-label">{{ tr.t("guardians-verify-link") }}: {{ l.label }}</span></label>
       {% endfor %}
       {% if contact && has_number %}{% call choices::checkbox("verify_number", tr.t("guardians-verify-number"), verify_form.number) %}{% endcall %}{% endif %}
-      <div class="cluster">
-        {% if queue %}<button type="submit" class="btn" data-variant="primary" name="next" value="1"><span class="btn-label">{{ tr.t("guardians-verify-next") }}</span></button>{% endif %}
-        <button type="submit" class="btn" data-variant="{% if queue %}secondary{% else %}primary{% endif %}"><span class="btn-label">{{ tr.t("guardians-verify-confirm") }}</span></button>
+      <div class="sheet-actions">
+        <a class="btn" data-variant="secondary" href="{{ record_href }}" data-sheet-close>{{ tr.t("action-cancel") }}</a>
+        {% if queue %}<button type="submit" class="btn" data-variant="secondary"><span class="btn-label">{{ tr.t("guardians-verify-confirm") }}</span></button><button type="submit" class="btn" data-variant="primary" name="next" value="1"><span class="btn-label">{{ tr.t("guardians-verify-next") }}</span></button>{% else %}<button type="submit" class="btn" data-variant="primary"><span class="btn-label">{{ tr.t("guardians-verify-confirm") }}</span></button>{% endif %}
       </div>
     </form>
-  </details>
-</section>
-{% if !merge_href.is_empty() %}
-<section class="stack" aria-labelledby="g-merge-h">
-  <h2 class="t-heading" id="g-merge-h">{{ tr.t("guardians-merge-section") }}</h2>
-  <p class="t-small">{{ tr.t("guardians-merge-hint") }}</p>
-  <p><a class="btn" data-variant="secondary" href="{{ merge_href }}" data-testid="guardian-merge">{{ tr.t("guardians-merge-action") }}</a></p>
-</section>
-{% endif %}
-
-<section class="stack" aria-labelledby="g-edit-h">
-  <h2 class="t-heading" id="g-edit-h">{{ tr.t("guardians-section-correct") }}</h2>
-  <details class="record-form"{% if correction_open %} open{% endif %}>
-    <summary class="btn" data-variant="secondary">{{ tr.t("guardians-correct-open") }}</summary>
-    <form method="post" action="{{ correct_action }}" class="stack student-form" novalidate>
-      {% call inputs::field("name_ar", tr.t("field-name-ar"), "text", correction.name_ar, "", correction.errors.get("name_ar")) %}{% endcall %}
-      {% call inputs::field("name_latin", tr.t("field-name-latin"), "ltr", correction.name_latin, "", correction.errors.get("name_latin")) %}{% endcall %}
-      {% call inputs::select("language", tr.t("guardians-field-language"), languages, correction.language, "", correction.errors.get("language")) %}{% endcall %}
-      {% if contact %}{% call inputs::field("email", tr.t("guardians-field-email"), "ltr", correction.email, "", correction.errors.get("email"), false, false, false, "", "email", "off") %}{% endcall %}{% endif %}
-      {% call actions::button(tr.t("students-submit-save"), "primary", "submit") %}{% endcall %}
-    </form>
-  </details>
-</section>
+  </div>
+</dialog>
 {% endif %}
 {% endblock %}
