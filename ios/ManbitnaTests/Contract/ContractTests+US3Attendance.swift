@@ -149,7 +149,7 @@ extension ContractTests {
         _ = try await read("listOutstandingRegisters(page)") {
             try await director.api.attendance.listOutstandingRegisters(path: .init(membershipId: membershipId), query: .init()).ok.body.json
         }
-        let untouched = try await Self.untouchedRegisters(of: director, limit: 10)
+        let untouched = try await Self.untouchedRegisters(of: director, limit: 20)
         var reminded = false
         for sessionId in untouched where !reminded {
             do {
@@ -215,20 +215,21 @@ extension ContractTests {
         let sessions = try await read("listSessions(untouched)") {
             try await session.api.scheduling.listSessions(
                 path: .init(membershipId: session.membershipId),
-                query: .init(from: isoDay(offset: -6), to: isoDay())
+                query: .init(from: isoDay(offset: -10), to: isoDay(offset: 1))
             ).ok.body.json
         }
         var found: [String] = []
         for item in sessions where found.count < limit {
-            // A cancelled session (`409 session_cancelled`) or a non-anchor session of a daily register
-            // (`404 no_register_for_session`) has no register of its own: not one to take.
+            // A cancelled session (`409 session_cancelled`), a non-anchor session of a daily register
+            // (`404 no_register_for_session`), or a tomorrow session across a timezone boundary
+            // (`422 session_in_future`) has no writable register of its own yet.
             let register: Wire.RegisterView
             do {
                 register = try await session.api.attendance.getRegister(
                     path: .init(membershipId: session.membershipId, sessionId: item.id)
                 ).ok.body.json
             } catch let failure as ClientError
-                where ["session_cancelled", "no_register_for_session"].contains((failure.underlyingError as? APIProblem)?.code)
+                where ["session_cancelled", "no_register_for_session", "session_in_future"].contains((failure.underlyingError as? APIProblem)?.code)
             {
                 continue
             } catch {
