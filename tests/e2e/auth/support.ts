@@ -91,7 +91,14 @@ export async function sessionCookies(browser: Browser, baseURL: string, email: s
     await expect(page).toHaveURL(/\/sign-in\/code\?email=/);
     const [, code] = await mailTo(context.request, email, /\b(\d{6})\b/);
     await page.fill('#code', code); // six digits submit the form
-    await page.waitForURL((url) => !url.pathname.startsWith('/sign-in'));
+    try {
+      await page.waitForURL((url) => !url.pathname.startsWith('/sign-in'), { timeout: 5_000 });
+    } catch {
+      if (new URL(page.url()).pathname.startsWith('/sign-in')) {
+        await page.locator('form[action="/sign-in/code"] button[type="submit"]').click();
+      }
+      await page.waitForURL((url) => !url.pathname.startsWith('/sign-in'));
+    }
     const cookies = await context.cookies();
     await context.close();
     writeFileSync(cacheFile(port, email), JSON.stringify(cookies));

@@ -333,8 +333,8 @@ pub async fn push_reachability(
 
 /// Rolls one UTC day into `push_daily_stats`. Inside a system job transaction.
 pub async fn rollup_push_daily_stats(client: &impl GenericClient, day: chrono::NaiveDate) -> Result<i64> {
-    let row = client
-        .query_one("SELECT app.rollup_push_daily_stats($1)", &[&day])
+    let rows = client
+        .query_typed("SELECT app.rollup_push_daily_stats($1)", &[(&day, Type::DATE)])
         .await?;
-    Ok(row.try_get(0)?)
+    Ok(rows[0].try_get(0)?)
 }
