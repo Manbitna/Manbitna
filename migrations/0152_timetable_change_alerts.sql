@@ -5,5 +5,5 @@ ALTER TABLE inbox_alert_intents ADD CONSTRAINT inbox_alert_intents_feature_kind_
     'progress', 'activity', 'voice_lesson', 'activity_reply', 'tuition_payment', 'timetable_change'
 ));
 
--- A lesson added once and undone at once stays silent: its 039 outbox row waits (0150 `not_before`).
+-- A lesson added once and undone at once stays silent: its 039 outbox row waits (0151 `not_before`).
 GRANT UPDATE (not_before) ON attendance_outbox TO manbitna_app;
