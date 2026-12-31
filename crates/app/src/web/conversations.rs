@@ -491,16 +491,23 @@ async fn render_workspace(
     };
     let membership_id = req.actor.membership_id;
 
-    let active = match active_id {
-        Some(cid) => {
-            let page_data = match conversations::posts::get_changes(&req, cid, None, 50, &guardian_label).await {
-                Ok(p) => p,
-                Err(Refusal::Missing | Refusal::Forbidden) if requested_id.is_some() => {
-                    return Err(auth.problem(ProblemCode::NotFound));
-                }
-                Err(_) => return Ok(see_other(&conv_base)),
-            };
-            if requested_id.is_some() && page_data.conversation.last_post_pos > 0 {
+    let is_operator = req.actor.operator.is_some();
+    let active_data = match active_id {
+        Some(cid) => match conversations::posts::get_changes(&req, cid, None, 50, &guardian_label).await {
+            Ok(p) => Some((cid, p)),
+            Err(Refusal::Missing | Refusal::Forbidden) if requested_id.is_some() => {
+                return Err(auth.problem(ProblemCode::NotFound));
+            }
+            Err(Refusal::Db(e)) => return Err(auth.internal(e)),
+            Err(_) if requested_id.is_some() => return Ok(see_other(&conv_base)),
+            Err(_) => None,
+        },
+        None => None,
+    };
+
+    let active = match active_data {
+        Some((cid, page_data)) => {
+            if requested_id.is_some() && !is_operator && page_data.conversation.last_post_pos > 0 {
                 let _ = conversations::posts::update_participation(
                     &req,
                     cid,
@@ -654,7 +661,7 @@ async fn render_workspace(
                 last: String::new(),
                 updated: relative_time(tr, now_ms, s.updated_at),
                 updated_full: fmt.datetime(s.updated_at),
-                unread_count: if is_sel && requested_id.is_some() { 0 } else { s.unread_count },
+                unread_count: if is_sel && requested_id.is_some() && !is_operator { 0 } else { s.unread_count },
             }
         }
         // An older private thread, under its own rules.

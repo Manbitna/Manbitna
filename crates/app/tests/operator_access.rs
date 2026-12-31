@@ -217,6 +217,10 @@ impl Site {
                 failed.push(format!("{} {path}", page.status));
                 continue;
             }
+            if page.status.is_redirection() && page.header("location") == path {
+                failed.push(format!("{} {path} -> self", page.status));
+                continue;
+            }
             if page.status == StatusCode::OK && page.body.contains("class=\"app-shell\"") {
                 assert!(page.body.contains("data-testid=\"support-bar\""), "no support bar on {path}");
             }
@@ -434,4 +438,126 @@ async fn the_apps_act_as_a_member_and_read_what_the_member_reads() {
     assert_eq!(site.api(Method::POST, &format!("{school}/{access_id}/end"), &manager, "").await.0, StatusCode::NO_CONTENT);
     let after = site.api(Method::GET, &format!("/api/v1/m/{}/context", ids::MEMBERSHIP_SIDR_AMINA_GUARDIAN), &bound, "").await.0;
     assert_eq!(after, StatusCode::UNAUTHORIZED);
+}
+
+/// 053 FR-007, FR-016: opening conversations as an operator must not write member windows,
+/// participation/read state, or auto-pause rooms, and must never loop on 303 back to itself.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn operator_opens_conversations_without_writing_or_looping() {
+    let Some(site) = site().await else { return };
+    let owner = &site.db.owner;
+    owner
+        .execute(
+            "INSERT INTO conversation_settings (school_id, group_chat_enabled, notice_discussions_enabled) \
+             VALUES ($1, true, true) \
+             ON CONFLICT (school_id) DO UPDATE SET group_chat_enabled = true, notice_discussions_enabled = true",
+            &[&ids::SIDR],
+        )
+        .await
+        .unwrap();
+
+    // Ended staff membership to act as an inactive room moderator.
+    let (ended_person, ended_member) = (access_tests::new_id(), access_tests::new_id());
+    owner
+        .execute(
+            "INSERT INTO persons (id, school_id, name_latin, name_search) VALUES ($1, $2, 'Former Mod', 'former mod')",
+            &[&ended_person, &ids::SIDR],
+        )
+        .await
+        .unwrap();
+    owner
+        .execute(
+            "INSERT INTO memberships (id, school_id, person_id, role, status, starts_on, ends_on) \
+             VALUES ($1, $2, $3, 'teacher', 'invited', current_date - 30, current_date - 1)",
+            &[&ended_member, &ids::SIDR, &ended_person],
+        )
+        .await
+        .unwrap();
+
+    let (room_active, room_inactive_mod) = (access_tests::new_id(), access_tests::new_id());
+    for (room, name, moderator, body) in [
+        (room_active, "غرفة المعلمين", ids::MEMBERSHIP_SIDR_DIRECTOR, "مرحبا بالمعلمين"),
+        (room_inactive_mod, "غرفة مشرف سابق", ended_member, "رسالة سابقة"),
+    ] {
+        owner
+            .execute(
+                "INSERT INTO conversations (id, school_id, kind, name, purpose, created_by_membership_id, moderator_membership_id, state, last_change_pos, last_post_pos) \
+                 VALUES ($1, $2, 'group_room', $3, 'تنسيق', $4, $5, 'active', 1, 1)",
+                &[&room, &ids::SIDR, &name, &ids::MEMBERSHIP_SIDR_DIRECTOR, &moderator],
+            )
+            .await
+            .unwrap();
+        owner
+            .execute(
+                "INSERT INTO conversation_segments (id, school_id, conversation_id, segment_kind, starts_on, added_by_membership_id) \
+                 VALUES ($1, $2, $3, 'all_staff', current_date - 7, $4)",
+                &[&access_tests::new_id(), &ids::SIDR, &room, &ids::MEMBERSHIP_SIDR_DIRECTOR],
+            )
+            .await
+            .unwrap();
+        owner
+            .execute(
+                "INSERT INTO conversation_posts (id, school_id, conversation_id, post_pos, kind, author_membership_id, author_role, author_name_snapshot, body, body_norm) \
+                 VALUES ($1, $2, $3, 1, 'message', $4, 'director', 'المدير', $5, $5)",
+                &[&access_tests::new_id(), &ids::SIDR, &room, &ids::MEMBERSHIP_SIDR_DIRECTOR, &body],
+            )
+            .await
+            .unwrap();
+    }
+
+    let (console, email) = site.operator().await;
+    let access = site.open(&console, &email, "read").await;
+    let (support, _) = site.enter(&console, &access, Some(ids::MEMBERSHIP_SIDR_AMINA_TEACHER)).await;
+
+    let list = site.get("/s/sidr/teacher/conversations", &support).await;
+    assert_eq!(list.status, StatusCode::OK, "{}", list.body);
+    assert!(list.body.contains("data-testid=\"support-bar\""), "{}", list.body);
+    assert!(list.body.contains("غرفة المعلمين"), "{}", list.body);
+
+    for room in [room_active, room_inactive_mod] {
+        let detail = site.get(&format!("/s/sidr/teacher/conversations/{room}"), &support).await;
+        assert_eq!(detail.status, StatusCode::OK, "{}", detail.body);
+        assert!(detail.body.contains("data-testid=\"support-bar\""), "{}", detail.body);
+    }
+
+    let rooms = vec![room_active, room_inactive_mod];
+    let windows: i64 = owner
+        .query_one(
+            "SELECT count(*) FROM conversation_member_windows WHERE school_id = $1 AND membership_id = $2 AND conversation_id = ANY($3)",
+            &[&ids::SIDR, &ids::MEMBERSHIP_SIDR_AMINA_TEACHER, &rooms],
+        )
+        .await
+        .unwrap()
+        .get(0);
+    assert_eq!(windows, 0, "operator GET must not create member windows");
+
+    let participation: i64 = owner
+        .query_one(
+            "SELECT count(*) FROM conversation_participation WHERE school_id = $1 AND membership_id = $2 AND conversation_id = ANY($3)",
+            &[&ids::SIDR, &ids::MEMBERSHIP_SIDR_AMINA_TEACHER, &rooms],
+        )
+        .await
+        .unwrap()
+        .get(0);
+    assert_eq!(participation, 0, "operator GET must not touch participation/read state");
+
+    let state: String = owner
+        .query_one(
+            "SELECT state FROM conversations WHERE school_id = $1 AND id = $2",
+            &[&ids::SIDR, &room_inactive_mod],
+        )
+        .await
+        .unwrap()
+        .get(0);
+    assert_eq!(state, "active", "operator GET must not auto-pause room");
+
+    let events: i64 = owner
+        .query_one(
+            "SELECT count(*) FROM conversation_moderation_events WHERE school_id = $1 AND conversation_id = $2",
+            &[&ids::SIDR, &room_inactive_mod],
+        )
+        .await
+        .unwrap()
+        .get(0);
+    assert_eq!(events, 0, "operator GET must not write moderation events");
 }

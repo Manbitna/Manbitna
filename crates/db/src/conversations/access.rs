@@ -70,17 +70,19 @@ pub async fn require_access(
     );
     let rows = req.tx.query_typed(&sql, &[(&conversation_id, Type::UUID)]).await?;
     let Some(row) = rows.first() else {
-        let _ = req
-            .tx
-            .query_typed(
-                "UPDATE conversation_member_windows
-                 SET ended_at = coalesce(ended_at, now())
-                 WHERE school_id = app.current_school_id()
-                   AND conversation_id = $1
-                   AND membership_id = app.current_membership_id()",
-                &[(&conversation_id, Type::UUID)],
-            )
-            .await;
+        if req.actor.operator.is_none() {
+            let _ = req
+                .tx
+                .query_typed(
+                    "UPDATE conversation_member_windows
+                     SET ended_at = coalesce(ended_at, now())
+                     WHERE school_id = app.current_school_id()
+                       AND conversation_id = $1
+                       AND membership_id = app.current_membership_id()",
+                    &[(&conversation_id, Type::UUID)],
+                )
+                .await;
+        }
         return Err(Refusal::Missing);
     };
 
@@ -90,6 +92,20 @@ pub async fn require_access(
 
     let history_from_pos: i64 = if kind != ConversationKind::GroupRoom {
         0
+    } else if req.actor.operator.is_some() {
+        let win = req
+            .tx
+            .query_typed(
+                "SELECT history_from_pos
+                 FROM conversation_member_windows
+                 WHERE school_id = app.current_school_id()
+                   AND conversation_id = $1
+                   AND membership_id = app.current_membership_id()
+                   AND ended_at IS NULL",
+                &[(&conversation_id, Type::UUID)],
+            )
+            .await?;
+        win.first().map_or(last_post_pos, |r| r.get(0))
     } else {
         let win = req
             .tx
@@ -169,6 +185,9 @@ pub async fn enforce_active_moderator(
 ) -> Result<ConversationState, Refusal> {
     if access.state != ConversationState::Active || access.moderator_active {
         return Ok(access.state);
+    }
+    if req.actor.operator.is_some() {
+        return Ok(ConversationState::Paused);
     }
     let updated = req
         .tx
