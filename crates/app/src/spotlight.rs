@@ -598,6 +598,8 @@ fn value_words(actor: &db::context::Actor, tr: Translator, fmt: &SchoolFormat, d
         other_currency: tr.t("spotlight-words-currency-other"),
         payment,
         message,
+        // No task takes a time yet (064 T076).
+        lesson: String::new(),
         guardians: tr.t("spotlight-words-guardians"),
         students: tr.t("spotlight-words-students"),
     }

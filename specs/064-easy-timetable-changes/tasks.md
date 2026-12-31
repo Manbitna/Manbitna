@@ -167,7 +167,7 @@ the window says who will be told, so it must be true from the first release.
 
 **Independent test**: quickstart V13, as director, administrator and teacher.
 
-- [ ] T074 [P] [US4] Tests in `crates/domain/src/spotlight_values.rs`, `tests/access/tests/spotlight.rs` and `crates/app/tests/spotlight_web.rs`: typed times, any order, two similar names, everyday words in three languages, order before typing, roles, words not understood (FR-041 to FR-044)
+- [X] T074 [P] [US4] Tests in `crates/domain/src/spotlight_values.rs`, `tests/access/tests/spotlight.rs` and `crates/app/tests/spotlight_web.rs`: typed times, any order, two similar names, everyday words in three languages, order before typing, roles, words not understood (FR-041 to FR-044)
 - [ ] T075 [US4] Read a time of day in `crates/domain/src/spotlight_values.rs` (FR-042)
 - [ ] T076 [US4] `add-extra-lesson` and `change-timetable` in `crates/app/src/spotlight.rs`, their words in `locales/`, their place before typing (FR-041, FR-043, FR-044)
 - [ ] T077 [P] [US4] Open both from Android `app/home/SearchScreen.kt`, `SpotlightParts.kt`, with a case in `SpotlightRolesTest.kt`
