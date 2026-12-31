@@ -1445,6 +1445,7 @@
     <string name="problem_email_in_use">This email address belongs to another person of the school.</string>
     <string name="problem_duplicate_reviewed">This pair of students has already been reviewed.</string>
     <string name="guardians_section_details">Details</string>
+    <string name="guardians_section_comms">Communication</string>
     <string name="guardians_section_children">Children</string>
     <string name="guardians_section_number">Phone number</string>
     <string name="guardians_section_verify">Desk verification</string>

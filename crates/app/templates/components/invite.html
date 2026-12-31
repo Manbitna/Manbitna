@@ -8,6 +8,18 @@
 <form method="post" action="{{ a.post }}" hx-post="{{ a.post }}" hx-swap="none">{% for f in a.fields %}<input type="hidden" name="{{ f.0 }}" value="{{ f.1 }}">{% endfor %}<button type="submit" class="btn" data-variant="{{ variant }}"{% if wide %} data-size="wide"{% endif %}><svg class="icon icon-md" aria-hidden="true"><use href="#i-{{ a.icon }}"/></svg><span class="btn-label">{{ a.label }}</span></button></form>
 {% endif %}
 {% endmacro %}
+{% macro header_action(a) %}
+{% if a.post.is_empty() %}
+<a class="hdr-btn header-action" href="{{ a.href }}"{% if a.sheet %} hx-get="{{ a.href }}" hx-target="#invite-slot" hx-select="#invite-sheet" hx-swap="innerHTML ignoreTitle:true"{% endif %} aria-label="{{ a.label }}" title="{{ a.label }}"><svg class="icon icon-md" aria-hidden="true"><use href="#i-{{ a.icon }}"/></svg><span class="header-action-label">{{ a.label }}</span></a>
+{% else %}
+<form method="post" action="{{ a.post }}" hx-post="{{ a.post }}" hx-swap="none" class="hdr-action-form">{% for f in a.fields %}<input type="hidden" name="{{ f.0 }}" value="{{ f.1 }}">{% endfor %}<button type="submit" class="hdr-btn header-action" aria-label="{{ a.label }}" title="{{ a.label }}"><svg class="icon icon-md" aria-hidden="true"><use href="#i-{{ a.icon }}"/></svg><span class="header-action-label">{{ a.label }}</span></button></form>
+{% endif %}
+{% endmacro %}
+{% macro meta_state(o) %}
+{% if !o.chip_label.is_empty() %}
+<span class="invite-meta-state" data-testid="invite-offer">{{ content::status(o.chip_kind, o.chip_label) }}{% for a in o.items %}{{ action(a, "quiet", false) }}{% endfor %}</span>
+{% endif %}
+{% endmacro %}
 {% macro record(o) %}
 {% if !o.chip_label.is_empty() %}
 <div class="invite-record" data-testid="invite-offer">

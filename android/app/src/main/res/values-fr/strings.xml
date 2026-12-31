@@ -1445,6 +1445,7 @@
     <string name="guardians_section_details">Informations</string>
     <string name="guardians_section_children">Enfants</string>
     <string name="guardians_section_number">Numéro de téléphone</string>
+    <string name="guardians_section_comms">Communication</string>
     <string name="guardians_section_verify">Vérification au bureau</string>
     <string name="guardians_section_correct">Corriger les informations</string>
     <string name="guardians_detail_language">Langue de contact</string>

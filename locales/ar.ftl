@@ -1677,6 +1677,7 @@ problem-email-in-use = هذا البريد الإلكتروني مسجّل لش�
 problem-duplicate-reviewed = سبقت مراجعة هذا الزوج من الطلاب.
 
 guardians-section-details = البيانات
+guardians-section-comms = التواصل
 guardians-section-children = الأبناء
 guardians-section-number = رقم الهاتف
 guardians-section-verify = التحقّق في المكتب

@@ -799,8 +799,32 @@ nav.tabs[data-fit="tight"] > .tab[data-selected] {
 .band-actions {
   display: flex;
   flex-wrap: wrap;
+  align-items: center;
   gap: var(--mb-space-2);
   margin-inline-start: auto;
+}
+
+.hero-responsive {
+  container-type: inline-size;
+  container-name: hero;
+}
+
+@container hero (max-width: 640px) {
+  .band-actions .header-action {
+    inline-size: var(--mb-target);
+    block-size: var(--mb-target);
+    padding: 0;
+    justify-content: center;
+  }
+
+  .band-actions .header-action .header-action-label {
+    position: absolute;
+    inline-size: 1px;
+    block-size: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
 }
 
 .hdr-btn {
@@ -817,18 +841,27 @@ nav.tabs[data-fit="tight"] > .tab[data-selected] {
 
 .header-action {
   display: inline-flex;
+  align-items: center;
   gap: var(--mb-space-2);
   inline-size: auto;
   block-size: auto;
   min-block-size: var(--mb-target);
   padding: var(--mb-space-2) var(--mb-space-3);
+  font: inherit;
   font-weight: 600;
+  cursor: pointer;
   background-color: var(--mb-on-main);
   color: var(--mb-main);
   border: var(--mb-hair) solid var(--mb-on-main);
 }
 
-.band-actions .header-action + .header-action {
+.hdr-action-form {
+  display: contents;
+}
+
+.band-actions .header-action + .header-action,
+.band-actions .hdr-action-form + .header-action,
+.band-actions .header-action + .hdr-action-form .header-action {
   background-color: transparent;
   color: var(--mb-on-main);
 }
@@ -843,7 +876,9 @@ nav.tabs[data-fit="tight"] > .tab[data-selected] {
     color: var(--mb-main);
   }
 
-  .band-actions .header-action + .header-action:hover {
+  .band-actions .header-action + .header-action:hover,
+  .band-actions .hdr-action-form + .header-action:hover,
+  .band-actions .header-action + .hdr-action-form .header-action:hover {
     background-color: transparent;
     color: var(--mb-on-main);
   }

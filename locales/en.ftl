@@ -1624,6 +1624,7 @@ problem-email-in-use = This email address belongs to another person of the schoo
 problem-duplicate-reviewed = This pair of students has already been reviewed.
 
 guardians-section-details = Details
+guardians-section-comms = Communication
 guardians-section-children = Children
 guardians-section-number = Phone number
 guardians-section-verify = Desk verification

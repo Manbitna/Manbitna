@@ -1490,6 +1490,7 @@
     <string name="problem_email_in_use">هذا البريد الإلكتروني مسجّل لشخص آخر في المدرسة.</string>
     <string name="problem_duplicate_reviewed">سبقت مراجعة هذا الزوج من الطلاب.</string>
     <string name="guardians_section_details">البيانات</string>
+    <string name="guardians_section_comms">التواصل</string>
     <string name="guardians_section_children">الأبناء</string>
     <string name="guardians_section_number">رقم الهاتف</string>
     <string name="guardians_section_verify">التحقّق في المكتب</string>

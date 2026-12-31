@@ -1,7 +1,7 @@
 (() => {
   function init() {
     const section = document.querySelector('[data-student-inline]');
-    if (!section || section.dataset.inlineReady || !window.matchMedia('(min-width: 860px)').matches) return;
+    if (!section || section.dataset.inlineReady) return;
     const edit = section.querySelector('[data-inline-edit]');
     const actions = section.querySelector('[data-inline-actions]');
     const form = section.querySelector('#student-inline-form');
@@ -41,5 +41,4 @@
   }
   init();
   document.addEventListener('htmx:afterSettle', init);
-  window.addEventListener('resize', init);
 })();

@@ -143,7 +143,7 @@ async fn build(
         title: tr.t("guardians-add-title"),
         student_name: name,
         no_actions: Vec::new(),
-        back_href: format!("{record_href}?tab=guardians"),
+        back_href: record_href.clone(),
         problem,
         action: format!("{record_href}/guardians"),
         add_action: format!("{record_href}/guardians/add"),
@@ -219,7 +219,7 @@ async fn add_save(
         AddOutcome::Added(added) => {
             let actor = req.actor.clone();
             req.commit().await.map_err(|e| auth.internal(e))?;
-            let mut to = format!("{}?tab=guardians&notice=guardians-added", record_path(&actor, student_id));
+            let mut to = format!("{}?notice=guardians-added", record_path(&actor, student_id));
             if !added.warnings.is_empty() {
                 to.push_str(&format!("&warn={}", super::common::warn_param(&added.warnings)));
             }
@@ -422,7 +422,7 @@ async fn op_page(
         shell,
         title,
         no_actions: Vec::new(),
-        back_href: format!("{}?tab=guardians", record_path(&req.actor, student_id)),
+        back_href: record_path(&req.actor, student_id),
         problem,
         warning,
         kind,
@@ -447,6 +447,7 @@ async fn change_form_page(auth: Auth, headers: HeaderMap, Extension(db): Extensi
 async fn change_save(
     auth: Auth,
     State(config): State<Config>,
+    headers: HeaderMap,
     Extension(db): Extension<Db>,
     Path(params): Path<HashMap<String, String>>,
     body: Bytes,
@@ -459,6 +460,11 @@ async fn change_save(
     let tr = crate::page::translator_for_actor(&req.actor);
     let f = Form::parse(&body);
     let inline = f.get("inline_permissions").is_some();
+    let wants_json = inline
+        && headers
+            .get(axum::http::header::ACCEPT)
+            .and_then(|v| v.to_str().ok())
+            .is_some_and(|a| a.contains("application/json"));
     let guardian_page = f.get("guardian_page").is_some();
     let flag = |name| match f.get(name) {
         Some("true") => Some(true),
@@ -468,14 +474,24 @@ async fn change_save(
     if inline && ["attendance", "charges", "payer"].iter().any(|name| flag(name).is_none()) {
         return Err(auth.problem(ProblemCode::ValidationFailed));
     }
+    let effective_on = match f.get("effective_on") {
+        Some(_) => f.text("effective_on"),
+        None if inline => crate::students::today(&req).await.map_err(|e| auth.internal(e))?.to_string(),
+        None => String::new(),
+    };
+    let reason = match f.get("reason") {
+        Some(_) => f.text("reason"),
+        None if inline => tr.t("guardians-flags-label"),
+        None => String::new(),
+    };
     let input = ChangeInput {
         relationship: if inline { String::new() } else { f.text("relationship") },
         priority: None,
         receives_attendance: if inline { flag("attendance") } else { Some(f.get("attendance").is_some()) },
         can_see_charges: if inline { flag("charges") } else { Some(f.get("charges").is_some()) },
         is_payer: if inline { flag("payer") } else { Some(f.get("payer").is_some()) },
-        effective_on: f.text("effective_on"),
-        reason: f.text("reason"),
+        effective_on,
+        reason,
         payer: posted_payer(&f),
     };
     let outcome = crate::links::change_link(&req, student_id, guardian_id, &input, (config.now_ms)()).await.map_err(|e| auth.internal(e))?;
@@ -507,17 +523,39 @@ async fn change_save(
             let today = crate::students::today(&req).await.map_err(|e| auth.internal(e))?;
             req.commit().await.map_err(|e| auth.internal(e))?;
             let notice = if change.starts_on > today { "links-changed-scheduled" } else { "links-changed" };
+            if wants_json {
+                use axum::response::IntoResponse as _;
+                return Ok(no_store((StatusCode::OK, axum::Json(serde_json::json!({ "ok": true, "message": tr.t(notice) }))).into_response()));
+            }
             let target = if guardian_page {
                 school_path(&actor.school.slug, format_args!("/{}/guardians/{guardian_id}?notice={notice}", actor.role.as_str()))
             } else {
-                format!("{}?tab=guardians&notice={notice}", record_path(&actor, student_id))
+                format!("{}?notice={notice}", record_path(&actor, student_id))
             };
             Ok(see_other(&target))
         }
         ChangeOutcome::NotFound => Err(auth.problem(ProblemCode::NotFound)),
-        ChangeOutcome::Invalid(errors) => refuse(FormErrors::from_errors(&errors, tr), None, StatusCode::UNPROCESSABLE_ENTITY).await,
-        ChangeOutcome::Problem(code @ Code::NoPayerLeft) => refuse(payer_error(tr), None, code.status()).await,
-        ChangeOutcome::Problem(code) => refuse(FormErrors::default(), Some(code_text(code, tr)), code.status()).await,
+        ChangeOutcome::Invalid(errors) => {
+            if wants_json {
+                use axum::response::IntoResponse as _;
+                return Ok(no_store((StatusCode::UNPROCESSABLE_ENTITY, axum::Json(serde_json::json!({ "ok": false }))).into_response()));
+            }
+            refuse(FormErrors::from_errors(&errors, tr), None, StatusCode::UNPROCESSABLE_ENTITY).await
+        }
+        ChangeOutcome::Problem(code @ Code::NoPayerLeft) => {
+            if wants_json {
+                use axum::response::IntoResponse as _;
+                return Ok(no_store((code.status(), axum::Json(serde_json::json!({ "ok": false }))).into_response()));
+            }
+            refuse(payer_error(tr), None, code.status()).await
+        }
+        ChangeOutcome::Problem(code) => {
+            if wants_json {
+                use axum::response::IntoResponse as _;
+                return Ok(no_store((code.status(), axum::Json(serde_json::json!({ "ok": false }))).into_response()));
+            }
+            refuse(FormErrors::default(), Some(code_text(code, tr)), code.status()).await
+        }
     }
 }
 
@@ -584,7 +622,7 @@ async fn end_save(
         EndOutcome::Ended(_) => {
             let actor = req.actor.clone();
             req.commit().await.map_err(|e| auth.internal(e))?;
-            Ok(see_other(&format!("{}?tab=guardians&notice=links-ended", record_path(&actor, student_id))))
+            Ok(see_other(&format!("{}?notice=links-ended", record_path(&actor, student_id))))
         }
         EndOutcome::NotFound => Err(auth.problem(ProblemCode::NotFound)),
         EndOutcome::Invalid(errors) => refuse(FormErrors::from_errors(&errors, tr), None, false, StatusCode::UNPROCESSABLE_ENTITY).await,
@@ -631,7 +669,7 @@ async fn reorder_save(
             let actor = req.actor.clone();
             req.commit().await.map_err(|e| auth.internal(e))?;
             Ok(see_other(&format!(
-                "{}?tab=guardians&notice=links-reordered",
+                "{}?notice=links-reordered",
                 record_path(&actor, student_id)
             )))
         }
@@ -640,7 +678,7 @@ async fn reorder_save(
             let tr = crate::page::translator_for_actor(&req.actor);
             let title = tr.t("links-order-edit");
             let (_, layout, shell) = chrome(&req, &auth, &title).await?;
-            let back_href = format!("{}?tab=guardians", record_path(&req.actor, student_id));
+            let back_href = record_path(&req.actor, student_id);
             let loaded = crate::students::load(&req, student_id).await.map_err(|e| auth.internal(e))?
                 .map_err(|_| auth.problem(ProblemCode::NotFound))?;
             let current: Vec<_> = loaded.guardians.iter()

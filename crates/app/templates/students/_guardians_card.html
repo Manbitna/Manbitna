@@ -1,0 +1,101 @@
+{# The guardians card embedded in the student record overview (feature 002 T039, T097, 058 FR-002,
+   FR-007): all current guardians in contact priority order with reorder control, verification chip
+   (verifier detail on hover/focus), account chip, call/invite/⋯ actions, and directly interactive
+   permission toggle switches. Variables: `tr`, `guardians` (GuardiansView). #}
+{% import "components/feedback.html" as fb %}
+{% import "components/content.html" as content %}
+{% import "components/invite.html" as inviting %}
+{% if guardians.rows.is_empty() %}
+{% if let Some(add) = &guardians.no_guardian %}
+<div data-testid="no-guardian">{{ fb::banner("warning", tr.t("guardians-none"), tr.t("guardians-add-action"), add) }}</div>
+{% else %}
+<section class="stack student-guardians-card" id="student-guardians" aria-labelledby="student-guardians-h">
+  <div class="student-guardians-head">
+    <h2 class="t-heading" id="student-guardians-h">{{ tr.t("students-tab-guardians") }}</h2>
+  </div>
+  {{ fb::empty(tr.t("guardians-empty")) }}
+</section>
+{% endif %}
+{% else %}
+<section class="stack student-guardians-card" id="student-guardians" aria-labelledby="student-guardians-h" data-testid="first-guardian">
+  <div class="student-guardians-head">
+    <h2 class="t-heading" id="student-guardians-h">{{ tr.t("students-tab-guardians") }}</h2>
+    {% if !guardians.reorder_action.is_empty() %}
+    <details class="guardian-order" data-guardian-order>
+      <summary class="icon-btn" aria-label="{{ tr.t("links-order-edit") }}" title="{{ tr.t("links-order-edit") }}"><svg class="icon icon-md" aria-hidden="true"><use href="#i-arrow-up-down"/></svg></summary>
+      <form method="post" action="{{ guardians.reorder_action }}">
+        {% for id in guardians.reorder_snapshot %}<input type="hidden" name="expected_link_id" value="{{ id }}">{% endfor %}
+        <ol data-order-list>
+          {% for g in guardians.rows %}
+          <li data-order-item>
+            <input type="hidden" name="guardian_id" value="{{ g.id }}">
+            <span>{{ g.name }}</span>
+            <button type="button" class="icon-btn" data-order-up data-testid="move-up" aria-label="{{ tr.t("links-move-up") }} · {{ g.name }}"><svg class="icon icon-md" aria-hidden="true"><use href="#i-chevron-up"/></svg></button>
+            <button type="button" class="icon-btn" data-order-down data-testid="move-down" aria-label="{{ tr.t("links-move-down") }} · {{ g.name }}"><svg class="icon icon-md" aria-hidden="true"><use href="#i-chevron-down"/></svg></button>
+          </li>
+          {% endfor %}
+        </ol>
+        <div class="field"><label class="field-label" for="order-reason">{{ tr.t("field-reason-required") }}</label><span class="field-wrap"><input class="field-input" id="order-reason" name="reason" minlength="3" maxlength="500" required></span></div>
+        <div class="actions"><button class="btn" data-variant="primary" type="submit">{{ tr.t("action-save") }}</button><button class="btn" data-variant="secondary" type="button" data-order-cancel>{{ tr.t("action-cancel") }}</button></div>
+      </form>
+    </details>
+    {% endif %}
+    {% if !guardians.add_href.is_empty() %}<a class="icon-btn student-guardians-add" href="{{ guardians.add_href }}" aria-label="{{ tr.t("guardians-add-action") }}" title="{{ tr.t("guardians-add-action") }}"><svg class="icon icon-md" aria-hidden="true"><use href="#i-user-plus"/></svg></a>{% endif %}
+  </div>
+  <ul class="guardian-rows" aria-label="{{ tr.t("students-tab-guardians") }}">
+    {% for g in guardians.rows %}
+    <li class="guardian-row student-guardian-row" id="guardian-{{ g.id }}" data-guardian="{{ g.id }}">
+      <div class="student-guardian-top">
+        <div class="student-guardian-who">
+          <span class="guardian-priority" role="img" aria-label="{{ g.priority_label }}">{{ g.priority }}</span>
+          <div class="guardian-row-main">
+            <div class="guardian-row-name">{% if !g.record_href.is_empty() %}<a class="link" href="{{ g.record_href }}">{{ g.name }}</a>{% else %}{{ g.name }}{% endif %}</div>
+            <div class="guardian-row-detail"><span>{{ g.relationship }}</span>{% if g.no_number %}<span>{{ tr.t("call-no-number") }}</span>{% endif %}</div>
+          </div>
+          {% if guardians.show_verified || !g.invite.chip_label.is_empty() %}
+          <div class="student-guardian-chips">
+            {% if guardians.show_verified %}<span class="verified-chip" data-verified="{{ g.verified }}"{% if !g.verified_by.is_empty() %} tabindex="0" aria-describedby="g-vtip-{{ g.id }}"{% endif %}>{% if g.verified %}<svg class="icon verified-chip-icon" aria-hidden="true"><use href="#i-check"/></svg>{% endif %}{{ g.verified_label }}{% if !g.verified_by.is_empty() %}<span class="guardian-hero-tip" id="g-vtip-{{ g.id }}" role="tooltip">{{ g.verified_by }}</span>{% endif %}</span>{% endif %}
+            {% if !g.invite.chip_label.is_empty() %}{{ content::status(g.invite.chip_kind, g.invite.chip_label) }}{% endif %}
+          </div>
+          {% endif %}
+        </div>
+        <div class="guardian-row-contact">
+          {% if let Some(c) = g.call %}<a class="btn" data-variant="secondary" href="#{{ c.id }}" data-call-open="{{ c.id }}" aria-label="{{ c.open_aria }}"><svg class="icon icon-md" aria-hidden="true"><use href="#i-phone"/></svg><span class="btn-label">{{ c.call_label }}</span></a>{% endif %}
+          {% if let Some(a) = &g.invite.button %}{{ inviting::action(a, "secondary", false) }}{% endif %}
+          {% if guardians.presence.is_some() || g.write.is_some() || !g.invite.items.is_empty() || g.change.is_some() || g.end.is_some() || g.up.is_some() || g.down.is_some() %}
+          <button type="button" class="dv-more" popovertarget="guardian-more-{{ g.id }}" aria-label="{{ tr.t("dv-more-actions") }} · {{ g.name }}" title="{{ tr.t("dv-more-actions") }}"><svg class="icon icon-md" aria-hidden="true"><use href="#i-ellipsis"/></svg></button>
+          <div class="dv-menu" id="guardian-more-{{ g.id }}" popover>
+            {% if let Some(p) = guardians.presence %}<a class="dv-mi" href="{{ p.compose_href }}&amp;guardian={{ g.id }}" data-testid="presence-ask"><svg class="icon icon-md" aria-hidden="true"><use href="#i-bell"/></svg><span>{{ p.row_label }}</span></a>{% endif %}
+            {% if let Some(w) = &g.write %}<a class="dv-mi" href="{{ w.0 }}" data-testid="write"><svg class="icon icon-md" aria-hidden="true"><use href="#i-message-circle"/></svg><span>{{ w.1 }}</span></a>{% endif %}
+            {% for a in &g.invite.items %}{{ inviting::action(a, "quiet", false) }}{% endfor %}
+            {% if let Some(f) = g.change %}{{ fb::dialog_open(f.dialog_id, tr.t("links-change-action"), "quiet") }}{% endif %}
+            {% if let Some(f) = g.end %}{{ fb::dialog_open(f.dialog_id, tr.t("links-end-action"), "quiet") }}{% endif %}
+            <noscript>
+            {% if let Some(m) = g.up %}<form method="post" action="{{ m.action }}">{% for id in guardians.reorder_snapshot %}<input type="hidden" name="expected_link_id" value="{{ id }}">{% endfor %}{% for id in m.ids %}<input type="hidden" name="guardian_id" value="{{ id }}">{% endfor %}<label>{{ tr.t("field-reason") }}<input name="reason" minlength="3" maxlength="500" required></label><button class="btn" type="submit">{{ m.label }}</button></form>{% endif %}
+            {% if let Some(m) = g.down %}<form method="post" action="{{ m.action }}">{% for id in guardians.reorder_snapshot %}<input type="hidden" name="expected_link_id" value="{{ id }}">{% endfor %}{% for id in m.ids %}<input type="hidden" name="guardian_id" value="{{ id }}">{% endfor %}<label>{{ tr.t("field-reason") }}<input name="reason" minlength="3" maxlength="500" required></label><button class="btn" type="submit">{{ m.label }}</button></form>{% endif %}
+            </noscript>
+          </div>
+          {% endif %}
+        </div>
+      </div>
+      {% if let Some(f) = &g.change %}
+      {% let guardian_permissions = false %}
+      {% include "students/_inline_permissions.html" %}
+      {% else %}
+      {% if guardians.show_flags %}
+      <ul class="guardian-flags" aria-label="{{ tr.t("guardians-flags-label") }}">
+        {% for f in g.flags %}<li class="guardian-flag" data-on="{{ f.on }}"><svg class="icon icon-sm" aria-hidden="true"><use href="#i-{% if f.on %}check{% else %}x{% endif %}"/></svg> {{ f.label }}: {{ f.word }}</li>{% endfor %}
+      </ul>
+      {% endif %}
+      {% endif %}
+      {% if !g.scheduled.is_empty() %}<div class="guardian-row-detail scheduled-change" data-testid="scheduled-change">{{ g.scheduled }}</div>{% endif %}
+    </li>
+    {% endfor %}
+  </ul>
+  {% for g in guardians.rows %}{% if let Some(c) = g.call %}{% include "students/_call_sheet.html" %}{% endif %}{% endfor %}
+  {% for g in guardians.rows %}
+  {% if let Some(f) = g.change %}{% include "students/_link_change_dialog.html" %}{% endif %}
+  {% if let Some(f) = g.end %}{% include "students/_link_end_dialog.html" %}{% endif %}
+  {% endfor %}
+</section>
+{% endif %}

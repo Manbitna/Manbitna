@@ -128,6 +128,7 @@ pub struct GroupWeek {
     pub rows: Vec<GroupWeekRow>,
     pub nav: crate::ui::WeekNav,
     pub range: String,
+    pub is_current: bool,
 }
 
 /// The same answer for an unknown subject and a refused one (FR-012).
@@ -376,7 +377,7 @@ pub async fn published(auth: Auth, db: Db, subject: Subject, route: Route, mut q
                 }
             }).collect()).collect(),
         }).collect();
-        Some(GroupWeek { days, rows, nav: grid.week.clone().unwrap_or_default(), range: grid.week.as_ref().map(|n| n.label.clone()).unwrap_or_else(|| format!("{} – {}", fmt.date(w.from), fmt.date(w.to))) })
+        Some(GroupWeek { days, rows, nav: grid.week.clone().unwrap_or_default(), range: grid.week.as_ref().map(|n| n.label.clone()).unwrap_or_else(|| format!("{} – {}", fmt.date(w.from), fmt.date(w.to))), is_current: (w.from..=w.to).contains(&w.today) })
     } else {
         None
     };
