@@ -1,4 +1,4 @@
-// Preparing a timetable, its review and its publication (feature 064 US5 T081; feature 003 quickstart V8 to V12 and V26).
+// Preparing a timetable, its review and its publication (feature 066 US5 T081; feature 003 quickstart V8 to V12 and V26).
 //
 // Runs against the devserver with a fresh seeded database. Fixture people never sign in on their own: cookies
 // come from sessionCookies (auth/support.ts). The desktop and phone projects share one database, so the spec builds
@@ -89,7 +89,7 @@ test('V8 to V12 the director drafts a week, is refused a clash, assigns a teache
         // A slot with no room warns and never blocks.
         await expect(page.locator('[data-testid=tt-warnings]')).toContainText('حصص بلا قاعة');
 
-        // 064 FR-038: a lesson moved with the keys is saved at once, and the bar counts what differs.
+        // 066 FR-038: a lesson moved with the keys is saved at once, and the bar counts what differs.
         if (!phone) {
         await page.goto(`${editor}?day=${SUNDAY}`);
         const last = page.locator('.wg-col a.wg-lesson[data-move]', { hasText: `جدول ${stamp}` });
