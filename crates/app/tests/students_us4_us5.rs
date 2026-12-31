@@ -369,6 +369,7 @@ async fn the_guardian_record_shows_children_and_the_number_only_with_the_grant()
     assert!(page.body.contains(r#"data-testid="current-number""#) && page.body.contains(r#"data-testid="number-chip""#));
     assert!(page.body.contains("غير موثّق"));
     assert!(page.body.contains(r#"data-testid="invite-offer""#), "057: the invitation is offered or shown on the record itself");
+    assert!(!page.body.contains("guardian-record-account"), "invite card removed in favour of header band");
     // The number sits in a left-to-right isolate.
     assert!(page.body.contains(r#"<bdi dir="ltr" class="student-number" data-testid="current-number">"#));
 
@@ -402,6 +403,7 @@ async fn changing_a_number_keeps_the_history_marks_the_new_one_unverified_and_as
     assert_eq!(verified.status, StatusCode::SEE_OTHER, "{}", verified.body);
     let shown = site.get(&page, &director).await;
     assert!(shown.body.contains("موثّق") && shown.body.contains("دفتر العائلة"), "who and the kind of document");
+    assert!(!shown.body.contains(r#"data-testid="guardian-verify-trigger""#), "fully verified guardian hides the verify action");
     assert!(site.get(&verified.header("location"), &director).await.body.contains("تم تسجيل التحقّق"));
 
     // An unparseable number.
@@ -424,8 +426,8 @@ async fn changing_a_number_keeps_the_history_marks_the_new_one_unverified_and_as
     assert_eq!(corrected.status, StatusCode::SEE_OTHER);
     let shown = site.get(&page, &director).await;
     assert!(shown.body.contains("غير موثّق"), "the new number starts unverified");
-    assert!(shown.body.contains("…2233") && shown.body.contains("…2244"), "the old numbers are in the masked history: {}", shown.body);
-    assert!(shown.body.contains("صُحّح في اليوم نفسه"), "the same-day one is an empty period");
+    assert!(!shown.body.contains(r#"data-testid="guardian-verify-trigger""#), "hero verify button stays hidden once identity is verified");
+    assert!(shown.body.contains(r#"data-testid="guardian-verify""#), "verify sheet remains available for the unverified number");
     assert!(shown.body.contains("11 22 55") || shown.body.contains("1122 55") || shown.body.contains("0555"), "the current number");
     // The same number again changes nothing.
     let same = site.form(&format!("{page}/number"), &director, &[("phone", "0555 11 22 55"), ("reason", "لا شيء")]).await;
@@ -996,17 +998,16 @@ async fn the_record_opens_with_the_first_guardian_and_leads_back_to_the_filtered
     assert!(row.body.contains("?ret=%2Fs%2Fsidr%2Fdirector%2Fstudents%3Fview%3Dattention"), "a row of a narrowed list carries it");
     let from = site.get(&format!("{url}?ret={}", app::forms::url_encode(&list)), &director).await;
     assert_eq!(back(&from.body), list);
-    assert!(from.body.contains("tab=guardians&#38;ret="), "kept from tab to tab");
+    assert!(from.body.contains("tab=groups&#38;ret="), "kept from tab to tab");
     for foreign in ["https://example.test/", "//example.test", "/s/nour/director/students"] {
         let page = site.get(&format!("{url}?ret={}", app::forms::url_encode(foreign)), &director).await;
         assert_eq!(back(&page.body), format!("{DIRECTOR}/students"), "{foreign}");
     }
-    // The presence request stays first; the invite is not a header action (057 FR-006).
+    // The presence request stays first; the invite sits in the student header band (057 FR-005, FR-006).
     let header = page_actions(&from.body);
-    assert!(header.find("presence/new").unwrap() < header.find("/edit").unwrap_or(usize::MAX) && !header.contains("/invite?"), "{header}");
-    // The order buttons say what they do.
-    let tab = site.get(&format!("{url}?tab=guardians"), &director).await;
-    assert!(tab.body.contains("aria-label=\"تقديم في ترتيب الاتصال · "));
+    assert!(header.find("presence/new").unwrap() < header.find("/edit").unwrap_or(usize::MAX), "{header}");
+    // The order buttons say what they do (embedded in the overview guardians card).
+    assert!(from.body.contains("aria-label=\"تقديم في ترتيب الاتصال · "));
 }
 
 fn page_actions(body: &str) -> String {

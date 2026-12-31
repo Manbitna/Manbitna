@@ -37,7 +37,17 @@
 .sched-edit {
   flex: 1 1 100%;
 }
-/* 048: the teacher record header and the free-times week. */
+/* 048: the teacher and staff record card and the free-times week. */
+.staff-card{display:grid;gap:var(--mb-space-3)}
+.staff-card-body{display:grid;gap:var(--mb-space-4);align-items:start}
+.staff-card-photo{justify-self:center}
+@media (min-width:600px){
+  .staff-card-body{grid-template-columns:auto minmax(0,1fr);gap:var(--mb-space-5)}
+  .staff-card-photo{justify-self:start}
+}
+@media (min-width:1000px){
+  .staff-inline-details{grid-template-columns:repeat(3,minmax(0,1fr))}
+}
 .staff-head{display:flex;flex-wrap:wrap;align-items:center;gap:var(--mb-space-4)}
 .staff-head-facts{flex:1 1 16rem;min-inline-size:0}
 .staff-head .details{display:flex;flex-wrap:wrap;column-gap:var(--mb-space-5)}

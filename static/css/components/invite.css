@@ -3,3 +3,5 @@
 .invite-choices { list-style: none; padding: 0; }
 .guardian-row .dv-menu form { display: contents; }
 .invite-record-state { display: flex; gap: 8px; }
+.invite-meta-state { display: inline-flex; flex-wrap: wrap; align-items: center; gap: var(--mb-space-2); }
+.invite-meta-state form { display: contents; }

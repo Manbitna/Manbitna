@@ -15,7 +15,16 @@
 {% block page %}
 {# 048 FR-024: on a phone these two read as one green header, as in the apps. #}
 <div class="record-hero">
-{{ nav::page_header(title, no_actions, back_href, tr.t("action-back"), "", false, true) }}
+<header class="page-header band lattice">
+  {% if !back_href.is_empty() %}<a class="hdr-btn" href="{{ back_href }}" aria-label="{{ tr.t("action-back") }}"><svg class="icon icon-lg" aria-hidden="true" data-mirror="true"><use href="#i-arrow-left"/></svg></a>{% endif %}
+  <div class="page-titles band-titles">
+    <h1 class="page-title t-title">{{ title }}</h1>
+  </div>
+  {% if !no_actions.is_empty() || overview.invite.button.is_some() %}<div class="page-actions band-actions">
+    {% for a in no_actions %}{{ nav::header_action(a, true) }}{% endfor %}
+    {% if let Some(a) = &overview.invite.button %}{{ inviting::header_action(a) }}{% endif %}
+  </div>{% endif %}
+</header>
 <div class="student-head">
   {% if photo_edit %}{{ portrait::editable(tr, title, photo_action, photo) }}{% else %}{{ portrait::avatar(title, photo) }}{% endif %}
   {% include "students/_record_header.html" %}
@@ -26,6 +35,6 @@
 {% if let Some(p) = guardians.presence %}{% include "presence/_record_band.html" %}{% endif %}
 {{ nav::tabs(tabs_label, tabs, "record-panel") }}
 <div id="record-panel" role="tabpanel" class="stack">
-  {% if tab == "guardians" %}{% include "students/_tab_guardians.html" %}{% else if tab == "groups" %}{% include "students/_tab_groups.html" %}{% else if tab == "history" %}{% include "students/_tab_history.html" %}{% else if tab == "behaviour" %}{% include "behaviour/_student_tab.html" %}{% else %}{% include "students/_tab_overview.html" %}{% endif %}
+  {% if tab == "groups" %}{% include "students/_tab_groups.html" %}{% else if tab == "history" %}{% include "students/_tab_history.html" %}{% else if tab == "behaviour" %}{% include "behaviour/_student_tab.html" %}{% else %}{% include "students/_tab_overview.html" %}{% endif %}
 </div>
 {% endblock %}

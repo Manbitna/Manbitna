@@ -1,12 +1,9 @@
 {% extends "layouts/app.html" %}
-{# One staff record (feature 003 US2 T044; web-routes.md "Staff"; FR-004, FR-005, FR-007): the facts
-   as labelled cells of one card beside the photo (048 FR-014), the edit dialog (change and phone forms, start date only while it is ahead), the end dialog (#35, with the last day and a required reason), the
-   assignments, the weekly availability (#4 time fields, #8; static/js/availability.js draws the week over them, 048) and
-   the phone number.
-   The phone number block, `data-testid="staff-phone"`, is emitted ONLY for someone who may see numbers
-   on this record (a holder of `contact_visibility`, or the person themselves); without it nothing of
-   the number, not even its label, is in the page. There is no pay field. Forms work without
-   JavaScript; the messages of a refused form are next to its fields (#40). #}
+{# One staff record (feature 003 US2 T044, 048 FR-014): header band with account chip beside the
+   name and responsive actions; first card holds portrait and structured info grid with inline icon
+   editing (title, kind, upcoming start date, phone with reason dialog when replacing, email, and
+   insurance); assignments and weekly availability sit below. Phone and email are emitted ONLY when
+   `contact` is `Some` (`contact_visibility` or self). #}
 {% import "components/inputs.html" as inputs %}
 {% import "components/date.html" as dates %}
 {% import "components/actions.html" as actions %}
@@ -16,16 +13,21 @@
 {% import "components/profile_photo.html" as portrait %}
 {% import "components/insurance.html" as insure %}
 {% import "components/invite.html" as invite %}
-{% block page_head %}<script src="/js/toast.js" defer></script><script src="/js/invite.js" defer></script><script src="/js/date-picker.js" defer></script><script src="/js/data-view.js" defer></script>{% if manage %}<script src="/js/profile-photo.js" defer></script><script src="/js/availability.js" defer></script>{% endif %}{% endblock %}
+{% block page_head %}<script src="/js/toast.js" defer></script><script src="/js/invite.js" defer></script><script src="/js/date-picker.js" defer></script><script src="/js/data-view.js" defer></script>{% if manage %}<script src="/js/guardian-inline.js" defer></script><script src="/js/profile-photo.js" defer></script><script src="/js/availability.js" defer></script>{% endif %}{% endblock %}
 {% block page %}
-<header class="page-header band lattice">
+<header class="page-header band lattice hero-responsive">
   <a class="hdr-btn" href="{{ back_href }}" aria-label="{{ tr.t("action-back") }}"><svg class="icon icon-lg" aria-hidden="true" data-mirror="true"><use href="#i-arrow-left"/></svg></a>
   <div class="page-titles band-titles">
-    <h1 class="page-title t-title">{{ title }}</h1>
+    <div class="guardian-hero-title">
+      <h1 class="page-title t-title">{{ title }}</h1>
+      {% if !invite.chip_label.is_empty() %}<span class="guardian-hero-chip" data-verified="{% if invite.chip_kind == "present" %}true{% else %}false{% endif %}" data-testid="invite-offer">{% if invite.chip_kind == "present" %}<svg class="icon verified-chip-icon" aria-hidden="true"><use href="#i-check"/></svg>{% else if invite.chip_kind == "unmarked" %}<svg class="icon verified-chip-icon" aria-hidden="true"><use href="#i-circle-dashed"/></svg>{% endif %}{{ invite.chip_label }}</span>{% endif %}
+    </div>
     {% if !job_title.is_empty() %}<p class="page-sub t-small">{{ job_title }}</p>{% endif %}
   </div>
   <div class="page-actions band-actions">
-    {% for a in actions %}{{ nav::header_action(a) }}{% endfor %}
+    {% for a in actions %}{{ nav::header_action(a, true) }}{% endfor %}
+    {% if let Some(a) = &invite.button %}{{ invite::header_action(a) }}{% endif %}
+    {% for a in invite.items %}{{ invite::header_action(a) }}{% endfor %}
     {# Rare actions sit in the header's menu (048 FR-005). #}
     {% if !absence_href.is_empty() || (manage && !ended) %}
     <button type="button" class="hdr-btn" popovertarget="staff-more" aria-label="{{ tr.t("nav-more") }}" data-testid="staff-more"><svg class="icon icon-lg" aria-hidden="true"><use href="#i-ellipsis-vertical"/></svg></button>
@@ -44,50 +46,102 @@
 {% endif %}
 {% if let Some(text) = problem %}{{ fb::banner("error", text) }}{% endif %}
 
-<section class="card staff-card" aria-labelledby="facts-h" data-testid="staff-facts">
+<section class="card staff-card" aria-labelledby="facts-h" data-testid="staff-facts"{% if manage %} data-inline-card data-editing="{{ inline_editing }}"{% endif %}>
   <h2 class="visually-hidden" id="facts-h">{{ title }}</h2>
-  <div>{% if manage %}{{ portrait::editable(tr, title, photo_action, photo) }}{% else %}{{ portrait::avatar(title, photo) }}{% endif %}</div>
-  <dl class="staff-cells">
-    {% for f in facts %}<div><dt class="t-small">{{ f.label }}</dt><dd>{% if f.ltr %}<bdi class="ltr">{{ f.value }}</bdi>{% else %}{{ f.value }}{% endif %}</dd></div>{% endfor %}
-    {% if let Some(c) = contact %}
-    <div><dt class="t-small">{{ tr.t("staff-contact") }}</dt><dd>{% if c.has_number %}<bdi class="ltr" dir="ltr" data-testid="staff-phone-number">{{ c.display }}</bdi>
-      {% if c.verified %}{{ content::status("present", tr.t("staff-contact-verified")) }}{% else %}{{ content::status("neutral", tr.t("staff-contact-unverified")) }}{% endif %}{% else %}{{ tr.t("staff-contact-none") }}{% endif %}</dd></div>
+  <div class="guardian-inline-head">
+    <p class="t-heading" aria-hidden="true">{{ tr.t("students-record-data") }}</p>
+    {% if manage %}
+    <button type="button" class="icon-btn guardian-inline-edit" data-inline-edit aria-label="{{ tr.t("staff-change") }}" title="{{ tr.t("staff-change") }}"{% if inline_editing %} hidden{% endif %}><svg class="icon icon-md" aria-hidden="true"><use href="#i-pencil"/></svg></button>
+    <form method="post" action="{{ change.action }}" id="staff-inline-form" class="guardian-inline-actions" data-inline-actions{% if !inline_editing %} hidden{% endif %}{% if let Some(cf) = &contact_form %}{% if cf.asks_reason %} data-phone-reason-dialog="staff-phone-reason" data-phone-reason-input="staff-phone-reason-input"{% endif %}{% endif %} novalidate>
+      <input type="hidden" name="inline" value="1">
+      <button class="icon-btn guardian-inline-save" type="submit" aria-label="{{ tr.t("action-save") }}" title="{{ tr.t("action-save") }}"><svg class="icon icon-md" aria-hidden="true"><use href="#i-check"/></svg></button>
+      <button class="icon-btn" type="button" data-inline-cancel aria-label="{{ tr.t("action-cancel") }}" title="{{ tr.t("action-cancel") }}"><svg class="icon icon-md" aria-hidden="true"><use href="#i-x"/></svg></button>
+    </form>
     {% endif %}
-    {% if let Some(i) = insurance %}<div><dt class="t-small">{{ tr.t("insurance-col") }}</dt><dd>{% if manage %}{% if i.insured %}{{ content::status("present", i.status) }}{% else %}{{ content::status("neutral", i.status) }}{% endif %}{% else %}{{ insure::toggle(i) }}{% endif %}</dd></div>{% endif %}
-  </dl>
+  </div>
+  {% if manage && inline_editing %}
+  {% for key in ["title", "kind", "starts_on", "phone", "reason", "email"] %}{% if !change.e(key).is_empty() %}<p class="fmsg" data-kind="error" role="alert">{{ change.e(key) }}</p>{% endif %}{% endfor %}
+  {% endif %}
+  <div class="staff-card-body">
+    <div class="staff-card-photo">{% if manage %}{{ portrait::editable(tr, title, photo_action, photo) }}{% else %}{{ portrait::avatar(title, photo) }}{% endif %}</div>
+    <dl class="guardian-inline-details staff-inline-details">
+      <div>
+        <dt>{{ tr.t("staff-title-label") }}</dt>
+        <dd>
+          <span data-inline-value>{% if job_title.is_empty() %}{{ tr.t("guardians-detail-none") }}{% else %}{{ job_title }}{% endif %}</span>
+          {% if manage %}<span class="field-wrap" data-inline-field{% if !inline_editing %} hidden{% endif %}><input class="field-input" type="text" name="change_title" form="staff-inline-form" value="{{ change.v("title") }}" aria-label="{{ tr.t("staff-title-label") }}"></span>{% endif %}
+        </dd>
+      </div>
+      <div>
+        <dt>{{ tr.t("staff-detail-kind") }}</dt>
+        <dd>
+          <span data-inline-value>{{ kind_label }}</span>
+          {% if manage %}<span class="field-wrap select-wrap" data-inline-field{% if !inline_editing %} hidden{% endif %}><select class="field-input" name="change_kind" form="staff-inline-form" aria-label="{{ tr.t("staff-kind-label") }}">{% for k in kinds %}<option value="{{ k.value }}"{% if change.v("kind") == k.value %} selected{% endif %}>{{ k.label }}</option>{% endfor %}</select><span class="select-chevron" aria-hidden="true"><svg class="icon icon-md"><use href="#i-chevron-down"/></svg></span></span>{% endif %}
+        </dd>
+      </div>
+      <div>
+        <dt>{{ tr.t("staff-detail-dates") }}</dt>
+        <dd>
+          <span data-inline-value>{{ dates_label }}</span>
+          {% if manage && upcoming %}<span class="field-wrap" data-inline-field{% if !inline_editing %} hidden{% endif %}><input class="field-input" type="date" name="change_starts_on" form="staff-inline-form" value="{{ change.v("starts_on") }}" aria-label="{{ tr.t("staff-starts-label") }}"></span>{% endif %}
+        </dd>
+      </div>
+      <div>
+        <dt>{{ tr.t("staff-detail-roles") }}</dt>
+        <dd><span>{{ roles_label }}</span></dd>
+      </div>
+      {% if let Some(c) = contact %}
+      <div data-testid="staff-phone">
+        <dt>{{ tr.t("staff-contact") }}</dt>
+        <dd>
+          <span data-inline-value class="guardian-phone-main">{% if c.has_number %}<bdi class="ltr" dir="ltr" data-testid="staff-phone-number">{{ c.display }}</bdi><span class="verified-chip" data-verified="{{ c.verified }}">{% if c.verified %}<svg class="icon verified-chip-icon" aria-hidden="true"><use href="#i-check"/></svg>{% endif %}{% if c.verified %}{{ tr.t("staff-contact-verified") }}{% else %}{{ tr.t("staff-contact-unverified") }}{% endif %}</span>{% else %}{{ tr.t("staff-contact-none") }}{% endif %}</span>
+          {% if let Some(cf) = &contact_form %}<span class="field-wrap" data-inline-field{% if !inline_editing %} hidden{% endif %}><input class="field-input" type="tel" name="contact_phone" form="staff-inline-form" dir="ltr" autocomplete="off" value="{{ change.v("phone") }}" aria-label="{{ tr.t("staff-contact-field") }}" data-inline-phone>{% if cf.asks_reason %}<input type="hidden" value="{{ c.display }}" form="staff-inline-form" data-inline-phone-was>{% endif %}</span>{% endif %}
+        </dd>
+      </div>
+      <div>
+        <dt>{{ tr.t("field-email") }}</dt>
+        <dd>
+          <span data-inline-value>{% if email.is_empty() %}{{ tr.t("guardians-detail-none") }}{% else %}<bdi dir="ltr">{{ email }}</bdi>{% endif %}</span>
+          {% if contact_form.is_some() %}<span class="field-wrap" data-inline-field{% if !inline_editing %} hidden{% endif %}><input class="field-input" type="email" name="change_email" form="staff-inline-form" dir="ltr" value="{{ change.v("email") }}" aria-label="{{ tr.t("field-email") }}"></span>{% endif %}
+        </dd>
+      </div>
+      {% endif %}
+      {% if let Some(i) = insurance %}
+      <div>
+        <dt>{{ tr.t("insurance-col") }}</dt>
+        <dd>
+          {% if manage %}
+          <span data-inline-value>{% if i.insured %}{{ content::status("present", i.status) }}{% else %}{{ content::status("neutral", i.status) }}{% endif %}</span>
+          <span class="field-wrap select-wrap" data-inline-field{% if !inline_editing %} hidden{% endif %}><select class="field-input" name="change_insurance" form="staff-inline-form" aria-label="{{ tr.t("insurance-col") }}"><option value="insured"{% if change.v("insurance") == "insured" %} selected{% endif %}>{{ tr.t("insurance-yes") }}</option><option value="not-insured"{% if change.v("insurance") != "insured" %} selected{% endif %}>{{ tr.t("insurance-no") }}</option></select><span class="select-chevron" aria-hidden="true"><svg class="icon icon-md"><use href="#i-chevron-down"/></svg></span></span>
+          {% else %}{{ insure::toggle(i) }}{% endif %}
+        </dd>
+      </div>
+      {% endif %}
+      {% if let Some(reason) = &ended_reason %}
+      <div>
+        <dt>{{ tr.t("staff-detail-ended-reason") }}</dt>
+        <dd><span>{{ reason }}</span></dd>
+      </div>
+      {% endif %}
+    </dl>
+  </div>
+  {% if invite_ask %}<p class="t-small" data-testid="staff-invite-ask">{{ tr.t("guardians-invitation-ask") }}</p>{% endif %}
 </section>
-{{ invite::record(invite) }}
-{% if invite_ask %}<p class="t-small" data-testid="staff-invite-ask">{{ tr.t("guardians-invitation-ask") }}</p>{% endif %}
 
 {% if manage %}
-<dialog class="dialog" id="edit-dialog" aria-labelledby="edit-dialog-title"{% if !change.e("title").is_empty() || !change.e("kind").is_empty() || !change.e("starts_on").is_empty() || contact_refused %} open{% endif %}>
+{% if let Some(cf) = &contact_form %}{% if cf.asks_reason %}
+<dialog class="dialog" id="staff-phone-reason" aria-labelledby="staff-phone-reason-title">
   <div class="dialog-form">
-    <h2 class="dialog-title t-title" id="edit-dialog-title">{{ tr.t("staff-change") }}</h2>
-    <form method="post" action="{{ change.action }}" class="stack form-body" novalidate>
-      {% call inputs::select(change.name("kind"), tr.t("staff-kind-label"), kinds, change.v("kind"), "", change.e("kind"), true) %}{% endcall %}
-      {% call inputs::field(change.name("title"), tr.t("staff-title-label"), "text", change.v("title"), "", change.e("title")) %}{% endcall %}
-      {% if upcoming %}{% call dates::date(change.name("starts_on"), tr.t("staff-starts-label"), date_cfg, change.v("starts_on"), false, "", "", change.e("starts_on"), true) %}{% endcall %}{% endif %}
-      {% call actions::button(tr.t("action-save"), "primary", "submit") %}{% endcall %}
-    </form>
-    {% if let Some(c) = contact %}
-    <section class="stack" aria-labelledby="contact-h" data-testid="staff-phone">
-      <h3 class="t-heading" id="contact-h">{{ tr.t("staff-contact") }}</h3>
-      {% if let Some(cf) = contact_form %}
-      <form method="post" action="{{ cf.form.action }}" class="stack form-body" novalidate>
-        {% call inputs::field(cf.form.name("phone"), tr.t("staff-contact-field"), "ltr", cf.form.v("phone"), tr.t("staff-contact-help"), cf.form.e("phone"), true, false, false, "", "tel", "off") %}{% endcall %}
-        {% if cf.asks_reason %}{% call inputs::field(cf.form.name("reason"), tr.t("staff-contact-reason"), "text", cf.form.v("reason"), "", cf.form.e("reason")) %}{% endcall %}{% endif %}
-        {% call actions::button(tr.t("staff-contact-save"), "secondary", "submit") %}{% endcall %}
-      </form>
-      {% endif %}
-    </section>
-    {% endif %}
-    {# A rare action: it lives here, not on the page (048 FR-005; 049 FR-003). #}
-    {% if let Some(i) = insurance %}{{ insure::toggle(i) }}{% endif %}
+    <h2 class="dialog-title t-title" id="staff-phone-reason-title">{{ tr.t("field-reason-required") }}</h2>
+    <label class="field-label" for="staff-phone-reason-input">{{ tr.t("staff-contact-reason") }}</label>
+    <input class="field-input" id="staff-phone-reason-input" type="text" name="contact_reason" form="staff-inline-form" maxlength="500" data-reason value="{{ change.v("reason") }}">
     <div class="dialog-actions">
-      <form method="dialog"><button type="submit" class="btn" data-variant="secondary">{{ tr.t("action-close") }}</button></form>
+      <button class="btn" data-variant="secondary" type="button" data-reason-cancel>{{ tr.t("action-cancel") }}</button>
+      <button class="btn" data-variant="primary" type="submit" form="staff-inline-form" data-confirm>{{ tr.t("action-save") }}</button>
     </div>
   </div>
 </dialog>
+{% endif %}{% endif %}
 {% if !ended %}
   <dialog class="dialog" id="end-dialog" aria-labelledby="end-dialog-title" aria-describedby="end-dialog-body"{% if !end.e("ends_on").is_empty() || !end.e("reason").is_empty() %} open{% endif %}>
     <form class="dialog-form form-body" method="post" action="{{ end.action }}" novalidate>

@@ -368,6 +368,7 @@ struct GuardianRecordPage {
     contact: bool,
     write: bool,
     number: NumberView,
+    number_input: String,
     can_change_number: bool,
     number_form: NumberForm,
     number_open: bool,
@@ -385,9 +386,12 @@ struct GuardianRecordPage {
     link_choices: Vec<LinkChoice>,
     has_number: bool,
     correct_action: String,
+    record_href: String,
     correction: CorrectionForm,
     correction_open: bool,
     inline_correction: bool,
+    comms_correction: bool,
+    needs_verification: bool,
     languages: Vec<Choice>,
 }
 
@@ -400,6 +404,7 @@ struct Carry {
     verify: Option<VerifyForm>,
     correction: Option<CorrectionForm>,
     inline_correction: bool,
+    comms_correction: bool,
 }
 
 fn guardian_id_of(auth: &Auth, params: &HashMap<String, String>) -> Result<Uuid, Problem> {
@@ -486,7 +491,7 @@ async fn build_record(req: &db::context::Request<'_>, auth: &Auth, guardian_id: 
             let yes_no = |on: bool| tr.t(if on { "guardians-flag-yes" } else { "guardians-flag-no" });
             ChildRowView {
                 name: display_name(c.name_ar.as_deref(), c.name_latin.as_deref()),
-                href: format!("{base}/students/{}?tab=guardians", c.student_id),
+                href: format!("{base}/students/{}", c.student_id),
                 school_number: arabic::digits::localise_digits(&c.school_number, tr.digits),
                 status,
                 relationship: domain::students::Relationship::parse(&c.relationship)
@@ -552,6 +557,7 @@ async fn build_record(req: &db::context::Request<'_>, auth: &Auth, guardian_id: 
 
     let number_open = carry.number.is_some();
     let number_form = carry.number.unwrap_or_default();
+    let number_input = if number_open { number_form.phone.clone() } else { number.number.clone() };
     let queue = in_queue(auth, actor) && loaded.row.identity.is_none();
     let verify_open = carry.verify.is_some() || queue;
     let verify_form = carry.verify.unwrap_or_else(|| VerifyForm { number: loaded.contact && loaded.number.is_some(), ..VerifyForm::default() });
@@ -573,6 +579,9 @@ async fn build_record(req: &db::context::Request<'_>, auth: &Auth, guardian_id: 
         })
         .collect();
     let root = format!("{base}/guardians/{guardian_id}");
+    let needs_verification = loaded.row.identity.is_none()
+        || loaded.children.iter().any(|c| c.link_verification.is_none())
+        || (loaded.contact && loaded.number.as_ref().is_some_and(|n| n.verified_at.is_none()));
     Ok(GuardianRecordPage {
         layout,
         tr,
@@ -595,6 +604,7 @@ async fn build_record(req: &db::context::Request<'_>, auth: &Auth, guardian_id: 
         contact: loaded.contact,
         write: loaded.write,
         number,
+        number_input,
         can_change_number: crate::page::may(actor, domain::Action::ChangeContactNumber),
         number_form,
         number_open,
@@ -608,10 +618,13 @@ async fn build_record(req: &db::context::Request<'_>, auth: &Auth, guardian_id: 
         documents: super::common::document_choices(tr),
         link_choices,
         has_number: loaded.number.is_some(),
-        correct_action: root,
+        correct_action: root.clone(),
+        record_href: root,
         correction,
         correction_open,
         inline_correction: carry.inline_correction,
+        comms_correction: carry.comms_correction,
+        needs_verification,
         languages: super::common::language_choices(tr),
     })
 }
@@ -646,9 +659,11 @@ async fn record_show(
     Ok(no_store(render(StatusCode::OK, &page, &headers)?))
 }
 
-/// `POST …/guardians/{guardianId}`: correct the name, the language and the email.
+/// `POST …/guardians/{guardianId}`: correct the name, the language, the email and, inline from the
+/// communication card, the phone number (with its required reason and shared-number confirmation).
 async fn record_save(
     auth: Auth,
+    State(config): State<Config>,
     Extension(db): Extension<Db>,
     Path(params): Path<HashMap<String, String>>,
     body: Bytes,
@@ -659,21 +674,64 @@ async fn record_save(
     allow(&auth, &req.actor, Action::WriteStudents)?;
     let tr = crate::page::translator_for_actor(&req.actor);
     let f = Form::parse(&body);
-    let inline = f.get("inline") == Some("1");
-    if inline && f.get("email").is_some() && !crate::page::may(&req.actor, Action::ChangeContactNumber) {
+    let inline_mode = f.get("inline");
+    let can_contact = crate::page::may(&req.actor, Action::ChangeContactNumber);
+    if inline_mode.is_some() && (f.get("email").is_some() || f.get("phone").is_some()) && !can_contact {
         return Err(auth.problem(ProblemCode::Forbidden));
     }
-    let with_email = f.get("email").is_some() && crate::page::may(&req.actor, Action::ChangeContactNumber);
+    let with_email = f.get("email").is_some() && can_contact;
     let input = crate::links::GuardianInput {
         name_ar: f.get("name_ar").map(|_| f.text("name_ar")),
-        name_latin: if inline { None } else { Some(f.text("name_latin")) },
+        name_latin: f.get("name_latin").map(|_| f.text("name_latin")),
         email: with_email.then(|| f.text("email")),
         contact_language: f.optional("language"),
     };
     let form = CorrectionForm { name_ar: f.text("name_ar"), name_latin: f.text("name_latin"), email: f.text("email"), language: f.text("language"), errors: FormErrors::default() };
+    let phone_changed = f.get("phone").is_some() && f.text("phone").trim() != f.text("phone_was").trim();
     let outcome = crate::links::update_guardian(&req, guardian_id, &input).await.map_err(|e| auth.internal(e))?;
     let (errors, problem, status) = match outcome {
         crate::links::GuardianUpdateOutcome::Saved(_) => {
+            if phone_changed {
+                let nform = NumberForm { phone: f.text("phone"), reason: f.text("reason"), confirm_shared: f.get("confirm_phone").is_some(), ..NumberForm::default() };
+                use crate::links::NumberOutcome as N;
+                match crate::links::change_number(&req, guardian_id, &nform.phone, &nform.reason, nform.confirm_shared, (config.now_ms)()).await.map_err(|e| auth.internal(e))? {
+                    N::Changed | N::Unchanged => {
+                        let notice = "guardians-number-changed";
+                        let actor = req.actor.clone();
+                        req.commit().await.map_err(|e| auth.internal(e))?;
+                        return Ok(see_other(&school_path(&actor.school.slug, format_args!("/{}/guardians/{guardian_id}?notice={notice}", actor.role.as_str()))));
+                    }
+                    N::Forbidden => return Err(auth.problem(ProblemCode::Forbidden)),
+                    N::NotFound => return Err(auth.problem(ProblemCode::NotFound)),
+                    N::Invalid(errors) => {
+                        req.rollback().await.map_err(|e| auth.internal(e))?;
+                        let req = auth.begin(&mut conn).await?;
+                        let carry = Carry {
+                            number: Some(NumberForm { errors: FormErrors::from_errors(&errors, tr), ..nform }),
+                            correction: Some(form),
+                            comms_correction: true,
+                            ..Carry::default()
+                        };
+                        let page = build_record(&req, &auth, guardian_id, carry).await?;
+                        return Ok(no_store(render(StatusCode::UNPROCESSABLE_ENTITY, &page, &HeaderMap::new())?));
+                    }
+                    N::Conflict(matches) => {
+                        req.rollback().await.map_err(|e| auth.internal(e))?;
+                        let req = auth.begin(&mut conn).await?;
+                        let carry = Carry {
+                            number: Some(NumberForm {
+                                conflict: matches.iter().map(|m| display_name(m.name_ar.as_deref(), m.name_latin.as_deref())).collect(),
+                                ..nform
+                            }),
+                            correction: Some(form),
+                            comms_correction: true,
+                            ..Carry::default()
+                        };
+                        let page = build_record(&req, &auth, guardian_id, carry).await?;
+                        return Ok(no_store(render(StatusCode::CONFLICT, &page, &HeaderMap::new())?));
+                    }
+                }
+            }
             let actor = req.actor.clone();
             req.commit().await.map_err(|e| auth.internal(e))?;
             return Ok(see_other(&school_path(&actor.school.slug, format_args!("/{}/guardians/{guardian_id}?notice=guardians-saved", actor.role.as_str()))));
@@ -683,7 +741,13 @@ async fn record_save(
         crate::links::GuardianUpdateOutcome::Invalid(errors) => (FormErrors::from_errors(&errors, tr), None, StatusCode::UNPROCESSABLE_ENTITY),
         crate::links::GuardianUpdateOutcome::Problem(code) => (FormErrors::default(), Some(code_text(code, tr)), code.status()),
     };
-    let carry = Carry { problem, correction: Some(CorrectionForm { errors, ..form }), inline_correction: inline, ..Carry::default() };
+    let carry = Carry {
+        problem,
+        correction: Some(CorrectionForm { errors, ..form }),
+        inline_correction: inline_mode == Some("1"),
+        comms_correction: inline_mode == Some("comms"),
+        ..Carry::default()
+    };
     let page = build_record(&req, &auth, guardian_id, carry).await?;
     Ok(no_store(render(status, &page, &HeaderMap::new())?))
 }

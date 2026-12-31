@@ -1592,6 +1592,7 @@ problem-duplicate-reviewed = Cette paire d’élèves a déjà été examinée.
 guardians-section-details = Informations
 guardians-section-children = Enfants
 guardians-section-number = Numéro de téléphone
+guardians-section-comms = Communication
 guardians-section-verify = Vérification au bureau
 guardians-section-correct = Corriger les informations
 guardians-detail-language = Langue de contact

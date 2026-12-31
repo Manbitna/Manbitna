@@ -143,9 +143,14 @@ people.
 - **FR-004**: The guardian row on a student's page MUST keep call and invite visible and move its
   other actions into the row menu.
 - **FR-005**: A person's page MUST show a full-width invite button under their details, only when
-  they have no account.
-- **FR-006**: The invite control MUST use the style of the controls beside it and MUST NOT take the
-  primary place in a page header.
+  they have no account. On the web guardian, student, teacher, and staff records, the invite button
+  (`دعوة`) instead sits in the page header band; on guardian and student records the account status
+  chip (with resend and cancel when pending) sits in the `حساب الدخول` row inside the details card,
+  and on teacher and staff records the account status chip sits beside the name in the header band
+  with resend and cancel in the header actions.
+- **FR-006**: The invite control MUST use the style of the controls beside it and, except for the
+  web guardian, student, teacher, and staff records noted in FR-005, MUST NOT take the primary place
+  in a page header.
 
 **Sending**
 

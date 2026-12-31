@@ -24,6 +24,32 @@
   --k: var(--mb-present);
 }
 
+.app-page .banner[data-kind="success"]:has(.banner-close) {
+  position: fixed;
+  inset-block-end: calc(var(--mb-space-4) + env(safe-area-inset-bottom));
+  inset-inline-start: 50%;
+  translate: 50% 0;
+  z-index: var(--mb-z-toast);
+  inline-size: min(28rem, calc(100vw - var(--mb-space-8)));
+  align-items: center;
+  background-color: var(--mb-raised);
+  box-shadow: var(--mb-shadow-raised);
+}
+
+.app-page .banner[data-kind="success"]:has(.banner-close):dir(ltr) {
+  translate: -50% 0;
+}
+
+body:has(.bottom-bar) .app-page .banner[data-kind="success"]:has(.banner-close) {
+  inset-block-end: calc(56px + var(--mb-space-4) + env(safe-area-inset-bottom));
+}
+
+@media (min-width: 600px) {
+  body:has(.bottom-bar) .app-page .banner[data-kind="success"]:has(.banner-close) {
+    inset-block-end: calc(var(--mb-space-4) + env(safe-area-inset-bottom));
+  }
+}
+
 .banner[data-kind="warning"] {
   --k: var(--mb-late);
 }
