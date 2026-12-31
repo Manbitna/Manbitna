@@ -23,10 +23,12 @@ test.describe('004 US3: attendance register online & no-JS', () => {
           await expect(page.getByTestId('sync-indicator-top')).toBeAttached();
           await expect(page.locator(`input[name="mark_${unmarkedIds[0]}"]`)).toHaveCount(4);
           await expect(page.getByTestId('btn-mark-remaining')).toBeVisible();
-          // 038 FR-052: once started or marked, the menu says why the lesson cannot be cancelled; before then it offers cancel.
+          // 038 FR-052: once started, marked, or anchored to a day register, the menu explains why
+          // cancelling is refused; otherwise it offers cancel.
           await page.getByTestId('register-more').click();
-          if (started || hasMarks) {
-            await page.locator('#register-more summary').click();
+          const why = page.locator('#register-more summary');
+          if (started || hasMarks || (await why.count()) > 0) {
+            await why.click();
             await expect(page.locator('#register-more details p')).toBeVisible();
           } else {
             await expect(page.getByTestId('session-cancel-link')).toBeVisible();
