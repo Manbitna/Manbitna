@@ -250,17 +250,15 @@ fn outbox_sweep(ctx: &JobContext) -> BoxFuture<'_, JobResult> {
         let done = jobs::outbox_sweep(&ctx.db, ctx.events.as_ref(), ctx.now_ms).await;
         // 053: access notices whose email has not left yet. A failure stays in the outbox.
         let notices = match &ctx.notices {
-            Some((mailer, origin)) => app::operator_notices::sweep(&ctx.db, &**mailer, origin, ctx.now_ms).await?,
-            None => 0,
+            Some((mailer, origin)) => app::operator_notices::sweep(&ctx.db, &**mailer, origin, ctx.now_ms).await,
+            None => Ok(0),
         };
-        match (inbox, done) {
-            (Ok(inbox), Ok(done)) => {
-                let beyond = if done.exhausted > 0 { format!(", {} rows beyond their attempts", done.exhausted) } else { String::new() };
-                Ok(format!("swept {} schools, re-enqueued {} rows in {} messages and queued {inbox} inbox jobs, sent {notices} access notices{beyond}", done.schools, done.resent, done.messages))
-            }
-            (Err(e), Ok(_)) | (Ok(_), Err(e)) => Err(e),
-            (Err(inbox_err), Err(outbox_err)) => Err(JobError(format!("inbox: {inbox_err}; outbox: {outbox_err}"))),
-        }
+        // The first failure is the one to report: a lost connection fails every later part too.
+        let inbox = inbox.map_err(|e| e.at("inbox"))?;
+        let done = done.map_err(|e| e.at("outbox"))?;
+        let notices = notices.map_err(|e| e.at("notices"))?;
+        let beyond = if done.exhausted > 0 { format!(", {} rows beyond their attempts", done.exhausted) } else { String::new() };
+        Ok(format!("swept {} schools, re-enqueued {} rows in {} messages and queued {inbox} inbox jobs, sent {notices} access notices{beyond}", done.schools, done.resent, done.messages))
     })
 }
 

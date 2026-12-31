@@ -38,7 +38,9 @@ templates. A key not in this list MUST NOT be added without changing this file a
 ## `ev=job`
 
 `job` (kind, for example `timetable.materialise`, `email.invitation`, `cron.outbox_sweep`), `attempt`, `ms`,
-`outcome` (`done`, `retry`, `gave_up`, `failed`), `class` on failure.
+`outcome` (`done`, `retry`, `gave_up`, `failed`), `class` on failure. A failed scheduled job or attendance
+projection also carries `what` (the step that failed, when it has several) and, when Postgres answered with an error,
+`fault=server_error` and `sqlstate` (FR-025). `class=database` with no `sqlstate` means the connection was lost.
 
 ## `ev=send`
 

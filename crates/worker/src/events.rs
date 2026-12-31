@@ -94,6 +94,11 @@ pub async fn after_commit(
     app::jobs::enqueue_events(db, queue, school_id, ids, crate::runtime::now_ms()).await
 }
 
+/// Queues the work a projection asked for; a failure of either is the message's failure.
+async fn send_next(producer: &EventsProducer, result: Result<Vec<Work>, JobError>) -> Result<(), JobError> {
+    producer.send_inbox(&result?).await.map_err(|e| JobError(e.to_string()).at("events_queue"))
+}
+
 pub async fn handle<T>(batch: MessageBatch<T>, env: Env) -> worker::Result<()> {
     let db = crate::runtime::db(&env)?;
     let settings = crate::runtime::settings(&env)?;
@@ -116,19 +121,21 @@ pub async fn handle<T>(batch: MessageBatch<T>, env: Env) -> worker::Result<()> {
                     .await
                     {
                         Ok(next) if next.is_empty() => message.ack(),
-                        Ok(next) if producer.send_inbox(&next).await.is_ok() => message.ack(),
-                        _ => {
-                            crate::obs::job(
-                                &log,
-                                "events.attendance_projection",
-                                None,
-                                attempt,
-                                started,
-                                JobOutcome::Retry,
-                                Some(ErrorClass::Database),
-                            );
-                            message.retry();
-                        }
+                        result => match send_next(&producer, result).await {
+                            Ok(()) => message.ack(),
+                            Err(e) => {
+                                crate::obs::job_failed(
+                                    &log,
+                                    "events.attendance_projection",
+                                    Some(events.school_id),
+                                    attempt,
+                                    started,
+                                    JobOutcome::Retry,
+                                    &e,
+                                );
+                                message.retry();
+                            }
+                        },
                     },
                     Err(_) => {
                         crate::obs::job(
