@@ -1,0 +1,362 @@
+openapi: 3.1.0
+info:
+  title: Easy timetable changes (064)
+  version: 1.0.0
+  description: >
+    Additive to the 003 API. Conventions of 001 and 003 apply: bearer session, one membership, problem+json with a stable
+    `code` and a localised `title`, dates and times in the school's time zone. Reads and writes are for the director and the
+    administrator, except the two family operations. Another school's id answers 404.
+servers:
+  - url: /api/v1
+paths:
+  /m/{membershipId}/timetable/week:
+    parameters: [{ $ref: '#/components/parameters/Membership' }]
+    get:
+      operationId: getTimetableWeek
+      summary: The week the office can change (FR-002 to FR-006)
+      parameters:
+        - { name: week, in: query, schema: { type: string, format: date } }
+        - { name: subject, in: query, schema: { type: string, enum: [school, group, teacher, room], default: school } }
+        - { name: subjectId, in: query, schema: { type: string, format: uuid } }
+      responses:
+        '200':
+          description: Lessons, hours, days off, recent changes
+          content: { application/json: { schema: { $ref: '#/components/schemas/Week' } } }
+        '403': { $ref: '#/components/responses/Problem' }
+        '404': { $ref: '#/components/responses/Problem' }
+  /m/{membershipId}/timetable/lessons/{sessionId}/options:
+    parameters:
+      - { $ref: '#/components/parameters/Membership' }
+      - { name: sessionId, in: path, required: true, schema: { type: string, format: uuid } }
+    get:
+      operationId: getLessonOptions
+      summary: Where this lesson fits, and the free and busy teachers and rooms (FR-008, FR-014, FR-021 to FR-024)
+      parameters:
+        - { name: week, in: query, schema: { type: string, format: date } }
+      responses:
+        '200':
+          description: Options
+          content: { application/json: { schema: { $ref: '#/components/schemas/Options' } } }
+        '404': { $ref: '#/components/responses/Problem' }
+        '409': { $ref: '#/components/responses/Problem' }
+  /m/{membershipId}/timetable/changes/preview:
+    parameters: [{ $ref: '#/components/parameters/Membership' }]
+    post:
+      operationId: previewTimetableChange
+      summary: What a change would do, for once and for every week. Writes nothing (FR-010, FR-017)
+      requestBody:
+        required: true
+        content: { application/json: { schema: { $ref: '#/components/schemas/ChangeRequest' } } }
+      responses:
+        '200':
+          description: Preview
+          content: { application/json: { schema: { $ref: '#/components/schemas/Preview' } } }
+        '409': { $ref: '#/components/responses/Problem' }
+        '422': { $ref: '#/components/responses/Problem' }
+  /m/{membershipId}/timetable/changes:
+    parameters: [{ $ref: '#/components/parameters/Membership' }]
+    get:
+      operationId: listTimetableChanges
+      summary: Recent changes to lessons that have not started, newest first (FR-034)
+      parameters:
+        - { name: cursor, in: query, schema: { type: string } }
+      responses:
+        '200':
+          description: Changes
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [items]
+                properties:
+                  items: { type: array, items: { $ref: '#/components/schemas/Change' } }
+                  nextCursor: { type: string }
+    post:
+      operationId: applyTimetableChange
+      summary: Confirm a change. Applies completely or not at all (FR-012, FR-025)
+      requestBody:
+        required: true
+        content: { application/json: { schema: { $ref: '#/components/schemas/ConfirmRequest' } } }
+      responses:
+        '201':
+          description: Applied
+          content: { application/json: { schema: { $ref: '#/components/schemas/Change' } } }
+        '200':
+          description: This clientId was already applied
+          content: { application/json: { schema: { $ref: '#/components/schemas/Change' } } }
+        '403': { $ref: '#/components/responses/Problem' }
+        '409':
+          description: >
+            `lesson_changed` (the fingerprint no longer matches; `lesson` holds it as it is now), `place_taken`,
+            `lesson_started`, `register_marked`
+          content: { application/problem+json: { schema: { $ref: '#/components/schemas/ChangeProblem' } } }
+        '422': { $ref: '#/components/responses/Problem' }
+  /m/{membershipId}/timetable/changes/{changeId}/undo:
+    parameters:
+      - { $ref: '#/components/parameters/Membership' }
+      - { name: changeId, in: path, required: true, schema: { type: string, format: uuid } }
+    post:
+      operationId: undoTimetableChange
+      summary: Undo, as a new record (FR-035)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [clientId]
+              properties: { clientId: { type: string, format: uuid } }
+      responses:
+        '201':
+          description: Undone
+          content: { application/json: { schema: { $ref: '#/components/schemas/Change' } } }
+        '409':
+          description: '`place_taken`, `lesson_started`, `register_marked`, `already_undone`'
+          content: { application/problem+json: { schema: { $ref: '#/components/schemas/ChangeProblem' } } }
+  /m/{membershipId}/family/timetable-changes:
+    parameters: [{ $ref: '#/components/parameters/Membership' }]
+    get:
+      operationId: listFamilyChangeCards
+      summary: The change cards of the guardian's Home, one for each linked child (FR-032 to FR-032b)
+      responses:
+        '200':
+          description: Cards to show now
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [cards]
+                properties:
+                  cards: { type: array, items: { $ref: '#/components/schemas/FamilyCard' } }
+        '403': { $ref: '#/components/responses/Problem' }
+  /m/{membershipId}/family/timetable-changes/dismiss:
+    parameters: [{ $ref: '#/components/parameters/Membership' }]
+    post:
+      operationId: dismissFamilyChangeCard
+      summary: «فهمت», for the items the card showed
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [studentId, items]
+              properties:
+                studentId: { type: string, format: uuid }
+                items: { type: array, minItems: 1, maxItems: 20, items: { $ref: '#/components/schemas/ItemRef' } }
+      responses:
+        '204': { description: Hidden for this guardian }
+        '403': { $ref: '#/components/responses/Problem' }
+components:
+  parameters:
+    Membership: { name: membershipId, in: path, required: true, schema: { type: string, format: uuid } }
+  responses:
+    Problem:
+      description: Problem
+      content: { application/problem+json: { schema: { $ref: '#/components/schemas/Problem' } } }
+  schemas:
+    Problem:
+      type: object
+      required: [code, title]
+      properties: { code: { type: string }, title: { type: string }, field: { type: string } }
+    ChangeProblem:
+      allOf:
+        - { $ref: '#/components/schemas/Problem' }
+        - type: object
+          properties:
+            lesson: { $ref: '#/components/schemas/Lesson' }
+            week: { type: string, format: date, description: The week that clashes }
+    Named:
+      type: object
+      required: [id, name]
+      properties: { id: { type: string, format: uuid }, name: { type: string } }
+    Hours:
+      type: object
+      required: [start, end]
+      properties: { start: { type: string, example: '08:00' }, end: { type: string, example: '09:00' } }
+    Lesson:
+      type: object
+      required: [sessionId, date, start, end, group, status, fingerprint, canChange]
+      properties:
+        sessionId: { type: string, format: uuid }
+        date: { type: string, format: date }
+        start: { type: string }
+        end: { type: string }
+        group: { $ref: '#/components/schemas/Named' }
+        teacher: { $ref: '#/components/schemas/Named' }
+        room: { $ref: '#/components/schemas/Named' }
+        status: { type: string, enum: [scheduled, changed, cancelled, taught] }
+        weekly: { type: boolean, description: It repeats every week }
+        movedFrom: { type: string, format: date, description: The planned date when it moved to another day }
+        mark: { type: string, description: Localised word such as «معدّلة» }
+        canChange: { type: boolean }
+        fingerprint: { type: string }
+    Week:
+      type: object
+      required: [from, days, lessons, hours, movedAway, preparing]
+      properties:
+        from: { type: string, format: date }
+        openDay: { type: string, format: date }
+        timetable: { type: object, properties: { label: { type: string }, endsOn: { type: string, format: date } } }
+        days:
+          type: array
+          items:
+            type: object
+            required: [date, name]
+            properties: { date: { type: string, format: date }, name: { type: string }, off: { type: string, description: Reason } }
+        hours: { type: array, items: { $ref: '#/components/schemas/Hours' } }
+        lessons: { type: array, items: { $ref: '#/components/schemas/Lesson' } }
+        movedAway: { type: array, description: Lessons planned this week and moved to another day, items: { $ref: '#/components/schemas/Lesson' } }
+        preparing: { type: boolean, description: A timetable is being prepared on the web (FR-046) }
+    Finding:
+      type: object
+      required: [code, severity, text]
+      properties:
+        code:
+          type: string
+          enum: [group_busy, teacher_busy, room_taken, day_off, outside_period, outside_hours, outside_availability, rest_day,
+                 programme_day_off, pupil_overlap]
+        severity: { type: string, enum: [block, warn] }
+        text: { type: string }
+    Place:
+      type: object
+      required: [date, start, end]
+      properties:
+        date: { type: string, format: date }
+        start: { type: string }
+        end: { type: string }
+        room: { $ref: '#/components/schemas/Named' }
+        roomChanged: { type: boolean }
+        warnings: { type: array, items: { $ref: '#/components/schemas/Finding' } }
+        swapWith: { $ref: '#/components/schemas/Lesson' }
+    Options:
+      type: object
+      required: [lesson, times, swaps, blocks, teachers, rooms]
+      properties:
+        lesson: { $ref: '#/components/schemas/Lesson' }
+        times: { type: array, description: Times that fit, items: { $ref: '#/components/schemas/Place' } }
+        swaps: { type: array, items: { $ref: '#/components/schemas/Place' } }
+        blocks:
+          type: array
+          description: For the label while dragging
+          items:
+            allOf:
+              - { $ref: '#/components/schemas/Finding' }
+              - type: object
+                required: [date, start, end]
+                properties:
+                  date: { type: string, format: date }
+                  start: { type: string }
+                  end: { type: string }
+                  sessionId: { type: string, format: uuid }
+                  swap: { type: boolean }
+        teachers: { type: array, items: { $ref: '#/components/schemas/Choice' } }
+        rooms: { type: array, items: { $ref: '#/components/schemas/Choice' } }
+    Choice:
+      allOf:
+        - { $ref: '#/components/schemas/Named' }
+        - type: object
+          required: [section]
+          properties:
+            section: { type: string, enum: [free, outside_hours, busy, other_staff] }
+            subject: { type: string }
+            busyWith: { type: string, description: Group and teacher }
+            busyUntil: { type: string }
+    ChangeRequest:
+      type: object
+      required: [action]
+      description: >
+        `move` takes date, start and end; `teacher` and `room` their id; `swap` the other lesson; `cancel` nothing, weekly only
+        (once uses 038); `add` takes group, date, start and end, weekly only (once uses 039).
+      properties:
+        action: { type: string, enum: [move, teacher, room, swap, cancel, add] }
+        sessionId: { type: string, format: uuid }
+        withSessionId: { type: string, format: uuid }
+        groupId: { type: string, format: uuid }
+        date: { type: string, format: date }
+        start: { type: string }
+        end: { type: string }
+        teacherId: { type: string, format: uuid }
+        roomId: { type: [string, 'null'], format: uuid }
+    ScopePreview:
+      type: object
+      required: [allowed, from, findings]
+      properties:
+        allowed: { type: boolean }
+        from: { type: string, format: date }
+        until: { type: string, format: date, description: Last day, when the timetable ends before the year }
+        findings: { type: array, items: { $ref: '#/components/schemas/Finding' } }
+        clashWeek: { type: string, format: date }
+        singleChanges: { type: array, description: Later single changes to keep or replace, items: { $ref: '#/components/schemas/Lesson' } }
+        teacherJoinsGroup: { type: boolean }
+        prepared: { type: string, enum: [none, also_changed, kept_its_own] }
+    Preview:
+      type: object
+      required: [before, after, once, weekly, audience, fingerprints]
+      properties:
+        before: { type: array, items: { $ref: '#/components/schemas/Lesson' } }
+        after: { type: array, items: { $ref: '#/components/schemas/Place' } }
+        once: { $ref: '#/components/schemas/ScopePreview' }
+        weekly: { $ref: '#/components/schemas/ScopePreview' }
+        audience:
+          type: object
+          properties:
+            teachers: { type: array, items: { $ref: '#/components/schemas/Named' } }
+            groups: { type: array, items: { $ref: '#/components/schemas/Named' } }
+            pupils: { type: integer }
+            leavesAtOnce: { type: boolean }
+        fingerprints: { type: object, additionalProperties: { type: string } }
+    ConfirmRequest:
+      allOf:
+        - { $ref: '#/components/schemas/ChangeRequest' }
+        - type: object
+          required: [clientId, scope, fingerprints]
+          properties:
+            clientId: { type: string, format: uuid }
+            scope: { type: string, enum: [once, weekly] }
+            notifyFamilies: { type: boolean, default: true }
+            singleChanges: { type: string, enum: [keep, replace], default: keep }
+            fingerprints: { type: object, additionalProperties: { type: string } }
+    Change:
+      type: object
+      required: [id, action, scope, sentence, byName, at, canUndo]
+      properties:
+        id: { type: string, format: uuid }
+        action: { type: string }
+        scope: { type: string, enum: [once, weekly] }
+        sentence: { type: string }
+        byName: { type: string }
+        at: { type: string, format: date-time }
+        noticesAt: { type: string, format: date-time }
+        undone: { type: boolean }
+        canUndo: { type: boolean }
+        sessionIds: { type: array, items: { type: string, format: uuid } }
+    ItemRef:
+      type: object
+      required: [source, id]
+      properties:
+        source: { type: string, enum: [timetable_change, session_cancellation, extra_session] }
+        id: { type: string, format: uuid }
+    FamilyCard:
+      type: object
+      required: [studentId, childName, items, more]
+      properties:
+        studentId: { type: string, format: uuid }
+        childName: { type: string }
+        more: { type: integer }
+        items:
+          type: array
+          maxItems: 3
+          items:
+            allOf:
+              - { $ref: '#/components/schemas/ItemRef' }
+              - type: object
+                required: [group, now, scope]
+                properties:
+                  group: { type: string }
+                  before: { type: string }
+                  now: { type: string }
+                  room: { type: string }
+                  scope: { type: string, enum: [once, weekly] }
+                  from: { type: string, format: date }
+                  sessionId: { type: string, format: uuid }

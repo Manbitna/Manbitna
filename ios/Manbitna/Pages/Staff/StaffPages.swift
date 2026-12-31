@@ -90,11 +90,10 @@ enum StaffPages: PageArea {
                 monthNames: monthNames, open: open
             ))
         case .Week:
-            let attendance = LiveOfficeService(
-                attendance: context.app.api.attendance, scheduling: context.app.api.scheduling,
-                students: StudentsService.live(context.app, membershipId: school.membershipId), membershipId: school.membershipId
-            )
-            return AnyView(WeekAgendaView(service: service, registers: attendance, setting: AbsencePageSetting(context.app), open: open))
+            return AnyView(OfficeDayView(
+                model: LessonChangeModel(service: service, today: SchedDates.iso(SchedDates.today(zone: school.school.timezone))),
+                monthNames: monthNames, canReportAbsence: context.app.access?.allows(.ReportTeacherAbsence) == true, open: open
+            ))
         case .Timetables:
             return AnyView(TimetablesView(model: TimetableEditorModel(service: service, weekendDays: weekendDays), source: LiveQueueSource(api: context.app.api, membershipId: school.membershipId), monthNames: monthNames, creating: route.prefill["new"] != nil) {
                 open(SchoolRoute(.Timetable, id: $0, prefill: route.prefill))
