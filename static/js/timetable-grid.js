@@ -29,7 +29,7 @@
   let m, quiet;
   const form = () => $("#wg-move");
   const digits = (s) => (form().dataset.digits === "arab" ? s.replace(/\d/g, (d) => "٠١٢٣٤٥٦٧٨٩"[d]) : s);
-  const lesson = (e) => (form() ? e.target.closest?.(".wg-lesson[data-move]") : null);
+  const lesson = (e) => (form() && !e.target.closest?.(".wg-cluster") ? e.target.closest?.(".wg-lesson[data-move]") : null);
 
   const start = (el) => {
     const s = mins(el.dataset.start), e = mins(el.dataset.end), col = el.parentNode;
@@ -56,7 +56,7 @@
 
   const paint = () => {
     const known = new Set(m.blocks.map((b) => b.sessionId));
-    for (const other of $$(".wg-col .wg-lesson")) {
+    for (const other of $$(".wg-col .wg-lesson:not(.wg-cluster)")) {
       if (other === m.el) continue;
       other.toggleAttribute("data-red", m.blocks.some((b) => b.sessionId === other.dataset.lesson && b.severity === "block" && !b.swap));
       other.toggleAttribute("data-faded", !known.has(other.dataset.lesson));
@@ -131,7 +131,7 @@
   // A started lesson stays where it is: say so instead of doing nothing.
   let k;
   document.addEventListener("pointerdown", (e) => {
-    const el = form()?.dataset.locked && !lesson(e) && e.target.closest(".wg-lesson");
+    const el = form()?.dataset.locked && !lesson(e) && !e.target.closest(".wg-cluster") && e.target.closest(".wg-lesson");
     k = el && !el.matches("[data-cancelled]") && !e.button && e.pointerType !== "touch" ? e : null;
   });
   document.addEventListener("pointermove", (e) => {
@@ -190,7 +190,7 @@
   };
   const minute = (y) => n.lo + Math.max(0, Math.floor((y - n.box.top) / n.ppm / 15) * 15);
   document.addEventListener("pointerdown", (e) => {
-    const col = form()?.dataset.add && !e.target.closest("a, button") && e.target.closest(".wg-col[data-date]");
+    const col = form()?.dataset.add && !e.target.closest("a, button, .wg-cluster") && e.target.closest(".wg-col[data-date]");
     if (!col || e.button || e.pointerType === "touch") return;
     const wrap = col.closest("[data-from-minute]"), box = col.getBoundingClientRect();
     n = { col, box, lo: +wrap.dataset.fromMinute, ppm: box.height / wrap.dataset.minutes, y: e.clientY };

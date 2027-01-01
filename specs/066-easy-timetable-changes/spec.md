@@ -252,10 +252,18 @@ card on Home and the change in Adam's timetable.
   other days stay beside it as narrow previews. Today opens first, otherwise the first teaching day. One press on another
   day opens it. After a change, the day of the changed lesson opens. No button that counts or lists hidden lessons is
   used.
+  *Amended 2027-01-01 (Amended by 067): The whole-week overview with all seven days at equal width is now the default.
+  Slots with three or more overlapping lessons collapse into a proportional cluster card that opens a centered modal
+  (bottom sheet on narrow screens) listing every lesson with direct edit actions and a button to zoom that day. Day focus
+  is on demand through the toolbar toggle («الأسبوع» / «تركيز يوم») or by clicking any day header (067 FR-001 to FR-008).*
 - **FR-005**: Pointing at a lesson, or reaching it with the keyboard, MUST highlight it without changing its size or
   covering another lesson. Its full text MUST be available in a tooltip and to screen readers.
 - **FR-006**: The page MUST let the office show the whole school, one group, one teacher or one room, and move between
   weeks.
+  *Amended 2027-01-01 (Amended by 067): Dated timetable views use the compact three-part segmented week selector
+  («الأسبوع السابق», «هذا الأسبوع», «الأسبوع التالي») without the long bilingual Gregorian and Hijri date-range sentence.
+  The active «هذا الأسبوع» segment carries the school tint only on the current week, and a compact month and year tag
+  appears in the toolbar on other weeks (067 FR-009 to FR-013).*
 
 **Changing a lesson**
 
@@ -290,6 +298,10 @@ card on Home and the change in Adam's timetable.
   has started, to the end of the timetable in force on that date. No week loses its lesson because of the change. Earlier
   lessons, registers and history stay as they were. A weekly change already planned for a later date keeps what this change
   does not touch.
+  *Amended 2027-01-01 (Amended by 067 FR-033): Authorised office members may start a permanent weekly change from a
+  recurring session that has already started, passed, or has a marked or locked register. The change takes effect from the
+  first upcoming unstarted week (strictly after any marked or locked occurrence), hides and refuses one-off edits, and
+  leaves past records untouched. Non-recurring extra sessions that have started or been marked remain read only.*
 - **FR-017**: Before confirming a weekly change, the system MUST check every later week it touches. A clash names its week
   and stops the change. Single changes already made to later lessons are named, and the person chooses to keep them or to
   replace them; keeping them is selected first.

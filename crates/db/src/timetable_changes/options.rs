@@ -6,7 +6,7 @@ use domain::timetable_change::{self as rules, Code, HOURS_MARGIN};
 use uuid::Uuid;
 
 use super::facts::{self, Context, Lesson, weekday};
-use super::preview::{Finding, Place, editable, findings_on, named};
+use super::preview::{Finding, Place, editable_any, findings_on, named};
 use super::{Outcome, Refusal};
 use crate::context::Request;
 use crate::timetable::preview::Named;
@@ -99,53 +99,87 @@ pub async fn options(req: &Request<'_>, session: Uuid, week: Option<NaiveDate>) 
     let near = week.unwrap_or(req.actor.school.today);
     let loaded = facts::lessons(&req.tx, near - Days::new(6), near + Days::new(7), &[session]).await?;
     let lesson = loaded.iter().find(|l| l.id == session).cloned().ok_or(Refusal::NotFound)?;
-    editable(&lesson)?;
+    editable_any(&lesson)?;
     let ctx = facts::context(req, week.unwrap_or(lesson.date), &[]).await?;
-    let week = ctx.week_of(week.unwrap_or(lesson.date));
-    // The lessons of the week, when the one asked for is in another one.
-    let loaded = if loaded.iter().any(|l| l.date >= week && l.date < week + Days::new(7)) && near >= week && near < week + Days::new(7) {
+    let display_week = ctx.week_of(week.unwrap_or(lesson.date));
+    let weekly_only = !lesson.can_change() && lesson.can_change_weekly();
+    let eval_week = if weekly_only {
+        let mut w = display_week.max(ctx.week_of(ctx.today) + Days::new(7));
+        if lesson.locked || lesson.marked {
+            w = w.max(ctx.week_of(lesson.slot_date.unwrap_or(lesson.date)) + Days::new(7));
+        }
+        w
+    } else {
+        display_week
+    };
+    let shift_days = (eval_week - display_week).num_days();
+    let unshift = |d: NaiveDate| if shift_days > 0 { d - Days::new(shift_days as u64) } else { d };
+    // The lessons of the evaluated week, when different from the prefetched range.
+    let eval_loaded = if !weekly_only && loaded.iter().any(|l| l.date >= eval_week && l.date < eval_week + Days::new(7)) && near >= eval_week && near < eval_week + Days::new(7) {
         loaded
     } else {
-        facts::lessons(&req.tx, week, week + Days::new(7), &[session]).await?
+        facts::lessons(&req.tx, eval_week, eval_week + Days::new(7), &[session]).await?
     };
-    let others: Vec<rules::Lesson> = loaded.iter().filter(|l| l.takes_place()).map(Lesson::rules).collect();
+    let eval_lesson = if weekly_only {
+        eval_loaded
+            .iter()
+            .find(|l| l.slot_key == lesson.slot_key && l.slot_key.is_some())
+            .cloned()
+            .unwrap_or_else(|| {
+                let offset = (eval_week - ctx.week_of(lesson.date)).num_days();
+                let date = if offset >= 0 { lesson.date + Days::new(offset as u64) } else { lesson.date - Days::new((-offset) as u64) };
+                Lesson { date, ..lesson.clone() }
+            })
+    } else {
+        lesson.clone()
+    };
+    let ignore: Vec<Uuid> = if eval_lesson.id == session { vec![session] } else { vec![session, eval_lesson.id] };
+    let others: Vec<rules::Lesson> = eval_loaded.iter().filter(|l| l.takes_place()).map(Lesson::rules).collect();
     let group = ctx.groups.get(&lesson.group.id);
     let length = lesson.end - lesson.start;
-    let mut days: Vec<NaiveDate> = (0..7).map(|i| week + Days::new(i)).collect();
-    days.sort_by_key(|d| (*d != lesson.date, *d));
+    let mut days: Vec<NaiveDate> = (0..7).map(|i| eval_week + Days::new(i)).collect();
+    days.sort_by_key(|d| (*d != eval_lesson.date, *d));
 
     let mut times = Vec::new();
     let mut swaps: Vec<Place> = Vec::new();
     for date in &days {
         for (start, _) in &ctx.hours {
             let (end, wrapped) = start.overflowing_add_signed(length);
-            if wrapped != 0 || (*date, *start) == (lesson.date, lesson.start) {
+            if wrapped != 0 || (*date, *start) == (eval_lesson.date, eval_lesson.start) {
                 continue;
             }
-            if let Some(place) = fit(&ctx, &others, &lesson, *date, *start, end, &[session]) {
+            if let Some(mut place) = fit(&ctx, &others, &eval_lesson, *date, *start, end, &ignore) {
+                place.date = unshift(place.date);
                 times.push(place);
                 continue;
             }
             // Or the two exchange their times (FR-024).
-            let here = rules::Lesson { date: *date, start: *start, end, ..lesson.rules() };
-            let found = findings_on(&ctx, &others, &here, &[session]);
-            let Some(other) = rules::swap_partner(&found).and_then(|id| loaded.iter().find(|l| l.id == id)) else { continue };
-            if !other.can_change() || swaps.iter().any(|s| s.swap_with.as_ref().is_some_and(|w| w.id == other.id)) {
+            let here = rules::Lesson { date: *date, start: *start, end, ..eval_lesson.rules() };
+            let found = findings_on(&ctx, &others, &here, &ignore);
+            let Some(other) = rules::swap_partner(&found).and_then(|id| eval_loaded.iter().find(|l| l.id == id)) else { continue };
+            let swap_ok = if weekly_only {
+                other.slot_key.is_some() && other.timetable_id == lesson.timetable_id
+            } else {
+                other.can_change()
+            };
+            if !swap_ok || swaps.iter().any(|s| s.swap_with.as_ref().is_some_and(|w| w.id == other.id)) {
                 continue;
             }
-            let ignore = [session, other.id];
-            let mine = fit(&ctx, &others, &lesson, other.date, other.start, other.end, &ignore);
-            if let Some(mine) = mine
-                && fit(&ctx, &others, other, lesson.date, lesson.start, lesson.end, &ignore).is_some()
+            let mut swap_ignore = ignore.clone();
+            swap_ignore.push(other.id);
+            let mine = fit(&ctx, &others, &eval_lesson, other.date, other.start, other.end, &swap_ignore);
+            if let Some(mut mine) = mine
+                && fit(&ctx, &others, other, eval_lesson.date, eval_lesson.start, eval_lesson.end, &swap_ignore).is_some()
             {
+                mine.date = unshift(mine.date);
                 swaps.push(Place { swap_with: Some(Box::new(other.clone())), ..mine });
             }
         }
     }
 
     let mut blocks = Vec::new();
-    let mine = lesson.rules();
-    let block = |code, date, start, end| Block { finding: Finding { code, session_id: None, who: String::new() }, date, start, end, swap: false };
+    let mine = eval_lesson.rules();
+    let block = |code, date, start, end| Block { finding: Finding { code, session_id: None, who: String::new() }, date: unshift(date), start, end, swap: false };
     let margin = TimeDelta::minutes(HOURS_MARGIN);
     let teacher = mine.teacher_id.and_then(|t| ctx.member(t));
     for date in &days {
@@ -174,23 +208,23 @@ pub async fn options(req: &Request<'_>, session: Uuid, week: Option<NaiveDate>) 
             blocks.extend(gaps(inside).into_iter().map(|(s, e)| block(Code::OutsideAvailability, *date, s, e)));
         }
     }
-    for other in others.iter().filter(|o| o.id != session && o.date >= week && o.date < week + Days::new(7)) {
+    for other in others.iter().filter(|o| !ignore.contains(&o.id) && o.date >= eval_week && o.date < eval_week + Days::new(7)) {
         let probe = rules::Lesson { date: other.date, start: other.start, end: other.end, ..mine };
-        let found: Vec<rules::Finding> = findings_on(&ctx, std::slice::from_ref(other), &probe, &[session])
+        let found: Vec<rules::Finding> = findings_on(&ctx, std::slice::from_ref(other), &probe, &ignore)
             .into_iter()
             .filter(|f| f.session_id == Some(other.id))
             .collect();
         let swap = swaps.iter().any(|s| s.swap_with.as_ref().is_some_and(|w| w.id == other.id));
-        blocks.extend(named(&ctx, &others, &found).into_iter().map(|finding| Block { finding, date: other.date, start: other.start, end: other.end, swap }));
+        blocks.extend(named(&ctx, &others, &found).into_iter().map(|finding| Block { finding, date: unshift(other.date), start: other.start, end: other.end, swap }));
     }
 
     // Who is free then (FR-014, FR-050).
-    let then: Vec<&Lesson> = loaded.iter().filter(|l| l.id != session && l.takes_place() && overlaps(&l.rules(), lesson.date, lesson.start, lesson.end)).collect();
-    let day = weekday(lesson.date);
+    let then: Vec<&Lesson> = eval_loaded.iter().filter(|l| !ignore.contains(&l.id) && l.takes_place() && overlaps(&l.rules(), eval_lesson.date, eval_lesson.start, eval_lesson.end)).collect();
+    let day = weekday(eval_lesson.date);
     let teachers = ctx
         .staff
         .iter()
-        .filter(|s| Some(s.id) != lesson.teacher_id() && s.from <= lesson.date && s.until.is_none_or(|u| lesson.date < u))
+        .filter(|s| Some(s.id) != lesson.teacher_id() && s.from <= eval_lesson.date && s.until.is_none_or(|u| eval_lesson.date < u))
         .map(|s| {
             let busy = then.iter().find(|l| l.rules().teacher_id == Some(s.id));
             let inside = s.availability.is_empty() || s.availability.iter().any(|a| a.0 == day && a.1 <= lesson.start && lesson.end <= a.2);

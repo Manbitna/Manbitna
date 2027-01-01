@@ -24,7 +24,6 @@ use db::context::{Actor, Request};
 use db::timetable::preview::Plan;
 use db::timetable::publish::PublicationRow;
 use db::timetable::slots::{PreviewSlot, SlotRow};
-use db::timetable::reads::SessionView;
 use db::timetable::versions::TimetableRow;
 use crate::data_view::{Action as RowAction, DataView, DvColumn, ListDef, ListState, Part, Row, RowActions};
 use crate::services::Services;
@@ -40,19 +39,21 @@ use crate::school_host::school_path;
 use crate::Config;
 use crate::auth::{Auth, Target};
 use crate::calendar::Refused;
-use crate::forms::Form;
+use crate::forms::{Form, url_encode};
 use crate::http::{Db, Problem, ProblemCode, uuid_v7};
 use crate::jobs::TimetableQueue;
 use crate::layout::Layout;
 use crate::page::{Shell, may};
 use crate::render::SchoolFormat;
 use crate::timetable::{self as service, CreateForm, Editor, Failed, LoadError, PublishForm, SlotChangeForm, SlotForm, UpdateForm};
-use crate::schedule::{AxisInput, WeekAxis, WeekLesson, week_axis};
-use crate::ui::{Cell, Detail as Fact, HeaderAction, WeekGrid};
+use crate::schedule::{AxisInput, AxisMode, WeekAxis, WeekLesson, week_axis};
+use crate::timetable_changes::{Subject, governing_regular};
+use crate::ui::{Cell, Detail as Fact, HeaderAction};
 use axum::response::IntoResponse;
-use chrono::{NaiveDate, NaiveTime};
+use chrono::{Datelike, NaiveDate, NaiveTime};
 use db::timetable::slots::HourChange;
 use db::timetable_changes::facts;
+use db::tokio_postgres::types::Type;
 use crate::ui_forms::{Choice, DateCfg, keep_current};
 use crate::web::office::staff::{FormView, Typed};
 use crate::web::students::common::{allow, chrome, date_cfg};
@@ -466,12 +467,21 @@ struct ListPage {
     list: DataView,
     past: DataView,
     manage: bool,
+    can_edit_regular: bool,
     create: FormView,
     kinds: Vec<Choice>,
     sources: Vec<Choice>,
     publications_href: String,
-    overview: Overview,
-    groups_href: String,
+    regular_href: String,
+    axis: WeekAxis,
+    pick: String,
+    picks: Vec<(String, Vec<Choice>)>,
+    regular_summary: String,
+    has_regular: bool,
+    preview_action: String,
+    add_href: String,
+    return_to: String,
+    digits: &'static str,
     create_open: bool,
     no_source: bool,
     regular_draft: bool,
@@ -482,7 +492,165 @@ struct ListPage {
     drafts_href: String,
 }
 
-async fn build_list(req: &Request<'_>, auth: &Auth, view: &View) -> Result<ListPage, Problem> {
+fn parse_subject(raw: Option<&str>) -> (Subject, String) {
+    let raw = raw.unwrap_or("school");
+    let (kind, id) = raw.split_once(':').unwrap_or((raw, ""));
+    match (kind, Uuid::parse_str(id)) {
+        ("group", Ok(id)) => (Subject::Group(id), format!("group:{id}")),
+        ("teacher", Ok(id)) => (Subject::Teacher(id), format!("teacher:{id}")),
+        ("room", Ok(id)) => (Subject::Room(id), format!("room:{id}")),
+        _ => (Subject::School, "school".into()),
+    }
+}
+
+fn slot_matches(subject: Subject, s: &SlotRow) -> bool {
+    match subject {
+        Subject::School => true,
+        Subject::Group(id) => s.group_id == id,
+        Subject::Teacher(id) => s.teacher_id == Some(id),
+        Subject::Room(id) => s.room_id == Some(id),
+    }
+}
+
+struct RegularView {
+    axis: WeekAxis,
+    pick: String,
+    picks: Vec<(String, Vec<Choice>)>,
+    summary: String,
+    has_regular: bool,
+    return_to: String,
+    add_href: String,
+}
+
+async fn build_regular(req: &Request<'_>, auth: &Auth, tr: Translator, fmt: &SchoolFormat, actor: &Actor, today: NaiveDate, query: &HashMap<String, String>, can_edit: bool) -> Result<RegularView, Problem> {
+    let week_start = domain::calendar::week_start(&actor.school.weekend_days);
+    let from = facts::week_of(today, week_start);
+    let ctx = facts::context(req, from, &[]).await.map_err(db_problem(auth))?;
+    let (subject, pick) = parse_subject(query.get("subject").map(String::as_str));
+    let mode = AxisMode::parse(query.get("view").map(String::as_str));
+    let cluster = query.get("cluster").map(String::as_str);
+    let open = query.get("day").map(String::as_str);
+    let tt = governing_regular(&ctx, today);
+    let all_slots = match tt {
+        Some(tt) => db::timetable::slots::list(&req.tx, tt.id, today.max(tt.from)).await.map_err(db_problem(auth))?,
+        None => Vec::new(),
+    };
+    let mut matched: HashMap<Uuid, Uuid> = HashMap::new();
+    if let Some(tt) = tt {
+        let keys: Vec<Uuid> = all_slots.iter().map(|s| s.slot_key).collect();
+        if !keys.is_empty() {
+            let rows = req
+                .tx
+                .query_typed(
+                    "SELECT DISTINCT ON (s.slot_key) s.slot_key, s.id \
+                       FROM sessions s \
+                       JOIN timetable_slots sl ON sl.school_id = s.school_id AND sl.id = s.timetable_slot_id \
+                      WHERE s.school_id = (SELECT app.current_school_id()) \
+                        AND sl.timetable_id = $1 \
+                        AND s.slot_key = ANY ($2) \
+                        AND s.session_date >= $3 \
+                        AND s.status IN ('scheduled', 'changed') \
+                      ORDER BY s.slot_key, (cardinality(s.overridden) > 0), s.session_date, s.id",
+                    &[(&tt.id, Type::UUID), (&keys, Type::UUID_ARRAY), (&today, Type::DATE)],
+                )
+                .await
+                .map_err(|e| auth.internal(e))?;
+            for r in rows {
+                let key: Uuid = r.try_get(0).map_err(|e| auth.internal(e))?;
+                let sid: Uuid = r.try_get(1).map_err(|e| auth.internal(e))?;
+                matched.insert(key, sid);
+            }
+        }
+    }
+    let shown: Vec<&SlotRow> = all_slots.iter().filter(|s| slot_matches(subject, s)).collect();
+    let group_count = shown.iter().map(|s| s.group_id).collect::<std::collections::BTreeSet<_>>().len() as i64;
+    let summary = tr.t_args(
+        "wg-recurring-summary",
+        &Args::new()
+            .str("sessions", tr.t_args("tt-overview-count", &Args::new().num("count", shown.len() as i64)))
+            .str("groups", tr.t_args("tt-group-count", &Args::new().num("count", group_count))),
+    );
+    let root = office_root(actor);
+    let here = regular_path(actor);
+    let return_to = match (pick == "school", mode) {
+        (true, AxisMode::Overview) => here.clone(),
+        (false, AxisMode::Overview) => format!("{here}?subject={}", url_encode(&pick)),
+        (true, AxisMode::Focus) => format!("{here}?view=focus"),
+        (false, AxisMode::Focus) => format!("{here}?subject={}&view=focus", url_encode(&pick)),
+    };
+    let encoded_return = url_encode(&return_to);
+    let lessons: Vec<WeekLesson> = shown
+        .iter()
+        .map(|s| {
+            let session_id = matched.get(&s.slot_key).copied();
+            let fallback_href = format!("{root}/timetables/{}?day={}&slot={}#slot-sheet", s.timetable_id, s.weekday, s.id);
+            let (href, movable) = match (can_edit, session_id) {
+                (true, Some(sid)) => (
+                    format!("{root}/timetable-lessons/{sid}?regular=1&return_to={encoded_return}"),
+                    format!("{root}/timetable-lessons/{sid}/blocks?week={from}"),
+                ),
+                _ => (fallback_href, String::new()),
+            };
+            WeekLesson {
+                id: session_id.unwrap_or(s.id).to_string(),
+                date: ctx.day_in(from, s.weekday),
+                start: s.start_time,
+                end: s.end_time,
+                group: s.group_label.clone(),
+                teacher: s.teacher_name.clone().unwrap_or_default(),
+                room: s.room_name.clone().unwrap_or_default(),
+                mark: String::new(),
+                cancelled: false,
+                extra: false,
+                highlighted: false,
+                href,
+                movable,
+            }
+        })
+        .collect();
+    let mut hours: Vec<(NaiveTime, NaiveTime)> = all_slots.iter().map(|s| (s.start_time, s.end_time)).collect();
+    hours.sort();
+    hours.dedup();
+    let calendar: Vec<_> = (0..7)
+        .map(|n| from + chrono::Days::new(n))
+        .map(|date| {
+            let rest = actor.school.weekend_days.contains(&(date.weekday().number_from_monday() as i16));
+            db::timetable::reads::CalendarDay { date, rest, ..Default::default() }
+        })
+        .collect();
+    let now = (from - chrono::Days::new(1)).and_time(NaiveTime::MIN);
+    let base = if pick == "school" { here.clone() } else { format!("{here}?subject={}", url_encode(&pick)) };
+    let axis = week_axis(
+        AxisInput {
+            from,
+            now,
+            open,
+            mode,
+            recurring: true,
+            cluster,
+            unavailable: &[],
+            read_only: !can_edit,
+            base: &base,
+            calendar: &calendar,
+            hours: &hours,
+            lessons: &lessons,
+            places: &[],
+        },
+        tr,
+        fmt,
+    );
+    let mut groups: Vec<(&String, Uuid)> = ctx.groups.iter().map(|(id, g)| (&g.name, *id)).collect();
+    groups.sort();
+    let picks = vec![
+        (tr.t("groups-title"), groups.into_iter().map(|(n, id)| Choice::new(format!("group:{id}"), n.clone())).collect()),
+        (tr.t("teachers-directory-title"), ctx.staff.iter().filter(|s| s.teaching).map(|s| Choice::new(format!("teacher:{}", s.id), s.name.clone())).collect()),
+        (tr.t("calendar-tab-rooms"), ctx.rooms.iter().map(|r| Choice::new(format!("room:{}", r.id), r.name.clone())).collect()),
+    ];
+    let add_href = format!("{root}/timetable-lessons/new?regular=1&return_to={encoded_return}&subject={}", url_encode(&pick));
+    Ok(RegularView { axis, pick, picks, summary, has_regular: tt.is_some(), return_to, add_href })
+}
+
+async fn build_list(req: &Request<'_>, auth: &Auth, query: &HashMap<String, String>, view: &View) -> Result<ListPage, Problem> {
     let actor = &req.actor;
     // A refused «إعداد جدول» comes back to the page that holds its sheet.
     let versions_page = view.versions || view.typed.is_some();
@@ -491,12 +659,31 @@ async fn build_list(req: &Request<'_>, auth: &Auth, view: &View) -> Result<ListP
     let shell = if versions_page { shell.within("changes") } else { shell };
     let fmt = SchoolFormat::new(&actor.school, tr);
     let today = db::timetable::today(req).await.map_err(db_problem(auth))?;
-    let rows = db::timetable::versions::list(&req.tx, None, None).await.map_err(db_problem(auth))?;
-    let source = governing(&rows, today);
-    let ((week_from, week_to), slots) = week_slots(req, actor, &rows, today).await.map_err(db_problem(auth))?;
-    let regular_draft = rows.iter().any(|t| t.kind == "regular" && t.status == "draft");
-    let lists = versions(req, tr, &fmt, actor, &rows, &slots, today, None).await.map_err(db_problem(auth))?;
-    let overview = build_overview(req, tr, &fmt, actor, today, week_from, week_to, view.pick.as_deref()).await.map_err(db_problem(auth))?;
+    let can_edit_regular = may(actor, Action::ManageSessionChanges);
+    let regular_href = regular_path(actor);
+    let (lists, regular, source, regular_draft, kinds, sources, regular_draft_href) = if versions_page {
+        let rows = db::timetable::versions::list(&req.tx, None, None).await.map_err(db_problem(auth))?;
+        let source = governing(&rows, today);
+        let (_, slots) = week_slots(req, actor, &rows, today).await.map_err(db_problem(auth))?;
+        let regular_draft = rows.iter().any(|t| t.kind == "regular" && t.status == "draft");
+        let lists = versions(req, tr, &fmt, actor, &rows, &slots, today, None).await.map_err(db_problem(auth))?;
+        let kinds = vec![Choice::new("regular", kind_text(tr, "regular")), Choice::new("special", kind_text(tr, "special"))];
+        let mut sources = Vec::new();
+        if let Some(s) = source {
+            sources.push(Choice::new(s.id.to_string(), tr.t_args("tt-source-current", &Args::new().str("name", s.label.clone()))));
+        }
+        sources.push(Choice::new("", tr.t("tt-source-blank")));
+        sources.extend(rows.iter().filter(|t| t.status != "discarded" && source.is_none_or(|s| s.id != t.id)).map(|t| Choice::new(t.id.to_string(), format!("{} · {}", t.label, dates_text(tr, &fmt, t)))));
+        let draft_href = rows.iter().find(|t| t.status == "draft" && t.kind == "regular").map(|t| tt_path(actor, t.id)).unwrap_or_default();
+        let regular = RegularView { axis: WeekAxis::default(), pick: "school".into(), picks: Vec::new(), summary: String::new(), has_regular: false, return_to: regular_href.clone(), add_href: String::new() };
+        (lists, regular, source.map(|s| s.id), regular_draft, kinds, sources, draft_href)
+    } else {
+        let regular = build_regular(req, auth, tr, &fmt, actor, today, query, can_edit_regular).await?;
+        let state = ListState::parse(DEF, std::iter::empty());
+        let blank = |id| listing::empty_list(tr, id, String::new(), regular_href.clone(), &state, String::new());
+        let empty = Versions { now: blank("timetables"), past: blank("timetables-past") };
+        (empty, regular, None, false, Vec::new(), Vec::new(), String::new())
+    };
     let create = FormView::new(
         "create",
         list_path(actor),
@@ -505,17 +692,10 @@ async fn build_list(req: &Request<'_>, auth: &Auth, view: &View) -> Result<ListP
             ("label", String::new()),
             ("effective_from", String::new()),
             ("effective_to", String::new()),
-            ("clone_from_id", source.map(|s| s.id.to_string()).unwrap_or_default()),
+            ("clone_from_id", source.map(|id| id.to_string()).unwrap_or_default()),
         ],
     )
     .overlay(view.typed.as_ref());
-    let kinds = vec![Choice::new("regular", kind_text(tr, "regular")), Choice::new("special", kind_text(tr, "special"))];
-    let mut sources = Vec::new();
-    if let Some(s) = source {
-        sources.push(Choice::new(s.id.to_string(), tr.t_args("tt-source-current", &Args::new().str("name", s.label.clone()))));
-    }
-    sources.push(Choice::new("", tr.t("tt-source-blank")));
-    sources.extend(rows.iter().filter(|t| t.status != "discarded" && source.is_none_or(|s| s.id != t.id)).map(|t| Choice::new(t.id.to_string(), format!("{} · {}", t.label, dates_text(tr, &fmt, t)))));
     Ok(ListPage {
         layout,
         tr,
@@ -529,19 +709,28 @@ async fn build_list(req: &Request<'_>, auth: &Auth, view: &View) -> Result<ListP
         list: lists.now,
         past: lists.past,
         manage: may(actor, Action::ManageTimetable),
+        can_edit_regular,
         create,
         kinds,
         sources,
         publications_href: format!("{}/publications", office_root(actor)),
+        regular_href,
+        axis: regular.axis,
+        pick: regular.pick,
+        picks: regular.picks,
+        regular_summary: regular.summary,
+        has_regular: regular.has_regular,
+        preview_action: format!("{}/timetable-changes/preview", office_root(actor)),
+        add_href: regular.add_href,
+        return_to: regular.return_to,
+        digits: if actor.school.digit_system == "arab" { "arab" } else { "latn" },
         versions_page,
         drafts_href: format!("{}/changes", office_root(actor)),
-        overview,
-        groups_href: format!("{}/groups", office_root(actor)),
         create_open: view.typed.is_some() || view.prepare,
         no_source: source.is_none(),
         regular_draft,
         can_publish: may(actor, Action::PublishTimetable),
-        regular_draft_href: rows.iter().find(|t| t.status == "draft" && t.kind == "regular").map(|t| tt_path(actor, t.id)).unwrap_or_default(),
+        regular_draft_href,
     })
 }
 
@@ -549,7 +738,7 @@ async fn list_versions(auth: Auth, Extension(db): Extension<Db>, Query(query): Q
     begin!(auth, db, conn, req, Action::ViewDraftTimetable);
     let tr = crate::page::translator_for_actor(&req.actor);
     let view = View { versions: true, prepare: query.contains_key("prepare"), notice: notice_text(tr, &query), ..View::default() };
-    let page = build_list(&req, &auth, &view).await?;
+    let page = build_list(&req, &auth, &query, &view).await?;
     Ok(no_store(render(StatusCode::OK, &page, &HeaderMap::new())?))
 }
 
@@ -557,7 +746,7 @@ async fn list(auth: Auth, Extension(db): Extension<Db>, Query(query): Query<Hash
     begin!(auth, db, conn, req, Action::ViewDraftTimetable);
     let tr = crate::page::translator_for_actor(&req.actor);
     let view = View { notice: notice_text(tr, &query), pick: query.get("pick").cloned(), ..View::default() };
-    let page = build_list(&req, &auth, &view).await?;
+    let page = build_list(&req, &auth, &query, &view).await?;
     Ok(no_store(render(StatusCode::OK, &page, &HeaderMap::new())?))
 }
 
@@ -649,172 +838,10 @@ async fn create(auth: Auth, State(config): State<Config>, Extension(db): Extensi
             let shown = show(failed, tr, &fmt, &auth)?;
             let typed = Typed { key: "create".into(), form, errors: shown.errors };
             let view = View { problem: Some(shown.banner), typed: Some(typed), ..View::default() };
-            let page = build_list(&req, &auth, &view).await?;
+            let page = build_list(&req, &auth, &HashMap::new(), &view).await?;
             Ok(no_store(render(shown.status, &page, &HeaderMap::new())?))
         }
     }
-}
-
-// ---------------------------------------------------------------------------------------------
-// The weekly overview (feature 027 FR-006, R11): the dated week of the school, only the occupied intervals.
-
-pub struct OverviewLesson {
-    pub group: String,
-    pub time: String,
-    pub teacher: String,
-    pub room: String,
-    pub href: String,
-    pub cancelled: bool,
-}
-
-pub struct OverviewCell {
-    pub lessons: Vec<OverviewLesson>,
-    pub count: String,
-    pub pick_href: String,
-    pub picked: bool,
-}
-
-pub struct OverviewRow {
-    pub time: String,
-    pub cells: Vec<OverviewCell>,
-}
-
-pub struct OverviewDay {
-    pub weekday: i16,
-    pub name: String,
-    pub date: String,
-    pub reason: String,
-    pub is_today: bool,
-}
-
-pub struct PickRow {
-    pub group: String,
-    pub teacher: String,
-    pub room: String,
-    pub open_href: String,
-    pub group_href: String,
-    pub cancelled: bool,
-}
-
-pub struct OverviewPick {
-    pub title: String,
-    pub time: String,
-    pub rows: Vec<PickRow>,
-}
-
-#[derive(Default)]
-pub struct Overview {
-    pub days: Vec<OverviewDay>,
-    pub rows: Vec<OverviewRow>,
-    pub pick: Option<OverviewPick>,
-    pub heading: String,
-    pub hint: String,
-}
-
-/// Merges sessions into the intervals they occupy: two sessions share a row when their times intersect, not only
-/// when they start together, so a 14:00–16:00 and a 15:00–17:00 lesson are one row with a count.
-pub(crate) fn occupied_intervals(spans: &mut [(chrono::NaiveTime, chrono::NaiveTime)]) -> Vec<(chrono::NaiveTime, chrono::NaiveTime)> {
-    spans.sort();
-    let mut merged: Vec<(chrono::NaiveTime, chrono::NaiveTime)> = Vec::new();
-    for &(start, end) in spans.iter() {
-        match merged.last_mut() {
-            Some(last) if start < last.1 => last.1 = last.1.max(end),
-            _ => merged.push((start, end)),
-        }
-    }
-    merged
-}
-
-#[allow(clippy::too_many_arguments)]
-async fn build_overview(req: &Request<'_>, tr: Translator, fmt: &SchoolFormat, actor: &Actor, today: chrono::NaiveDate, from: chrono::NaiveDate, to: chrono::NaiveDate, pick: Option<&str>) -> db::Result<Overview> {
-    let mut sessions = db::timetable::reads::office_sessions(&req.tx, from, to, &db::timetable::reads::Filter::default()).await?;
-    // A holiday or closure is a shaded day, not a lesson (the week grid drops these rows too).
-    sessions.retain(|v| !v.is_holiday());
-    let calendar = db::timetable::reads::week_calendar(req, db::timetable::reads::CalendarViewer::Office, from, to, None).await?;
-    let session_root = school_path(&actor.school.slug, format_args!("/{}", actor.role.as_str()));
-    let root = office_root(actor);
-    let here = regular_path(actor);
-    let order = WeekGrid::weekdays(&actor.school.weekend_days);
-    let dates: Vec<chrono::NaiveDate> = (0..7).map(|i| from + chrono::Duration::days(i)).collect();
-    let days = order
-        .iter()
-        .zip(&dates)
-        .enumerate()
-        .map(|(i, (d, date))| OverviewDay {
-            weekday: *d,
-            name: day_name(tr, *d),
-            date: fmt.date(*date),
-            reason: calendar.get(i).map(|c| c.exceptions.iter().map(|e| e.name.clone()).collect::<Vec<_>>().join(" · ")).unwrap_or_default(),
-            is_today: *date == today,
-        })
-        .collect();
-    let mut spans: Vec<_> = sessions.iter().map(|v| (v.start, v.end)).collect();
-    let intervals = occupied_intervals(&mut spans);
-    let picked = pick.and_then(|p| p.split_once('-')).and_then(|(d, r)| Some((d.parse::<usize>().ok()?, r.parse::<usize>().ok()?)));
-    let mut pick_out = None;
-    let rows: Vec<OverviewRow> = intervals
-        .iter()
-        .enumerate()
-        .map(|(r, (start, end))| {
-            let cells = dates
-                .iter()
-                .enumerate()
-                .map(|(d, date)| {
-                    let in_cell: Vec<&SessionView> = sessions.iter().filter(|v| v.date == *date && v.start >= *start && v.start < *end).collect();
-                    let lessons: Vec<OverviewLesson> = in_cell
-                        .iter()
-                        .map(|v| OverviewLesson {
-                            group: v.group_label.clone(),
-                            time: span(fmt, v.start, v.end),
-                            teacher: v.teacher_name.clone().unwrap_or_default(),
-                            room: v.room_name.clone().unwrap_or_default(),
-                            href: crate::page::with_return(&format!("{session_root}/sessions/{}/register", v.id), &here),
-                            cancelled: v.status == "cancelled",
-                        })
-                        .collect();
-                    let is_picked = picked == Some((d, r)) && lessons.len() > 1;
-                    if is_picked {
-                        pick_out = Some(OverviewPick {
-                            title: tr.t_args("tt-overview-pick-title", &Args::new().str("day", format!("{} {}", day_name(tr, order[d]), fmt.date(*date)))),
-                            time: span(fmt, *start, *end),
-                            rows: in_cell
-                                .iter()
-                                .map(|v| PickRow {
-                                    group: v.group_label.clone(),
-                                    teacher: v.teacher_name.clone().unwrap_or_default(),
-                                    room: v.room_name.clone().unwrap_or_default(),
-                                    open_href: crate::page::with_return(&format!("{session_root}/sessions/{}/register", v.id), &format!("{here}?pick={d}-{r}")),
-                                    group_href: format!("{root}/groups/{}", v.group_id),
-                                    cancelled: v.status == "cancelled",
-                                })
-                                .collect(),
-                        });
-                    }
-                    OverviewCell {
-                        count: tr.t_args("tt-overview-count", &Args::new().num("count", lessons.len() as i64)),
-                        pick_href: format!("{here}?pick={d}-{r}#overview-pick"),
-                        picked: is_picked,
-                        lessons,
-                    }
-                })
-                .collect();
-            OverviewRow { time: span(fmt, *start, *end), cells }
-        })
-        .collect();
-    let groups = sessions.iter().map(|v| v.group_id).collect::<std::collections::BTreeSet<_>>().len();
-    Ok(Overview {
-        days,
-        pick: pick_out,
-        heading: tr.t_args("tt-stats", &Args::new().str("sessions", tr.t_args("tt-overview-count", &Args::new().num("count", sessions.len() as i64))).str("groups", tr.t_args("tt-group-count", &Args::new().num("count", groups as i64)))),
-        hint: tr.t(if sessions.is_empty() {
-            "tt-overview-hint-empty"
-        } else if rows.iter().any(|r| r.cells.iter().any(|c| c.lessons.len() > 3)) {
-            "tt-overview-hint"
-        } else {
-            "tt-overview-hint-open"
-        }),
-        rows,
-    })
 }
 
 // ---------------------------------------------------------------------------------------------
@@ -871,10 +898,10 @@ fn slot_cancel(actor: &Actor, editor: &Editor, slot: Uuid, here: &str) -> String
     }
 }
 
-/// The version as a week to scale (066 FR-038): a prepared one takes the same gestures as the week; a published
-/// one is only read. The days shown are the first week it holds from today.
-fn axis_of(tr: Translator, fmt: &SchoolFormat, actor: &Actor, editor: &Editor, asked_day: Option<&str>, live: &HashMap<Uuid, Uuid>) -> (NaiveDate, WeekAxis) {
-    use chrono::Datelike;
+/// The version as a week to scale (066 FR-038, 067 FR-021): a prepared one takes the same gestures as the week;
+/// a published one is only read. The days shown are the first week it holds from today.
+#[allow(clippy::too_many_arguments)]
+fn axis_of(tr: Translator, fmt: &SchoolFormat, actor: &Actor, editor: &Editor, asked_day: Option<&str>, mode: AxisMode, cluster: Option<&str>, subject: Subject, pick: &str, live: &HashMap<Uuid, Uuid>) -> (NaiveDate, WeekAxis) {
     let me = tt_path(actor, editor.row.id);
     let can_edit = editor.row.status == "draft" && may(actor, Action::ManageTimetable);
     let week_start = domain::calendar::week_start(&actor.school.weekend_days);
@@ -884,6 +911,7 @@ fn axis_of(tr: Translator, fmt: &SchoolFormat, actor: &Actor, editor: &Editor, a
     let lessons: Vec<WeekLesson> = editor
         .slots
         .iter()
+        .filter(|s| slot_matches(subject, s))
         .map(|s| WeekLesson {
             id: s.id.to_string(),
             date: day_of(s.weekday),
@@ -894,6 +922,7 @@ fn axis_of(tr: Translator, fmt: &SchoolFormat, actor: &Actor, editor: &Editor, a
             room: s.room_name.clone().unwrap_or_default(),
             mark: slot_marks(tr, editor, s.id).join(" · "),
             cancelled: false,
+            extra: false,
             highlighted: false,
             // A lesson of this week opens its register; anything else its own details.
             href: match live.get(&s.id) {
@@ -904,7 +933,7 @@ fn axis_of(tr: Translator, fmt: &SchoolFormat, actor: &Actor, editor: &Editor, a
         })
         .collect();
     let hours: Vec<_> = editor.slots.iter().map(|s| (s.start_time, s.end_time)).collect();
-    let base = format!("{me}?");
+    let base = if pick == "school" { me.clone() } else { format!("{me}?subject={}", url_encode(pick)) };
     // Nothing of a weekly pattern is past, so the clock is before the week.
     let now = (from - chrono::Days::new(1)).and_time(NaiveTime::MIN);
     let open = asked_day.map(String::from).or_else(|| (!live.is_empty()).then(|| editor.today.weekday().number_from_monday().to_string()));
@@ -916,7 +945,25 @@ fn axis_of(tr: Translator, fmt: &SchoolFormat, actor: &Actor, editor: &Editor, a
             db::timetable::reads::CalendarDay { date, rest, ..Default::default() }
         })
         .collect();
-    let axis = week_axis(AxisInput { from, now, open: open.as_deref(), base: &base, calendar: &calendar, hours: &hours, lessons: &lessons, places: &[] }, tr, fmt);
+    let axis = week_axis(
+        AxisInput {
+            from,
+            now,
+            open: open.as_deref(),
+            mode,
+            recurring: true,
+            cluster,
+            unavailable: &[],
+            read_only: !can_edit,
+            base: &base,
+            calendar: &calendar,
+            hours: &hours,
+            lessons: &lessons,
+            places: &[],
+        },
+        tr,
+        fmt,
+    );
     (from, axis)
 }
 
@@ -963,6 +1010,9 @@ struct EditorPage {
     blocking: Vec<String>,
     warnings: Vec<WarningView>,
     axis: WeekAxis,
+    me_href: String,
+    pick: String,
+    picks: Vec<(String, Vec<Choice>)>,
     add_href: String,
     /// The move a drag sends, on a prepared timetable.
     move_action: String,
@@ -1139,7 +1189,21 @@ async fn build_editor(req: &Request<'_>, auth: &Auth, id: Uuid, query: &HashMap<
     )
     .overlay(typed);
     let asked_day = query.get("day").map(String::as_str);
-    let (_, axis) = axis_of(tr, &fmt, actor, &editor, asked_day, &live);
+    let (subject, pick) = parse_subject(query.get("subject").map(String::as_str));
+    let mode = AxisMode::parse(query.get("view").map(String::as_str));
+    let cluster = query.get("cluster").map(String::as_str);
+    let (_, axis) = axis_of(tr, &fmt, actor, &editor, asked_day, mode, cluster, subject, &pick, &live);
+    let mut group_choices: Vec<Choice> = editor.groups.iter().map(|g| Choice::new(format!("group:{}", g.id), g.label.clone())).collect();
+    group_choices.sort_by(|a, b| a.label.cmp(&b.label));
+    let mut teacher_choices: Vec<Choice> = editor.teachers.iter().filter(|t| t.teaching).map(|t| Choice::new(format!("teacher:{}", t.id), t.name())).collect();
+    teacher_choices.sort_by(|a, b| a.label.cmp(&b.label));
+    let mut room_choices: Vec<Choice> = editor.rooms.iter().map(|r| Choice::new(format!("room:{}", r.id), r.name.clone())).collect();
+    room_choices.sort_by(|a, b| a.label.cmp(&b.label));
+    let picks = vec![
+        (tr.t("groups-title"), group_choices),
+        (tr.t("teachers-directory-title"), teacher_choices),
+        (tr.t("calendar-tab-rooms"), room_choices),
+    ];
     let changed = if is_draft {
         let count = db::timetable::preview::draft_changes(&req.tx, &editor.row).await.map_err(db_problem(auth))?.len();
         match count {
@@ -1182,6 +1246,9 @@ async fn build_editor(req: &Request<'_>, auth: &Auth, id: Uuid, query: &HashMap<
         blocking,
         warnings,
         axis,
+        me_href: me.clone(),
+        pick,
+        picks,
         add_href: format!("{me}?new=1"),
         move_action: format!("{me}/move"),
         digits: if actor.school.digit_system == "arab" { "arab" } else { "latn" },
@@ -1379,7 +1446,7 @@ async fn blocks(auth: Auth, Path(params): Path<HashMap<String, String>>, Extensi
     let editor = service::load_editor(&req, id).await.map_err(|e| load_problem(e, &auth))?;
     let moved = editor.slots.iter().find(|s| s.id == slot).ok_or_else(|| auth.problem(ProblemCode::NotFound))?;
     let none = HashMap::new();
-    let (from, _) = axis_of(tr, &fmt, &req.actor, &editor, None, &none);
+    let (from, _) = axis_of(tr, &fmt, &req.actor, &editor, None, AxisMode::Overview, None, Subject::School, "school", &none);
     let week_start = domain::calendar::week_start(&req.actor.school.weekend_days);
     let blocks: Vec<_> = editor
         .slots

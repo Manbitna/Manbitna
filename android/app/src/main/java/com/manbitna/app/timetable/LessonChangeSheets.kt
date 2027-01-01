@@ -247,7 +247,8 @@ private fun Confirm(vm: LessonChangeViewModel, lesson: TimetableLesson, onCancel
     val scope = rememberCoroutineScope()
     val preview = vm.preview ?: return
     val dates = schoolDates()
-    val once = vm.scope == "once"
+    val lockedWeekly = vm.isRegular
+    val once = !lockedWeekly && vm.scope == "once"
     val chosen = if (once) preview.once else preview.weekly
     // A new teacher is not part of a place: the chosen name stands for it.
     val teacher = vm.options?.teachers.orEmpty().firstOrNull { it.id == vm.pendingTeacherId }?.name
@@ -269,20 +270,24 @@ private fun Confirm(vm: LessonChangeViewModel, lesson: TimetableLesson, onCancel
     (preview.after.flatMap { it.warnings } + chosen.findings).distinct().forEach { Finding(it) }
     if (!once) chosen.clashWeek?.let { Quiet(dates.day(it)) }
 
-    val first = preview.after.firstOrNull()?.date ?: lesson.date
-    MbRadioGroup(
-        options = listOf(
-            MbOption("once", stringResource(R.string.change_once), stringResource(R.string.change_once_date, dates.day(first))),
-            MbOption(
-                "weekly", stringResource(R.string.change_weekly),
-                preview.weekly.until?.let { stringResource(R.string.change_weekly_until, dates.day(preview.weekly.from), dates.day(it)) }
-                    ?: stringResource(R.string.change_weekly_from, dates.day(preview.weekly.from)),
+    if (lockedWeekly) {
+        MbBanner(MbBannerKind.Info, stringResource(R.string.wg_regular_scope_note))
+    } else {
+        val first = preview.after.firstOrNull()?.date ?: lesson.date
+        MbRadioGroup(
+            options = listOf(
+                MbOption("once", stringResource(R.string.change_once), stringResource(R.string.change_once_date, dates.day(first))),
+                MbOption(
+                    "weekly", stringResource(R.string.change_weekly),
+                    preview.weekly.until?.let { stringResource(R.string.change_weekly_until, dates.day(preview.weekly.from), dates.day(it)) }
+                        ?: stringResource(R.string.change_weekly_from, dates.day(preview.weekly.from)),
+                ),
             ),
-        ),
-        selectedId = vm.scope,
-        onSelect = { vm.scope = it },
-        legend = stringResource(R.string.change_when),
-    )
+            selectedId = vm.scope,
+            onSelect = { vm.scope = it },
+            legend = stringResource(R.string.change_when),
+        )
+    }
     if (!once) {
         if (preview.weekly.teacherJoinsGroup) Quiet(stringResource(R.string.change_teacher_joins, dates.day(preview.weekly.from)))
         when (preview.weekly.prepared) {

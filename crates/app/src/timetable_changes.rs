@@ -9,6 +9,7 @@ use db::timetable_changes::list::{Change, Item, Side};
 use db::timetable_changes::options::{Block, Choice, Options};
 use db::timetable_changes::preview::{Finding, Place, Preview, ScopePreview};
 use db::timetable_changes::{Action, Scope};
+use db::tokio_postgres::types::Type;
 use domain::timetable_change::Code;
 use i18n::{Args, Translator};
 use serde_json::{Map, Value, json};
@@ -35,7 +36,7 @@ pub fn lesson_json(tr: Translator, l: &Lesson) -> Value {
     let mut body = json!({
         "sessionId": l.id, "date": l.date.to_string(), "start": hm(l.start), "end": hm(l.end), "group": named(&l.group),
         // A withdrawn lesson is never read; 004 takes a register on the others.
-        "status": l.status, "weekly": l.slot_key.is_some(), "canChange": l.can_change(), "fingerprint": l.fingerprint(),
+        "status": l.status, "weekly": l.slot_key.is_some(), "canChange": l.can_edit(), "fingerprint": l.fingerprint(),
     });
     put(&mut body, "teacher", l.teacher.as_ref().map(named));
     put(&mut body, "room", l.room.as_ref().map(named));
@@ -206,10 +207,39 @@ impl Subject {
     }
 }
 
+/// The governing published or superseded regular timetable, ignoring special timetables and drafts.
+/// Prefers the version covering `on`; when none covers `on` yet, falls back to the earliest upcoming one.
+pub fn governing_regular<'a>(ctx: &'a facts::Context, on: NaiveDate) -> Option<&'a facts::Timetable> {
+    let regular = |t: &&facts::Timetable| t.kind == "regular" && ctx.draft.as_ref().is_none_or(|(d, _)| *d != t.id);
+    ctx.timetables
+        .iter()
+        .filter(regular)
+        .filter(|t| t.from <= on && t.until.is_none_or(|u| on < u))
+        .max_by_key(|t| (t.from, t.id))
+        .or_else(|| {
+            ctx.timetables
+                .iter()
+                .filter(regular)
+                .filter(|t| t.from > on && t.until.is_none_or(|u| on < u))
+                .min_by_key(|t| (t.from, t.id))
+        })
+}
+
 /// openapi `Week`; `None` when the school has no such group, teacher or room.
 pub async fn week(req: &Request<'_>, tr: Translator, week: Option<NaiveDate>, subject: Subject) -> db::Result<Option<Value>> {
+    week_with_mode(req, tr, week, subject, false).await
+}
+
+/// openapi `Week` with optional recurring regular mode (067 FR-019, FR-025).
+pub async fn week_with_mode(
+    req: &Request<'_>,
+    tr: Translator,
+    week: Option<NaiveDate>,
+    subject: Subject,
+    regular: bool,
+) -> db::Result<Option<Value>> {
     let today = req.actor.school.today;
-    let near = week.unwrap_or(today);
+    let near = if regular { today } else { week.unwrap_or(today) };
     let ctx = facts::context(req, facts::week_of(near, domain::calendar::week_start(&req.actor.school.weekend_days)), &[]).await?;
     let from = ctx.week_of(near);
     let to = from + Days::new(7);
@@ -224,42 +254,145 @@ pub async fn week(req: &Request<'_>, tr: Translator, week: Option<NaiveDate>, su
     }
     let mine = |l: &Lesson| subject.shows(l);
     let fmt = SchoolFormat::new(&req.actor.school, tr);
-    let loaded = facts::lessons(&req.tx, from, to, &[]).await?;
-    let here = |d: NaiveDate| d >= from && d < to;
-    let lessons: Vec<Value> = loaded.iter().filter(|l| here(l.date) && mine(l)).map(|l| lesson_json(tr, l)).collect();
-    let moved: Vec<Value> =
-        loaded.iter().filter(|l| l.moved_from().is_some_and(here) && mine(l)).map(|l| lesson_json(tr, l)).collect();
-
     let programme = match subject {
         Subject::Group(id) => ctx.groups.get(&id).map(|g| g.programme_id),
         _ => None,
     };
+    let is_holiday = |d: NaiveDate| {
+        !regular && ctx.days_off.iter().any(|o| o.from <= d && d < o.to && (o.programme_id.is_none() || o.programme_id == programme))
+    };
     let off = |d: NaiveDate| {
-        let holiday = ctx.days_off.iter().find(|o| o.from <= d && d < o.to && (o.programme_id.is_none() || o.programme_id == programme));
+        let holiday = (!regular)
+            .then(|| ctx.days_off.iter().find(|o| o.from <= d && d < o.to && (o.programme_id.is_none() || o.programme_id == programme)))
+            .flatten();
         holiday.map(|o| o.label.clone()).or_else(|| ctx.rest_days.contains(&facts::weekday(d)).then(|| tr.t("change-rest-day")))
     };
     let days: Vec<(NaiveDate, Option<String>)> = (0..7).map(|i| from + Days::new(i)).map(|d| (d, off(d))).collect();
     let teaching = |d: &&(NaiveDate, Option<String>)| d.1.is_none();
     let open = days.iter().filter(teaching).find(|d| d.0 == today).or_else(|| days.iter().find(teaching)).map(|d| d.0);
 
+    let (lessons_data, lessons, moved, hours, timetable) = if regular {
+        let tt = governing_regular(&ctx, today);
+        let mut built: Vec<(Lesson, Value)> = Vec::new();
+        let mut hours: Vec<(NaiveTime, NaiveTime)> = Vec::new();
+        if let Some(tt) = tt {
+            let slot_on = today.max(tt.from);
+            let slots = db::timetable::slots::list(&req.tx, tt.id, slot_on).await?;
+            let keys: Vec<Uuid> = slots.iter().map(|s| s.slot_key).collect();
+            let mut matched: std::collections::HashMap<Uuid, (Uuid, String)> = std::collections::HashMap::new();
+            if !keys.is_empty() {
+                let rows = req
+                    .tx
+                    .query_typed(
+                        "SELECT DISTINCT ON (s.slot_key) s.slot_key, s.id, s.session_date, s.start_time, s.end_time, \
+                                s.teacher_id, s.room_id, s.status::text, coalesce(sl.revision, 0) \
+                           FROM sessions s \
+                           JOIN timetable_slots sl ON sl.school_id = s.school_id AND sl.id = s.timetable_slot_id \
+                          WHERE s.school_id = (SELECT app.current_school_id()) \
+                            AND sl.timetable_id = $1 \
+                            AND s.slot_key = ANY ($2) \
+                            AND s.session_date >= $3 \
+                            AND s.status IN ('scheduled', 'changed') \
+                          ORDER BY s.slot_key, (cardinality(s.overridden) > 0), s.session_date, s.id",
+                        &[(&tt.id, Type::UUID), (&keys, Type::UUID_ARRAY), (&today, Type::DATE)],
+                    )
+                    .await?;
+                for r in rows {
+                    let key: Uuid = r.try_get(0)?;
+                    let id: Uuid = r.try_get(1)?;
+                    let date: NaiveDate = r.try_get(2)?;
+                    let start: NaiveTime = r.try_get(3)?;
+                    let end: NaiveTime = r.try_get(4)?;
+                    let teacher_id: Option<Uuid> = r.try_get(5)?;
+                    let room_id: Option<Uuid> = r.try_get(6)?;
+                    let status: String = r.try_get(7)?;
+                    let revision: i32 = r.try_get(8)?;
+                    let fid = |v: Option<Uuid>| v.map_or(String::new(), |u| u.simple().to_string());
+                    let fp = format!(
+                        "{}.{}.{}.{}.{}.{}.{}",
+                        date.format("%Y%m%d"),
+                        start.format("%H%M"),
+                        end.format("%H%M"),
+                        fid(teacher_id),
+                        fid(room_id),
+                        status,
+                        revision
+                    );
+                    matched.insert(key, (id, fp));
+                }
+            }
+            for s in slots {
+                hours.push((s.start_time, s.end_time));
+                let (session_id, fp) = matched.get(&s.slot_key).cloned().unzip();
+                let lesson = Lesson {
+                    id: session_id.unwrap_or(s.id),
+                    group: Named { id: s.group_id, name: s.group_label },
+                    date: ctx.day_in(from, s.weekday),
+                    start: s.start_time,
+                    end: s.end_time,
+                    teacher: s.teacher_id.map(|id| Named { id, name: s.teacher_name.unwrap_or_default() }),
+                    cover: None,
+                    room: s.room_id.map(|id| Named { id, name: s.room_name.unwrap_or_default() }),
+                    status: "scheduled".into(),
+                    slot_key: Some(s.slot_key),
+                    slot_date: None,
+                    timetable_id: Some(s.timetable_id),
+                    revision: s.revision,
+                    overridden: Vec::new(),
+                    locked: false,
+                    marked: false,
+                    started: false,
+                };
+                if mine(&lesson) {
+                    let mut val = lesson_json(tr, &lesson);
+                    if let Some(fp) = fp {
+                        val["fingerprint"] = json!(fp);
+                    }
+                    built.push((lesson, val));
+                }
+            }
+            hours.sort();
+            hours.dedup();
+        }
+        let (lessons_data, lessons): (Vec<Lesson>, Vec<Value>) = built.into_iter().unzip();
+        (lessons_data, lessons, Vec::new(), hours, tt)
+    } else {
+        let loaded = facts::lessons(&req.tx, from, to, &[]).await?;
+        let here = |d: NaiveDate| d >= from && d < to;
+        let lessons_data: Vec<Lesson> = loaded.iter().filter(|l| here(l.date) && mine(l)).cloned().collect();
+        let lessons: Vec<Value> = lessons_data.iter().map(|l| lesson_json(tr, l)).collect();
+        let moved: Vec<Value> =
+            loaded.iter().filter(|l| l.moved_from().is_some_and(here) && mine(l)).map(|l| lesson_json(tr, l)).collect();
+        let timetable = ctx.governing(open.unwrap_or(from));
+        (lessons_data, lessons, moved, ctx.hours.clone(), timetable)
+    };
+
     let mut body = json!({
         "from": from.to_string(),
         "days": days.iter().map(|(d, off)| {
-            let mut day = json!({ "date": d.to_string(), "name": fmt.session_day(*d) });
+            let count = if is_holiday(*d) {
+                0
+            } else {
+                lessons_data.iter().filter(|l| l.date == *d && (regular || l.takes_place())).count()
+            };
+            let mut day = json!({ "date": d.to_string(), "name": fmt.session_day(*d), "lessonCount": count });
             put(&mut day, "off", off.as_ref().map(|o| json!(o)));
             day
         }).collect::<Vec<_>>(),
-        "hours": ctx.hours.iter().map(|(s, e)| json!({ "start": hm(*s), "end": hm(*e) })).collect::<Vec<_>>(),
+        "hours": hours.iter().map(|(s, e)| json!({ "start": hm(*s), "end": hm(*e) })).collect::<Vec<_>>(),
         "lessons": lessons,
         "movedAway": moved,
         "preparing": ctx.draft.is_some(),
     });
+    if regular {
+        body["scopeLocked"] = json!("weekly");
+    }
     put(&mut body, "openDay", open.map(|d| json!(d.to_string())));
     // The version of the first teaching day: a temporary one that starts in the week says so from its days.
     put(
         &mut body,
         "timetable",
-        ctx.governing(open.unwrap_or(from)).map(|t| {
+        timetable.map(|t| {
             let mut v = json!({ "label": t.label });
             put(&mut v, "endsOn", t.until.and_then(|u| u.pred_opt()).map(|d| json!(d.to_string())));
             v

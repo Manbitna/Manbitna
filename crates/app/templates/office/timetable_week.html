@@ -23,22 +23,26 @@
 </div>
 {% else %}
 <div class="wg-toolbar">
-  {% call wg::week_nav(nav) %}{% endcall %}
-  <form method="get" action="{{ root }}/timetables" hx-get="{{ root }}/timetables" hx-trigger="change" hx-target="#main" hx-select="#main" hx-swap="outerHTML" hx-push-url="true" class="wg-show">
-    <input type="hidden" name="week" value="{{ week }}">
-    <span class="field-wrap select-wrap"><select class="field-input" name="subject" aria-label="{{ tr.t("change-show") }}" data-testid="week-subject">
-      <option value="school">{{ tr.t("change-show-school") }}</option>
-      {% for (label, choices) in picks %}<optgroup label="{{ label }}">{% for c in choices %}<option value="{{ c.value }}"{% if c.value == pick %} selected{% endif %}>{{ c.label }}</option>{% endfor %}</optgroup>{% endfor %}
-    </select><span class="select-chevron" aria-hidden="true">{% call actions::sym("chevron-down", "md") %}{% endcall %}</span></span>
-    <noscript><button class="btn" type="submit" data-variant="secondary">{{ tr.t("change-show-button") }}</button></noscript>
-  </form>
+  <div class="wg-bar-start">
+    <form method="get" action="{{ root }}/timetables" hx-get="{{ root }}/timetables" hx-trigger="change" hx-target="#main" hx-select="#main" hx-swap="outerHTML" hx-push-url="true" class="wg-show">
+      <input type="hidden" name="week" value="{{ week }}"><input type="hidden" name="view" value="{{ view_mode }}">
+      <span class="field-wrap select-wrap"><select class="field-input" name="subject" aria-label="{{ tr.t("change-show") }}" data-testid="week-subject">
+        <option value="school">{{ tr.t("change-show-school") }}</option>
+        {% for (label, choices) in picks %}<optgroup label="{{ label }}">{% for c in choices %}<option value="{{ c.value }}"{% if c.value == pick %} selected{% endif %}>{{ c.label }}</option>{% endfor %}</optgroup>{% endfor %}
+      </select><span class="select-chevron" aria-hidden="true">{% call actions::sym("chevron-down", "md") %}{% endcall %}</span></span>
+      <noscript><button class="btn" type="submit" data-variant="secondary">{{ tr.t("change-show-button") }}</button></noscript>
+    </form>
+    {% call wg::view_switch(axis) %}{% endcall %}
+    {% if !nav.month_tag.is_empty() %}<span class="wg-month-tag" data-testid="week-month-tag">{{ nav.month_tag }}</span>{% endif %}
+  </div>
+  <div class="wg-bar-end">{% call wg::week_nav(nav) %}{% endcall %}</div>
 </div>
 {% endif %}
 
 {% if let Some(m) = moving %}
 <form method="post" action="{{ preview_action }}" class="wg-moving">
   <input type="hidden" name="sessionId" value="{{ m.session }}">
-  <input type="hidden" name="week" value="{{ week }}"><input type="hidden" name="subject" value="{{ pick }}">
+  <input type="hidden" name="week" value="{{ week }}"><input type="hidden" name="subject" value="{{ pick }}"><input type="hidden" name="view" value="{{ view_mode }}">{% if regular %}<input type="hidden" name="regular" value="1">{% endif %}{% if !return_to.is_empty() %}<input type="hidden" name="return_to" value="{{ return_to }}">{% endif %}
   {% call wg::week_axis(axis) %}{% endcall %}
 </form>
 {% else %}
@@ -48,7 +52,7 @@
 {% if manage %}
 {#- What a drag sends; its words are the island's only words. #}
 <form method="post" action="{{ preview_action }}" id="wg-move" hidden data-fits="{{ tr.t("change-fits") }}" data-locked="{{ tr.t("change-error-lesson-started") }}" data-swap="{{ tr.t("change-swaps-title") }}" data-digits="{{ digits }}" data-add="{{ add_href }}">
-  <input type="hidden" name="week" value="{{ week }}"><input type="hidden" name="subject" value="{{ pick }}">
+  <input type="hidden" name="week" value="{{ week }}"><input type="hidden" name="subject" value="{{ pick }}"><input type="hidden" name="view" value="{{ view_mode }}">{% if regular %}<input type="hidden" name="regular" value="1">{% endif %}{% if !return_to.is_empty() %}<input type="hidden" name="return_to" value="{{ return_to }}">{% endif %}
   <input type="hidden" name="sessionId"><input type="hidden" name="place" disabled><input type="hidden" name="swap" disabled>
 </form>
 <p class="visually-hidden" id="wg-live" aria-live="polite" aria-atomic="true"></p>
@@ -58,7 +62,7 @@
   {% if recent.is_empty() %}<p class="t-small">{{ tr.t("change-recent-empty") }}</p>{% else %}
   <ul class="rows">{% for c in recent %}<li class="row"><div class="row-main">
     <span class="row-text"><span class="row-primary">{{ c.text }}</span><span class="row-secondary">{{ c.by }}</span></span>
-    {% if !c.undo.is_empty() %}<form method="post" action="{{ c.undo }}"><input type="hidden" name="clientId" value="{{ c.client_id }}"><input type="hidden" name="week" value="{{ week }}"><input type="hidden" name="subject" value="{{ pick }}">{% call actions::button(tr.t("change-undo"), "secondary", "submit", "undo-2") %}{% endcall %}</form>{% endif %}
+    {% if !c.undo.is_empty() %}<form method="post" action="{{ c.undo }}"><input type="hidden" name="clientId" value="{{ c.client_id }}"><input type="hidden" name="week" value="{{ week }}"><input type="hidden" name="subject" value="{{ pick }}"><input type="hidden" name="view" value="{{ view_mode }}">{% if regular %}<input type="hidden" name="regular" value="1">{% endif %}{% if !return_to.is_empty() %}<input type="hidden" name="return_to" value="{{ return_to }}">{% endif %}{% call actions::button(tr.t("change-undo"), "secondary", "submit", "undo-2") %}{% endcall %}</form>{% endif %}
   </div></li>{% endfor %}</ul>{% endif %}
 </section>
 {% endif %}
@@ -66,7 +70,7 @@
 {% if let Some(undo) = done %}
 <div class="toast-region"><div class="toast" role="status" data-testid="change-done">
   <span class="toast-text">{{ tr.t("change-done") }}</span>
-  {% if !undo.is_empty() %}<form method="post" action="{{ undo }}"><input type="hidden" name="clientId" value="{{ client_id }}"><input type="hidden" name="week" value="{{ week }}"><input type="hidden" name="subject" value="{{ pick }}"><button class="toast-undo" type="submit">{{ tr.t("change-undo") }}</button></form>{% endif %}
+  {% if !undo.is_empty() %}<form method="post" action="{{ undo }}"><input type="hidden" name="clientId" value="{{ client_id }}"><input type="hidden" name="week" value="{{ week }}"><input type="hidden" name="subject" value="{{ pick }}"><input type="hidden" name="view" value="{{ view_mode }}">{% if regular %}<input type="hidden" name="regular" value="1">{% endif %}{% if !return_to.is_empty() %}<input type="hidden" name="return_to" value="{{ return_to }}">{% endif %}<button class="toast-undo" type="submit">{{ tr.t("change-undo") }}</button></form>{% endif %}
 </div></div>
 {% endif %}
 

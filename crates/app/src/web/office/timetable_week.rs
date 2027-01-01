@@ -31,7 +31,7 @@ use crate::jobs::EventsQueue;
 use crate::layout::Layout;
 use crate::page::{Shell, may, translator_for_actor, with_return};
 use crate::render::SchoolFormat;
-use crate::schedule::{AxisInput, WeekAxis, WeekLesson, WeekPlace, week_axis};
+use crate::schedule::{AxisInput, AxisMode, WeekAxis, WeekLesson, WeekPlace, compact_week_meta, week_axis};
 use crate::school_host::school_path;
 use crate::timetable_changes::{self as words, Subject};
 use crate::ui::{HeaderAction, WeekNav};
@@ -61,7 +61,7 @@ macro_rules! begin {
     };
 }
 
-/// Which week, whose, and which day is open.
+/// Which week, whose, which day is open, view mode, and validated return target (067).
 #[derive(Clone)]
 struct At {
     week: Option<NaiveDate>,
@@ -69,6 +69,10 @@ struct At {
     /// `school`, or `group:…`, `teacher:…`, `room:…`.
     pick: String,
     day: Option<String>,
+    mode: AxisMode,
+    cluster: Option<String>,
+    return_to: Option<String>,
+    regular: bool,
 }
 
 impl At {
@@ -83,7 +87,18 @@ impl At {
             _ => Subject::School,
         };
         let pick = if matches!(subject, Subject::School) { "school".into() } else { format!("{kind}:{id}") };
-        At { week: date, subject, pick, day: get("day").filter(|d| matches!(*d, "1" | "2" | "3" | "4" | "5" | "6" | "7")).map(String::from) }
+        let mode = if get("view") == Some("focus") { AxisMode::Focus } else { AxisMode::Overview };
+        let regular = matches!(get("regular"), Some("1" | "true"));
+        At {
+            week: date,
+            subject,
+            pick,
+            day: get("day").filter(|d| matches!(*d, "1" | "2" | "3" | "4" | "5" | "6" | "7")).map(String::from),
+            mode,
+            cluster: get("cluster").filter(|c| !c.is_empty()).map(String::from),
+            return_to: get("return_to").filter(|r| !r.is_empty()).map(String::from),
+            regular,
+        }
     }
 
     fn query(query: &HashMap<String, String>) -> At {
@@ -94,11 +109,67 @@ impl At {
         At::of(|k| form.get(k))
     }
 
-    /// `week=…&subject=…&day=…`.
+    /// `week=…&subject=…&day=…&view=focus&regular=1&return_to=…`.
     fn to_query(&self, week: NaiveDate) -> String {
-        let day = self.day.as_ref().map_or_else(String::new, |d| format!("&day={d}"));
-        format!("week={week}&subject={}{day}", url_encode(&self.pick))
+        let mut q = format!("week={week}&subject={}", url_encode(&self.pick));
+        if let Some(d) = &self.day {
+            q.push_str(&format!("&day={d}"));
+        }
+        if self.mode == AxisMode::Focus {
+            q.push_str("&view=focus");
+        }
+        if self.regular {
+            q.push_str("&regular=1");
+        }
+        if let Some(rt) = &self.return_to {
+            q.push_str(&format!("&return_to={}", url_encode(rt)));
+        }
+        q
     }
+}
+
+/// 067: Allowlist same-school office timetable return paths to prevent open redirects (`TimetableOrigin`).
+pub(crate) fn safe_return_to(req: &Request<'_>, raw: Option<&str>) -> Option<String> {
+    let raw = raw?.trim();
+    if raw.is_empty() || raw.contains('#') || raw.contains('\\') || raw.contains("//") || raw.contains("..") || raw.bytes().any(|b| b < 0x20) {
+        return None;
+    }
+    let o = office_root(req);
+    let path = raw.split('?').next().unwrap_or(raw);
+    let rest = path.strip_prefix(&o)?;
+    let ok = match rest {
+        "/timetables" | "/timetables/regular" => true,
+        _ => {
+            if let Some(id) = rest.strip_prefix("/groups/").and_then(|s| s.strip_suffix("/timetable")) {
+                Uuid::parse_str(id).is_ok()
+            } else if let Some(id) = rest.strip_prefix("/staff/").and_then(|s| s.strip_suffix("/timetable")) {
+                Uuid::parse_str(id).is_ok()
+            } else if let Some(id) = rest.strip_prefix("/rooms/") {
+                Uuid::parse_str(id).is_ok()
+            } else {
+                false
+            }
+        }
+    };
+    ok.then(|| raw.to_string())
+}
+
+fn with_notice_param(base: &str, key: &str, value: &str) -> String {
+    let (path, q) = match base.split_once('?') {
+        Some((p, q)) => (p, Some(q)),
+        None => (base, None),
+    };
+    let mut kept: Vec<&str> = q
+        .into_iter()
+        .flat_map(|s| s.split('&'))
+        .filter(|pair| {
+            let k = pair.split('=').next().unwrap_or("");
+            !pair.is_empty() && !matches!(k, "done" | "notice" | "cluster")
+        })
+        .collect();
+    let added = format!("{key}={}", url_encode(value));
+    kept.push(&added);
+    format!("{path}?{}", kept.join("&"))
 }
 
 /// The window open over the week, or the choice of a new time on it.
@@ -134,6 +205,7 @@ struct NewForm {
     findings: Vec<(&'static str, String)>,
     weekly: bool,
     once: bool,
+    regular: bool,
 }
 
 struct Recent {
@@ -207,6 +279,7 @@ struct ConfirmView {
     weekly: bool,
     danger: bool,
     added: bool,
+    scope_note: String,
 }
 
 enum Body {
@@ -256,6 +329,9 @@ struct WeekPage {
     root: String,
     week: String,
     pick: String,
+    view_mode: &'static str,
+    regular: bool,
+    return_to: String,
     picks: Vec<(String, Vec<Choice>)>,
     axis: WeekAxis,
     manage: bool,
@@ -318,10 +394,12 @@ fn compare(before: &mut Line, after: &mut Line) {
     (before.room_changed, after.room_changed) = (before.room != after.room, before.room != after.room);
 }
 
-/// Why a lesson opens for reading only.
+/// Why a lesson opens for reading only, or for future-only weekly changes (067 FR-033).
 fn closed_note(tr: Translator, l: &Lesson) -> String {
     if l.can_change() {
         String::new()
+    } else if l.can_change_weekly() {
+        tr.t("change-past-weekly-only")
     } else if l.status == "cancelled" {
         tr.t("tt-overview-cancelled")
     } else if l.locked || l.marked {
@@ -371,7 +449,10 @@ async fn page(req: &Request<'_>, auth: &Auth, now_ms: u64, at: At, ask: Ask<'_>)
     let from = ctx.week_of(near);
     let to = from + Days::new(7);
     let root = office_root(req);
+    let valid_return = safe_return_to(req, at.return_to.as_deref());
+    let at = At { return_to: valid_return.clone(), ..at };
     let week_url = format!("{root}/timetables?{}", at.to_query(from));
+    let close_url = valid_return.clone().unwrap_or_else(|| week_url.clone());
     let loaded = facts::lessons(&req.tx, from, to, &[]).await.map_err(internal)?;
     let calendar = db::timetable::reads::week_calendar(req, db::timetable::reads::CalendarViewer::Office, from, to, None).await.map_err(internal)?;
 
@@ -383,7 +464,7 @@ async fn page(req: &Request<'_>, auth: &Auth, now_ms: u64, at: At, ask: Ask<'_>)
     let mut view = ask.view;
     // The times of the lesson being moved, on the week itself.
     let options = match &open {
-        Some(l) if manage && l.can_change() && matches!(view, "time" | "teacher" | "room") => {
+        Some(l) if manage && l.can_edit() && matches!(view, "time" | "teacher" | "room") => {
             match options::options(req, l.id, Some(from)).await {
                 Ok(found) => Some(found),
                 Err(Refusal::Db(e)) => return Err(auth.internal(e)),
@@ -392,7 +473,7 @@ async fn page(req: &Request<'_>, auth: &Auth, now_ms: u64, at: At, ask: Ask<'_>)
         }
         _ => None,
     };
-    if options.is_none() && matches!(view, "time" | "teacher" | "room" | "typed") && !open.as_ref().is_some_and(|l| manage && l.can_change()) {
+    if options.is_none() && matches!(view, "time" | "teacher" | "room" | "typed") && !open.as_ref().is_some_and(|l| manage && l.can_edit()) {
         view = "";
     }
 
@@ -415,9 +496,10 @@ async fn page(req: &Request<'_>, auth: &Auth, now_ms: u64, at: At, ask: Ask<'_>)
                 _ => String::new(),
             },
             cancelled: l.status == "cancelled",
+            extra: l.slot_key.is_none(),
             highlighted: done_sessions.contains(&l.id) || open.as_ref().is_some_and(|o| o.id == l.id),
             href: lesson_href(l.id),
-            movable: if manage && l.can_change() { format!("{root}/timetable-lessons/{}/blocks?week={from}", l.id) } else { String::new() },
+            movable: if manage && l.can_edit() { format!("{root}/timetable-lessons/{}/blocks?week={from}", l.id) } else { String::new() },
         })
         .collect();
     // The original place shows that the lesson moved (FR-011).
@@ -435,6 +517,7 @@ async fn page(req: &Request<'_>, auth: &Auth, now_ms: u64, at: At, ask: Ask<'_>)
             room: String::new(),
             mark: t1(tr, "change-moved-to", "when", fmt.session_day(l.date)),
             cancelled: true,
+            extra: false,
             highlighted: false,
             href: lesson_href(l.id),
             movable: String::new(),
@@ -474,20 +557,44 @@ async fn page(req: &Request<'_>, auth: &Auth, now_ms: u64, at: At, ask: Ask<'_>)
         _ => format!("{root}/timetables?"),
     };
     day_base.push_str(&format!("subject={}", url_encode(&at.pick)));
+    if at.regular {
+        day_base.push_str("&regular=1");
+    }
+    if let Some(rt) = &at.return_to {
+        day_base.push_str(&format!("&return_to={}", url_encode(rt)));
+    }
     let done_day = done_change.as_ref().and_then(|c| c.items.first()).and_then(|i| i.after.weekday);
     let asked_day = at.day.clone().or_else(|| open.as_ref().map(|l| facts::weekday(l.date).to_string())).or_else(|| done_day.map(|d| d.to_string()));
     let axis = week_axis(
-        AxisInput { from, now: ctx.now, open: asked_day.as_deref(), base: &day_base, calendar: &calendar, hours: &ctx.hours, lessons: &lessons, places: &places },
+        AxisInput {
+            from,
+            now: ctx.now,
+            open: asked_day.as_deref(),
+            mode: at.mode,
+            recurring: false,
+            cluster: at.cluster.as_deref(),
+            unavailable: &[],
+            read_only: !manage,
+            base: &day_base,
+            calendar: &calendar,
+            hours: &ctx.hours,
+            lessons: &lessons,
+            places: &places,
+        },
         tr,
         &fmt,
     );
 
-    let nav_to = |week: NaiveDate| format!("{day_base}&week={week}");
+    let mode_q = if at.mode == AxisMode::Focus { "&view=focus" } else { "" };
+    let nav_to = |week: NaiveDate| format!("{day_base}&week={week}{mode_q}");
+    let (is_current, month_tag) = compact_week_meta(from, actor.school.today, tr, &fmt);
     let nav = WeekNav {
-        label: tr.t_args("schedule-week-label", &Args::new().str("from", fmt.date(from)).str("to", fmt.date(from + Days::new(6)))),
+        label: String::new(),
         previous: nav_to(from - Days::new(7)),
         next: nav_to(to),
         current: nav_to(facts::week_of(actor.school.today, week_start)),
+        is_current,
+        month_tag,
     };
 
     let recent = if manage { list::recent(req, RECENT, 0).await.map_err(internal)? } else { Vec::new() };
@@ -503,7 +610,7 @@ async fn page(req: &Request<'_>, auth: &Auth, now_ms: u64, at: At, ask: Ask<'_>)
         .collect();
 
     let window = match (ask.confirm, &open) {
-        (Some((change, shown)), _) => Some(confirm_window(req, tr, &fmt, &ctx, &week_url, now_ms, &change, &shown)),
+        (Some((change, shown)), _) => Some(confirm_window(req, tr, &fmt, &ctx, &at, &close_url, now_ms, &change, &shown)),
         (None, Some(l)) if view != "time" => {
             let root_role = role_root(req);
             let here = lesson_href(l.id);
@@ -565,7 +672,7 @@ async fn page(req: &Request<'_>, auth: &Auth, now_ms: u64, at: At, ask: Ask<'_>)
                     }
                 }
                 _ => {
-                    let can = manage && l.can_change();
+                    let can = manage && l.can_edit();
                     Body::Choices {
                         note: closed_note(tr, l),
                         open: can,
@@ -574,8 +681,8 @@ async fn page(req: &Request<'_>, auth: &Auth, now_ms: u64, at: At, ask: Ask<'_>)
                         time_href: format!("{here}&view=time"),
                         teacher_href: format!("{here}&view=teacher"),
                         room_href: format!("{here}&view=room"),
-                        cancel_href: if l.slot_key.is_none() { with_return(&crate::session_cancel::cancel_href(actor, l.id), &week_url) } else { String::new() },
-                        lesson_href: with_return(&format!("{root_role}/sessions/{}/register", l.id), &week_url),
+                        cancel_href: if l.slot_key.is_none() { with_return(&crate::session_cancel::cancel_href(actor, l.id), &close_url) } else { String::new() },
+                        lesson_href: with_return(&format!("{root_role}/sessions/{}/register", l.id), &close_url),
                         now: Box::new(card(&fmt, String::new(), l.date, l.start, l.end, teacher_of(tr, l), room_of(tr, l))),
                     }
                 }
@@ -583,10 +690,10 @@ async fn page(req: &Request<'_>, auth: &Auth, now_ms: u64, at: At, ask: Ask<'_>)
             // The choices show the lesson as a card instead of the line of facts.
             let choices = matches!(body, Body::Choices { .. });
             let (sub, back_href) = if choices { (String::new(), String::new()) } else { (sub, here) };
-            Some(Window { title, sub, close_href: week_url.clone(), back_href, session: l.id.to_string(), body })
+            Some(Window { title, sub, close_href: close_url.clone(), back_href, session: l.id.to_string(), body })
         }
         _ => match ask.new {
-            Some(asked) if manage => Some(new_window(req, auth, &at, from, &ctx, &week_url, asked).await?),
+            Some(asked) if manage => Some(new_window(req, auth, &at, from, &ctx, &close_url, asked).await?),
             _ => None,
         },
     };
@@ -597,7 +704,7 @@ async fn page(req: &Request<'_>, auth: &Auth, now_ms: u64, at: At, ask: Ask<'_>)
             ask: t1(tr, "change-move-ask", "group", l.group.name.clone()),
             now: format!("{} · {}", teacher_of(tr, l), t1(tr, "change-now", "value", when(&fmt, l.date, l.start, l.end))),
             type_href: format!("{}&view=typed", lesson_href(l.id)),
-            stop_href: week_url.clone(),
+            stop_href: close_url.clone(),
         }),
         _ => None,
     };
@@ -629,6 +736,9 @@ async fn page(req: &Request<'_>, auth: &Auth, now_ms: u64, at: At, ask: Ask<'_>)
         nav,
         week: from.to_string(),
         pick: at.pick.clone(),
+        view_mode: at.mode.as_str(),
+        regular: at.regular,
+        return_to: at.return_to.clone().unwrap_or_default(),
         picks,
         axis,
         manage,
@@ -719,15 +829,16 @@ async fn new_window(req: &Request<'_>, auth: &Auth, at: &At, from: NaiveDate, ct
         findings,
         weekly,
         once,
+        regular: at.regular,
     };
     Ok(Window { title: tr.t("change-add-title"), sub: String::new(), close_href: week_url.to_string(), back_href: String::new(), session: String::new(), body: Body::New(Box::new(form)) })
 }
 
 #[allow(clippy::too_many_arguments)]
-fn confirm_window(req: &Request<'_>, tr: Translator, fmt: &SchoolFormat, ctx: &Context, week_url: &str, now_ms: u64, change: &ChangeRequest, p: &Preview) -> Window {
-    let root = office_root(req);
+fn confirm_window(_req: &Request<'_>, tr: Translator, fmt: &SchoolFormat, ctx: &Context, at: &At, close_url: &str, now_ms: u64, change: &ChangeRequest, p: &Preview) -> Window {
     let action = change.action;
     let adding = action == Action::Add;
+    let regular = at.regular;
     // A new lesson has nothing before it.
     let day = p.before.first().map(|l| l.date).or_else(|| change.date).unwrap_or(ctx.today);
     let weekly_lesson = p.before.iter().all(|l| l.slot_key.is_some());
@@ -764,9 +875,11 @@ fn confirm_window(req: &Request<'_>, tr: Translator, fmt: &SchoolFormat, ctx: &C
         s.findings.iter().map(|f| (if f.code.blocks() { "no" } else { "warn" }, words::finding_text(tr, f))).collect()
     };
     let mut whens = Vec::new();
-    // Cancelling once is 038's window, which checks it (FR-013).
-    let once_allowed = action == Action::Cancel || p.once.allowed;
-    if !adding {
+    // Cancelling once is 038's window, which checks it (FR-013). Regular timetable and past/locked recurring lessons lock to weekly (067 FR-020, FR-033).
+    let past_weekly_only = !adding && !regular && !p.before.iter().all(Lesson::can_change);
+    let weekly_only = regular || past_weekly_only;
+    let once_allowed = !weekly_only && (action == Action::Cancel || p.once.allowed);
+    if !adding && !weekly_only {
         whens.push(When {
             value: "once",
             title: tr.t("change-once"),
@@ -797,7 +910,7 @@ fn confirm_window(req: &Request<'_>, tr: Translator, fmt: &SchoolFormat, ctx: &C
             _ => {}
         }
         singles = w.single_changes.iter().map(|l| format!("{} · {}", l.group.name, when(fmt, l.date, l.start, l.end))).collect();
-        whens.push(When { value: "weekly", title: tr.t("change-weekly"), hint, allowed: w.allowed, checked: w.allowed && (adding || !once_allowed), findings: findings(w), notes });
+        whens.push(When { value: "weekly", title: tr.t("change-weekly"), hint, allowed: w.allowed, checked: w.allowed && (adding || weekly_only || !once_allowed), findings: findings(w), notes });
     }
 
     // What both answers would say is said once, above them.
@@ -824,6 +937,15 @@ fn confirm_window(req: &Request<'_>, tr: Translator, fmt: &SchoolFormat, ctx: &C
     put("groupId", p.groups.first().filter(|_| adding).map(|g| g.id.to_string()));
     put("on", Some(day.to_string()));
     put("clientId", Some(uuid_v7(now_ms).to_string()));
+    if at.mode == AxisMode::Focus {
+        put("view", Some("focus".into()));
+    }
+    if regular {
+        put("regular", Some("1".into()));
+    }
+    if let Some(rt) = &at.return_to {
+        put("return_to", Some(rt.clone()));
+    }
     for (id, fingerprint) in &p.fingerprints {
         put(&format!("fp.{id}"), Some(fingerprint.clone()));
     }
@@ -843,6 +965,13 @@ fn confirm_window(req: &Request<'_>, tr: Translator, fmt: &SchoolFormat, ctx: &C
         delay: tr.t(if p.leaves_at_once { "change-notice-now" } else { "change-notice-delay" }),
         danger: action == Action::Cancel,
         added: adding,
+        scope_note: if regular {
+            tr.t("wg-regular-scope-note")
+        } else if past_weekly_only {
+            tr.t("change-past-weekly-only")
+        } else {
+            String::new()
+        },
     };
     Window {
         title: tr.t(match action {
@@ -854,7 +983,7 @@ fn confirm_window(req: &Request<'_>, tr: Translator, fmt: &SchoolFormat, ctx: &C
             _ => "change-time",
         }),
         sub: p.groups.first().map(|g| g.name.clone()).unwrap_or_default(),
-        close_href: week_url.to_string(),
+        close_href: close_url.to_string(),
         // The close button is enough.
         back_href: String::new(),
         session: p.before.first().map(|l| l.id.to_string()).unwrap_or_default(),
@@ -1031,10 +1160,27 @@ async fn apply_change(
     let root = office_root(&req);
     let invalid = || auth.problem(ProblemCode::ValidationFailed);
     let scope = Scope::parse(&form.text("scope")).ok_or_else(invalid)?;
+    if at.regular && scope == Scope::Once {
+        let tr = translator_for_actor(&req.actor);
+        let ask = Ask { lesson: change.session_id, problem: Some(tr.t("wg-regular-scope-note")), ..Ask::default() };
+        return html(StatusCode::UNPROCESSABLE_ENTITY, &page(&req, &auth, now_ms, at, ask).await?);
+    }
     if change.action == Action::Cancel && scope == Scope::Once {
-        let week = at.week.unwrap_or(req.actor.school.today);
-        let back = format!("{root}/timetables?{}", at.to_query(week));
         let session = change.session_id.ok_or_else(invalid)?;
+        let today = req.actor.school.today;
+        let found = facts::lessons(&req.tx, today, today, &[session]).await.map_err(|e| auth.internal(e))?.into_iter().find(|l| l.id == session);
+        let Some(found) = found else {
+            return Err(auth.problem(ProblemCode::NotFound));
+        };
+        if !found.can_change() {
+            let tr = translator_for_actor(&req.actor);
+            let e = if found.locked || found.marked { Refusal::RegisterMarked } else if found.started { Refusal::LessonStarted } else { Refusal::LessonChanged(None) };
+            let (status, problem) = refused(&auth, tr, e)?;
+            let ask = Ask { lesson: Some(session), problem: Some(problem), ..Ask::default() };
+            return html(status, &page(&req, &auth, now_ms, at, ask).await?);
+        }
+        let week = at.week.unwrap_or(today);
+        let back = safe_return_to(&req, at.return_to.as_deref()).unwrap_or_else(|| format!("{root}/timetables?{}", at.to_query(week)));
         return Ok(see_other(&with_return(&crate::session_cancel::cancel_href(&req.actor, session), &back)));
     }
     let fingerprints: BTreeMap<String, String> = form.pairs().filter_map(|(k, v)| Some((k.strip_prefix("fp.")?.to_string(), v.to_string()))).collect();
@@ -1063,7 +1209,10 @@ async fn apply_change(
             let week_start = domain::calendar::week_start(&req.actor.school.weekend_days);
             let day = landing_day(&made, week_start, form.get("on").and_then(|v| v.parse().ok()));
             at.day = Some(facts::weekday(day).to_string());
-            let to = format!("{root}/timetables?{}&done={}", at.to_query(facts::week_of(day, week_start)), done.id);
+            let to = match safe_return_to(&req, at.return_to.as_deref()) {
+                Some(rt) => with_notice_param(&rt, "done", &done.id.to_string()),
+                None => format!("{root}/timetables?{}&done={}", at.to_query(facts::week_of(day, week_start)), done.id),
+            };
             let school = req.actor.school_id;
             req.commit().await.map_err(|e| auth.internal(e))?;
             crate::timetable_changes::announce(queue.as_ref().map(|q| &q.0), school, done.intents.into_iter().flatten(), done.delay).await;
@@ -1110,7 +1259,10 @@ async fn undo_change(
                 None => Default::default(),
             };
             let week = at.week.unwrap_or(req.actor.school.today);
-            let to = format!("{}/timetables?{}&notice=undone", office_root(&req), at.to_query(week));
+            let to = match safe_return_to(&req, at.return_to.as_deref()) {
+                Some(rt) => with_notice_param(&rt, "notice", "undone"),
+                None => format!("{}/timetables?{}&notice=undone", office_root(&req), at.to_query(week)),
+            };
             let school = req.actor.school_id;
             req.commit().await.map_err(|e| auth.internal(e))?;
             drop(conn);

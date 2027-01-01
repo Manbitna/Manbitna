@@ -137,6 +137,11 @@ pub(crate) fn editable(l: &Lesson) -> Outcome<()> {
     }
 }
 
+/// Whether the lesson can be edited either once or as a future-only weekly change (067 FR-033).
+pub(crate) fn editable_any(l: &Lesson) -> Outcome<()> {
+    if l.can_edit() { Ok(()) } else { editable(l) }
+}
+
 /// What the rules say about putting `place` where it is, among `others` (all on its date).
 pub(crate) fn findings_on(ctx: &Context, others: &[rules::Lesson], place: &rules::Lesson, ignore: &[Uuid]) -> Vec<rules::Finding> {
     let group = ctx.groups.get(&place.group_id);
@@ -218,8 +223,9 @@ pub(crate) async fn evaluate(req: &Request<'_>, change: &ChangeRequest, seen: Op
         if seen.is_some_and(|s| s.get(&l.id.to_string()) != Some(&l.fingerprint())) {
             return Err(Refusal::LessonChanged(Some(Box::new(l.clone()))));
         }
-        editable(l)?;
+        editable_any(l)?;
     }
+    let once_possible = before.iter().all(Lesson::can_change);
     let keys: Vec<Uuid> = before.iter().filter_map(|l| l.slot_key).collect();
     let ctx = facts::context(req, change.date.unwrap_or(before[0].date), &keys).await?;
 
@@ -245,7 +251,8 @@ pub(crate) async fn evaluate(req: &Request<'_>, change: &ChangeRequest, seen: Op
         Action::Teacher => {
             let teacher = required(change.teacher_id, "teacherId")?;
             let member = ctx.member(teacher).ok_or(Refusal::NotFound)?;
-            if member.from > before[0].date || member.until.is_some_and(|u| before[0].date >= u) {
+            let check_date = if once_possible { before[0].date } else { ctx.today.max(before[0].date) };
+            if member.from > check_date || member.until.is_some_and(|u| check_date >= u) {
                 return Err(Refusal::Invalid("teacherId", "validation-choice-invalid"));
             }
             if before[0].teacher_id() == Some(teacher) {
@@ -309,6 +316,9 @@ pub(crate) async fn evaluate(req: &Request<'_>, change: &ChangeRequest, seen: Op
             let new = if action == Action::Cancel { (u.weekday, u.start) } else { (weekday(t.date), t.start) };
             from = from.max(rules::first_date(ctx.now, ctx.week_start, (u.weekday, u.start), new));
         }
+        for l in before.iter().filter(|l| l.locked || l.marked) {
+            from = from.max(ctx.week_of(l.slot_date.unwrap_or(l.date)) + Days::new(7));
+        }
         let active = before.iter().filter_map(|l| ctx.groups.get(&l.group.id)).map(|g| g.active_until).max().unwrap_or(from);
         weekly = Some(Weekly { timetable_id: version.id, from, until: version.until.map_or(active, |u| u.min(active)), rows: Vec::new(), lessons: Vec::new(), draft: Vec::new(), keys: keys.clone() });
     }
@@ -335,43 +345,68 @@ pub(crate) async fn evaluate(req: &Request<'_>, change: &ChangeRequest, seen: Op
         for (i, target) in targets.iter_mut().enumerate() {
             let here = place(i, target);
             let repeats: Vec<rules::Lesson> = weekly.as_ref().map(|w| weekly_dates(w, target).into_iter().map(|date| rules::Lesson { date, ..here }).collect()).unwrap_or_default();
-            if !room_taken(&others, &here, &ignore) {
-                continue;
-            }
-            let all: Vec<rules::Lesson> = others.iter().chain(&later_others).copied().collect();
-            let places: Vec<rules::Lesson> = std::iter::once(here).chain(repeats).collect();
-            if let Some(room) = free_room(&ctx, &all, &places, &ignore).or_else(|| free_room(&ctx, &others, &[here], &ignore)) {
-                target.room_id = Some(room);
-                proposed = Some(room);
+            if once_possible {
+                if !room_taken(&others, &here, &ignore) {
+                    continue;
+                }
+                let all: Vec<rules::Lesson> = others.iter().chain(&later_others).copied().collect();
+                let places: Vec<rules::Lesson> = std::iter::once(here).chain(repeats).collect();
+                if let Some(room) = free_room(&ctx, &all, &places, &ignore).or_else(|| free_room(&ctx, &others, &[here], &ignore)) {
+                    target.room_id = Some(room);
+                    proposed = Some(room);
+                }
+            } else {
+                if !repeats.iter().any(|h| room_taken(&later_others, h, &ignore)) {
+                    continue;
+                }
+                if let Some(room) = free_room(&ctx, &later_others, &repeats, &ignore) {
+                    target.room_id = Some(room);
+                    proposed = Some(room);
+                }
             }
         }
     }
 
     // This time only.
-    let mut place_passed = false;
+    let mut place_passed = !once_possible;
     let mut once = ScopePreview::closed(targets.iter().map(|t| t.date).min().unwrap_or(before[0].date));
     let mut after = Vec::new();
     if action != Action::Cancel {
         let mut all = Vec::new();
         for (i, t) in targets.iter().enumerate() {
             let here = place(i, t);
-            let found = findings_on(&ctx, &others, &here, &ignore);
-            place_passed |= t.date.and_time(t.start) <= ctx.now;
-            let found = named(&ctx, &others, &found);
-            after.push(Place {
-                date: t.date,
-                start: t.start,
-                end: t.end,
-                room: t.room_id.and_then(|r| ctx.rooms.iter().find(|x| x.id == r).cloned()).or_else(|| before[i].room.clone().filter(|x| Some(x.id) == t.room_id)),
-                room_changed: t.room_id != before[i].room_id(),
-                warnings: found.iter().filter(|f| !f.code.blocks()).cloned().collect(),
-                swap_with: (action == Action::Swap).then(|| Box::new(before[1 - i].clone())),
-            });
-            all.extend(found);
+            if once_possible {
+                let found = findings_on(&ctx, &others, &here, &ignore);
+                place_passed |= t.date.and_time(t.start) <= ctx.now;
+                let found = named(&ctx, &others, &found);
+                after.push(Place {
+                    date: t.date,
+                    start: t.start,
+                    end: t.end,
+                    room: t.room_id.and_then(|r| ctx.rooms.iter().find(|x| x.id == r).cloned()).or_else(|| before[i].room.clone().filter(|x| Some(x.id) == t.room_id)),
+                    room_changed: t.room_id != before[i].room_id(),
+                    warnings: found.iter().filter(|f| !f.code.blocks()).cloned().collect(),
+                    swap_with: (action == Action::Swap).then(|| Box::new(before[1 - i].clone())),
+                });
+                all.extend(found);
+            } else {
+                let display_date = weekly.as_ref().and_then(|w| weekly_dates(w, t).into_iter().next()).unwrap_or(t.date);
+                after.push(Place {
+                    date: display_date,
+                    start: t.start,
+                    end: t.end,
+                    room: t.room_id.and_then(|r| ctx.rooms.iter().find(|x| x.id == r).cloned()).or_else(|| before[i].room.clone().filter(|x| Some(x.id) == t.room_id)),
+                    room_changed: t.room_id != before[i].room_id(),
+                    warnings: Vec::new(),
+                    swap_with: (action == Action::Swap).then(|| Box::new(before[1 - i].clone())),
+                });
+            }
         }
-        once.allowed = !place_passed && !all.iter().any(|f| f.code.blocks());
-        all.dedup();
-        once.findings = all;
+        if once_possible {
+            once.allowed = !place_passed && !all.iter().any(|f| f.code.blocks());
+            all.dedup();
+            once.findings = all;
+        }
     }
 
     // Every week.
@@ -504,7 +539,13 @@ pub(crate) async fn evaluate(req: &Request<'_>, change: &ChangeRequest, seen: Op
     groups.dedup();
     let pupils = groups.iter().filter_map(|g| ctx.groups.get(&g.id)).map(|g| g.pupils).sum();
     let soon = ctx.now + TimeDelta::hours(2);
-    let leaves_at_once = before.iter().map(|l| l.date.and_time(l.start)).chain(targets.iter().map(|t| t.date.and_time(t.start))).any(|s| s <= soon);
+    let leaves_at_once = if once_possible {
+        before.iter().map(|l| l.date.and_time(l.start)).chain(targets.iter().map(|t| t.date.and_time(t.start))).any(|s| s <= soon)
+    } else if let Some(w) = &weekly {
+        targets.iter().filter_map(|t| weekly_dates(w, t).into_iter().next().map(|d| d.and_time(t.start))).any(|s| s <= soon)
+    } else {
+        false
+    };
     let mut fingerprints: BTreeMap<String, String> = before.iter().map(|l| (l.id.to_string(), l.fingerprint())).collect();
     if let Some(room) = proposed {
         // Echoed back with the others, so a different proposal is never applied unseen.

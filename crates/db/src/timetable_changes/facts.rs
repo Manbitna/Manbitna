@@ -57,6 +57,16 @@ impl Lesson {
         matches!(self.status.as_str(), "scheduled" | "changed") && !self.locked && !self.marked && !self.started
     }
 
+    /// True when the lesson belongs to a recurring slot and can still drive a future-only `Scope::Weekly` change (067 FR-033).
+    pub fn can_change_weekly(&self) -> bool {
+        self.slot_key.is_some() && self.timetable_id.is_some() && self.status != "withdrawn"
+    }
+
+    /// True when either this occurrence or its future recurring series can be edited.
+    pub fn can_edit(&self) -> bool {
+        self.can_change() || self.can_change_weekly()
+    }
+
     /// The planned date, when the lesson is now on another day (FR-011).
     pub fn moved_from(&self) -> Option<NaiveDate> {
         self.slot_date.filter(|d| *d != self.date)

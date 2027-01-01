@@ -97,7 +97,12 @@ fn refused(auth: &Auth, req: &Request<'_>, headers: &HeaderMap, e: Refusal) -> P
 
 async fn week(auth: Auth, Extension(db): Extension<Db>, headers: HeaderMap, Query(query): Search) -> Result<Response, Problem> {
     begin!(auth, db, conn, req);
-    let week = date_of(&headers, &req, "week", query.get("week").cloned())?;
+    let regular = match query.get("regular").map(String::as_str) {
+        None | Some("") | Some("false") => false,
+        Some("true") => true,
+        Some(_) => return Err(invalid(&headers, &req, "regular", "validation-choice-invalid")),
+    };
+    let week = if regular { None } else { date_of(&headers, &req, "week", query.get("week").cloned())? };
     let subject = match query.get("subject").map_or("school", String::as_str) {
         "school" => Subject::School,
         kind => {
@@ -110,8 +115,75 @@ async fn week(auth: Auth, Extension(db): Extension<Db>, headers: HeaderMap, Quer
             }
         }
     };
-    let body = words::week(&req, translator_for_actor(&req.actor), week, subject).await.map_err(|e| auth.internal(e))?;
+    let body = words::week_with_mode(&req, translator_for_actor(&req.actor), week, subject, regular).await.map_err(|e| auth.internal(e))?;
     Ok(reply(StatusCode::OK, &body.ok_or_else(|| auth.problem(ProblemCode::NotFound))?))
+}
+
+fn regular_of(headers: &HeaderMap, req: &Request<'_>, body: &Map<String, Value>) -> Result<bool, Problem> {
+    match body.get("regular") {
+        None | Some(Value::Null) => Ok(false),
+        Some(Value::Bool(b)) => Ok(*b),
+        Some(_) => Err(invalid(headers, req, "regular", "validation-choice-invalid")),
+    }
+}
+
+async fn check_regular_target(
+    auth: &Auth,
+    headers: &HeaderMap,
+    req: &Request<'_>,
+    change: &ChangeRequest,
+    added: Option<&add::AddRequest>,
+) -> Result<(), Problem> {
+    let mut wanted = Vec::new();
+    if added.is_none() {
+        if let Some(id) = change.session_id {
+            wanted.push(id);
+        }
+        if change.action == Action::Swap
+            && let Some(id) = change.with_session_id
+        {
+            wanted.push(id);
+        }
+    }
+    let mut tt_ids = Vec::new();
+    if !wanted.is_empty() {
+        let unique: std::collections::HashSet<Uuid> = wanted.iter().copied().collect();
+        let rows = req
+            .tx
+            .query_typed(
+                "SELECT sl.timetable_id FROM sessions s \
+                 LEFT JOIN timetable_slots sl ON sl.school_id = s.school_id AND sl.id = s.timetable_slot_id \
+                 WHERE s.school_id = (SELECT app.current_school_id()) AND s.id = ANY ($1) AND s.status <> 'withdrawn'",
+                &[(&wanted, db::tokio_postgres::types::Type::UUID_ARRAY)],
+            )
+            .await
+            .map_err(|e| auth.internal(db::Error::Postgres(e)))?;
+        if rows.len() != unique.len() {
+            return Err(auth.problem(ProblemCode::NotFound));
+        }
+        for row in rows {
+            tt_ids.push(row.try_get::<_, Option<Uuid>>(0).map_err(|e| auth.internal(db::Error::Postgres(e)))?);
+        }
+    }
+    let near = added.map(|a| a.date).or(change.date).unwrap_or(req.actor.school.today);
+    let week_start = domain::calendar::week_start(&req.actor.school.weekend_days);
+    let ctx = db::timetable_changes::facts::context(req, db::timetable_changes::facts::week_of(near, week_start), &[])
+        .await
+        .map_err(|e| auth.internal(e))?;
+    let regular_tt = words::governing_regular(&ctx, ctx.today).ok_or_else(|| invalid(headers, req, "regular", "validation-choice-invalid"))?;
+    if let Some(added) = added {
+        let gov = ctx.governing(added.date).ok_or_else(|| invalid(headers, req, "date", "validation-choice-invalid"))?;
+        if gov.id != regular_tt.id {
+            return Err(invalid(headers, req, "date", "validation-choice-invalid"));
+        }
+        return Ok(());
+    }
+    for tt_id in tt_ids {
+        if tt_id != Some(regular_tt.id) {
+            return Err(invalid(headers, req, "sessionId", "validation-choice-invalid"));
+        }
+    }
+    Ok(())
 }
 
 async fn lesson_options(auth: Auth, Extension(db): Extension<Db>, headers: HeaderMap, Path(params): Params, Query(query): Search) -> Result<Response, Problem> {
@@ -164,13 +236,22 @@ fn add_of(headers: &HeaderMap, req: &Request<'_>, change: &ChangeRequest, body: 
 async fn preview_change(auth: Auth, Extension(db): Extension<Db>, headers: HeaderMap, body: Bytes) -> Result<Response, Problem> {
     let body = object(&headers, &body)?;
     begin!(auth, db, conn, req);
+    let regular = regular_of(&headers, &req, &body)?;
     let change = change_of(&headers, &req, &body)?;
-    let shown = match add_of(&headers, &req, &change, &body)? {
+    let added = add_of(&headers, &req, &change, &body)?;
+    if regular {
+        check_regular_target(&auth, &headers, &req, &change, added.as_ref()).await?;
+    }
+    let shown = match added {
         Some(added) => add::preview(&req, &added).await,
         None => preview::preview(&req, &change).await,
     }
     .map_err(|e| refused(&auth, &req, &headers, e))?;
-    Ok(reply(StatusCode::OK, &words::preview_json(translator_for_actor(&req.actor), &shown)))
+    let mut json = words::preview_json(translator_for_actor(&req.actor), &shown);
+    if regular {
+        json["once"]["allowed"] = json!(false);
+    }
+    Ok(reply(StatusCode::OK, &json))
 }
 
 async fn changes(auth: Auth, Extension(db): Extension<Db>, Query(query): Search) -> Result<Response, Problem> {
@@ -214,6 +295,7 @@ async fn apply_change(
     let body = object(&headers, &body)?;
     let now_ms = (config.now_ms)();
     begin!(auth, db, conn, req);
+    let regular = regular_of(&headers, &req, &body)?;
     let change = change_of(&headers, &req, &body)?;
     let required = |field: &str| invalid(&headers, &req, field, "validation-required");
     let client_id = text(&body, "clientId").and_then(|v| Uuid::parse_str(&v).ok()).ok_or_else(|| required("clientId"))?;
@@ -225,6 +307,13 @@ async fn apply_change(
         .iter()
         .filter_map(|(k, v)| Some((k.clone(), v.as_str()?.to_string())))
         .collect();
+    let added = add_of(&headers, &req, &change, &body)?;
+    if regular {
+        check_regular_target(&auth, &headers, &req, &change, added.as_ref()).await?;
+        if scope != Scope::Weekly {
+            return Err(invalid(&headers, &req, "scope", "validation-choice-invalid"));
+        }
+    }
     let confirm = Confirm {
         client_id,
         scope,
@@ -236,7 +325,7 @@ async fn apply_change(
         publication_id: uuid_v7(now_ms),
         assignment_id: uuid_v7(now_ms),
     };
-    let done = match add_of(&headers, &req, &change, &body)? {
+    let done = match added {
         Some(added) => add::apply(&req, &added, &confirm).await,
         None => apply::apply(&req, &change, &confirm).await,
     }

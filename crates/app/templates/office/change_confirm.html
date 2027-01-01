@@ -10,6 +10,7 @@
     {% endfor %}
   </div>
   {% if !c.moved_room.is_empty() %}{{ fb::banner("info", c.moved_room) }}{% endif %}
+  {% if !c.scope_note.is_empty() %}{{ fb::banner("info", c.scope_note) }}{% endif %}
   {% for (tone, text) in c.shared %}{% if loop.first %}<div class="wg-say" data-tone="{{ tone }}" data-testid="finding-shared">{% call actions::sym("triangle-alert", "md") %}{% endcall %}<span class="wg-warnings">{% endif %}<span>{{ text }}</span>{% if loop.last %}</span></div>{% endif %}{% endfor %}
   <fieldset class="radios">
     <legend>{{ tr.t("change-when") }}</legend>

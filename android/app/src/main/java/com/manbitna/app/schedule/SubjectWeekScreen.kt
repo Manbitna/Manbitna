@@ -20,6 +20,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
@@ -27,6 +28,8 @@ import androidx.compose.ui.res.stringResource
 import com.manbitna.app.R
 import com.manbitna.app.api.SubjectKind
 import com.manbitna.app.api.WeekSubject
+import com.manbitna.app.timetable.LessonChangeSheets
+import com.manbitna.app.timetable.LessonChangeViewModel
 import com.manbitna.app.ui.LocalMbDigits
 import com.manbitna.app.ui.MbDigits
 import com.manbitna.app.ui.components.MbBanner
@@ -36,6 +39,7 @@ import com.manbitna.app.ui.components.MbListCard
 import com.manbitna.app.ui.components.MbListRow
 import com.manbitna.app.ui.components.MbSectionHeader
 import com.manbitna.app.ui.components.MbSkeleton
+import com.manbitna.app.ui.components.MbToastBar
 import com.manbitna.app.ui.components.MbTopBar
 import com.manbitna.app.ui.formatShortDate
 import com.manbitna.app.ui.problemText
@@ -45,6 +49,7 @@ import com.manbitna.app.ui.uiLanguage
 import com.manbitna.app.ui.weekdayName
 import java.time.LocalDate
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.launch
 
 /**
  * 019 US1 to US3: the week of one group, teacher, room or student, as on the web. The office can
@@ -69,18 +74,35 @@ fun SubjectWeekScreen(
     onAddLesson: ((draftId: String?) -> Unit)? = null,
     onBack: (() -> Unit)? = null,
     modifier: Modifier = Modifier,
+    /** 067 FR-025: editable 066 bottom sheet for office group, teacher, and room timetables. */
+    editVm: LessonChangeViewModel? = null,
+    onCancelOnce: ((sessionId: String) -> Unit)? = null,
+    onReportAbsence: ((teacherId: String) -> Unit)? = null,
 ) {
     val colors = LocalMbColors.current
     val space = LocalMbSpacing.current
+    val scope = rememberCoroutineScope()
     val language = uiLanguage()
     val digits = if (arabicIndic) MbDigits(arabicIndic = true) else LocalMbDigits.current
+    val baseAnchor = week ?: today
+    val baseDays = remember(baseAnchor, weekendDays) { schoolWeekDays(baseAnchor, weekendDays) }
+    val todayWeekFirst = remember(today, weekendDays) { schoolWeekDays(today, weekendDays).first() }
+    val todayOffset = remember(baseDays, todayWeekFirst) {
+        ((todayWeekFirst.toEpochDay() - baseDays.first().toEpochDay()) / 7L).toInt()
+    }
     var weekOffset by rememberSaveable(subject) { mutableIntStateOf(0) }
     var draftId by rememberSaveable(subject) { mutableStateOf<String?>(null) }
     var attempt by rememberKept("subject-attempt", subject) { mutableIntStateOf(0) }
     var heading by rememberKept("subject-heading", subject) { mutableStateOf<SubjectHeading?>(null) }
-    val weekDays = remember(week, today, weekendDays, weekOffset) {
-        schoolWeekDays(week ?: today, weekendDays).map { it.plusDays(7L * weekOffset) }
+    val weekDays = remember(baseDays, weekOffset) { baseDays.map { it.plusDays(7L * weekOffset) } }
+    val isCurrent = today in weekDays
+    val editableSubject = when (subject.kind) {
+        SubjectKind.Group -> "group"
+        SubjectKind.Teacher -> "teacher"
+        SubjectKind.Room -> "room"
+        SubjectKind.Student -> null
     }
+    val activeEdit = editVm?.takeIf { office && draftId == null && editableSubject != null }
 
     LoadEffect("subject-context", vm, subject, office) {
         vm.loadContext(office)
@@ -94,6 +116,14 @@ fun SubjectWeekScreen(
     }
     LoadEffect("subject-week", vm, subject, weekDays, draftId, attempt) {
         if (!vm.load(subject, weekDays.first().toString(), weekDays.last().plusDays(1).toString(), draftId)) markFailed()
+    }
+    LaunchedEffect(activeEdit, editableSubject, subject.id, weekDays) {
+        if (activeEdit != null && editableSubject != null) {
+            activeEdit.show(editableSubject, subject.id, weekDays.first().toString())
+        }
+    }
+    LaunchedEffect(activeEdit?.made?.id, activeEdit?.undone) {
+        if (activeEdit != null && (activeEdit.made != null || activeEdit.undone)) attempt++
     }
 
     val title = heading?.name?.let { name ->
@@ -152,14 +182,11 @@ fun SubjectWeekScreen(
                 )
             }
             WeekNavigator(
-                label = stringResource(
-                    R.string.schedule_week_label,
-                    formatShortDate(weekDays.first(), language, monthNames, digits),
-                    formatShortDate(weekDays.last(), language, monthNames, digits),
-                ),
+                isCurrent = isCurrent,
+                monthTag = if (isCurrent) null else weekMonthTag(weekDays.first(), weekDays.last(), language, monthNames, digits),
                 onPrevious = { weekOffset-- },
                 onNext = { weekOffset++ },
-                onCurrent = { weekOffset = 0 }.takeIf { weekOffset != 0 },
+                onCurrent = { weekOffset = todayOffset },
                 modifier = Modifier.padding(horizontal = space.s4),
             )
             when {
@@ -172,7 +199,13 @@ fun SubjectWeekScreen(
                     digits = digits,
                     markOverlaps = true,
                     // A draft's lessons are not dated sessions yet, so nothing opens from them.
-                    onOpenSession = onOpenSession.takeIf { draftId == null },
+                    onOpenSession = if (draftId != null) null else if (activeEdit != null) {
+                        { s ->
+                            val lesson = activeEdit.week?.lessons?.firstOrNull { it.sessionId == s.id }
+                            if (lesson != null) activeEdit.open(lesson) else onOpenSession?.invoke(s)
+                            Unit
+                        }
+                    } else onOpenSession,
                     modifier = Modifier.padding(horizontal = space.s4),
                     selectedDay = week,
                     markDeparted = office,
@@ -216,6 +249,21 @@ fun SubjectWeekScreen(
                 }
             }
         }
+        val made = activeEdit?.made
+        if (activeEdit != null && made != null) MbToastBar(
+            stringResource(R.string.change_done),
+            actionLabel = stringResource(R.string.change_undo).takeIf { made.canUndo },
+            onAction = { scope.launch { activeEdit.undo(made.id) } },
+        ) else if (activeEdit?.undone == true) MbToastBar(stringResource(R.string.change_undone))
+    }
+
+    if (activeEdit != null) {
+        LessonChangeSheets(
+            activeEdit,
+            onOpenLesson = { l -> vm.sessions.firstOrNull { it.id == l.sessionId }?.let { onOpenSession?.invoke(it) } },
+            onCancelOnce = { id -> onCancelOnce?.invoke(id) },
+            onReportAbsence = onReportAbsence,
+        )
     }
 
     if (choosing) {

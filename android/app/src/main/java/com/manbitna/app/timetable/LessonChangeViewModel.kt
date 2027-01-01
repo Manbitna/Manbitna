@@ -23,7 +23,14 @@ enum class LessonStep { Menu, Times, Typed, Teachers, Rooms, Confirm }
  * 066 US6 (FR-045): the office changes one lesson from the day on a phone. The server decides what
  * fits; the confirmation always shows its preview, and nothing is saved before [confirm].
  */
-class LessonChangeViewModel(private val api: SchedulingApi) : PresenceState() {
+class LessonChangeViewModel(
+    private val api: SchedulingApi,
+    regular: Boolean = false,
+) : PresenceState() {
+    var regular by mutableStateOf(regular)
+        private set
+    val isRegular: Boolean
+        get() = regular || week?.scopeLocked == "weekly"
     var week by mutableStateOf<TimetableWeek?>(null)
         private set
     var day by mutableStateOf<String?>(null)
@@ -60,7 +67,8 @@ class LessonChangeViewModel(private val api: SchedulingApi) : PresenceState() {
 
     /** Starts on what a search result names: whose week, which day and, with `once`, the new lesson form. */
     fun startWith(query: Map<String, String>) {
-        for (kind in listOf("group", "teacher")) query[kind]?.let { subject = kind; subjectId = it }
+        for (kind in listOf("group", "teacher", "room")) query[kind]?.let { subject = kind; subjectId = it }
+        if (query["regular"] == "true" || query["regular"] == "1") regular = true
         day = query["date"]
         adding = "once" in query
         asked = query
@@ -89,6 +97,7 @@ class LessonChangeViewModel(private val api: SchedulingApi) : PresenceState() {
     val canConfirm: Boolean
         get() {
             val p = preview ?: return false
+            if (isRegular) return p.weekly.allowed
             // Once, a cancellation is the 038 flow, which decides for itself.
             return if (scope == "once") cancelling || p.once.allowed else p.weekly.allowed
         }
@@ -96,7 +105,12 @@ class LessonChangeViewModel(private val api: SchedulingApi) : PresenceState() {
     suspend fun load(): Boolean = run { read(week?.from ?: day) }
 
     private suspend fun read(from: String?) {
-        val next = api.getTimetableWeek(from, subject, subjectId)
+        val next = api.getTimetableWeek(
+            if (regular) null else from,
+            subject,
+            subjectId,
+            regular = if (regular) true else null,
+        )
         week = next
         if (next.days.none { it.date == day }) day = next.openDay ?: next.days.firstOrNull()?.date
         changes = api.listTimetableChanges()
@@ -107,15 +121,21 @@ class LessonChangeViewModel(private val api: SchedulingApi) : PresenceState() {
     }
 
     suspend fun moveWeek(weeks: Long) {
+        if (isRegular) return
         val from = week?.from ?: return
         val next = LocalDate.parse(from).plusWeeks(weeks).toString()
         run { read(next) }
     }
 
-    suspend fun show(subject: String, subjectId: String?) {
+    suspend fun goToCurrentWeek() {
+        if (isRegular) return
+        run { read(null) }
+    }
+
+    suspend fun show(subject: String, subjectId: String?, from: String? = week?.from) {
         this.subject = subject
         this.subjectId = subjectId
-        run { read(week?.from) }
+        run { read(from) }
     }
 
     /** A lesson was added from the form: its day opens, and a weekly one can be undone. */
@@ -174,15 +194,16 @@ class LessonChangeViewModel(private val api: SchedulingApi) : PresenceState() {
     suspend fun chooseRoom(id: String) = propose(change("room")?.copy(roomId = id))
     suspend fun cancelLesson() = propose(change("cancel"))
 
-    private fun change(action: String) = lesson?.let { LessonChange(action, it.sessionId) }
+    private fun change(action: String) = lesson?.let { LessonChange(action, it.sessionId, regular = if (isRegular) true else null) }
 
     private suspend fun propose(change: LessonChange?) {
         change ?: return
+        val requested = if (isRegular) change.copy(regular = true) else change
         run {
-            preview = api.previewTimetableChange(change)
-            request = change
+            preview = api.previewTimetableChange(requested)
+            request = requested
             clientId = UUID.randomUUID().toString()
-            scope = "once"
+            scope = if (isRegular) "weekly" else "once"
             notifyFamilies = true
             replaceSingle = false
             step = LessonStep.Confirm
@@ -193,11 +214,20 @@ class LessonChangeViewModel(private val api: SchedulingApi) : PresenceState() {
     suspend fun confirm(): String? {
         val change = request ?: return null
         val p = preview ?: return null
-        if (change.action == "cancel" && scope == "once") {
+        val effectiveScope = if (isRegular) "weekly" else scope
+        if (change.action == "cancel" && effectiveScope == "once") {
             close()
             return change.sessionId
         }
-        val input = ConfirmChange(change, clientId, scope, p.fingerprints, notifyFamilies, if (replaceSingle) "replace" else "keep")
+        val input = ConfirmChange(
+            change,
+            clientId,
+            effectiveScope,
+            p.fingerprints,
+            notifyFamilies,
+            if (replaceSingle) "replace" else "keep",
+            regular = if (isRegular) true else null,
+        )
         var applied: TimetableChange? = null
         if (run { applied = api.applyTimetableChange(input) }) {
             made = applied

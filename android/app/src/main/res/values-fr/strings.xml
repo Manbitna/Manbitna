@@ -6329,4 +6329,33 @@
     <string name="connect_expired_body">Ce choix d’école a expiré ou a déjà été utilisé. Veuillez recommencer.</string>
     <string name="connect_start_again">Recommencer</string>
     <string name="connect_tagline">Manbitna · منبتنا (« notre lieu pour grandir »)</string>
+    <string name="wg_view_week">Semaine</string>
+    <string name="wg_view_focus">Focus jour</string>
+    <string name="wg_view_label">Mode d’affichage</string>
+    <string name="wg_zoom_day">Zoomer sur %1$s</string>
+    <string name="wg_back_to_week">Retour à la semaine</string>
+    <plurals name="wg_cluster_count">
+        <item quantity="one">%1$d séance</item>
+        <item quantity="other">%1$d séances</item>
+    </plurals>
+    <plurals name="wg_cluster_title">
+        <item quantity="one">%1$d séance simultanée</item>
+        <item quantity="other">%1$d séances simultanées</item>
+    </plurals>
+    <string name="wg_cluster_more">+%1$d autres</string>
+    <string name="wg_cluster_zoom">Zoomer sur %1$s</string>
+    <string name="subject_week_version_label">Version de l’emploi du temps</string>
+    <string name="wg_recurring_summary">%1$s récurrentes · %2$s</string>
+    <string name="wg_legend_lesson">Séance</string>
+    <string name="wg_legend_cluster">3+ séances simultanées</string>
+    <string name="wg_legend_closed">Hors horaires</string>
+    <string name="wg_legend_unavail">Indisponible</string>
+    <string name="wg_hint_overview">Cliquez sur une séance pour la modifier ou sur un groupe pour tout afficher et zoomer sur le jour</string>
+    <string name="wg_hint_focus">Vue détaillée du %1$s · Cliquez sur un autre jour pour y passer ou sur « Semaine » pour revenir</string>
+    <string name="wg_hint_readonly">Cliquez sur un jour pour afficher ses détails</string>
+    <string name="wg_regular_scope_note">Toute modification ici s’applique chaque semaine à l’emploi du temps habituel.</string>
+    <string name="schedule_week_prev_short">Préc.</string>
+    <string name="schedule_week_next_short">Suiv.</string>
+    <string name="wg_month_tag_span">%1$s / %2$s %3$s</string>
+    <string name="change_past_weekly_only">Cette séance a déjà commencé ou son appel est enregistré ; la modification s\'appliquera uniquement aux semaines à venir.</string>
 </resources>

@@ -1,0 +1,118 @@
+openapi: 3.1.0
+info:
+  title: Unified weekly timetable and overview delta (067)
+  version: 1.0.0
+  description: >
+    Strictly additive, backwards-compatible delta on top of specs/066-easy-timetable-changes/contracts/openapi.yaml.
+    Existing clients continue to work without modification. All authorization, tenant isolation, and problem+json
+    rules from 001, 003, and 066 apply unchanged.
+servers:
+  - url: /api/v1
+paths:
+  /m/{membershipId}/timetable/week:
+    parameters:
+      - name: membershipId
+        in: path
+        required: true
+        schema: { type: string, format: uuid }
+    get:
+      operationId: getTimetableWeek
+      summary: Week or recurring regular timetable with per-day lesson counts (067 FR-019, FR-025)
+      parameters:
+        - name: week
+          in: query
+          schema: { type: string, format: date }
+          description: Ignored when `regular=true`.
+        - name: subject
+          in: query
+          schema: { type: string, enum: [school, group, teacher, room], default: school }
+        - name: subjectId
+          in: query
+          schema: { type: string, format: uuid }
+        - name: regular
+          in: query
+          schema: { type: boolean, default: false }
+          description: >
+            When true, returns the governing regular timetable's active recurring slots (excluding one-off overrides
+            and active special timetables) and sets `scopeLocked: "weekly"`.
+      responses:
+        '200':
+          description: Timetable week with additive `scopeLocked` and per-day `lessonCount`
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/WeekDelta'
+        '403':
+          description: Non-office role refused
+        '404':
+          description: Unknown or other-school membership or subject
+  /m/{membershipId}/timetable/changes/preview:
+    parameters:
+      - name: membershipId
+        in: path
+        required: true
+        schema: { type: string, format: uuid }
+    post:
+      operationId: previewTimetableChange
+      summary: Unchanged endpoint; honours `regular=true` context by validating `scope=weekly` against the governing regular timetable (067 FR-020)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                regular:
+                  type: boolean
+                  default: false
+                  description: Optional hint; when true, previews strictly as a recurring weekly change on the regular timetable.
+      responses:
+        '200':
+          description: Existing 066 Preview schema
+  /m/{membershipId}/timetable/changes:
+    parameters:
+      - name: membershipId
+        in: path
+        required: true
+        schema: { type: string, format: uuid }
+    post:
+      operationId: applyTimetableChange
+      summary: Unchanged endpoint; when `regular=true`, only `scope="weekly"` is accepted and writes effective-dated slot rows (067 FR-020)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                regular:
+                  type: boolean
+                  default: false
+                  description: When true, rejects `scope="once"` with 422 and applies directly to the governing regular timetable.
+      responses:
+        '201':
+          description: Existing 066 Change schema
+        '422':
+          description: Validation error (including `scope="once"` when `regular=true`)
+components:
+  schemas:
+    WeekDelta:
+      description: Additive fields merged into 066 `Week`.
+      type: object
+      properties:
+        scopeLocked:
+          type: string
+          enum: [weekly]
+          description: Present when `regular=true`; tells mobile clients to omit the «هذه المرة فقط» choice.
+        days:
+          type: array
+          items:
+            type: object
+            properties:
+              date: { type: string, format: date }
+              rest: { type: boolean }
+              holiday: { type: string }
+              lessonCount:
+                type: integer
+                minimum: 0
+                description: Number of non-holiday lessons on this day, shown in the mobile 7-day strip.

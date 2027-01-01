@@ -11,7 +11,7 @@
 use std::collections::HashMap;
 
 use askama::Template;
-use axum::extract::{Path, Query};
+use axum::extract::{Path, Query, State};
 use axum::http::{HeaderMap, StatusCode};
 use axum::response::Response;
 use axum::routing::{get, post};
@@ -169,7 +169,8 @@ struct OnePage {
     list: DataView,
     recitation_href: String,
     roster_href: String,
-    grid: crate::ui::WeekGrid,
+    nav: crate::ui::WeekNav,
+    axis: crate::schedule::WeekAxis,
 }
 
 /// The group a teacher may read today. One the teacher does not teach today and an unknown one both
@@ -286,7 +287,7 @@ pub(crate) async fn roster_document(req: Request<'_>, auth: &Auth, services: &Se
     listing::print(req, auth, services, form, table).await
 }
 
-async fn one(auth: Auth, headers: HeaderMap, Path(params): Path<HashMap<String, String>>, Extension(db): Extension<Db>, Query(query): Query<HashMap<String, String>>) -> Result<Response, Problem> {
+async fn one(auth: Auth, State(config): State<Config>, headers: HeaderMap, Path(params): Path<HashMap<String, String>>, Extension(db): Extension<Db>, Query(query): Query<HashMap<String, String>>) -> Result<Response, Problem> {
     teacher_only(&auth, &params)?;
     let id = group_of(&auth, &params)?;
     let mut conn = db.lease().await.map_err(|e| auth.internal(e))?;
@@ -318,7 +319,34 @@ async fn one(auth: Auth, headers: HeaderMap, Path(params): Path<HashMap<String, 
     sessions.iter_mut().for_each(|s| s.cancel_note = None);
     let calendar = reads::week_calendar(&req, reads::CalendarViewer::Subject(subject), window.from, window.to, None).await.map_err(|e| auth.internal(e))?;
     // A cell opens its register only for the teacher of record; teacher and room names stay plain.
-    let grid = crate::schedule::week_grid(&sessions, &calendar, window.from, today, query.get("day").map(String::as_str), &base, tr, &fmt, |s| links.cell(subject, s, window.from, &base));
+    let lessons: Vec<crate::schedule::WeekLesson> = sessions
+        .iter()
+        .filter(|s| !s.is_holiday())
+        .map(|s| {
+            let href = links.cell(subject, s, window.from, &base).primary;
+            crate::web::teacher::schedule::session_lesson(s, tr, &fmt, true, false, None, href)
+        })
+        .collect();
+    let now = fmt.local(crate::web::attendance_ui::now_utc(&config));
+    let axis = crate::schedule::week_axis(
+        crate::schedule::AxisInput {
+            from: window.from,
+            now,
+            open: query.get("day").map(String::as_str),
+            mode: crate::schedule::AxisMode::parse(query.get("view").map(String::as_str)),
+            recurring: false,
+            cluster: query.get("cluster").map(String::as_str),
+            unavailable: &[],
+            read_only: true,
+            base: &base,
+            calendar: &calendar,
+            hours: &[],
+            lessons: &lessons,
+            places: &[],
+        },
+        tr,
+        &fmt,
+    );
     let group_actions = vec![HeaderAction { icon: "plus".into(), label: tr.t("extra-add-action"), href: school_path(&actor.school.slug, format_args!("/teacher/extra-sessions/new?group={id}")) }, crate::web::inbox::class_notice(actor, tr, id)];
     let page = OnePage {
         layout,
@@ -332,7 +360,8 @@ async fn one(auth: Auth, headers: HeaderMap, Path(params): Path<HashMap<String, 
         list,
         recitation_href: crate::web::progress::recitation_href(&actor.school.slug, id),
         roster_href: format!("{base}/progress"),
-        grid,
+        nav: window.nav,
+        axis,
     };
     Ok(no_store(render(StatusCode::OK, &page, &HeaderMap::new())?))
 }

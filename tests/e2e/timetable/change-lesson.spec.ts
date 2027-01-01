@@ -1,6 +1,8 @@
-// Changing a lesson from the office's week (feature 066 US1, T019; FR-008, FR-009, FR-045): drag, length, Escape,
-// keyboard, press then new time, typed time, no JavaScript, right to left and a narrow page. One change is confirmed
-// and undone, so the seeded week is left as it was. Fictional data only.
+// Changing a lesson from the office's week (feature 066 US1, T019; feature 067 T012; FR-001 to FR-013, FR-045):
+// whole-week overview at 1280px with zero overflow, cluster cards and cluster modal direct edit, view-week/view-focus
+// switching, compact week navigation, drag, length, Escape, keyboard, press then new time, typed time, no JavaScript,
+// right to left and a narrow page. One change is confirmed and undone, so the seeded week is left as it was.
+// Fictional data only.
 import { test, expect, type Page } from '@playwright/test';
 import { DIRECTOR, needsDatabase, sessionCookies } from '../auth/support';
 import { portOf, withLock } from '../locks';
@@ -17,7 +19,8 @@ type Target = { id: string; href: string; date: string; start: number; end: numb
 
 /** A lesson of the week and a free time for it, on its own day, inside the hours the week shows. */
 async function target(page: Page): Promise<Target> {
-  await page.goto(`${WEEK}?week=${nextWeekday(7, 14)}`);
+  // Open focus mode so every overlapping lesson renders directly as a movable card.
+  await page.goto(`${WEEK}?week=${nextWeekday(7, 14)}&view=focus`);
   const lessons = await page.locator('.wg-col a.wg-lesson[data-move]').evaluateAll((all) =>
     all.map((a) => ({
       id: a.getAttribute('data-lesson')!,
@@ -65,10 +68,80 @@ test.describe('066 US1: changing a lesson from the week', () => {
   // One test moves a lesson of the shared week, so the others wait for it to be put back.
   test.describe.configure({ mode: 'serial' });
 
+  test('overview at 1280px, cluster modal direct edit, view switching and compact week nav', async ({ page }, info) => {
+    test.skip(info.project.name !== 'desktop', 'desktop whole-week overview check');
+    await page.setViewportSize({ width: 1280, height: 800 });
+    await page.goto(WEEK);
+    await expect(page.locator('html')).toHaveAttribute('dir', 'rtl');
+
+    // Whole-week overview is the default mode with compact segmented week selector.
+    const axis = page.getByTestId('week-axis');
+    await expect(axis).toHaveAttribute('data-mode', 'week');
+    await expect(page.getByTestId('week-view-switch')).toBeVisible();
+    await expect(page.getByTestId('view-week')).toHaveAttribute('aria-current', 'true');
+    await expect(page.getByTestId('week-nav')).toBeVisible();
+    await expect(page.getByTestId('week-current')).toHaveAttribute('aria-current', 'true');
+    await expect(page.getByTestId('week-month-tag')).toHaveCount(0);
+    expect(await page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth)).toBe(true);
+
+    // Stepping to next week drops the active tint on current week and displays a compact month tag.
+    await page.getByTestId('week-next').click();
+    await expect(page).toHaveURL(/week=/);
+    await expect(page.getByTestId('week-current')).not.toHaveAttribute('aria-current', 'true');
+    await expect(page.getByTestId('week-month-tag')).toBeVisible();
+    expect(await page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth)).toBe(true);
+
+    // Inspect a week with seeded lessons (and clusters when 3+ overlap).
+    await page.goto(`${WEEK}?week=${nextWeekday(7, 14)}`);
+    await expect(axis).toHaveAttribute('data-mode', 'week');
+    expect(await page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth)).toBe(true);
+
+    const clusters = page.getByTestId('overview-cluster');
+    if (await clusters.count()) {
+      const first = clusters.first();
+      await expect(first).toBeVisible();
+      await expect(first.locator('.wg-cl-badge')).not.toBeEmpty();
+      await expect(first.locator('.wg-cl-time')).not.toBeEmpty();
+      // Cluster card stays inside its day column without clipping overflow.
+      const fits = await first.evaluate((el) => {
+        const col = el.closest('.wg-col');
+        if (!col) return false;
+        const cr = col.getBoundingClientRect();
+        const er = el.getBoundingClientRect();
+        return er.left >= cr.left - 1 && er.right <= cr.right + 1;
+      });
+      expect(fits, 'cluster card fits inside column at 1280px').toBe(true);
+
+      await first.click();
+      const dialog = page.getByTestId('cluster-dialog');
+      await expect(dialog).toBeVisible();
+      expect(await dialog.getByTestId('cluster-row').count()).toBeGreaterThanOrEqual(3);
+      await expect(dialog.getByTestId('cluster-zoom')).toBeVisible();
+
+      // Clicking a row in the cluster modal opens the lesson action window directly.
+      await dialog.getByTestId('cluster-row').first().click();
+      await expect(page.getByTestId('lesson-window')).toBeVisible();
+      await expect(page.getByTestId('choose-time')).toBeVisible();
+      await page.locator('[data-testid="lesson-window"] .sheet-close').click();
+    }
+
+    // Switching between overview and day focus updates both URL and active segment.
+    await page.goto(`${WEEK}?week=${nextWeekday(7, 14)}`);
+    await page.getByTestId('view-focus').click();
+    await expect(page).toHaveURL(/view=focus/);
+    await expect(axis).toHaveAttribute('data-mode', 'focus');
+    await expect(page.getByTestId('view-focus')).toHaveAttribute('aria-current', 'true');
+    expect(await page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth)).toBe(true);
+
+    await page.getByTestId('view-week').click();
+    await expect(axis).toHaveAttribute('data-mode', 'week');
+    await expect(page.getByTestId('view-week')).toHaveAttribute('aria-current', 'true');
+  });
+
   test('drag, length, Escape and the keyboard', async ({ page }, info) => {
     test.skip(info.project.name !== 'desktop', 'a phone only scrolls the week');
     const t = await target(page);
-    const week = `${WEEK}?week=${nextWeekday(7, 14)}`;
+    const week = `${WEEK}?week=${nextWeekday(7, 14)}&view=focus`;
     await page.goto(week);
     await expect(page.locator('html')).toHaveAttribute('dir', 'rtl');
 

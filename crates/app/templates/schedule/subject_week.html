@@ -1,46 +1,52 @@
 {% extends "layouts/app.html" %}
-{# 019 FR-001 to FR-008: one group's, teacher's, room's or student's week, with links between subjects.
-   US2: the office switches between the timetable in force and each open draft (FR-013). #}
+{# 019 FR-001 to FR-008; 067 FR-014 to FR-018, FR-022 to FR-023: unified scale calendar for a
+   group, teacher, room or student week. Office published group, teacher and room views enable 066
+   editing; open drafts switch inside the toolbar (FR-015). #}
+{% block web_push_head %}{% endblock %}
+{% block web_push_offer %}{% endblock %}
+{% import "components/actions.html" as actions %}
 {% import "components/navigation.html" as nav %}
 {% import "components/week_grid.html" as wg %}
+{% block page_head %}{% if manage %}<script src="/js/toast.js" defer></script><script nonce="{{ layout.nonce }}" src="/js/timetable-grid.js" defer></script>{% endif %}{% endblock %}
 {% block page %}
 {{ nav::page_header(title, no_actions, back_href, tr.t("action-back"), subtitle, false, true) }}
 {% include "layouts/_place_tabs.html" %}
-{% if !versions.is_empty() %}<div data-testid="version-switch">{{ nav::views_row(tr.t("subject-week-versions"), versions) }}</div>{% endif %}
-{% if let Some(gw) = group_week %}
 <div class="of-page">
 <section class="of-panel" aria-labelledby="week-h" data-testid="subject-week">
   <h2 class="visually-hidden" id="week-h">{{ title }}</h2>
-  <div class="of-panel-head of-week-head">
-    <p class="of-week-range" data-testid="week-label"><bdi>{{ gw.range }}</bdi></p>
-    <nav class="of-week-nav" aria-label="{{ tr.t("schedule-week-nav") }}" data-testid="week-nav">
-      <a class="of-week-btn" href="{{ gw.nav.previous }}" data-testid="week-prev"><svg class="icon icon-sm" aria-hidden="true" data-mirror="true"><use href="#i-arrow-left"/></svg><span>{{ tr.t("schedule-week-prev-label") }}</span></a>
-      <a class="of-week-btn" href="{{ gw.nav.current }}" data-testid="week-current"{% if gw.is_current %} aria-current="true"{% endif %}><span>{{ tr.t("schedule-week-this-label") }}</span></a>
-      <a class="of-week-btn" href="{{ gw.nav.next }}" data-testid="week-next"><span>{{ tr.t("schedule-week-next-label") }}</span><svg class="icon icon-sm" aria-hidden="true" data-mirror="true"><use href="#i-arrow-right"/></svg></a>
-    </nav>
+  <div class="wg-toolbar">
+    <div class="wg-bar-start">
+      {% if let Some(sel) = version_select %}
+      <form method="get" action="{{ sel.action }}" hx-get="{{ sel.action }}" hx-trigger="change" hx-target="#main" hx-select="#main" hx-swap="outerHTML" hx-push-url="true" class="wg-show" data-testid="version-switch">
+        {% for (k, v) in sel.keep %}<input type="hidden" name="{{ k }}" value="{{ v }}">{% endfor %}
+        <span class="field-wrap select-wrap"><select class="field-input" name="{{ sel.name }}" aria-label="{{ sel.label }}" data-testid="{{ sel.test_id }}">
+          {% for (val, text) in sel.options %}<option value="{{ val }}"{% if val.as_str() == sel.selected.as_str() %} selected{% endif %}>{{ text }}</option>{% endfor %}
+        </select><span class="select-chevron" aria-hidden="true">{% call actions::sym("chevron-down", "md") %}{% endcall %}</span></span>
+        <noscript><button class="btn" type="submit" data-variant="secondary">{{ tr.t("change-show-button") }}</button></noscript>
+      </form>
+      {% endif %}
+      {% call wg::view_switch(axis) %}{% endcall %}
+      {% if !nav.is_current %}<span class="wg-month-tag" data-testid="week-month-tag"><bdi>{{ nav.month_tag }}</bdi></span>{% endif %}
+    </div>
+    <div class="wg-bar-end">
+      {% call wg::week_nav(nav) %}{% endcall %}
+    </div>
   </div>
   {% if inactive %}<p class="t-small of-pad" data-testid="subject-week-inactive">{{ tr.t("subject-week-inactive") }}</p>{% endif %}
-  <div class="table-responsive-wrap"><table class="table of-week" aria-label="{{ title }}">
-    <thead><tr><th scope="col">{{ tr.t("wg-time-axis") }}</th>{% for d in gw.days %}<th scope="col"{% if d.is_today %} data-today{% endif %}>{{ d.name }}<span class="cell-sub">{{ d.date }}</span>{% if !d.reason.is_empty() %}<span class="cell-sub">{{ d.reason }}</span>{% endif %}</th>{% endfor %}</tr></thead>
-    <tbody>
-    {% for r in gw.rows %}
-    <tr><th scope="row"><bdi>{{ r.time }}</bdi></th>
-      {% for cell in r.cells %}<td data-weekday="{{ gw.days[loop.index0].weekday }}">{% if cell.is_empty() %}{{ tr.t("ui-empty-cell") }}{% endif %}{% for l in cell %}<div class="of-lesson" data-testid="session-row"{% if l.cancelled %} data-cancelled{% endif %}>{% if l.href.is_empty() %}<strong>{{ l.group }}</strong>{% else %}<a href="{{ l.href }}"><strong>{{ l.group }}</strong></a>{% endif %}<bdi>{{ l.time }}</bdi>{% if !l.teacher.is_empty() %}<small>{% if let Some(h) = l.teacher_href %}<a data-testid="subject-link" href="{{ h }}">{{ l.teacher }}</a>{% else %}{{ l.teacher }}{% endif %}</small>{% endif %}{% if !l.room.is_empty() %}<small>{% if let Some(h) = l.room_href %}<a data-testid="subject-link" href="{{ h }}">{{ l.room }}</a>{% else %}{{ l.room }}{% endif %}</small>{% endif %}{% for m in l.marks %}<small class="wg-mark">{{ m }}</small>{% endfor %}{% if !l.cancel_href.is_empty() %}<small><a href="{{ l.cancel_href }}" data-testid="session-cancel-link">{{ tr.t("session-cancel-action") }}</a></small>{% endif %}</div>{% endfor %}</td>{% endfor %}
-    </tr>
-    {% endfor %}
-    </tbody>
-  </table></div>
-  {% if empty %}<p class="t-small of-pad" data-testid="subject-week-empty">{{ tr.t("subject-week-empty") }}</p>{% if !add_href.is_empty() %}<div class="stack of-pad" data-testid="week-add-lesson"><p class="t-small">{{ tr.t("subject-week-add-help") }}</p><div><a class="btn" data-variant="primary" href="{{ add_href }}">{{ tr.t("timetable-slot-add") }}</a></div></div>{% endif %}{% endif %}
+  {% if empty %}<p class="t-small of-pad" data-testid="subject-week-empty">{{ tr.t("subject-week-empty") }}</p>{% if !add_href.is_empty() %}<div class="stack of-pad" data-testid="week-add-lesson">{% if add_is_draft %}<p class="t-small">{{ tr.t("subject-week-add-help") }}</p>{% endif %}<div><a class="btn" data-variant="primary" href="{{ add_href }}">{{ tr.t("timetable-slot-add") }}</a></div></div>{% endif %}{% endif %}
+  {% call wg::week_axis(axis) %}{% endcall %}
   {% if today_empty %}<p class="of-foot t-small" data-testid="group-no-class-today">{{ tr.t("subject-week-no-class-today") }}</p>{% endif %}
 </section>
 </div>
-{% else %}
-<section class="stack" aria-labelledby="week-h" data-testid="subject-week">
-  <h2 class="t-heading visually-hidden" id="week-h">{{ title }}</h2>
-  {% if inactive %}<p class="t-small" data-testid="subject-week-inactive">{{ tr.t("subject-week-inactive") }}</p>{% endif %}
-  {% if empty %}<p class="t-small" data-testid="subject-week-empty">{{ tr.t("subject-week-empty") }}</p>{% if !add_href.is_empty() %}<div class="stack of-pad" data-testid="week-add-lesson"><p class="t-small">{{ tr.t("subject-week-add-help") }}</p><div><a class="btn" data-variant="primary" href="{{ add_href }}">{{ tr.t("timetable-slot-add") }}</a></div></div>{% endif %}{% endif %}
-  {% call wg::week_grid(grid) %}{% endcall %}
-  {% if today_empty %}<p class="t-small" data-testid="group-no-class-today">{{ tr.t("subject-week-no-class-today") }}</p>{% endif %}
-</section>
+{% if manage %}
+<form method="post" action="{{ preview_action }}" id="wg-move" hidden data-fits="{{ tr.t("change-fits") }}" data-locked="{{ tr.t("change-error-lesson-started") }}" data-swap="{{ tr.t("change-swaps-title") }}" data-digits="{{ digits }}"{% if !add_href.is_empty() %} data-add="{{ add_href }}"{% endif %}>
+  <input type="hidden" name="week" value="{{ week }}">
+  <input type="hidden" name="subject" value="{{ subject_pick }}">
+  <input type="hidden" name="return_to" value="{{ return_to }}">
+  <input type="hidden" name="sessionId">
+  <input type="hidden" name="place" disabled>
+  <input type="hidden" name="swap" disabled>
+</form>
+<p class="visually-hidden" id="wg-live" aria-live="polite" aria-atomic="true"></p>
 {% endif %}
 {% endblock %}

@@ -431,7 +431,9 @@ async fn undo_is_refused_when_the_place_is_taken_a_mark_exists_or_the_old_time_h
     let marked = w.apply(&move_to(lesson, other, "12:00", "13:00"), Scope::Once).await.unwrap();
     w.db.owner.execute("UPDATE sessions SET locked_at = now() WHERE id = $1", &[&lesson]).await.unwrap();
     assert!(matches!(w.undo(marked).await, Err(Refusal::RegisterMarked)));
-    assert!(matches!(w.preview(&move_to(lesson, other, "14:00", "15:00")).await, Err(Refusal::RegisterMarked)));
+    let p = w.preview(&move_to(lesson, other, "14:00", "15:00")).await.unwrap();
+    assert!(!p.once.allowed && p.weekly.allowed && p.weekly.from > other, "067 FR-033: locked recurring lesson allows future-only weekly change: {:?}", p.weekly);
+    assert!(matches!(w.apply(&move_to(lesson, other, "14:00", "15:00"), Scope::Once).await, Err(Refusal::RegisterMarked)));
 
     // A change whose old time has passed, written as it would have been yesterday.
     let change = new_id();
@@ -965,4 +967,51 @@ async fn a_lesson_added_every_week_runs_to_the_end_tells_its_families_and_can_be
 
     w.undo(done.id).await.unwrap();
     assert_eq!(w.count(lessons).await, 0);
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn past_recurring_lesson_allows_future_weekly_change_while_extra_stays_locked() {
+    let Some(w) = week().await else { return };
+    let lesson = w.lesson("first_sun", w.sunday(0)).await;
+    // Move the lesson into the past (started and locked) without touching future weeks.
+    let yesterday = w.db.owner.query_one("SELECT ((now() AT TIME ZONE timezone)::date - 1) FROM schools WHERE id = $1", &[&ids::SIDR]).await.unwrap().get::<_, NaiveDate>(0);
+    w.db.owner
+        .execute("UPDATE sessions SET session_date = $2, locked_at = now() WHERE id = $1", &[&lesson, &yesterday])
+        .await
+        .unwrap();
+
+    // Options succeed on a past recurring session, returning future-checked places/teachers/rooms.
+    let mut app = w.db.app().await;
+    let req = w.db.act_as(&mut app, DIRECTOR).await;
+    let opts = db::timetable_changes::options::options(&req, lesson, Some(w.from)).await.unwrap();
+    assert!(!opts.times.is_empty() && !opts.teachers.is_empty(), "options available for future weekly change");
+    drop(req);
+
+    // Preview allows weekly from strictly after the locked week, disallows once, and leaves_at_once is false.
+    let req_change = move_to(lesson, w.sunday(0), "15:00", "16:00");
+    let shown = w.preview(&req_change).await.unwrap();
+    assert!(!shown.once.allowed && shown.weekly.allowed, "{:?}", shown.weekly.findings);
+    assert!(shown.weekly.from > yesterday, "effective date must be strictly after the past locked occurrence: {}", shown.weekly.from);
+    assert!(!shown.leaves_at_once, "future-only weekly edit uses normal notice delay");
+
+    // Scope::Once is still refused with RegisterMarked / LessonStarted.
+    assert!(matches!(w.apply(&req_change, Scope::Once).await, Err(Refusal::RegisterMarked | Refusal::LessonStarted)));
+
+    // Scope::Weekly updates future weeks without rewriting the past lesson.
+    w.apply(&req_change, Scope::Weekly).await.unwrap();
+    let (past_date, past_start, ..) = w.state(lesson).await;
+    assert_eq!((past_date, past_start.as_str()), (yesterday, "08:00"), "past occurrence unchanged");
+    assert!(w.times("first_sun", shown.weekly.from).await.iter().all(|(_, s)| s == "15:00"), "future occurrences moved");
+
+    // A past non-recurring (extra) lesson remains strictly uneditable.
+    let extra_id = new_id();
+    w.db.owner
+        .execute(
+            "INSERT INTO sessions (id, school_id, group_id, session_date, start_time, end_time, source, status) \
+             VALUES ($1, $2, $3, $4, '10:00', '11:00', 'one_off'::session_source, 'scheduled')",
+            &[&extra_id, &ids::SIDR, &gid::SIDR_FIRST_A, &yesterday],
+        )
+        .await
+        .unwrap();
+    assert!(matches!(w.preview(&move_to(extra_id, w.sunday(0), "12:00", "13:00")).await, Err(Refusal::LessonStarted)));
 }

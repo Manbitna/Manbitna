@@ -74,19 +74,54 @@ async fn read_and_render(auth: Auth, db: Db, mut query: HashMap<String, String>,
     }
     let calendar = db::timetable::reads::week_calendar(&req, db::timetable::reads::CalendarViewer::Family { reach, student: student_id }, w.from, w.to, None).await.map_err(internal)?;
     let live = crate::web::voice_lessons::cards(&req, &auth, Some(student_id), config).await?;
-    let grid = schedule::week_grid(&views, &calendar, w.from, w.today, query.get("day").map(String::as_str), &base, tr, &fmt, |v| schedule::CellLinks {
-        primary: match student {
-            Some(id) => school_path(&actor.school.slug, format_args!("/guardian/child/{id}/attendance")),
-            None => school_path(&actor.school.slug, "/student/attendance"),
+    let live_label = tr.t("voice-live-now");
+    let primary = match student {
+        Some(id) => school_path(&actor.school.slug, format_args!("/guardian/child/{id}/attendance")),
+        None => school_path(&actor.school.slug, "/student/attendance"),
+    };
+    let audio_links: Vec<(String, String, String)> = live
+        .iter()
+        .filter_map(|call| views.iter().find(|v| v.id == call.session).map(|v| (format!("{} · {}", v.group_label, schedule::span(&fmt, v.start, v.end)), call.href.clone(), live_label.clone())))
+        .collect();
+    let lessons: Vec<schedule::WeekLesson> = views
+        .iter()
+        .filter(|v| !v.is_holiday())
+        .map(|v| {
+            let is_live = live.iter().any(|call| call.session == v.id);
+            crate::web::teacher::schedule::session_lesson(v, tr, &fmt, false, false, is_live.then_some(live_label.as_str()), primary.clone())
+        })
+        .collect();
+    let now = fmt.local(crate::web::attendance_ui::now_utc(config));
+    let axis = schedule::week_axis(
+        schedule::AxisInput {
+            from: w.from,
+            now,
+            open: query.get("day").map(String::as_str),
+            mode: schedule::AxisMode::parse(query.get("view").map(String::as_str)),
+            recurring: false,
+            cluster: query.get("cluster").map(String::as_str),
+            unavailable: &[],
+            read_only: true,
+            base: &base,
+            calendar: &calendar,
+            hours: &[],
+            lessons: &lessons,
+            places: &[],
         },
-        audio: live.iter().find(|call| call.session == v.id).map(|call| (call.href.clone(), tr.t("voice-live-now"))),
-        ..schedule::CellLinks::default()
-    });
+        tr,
+        &fmt,
+    );
     // 019 US4: a guardian of two or more children switches child here, on the same week and day.
     let children = if student.is_some() { crate::family::children(&req, today).await.map_err(internal)? } else { Vec::new() };
-    let keep = match query.get("day").and_then(|v| v.parse::<u8>().ok()) {
-        Some(day) => format!("?week={}&day={day}", w.from),
-        None => format!("?week={}", w.from),
+    let keep = {
+        let mut params = vec![format!("week={}", w.from)];
+        if let Some(view) = query.get("view").filter(|v| *v == "focus" || *v == "week") {
+            params.push(format!("view={view}"));
+        }
+        if let Some(day) = query.get("day").and_then(|v| v.parse::<u8>().ok()) {
+            params.push(format!("day={day}"));
+        }
+        format!("?{}", params.join("&"))
     };
     let switch = if children.len() < 2 {
         Vec::new()
@@ -110,11 +145,9 @@ async fn read_and_render(auth: Auth, db: Db, mut query: HashMap<String, String>,
         subtitle: week.student_name.clone(),
         no_actions: Vec::new(),
         back_href,
-        week_label: w.label,
-        prev_href: w.prev,
-        next_href: w.next,
-        empty_text: tr.t("schedule-family-empty"),
-        grid,
+        nav: w.nav,
+        axis,
+        audio_links,
         switch,
         switch_label: tr.t("guardians-section-children"),
         notice: String::new(),
@@ -194,7 +227,25 @@ pub async fn guardian_first(auth: Auth, db: Db, headers: &HeaderMap, query: Hash
     let fmt = SchoolFormat::new(&actor.school, tr);
     let base = school_path(&actor.school.slug, "/guardian/schedule");
     let w = window(actor, tr, today, None, &base);
-    let grid = schedule::week_grid(&[], &[], w.from, w.today, None, &base, tr, &fmt, |_| String::new().into());
+    let axis = schedule::week_axis(
+        schedule::AxisInput {
+            from: w.from,
+            now: today.and_time(chrono::NaiveTime::MIN),
+            open: None,
+            mode: schedule::AxisMode::Overview,
+            recurring: false,
+            cluster: None,
+            unavailable: &[],
+            read_only: true,
+            base: &base,
+            calendar: &[],
+            hours: &[],
+            lessons: &[],
+            places: &[],
+        },
+        tr,
+        &fmt,
+    );
     let page = WeekPage {
         layout,
         tr,
@@ -203,11 +254,9 @@ pub async fn guardian_first(auth: Auth, db: Db, headers: &HeaderMap, query: Hash
         subtitle: String::new(),
         no_actions: Vec::new(),
         back_href: String::new(),
-        week_label: w.label,
-        prev_href: w.prev,
-        next_href: w.next,
-        empty_text: tr.t("schedule-family-empty"),
-        grid,
+        nav: w.nav,
+        axis,
+        audio_links: Vec::new(),
         switch: Vec::new(),
         switch_label: String::new(),
         notice: tr.t("schedule-family-no-child"),

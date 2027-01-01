@@ -5,7 +5,8 @@
 {% import "components/data-view.html" as dv %}
 {% import "components/feedback.html" as fb %}
 {% import "components/navigation.html" as nav %}
-{% block page_head %}<script nonce="{{ layout.nonce }}" src="/js/date-picker.js" defer></script><script src="/js/data-view.js" defer></script>{% endblock %}
+{% import "components/week_grid.html" as wg %}
+{% block page_head %}{% if versions_page %}<script nonce="{{ layout.nonce }}" src="/js/date-picker.js" defer></script><script src="/js/data-view.js" defer></script>{% else if can_edit_regular %}<script src="/js/toast.js" defer></script><script nonce="{{ layout.nonce }}" src="/js/timetable-grid.js" defer></script>{% endif %}{% endblock %}
 {% block page %}
 {{ nav::page_header(title, no_actions, "", tr.t("action-back"), "", false, true) }}
 {% include "layouts/_place_tabs.html" %}
@@ -15,29 +16,36 @@
 
 {% if !versions_page %}
 <div class="of-page">
-<section class="of-panel" data-testid="week-overview" aria-labelledby="overview-h">
-  <div class="of-panel-head"><h2 id="overview-h">{{ overview.heading }}</h2><a class="btn" data-variant="secondary" href="{{ groups_href }}"><svg class="icon icon-md" aria-hidden="true"><use href="#i-users"/></svg><span>{{ tr.t("tt-overview-groups") }}</span></a></div>
-  {% if !overview.rows.is_empty() %}
-  <div class="of-scroll"><table class="of-week">
-    <thead><tr><th scope="col">{{ tr.t("ui-col-time") }}</th>{% for d in overview.days %}<th scope="col"{% if d.is_today %} data-today{% endif %}>{{ d.name }}<span class="cell-sub">{% if d.is_today %}{{ tr.t("tt-overview-today") }}{% endif %}</span>{% if !d.reason.is_empty() %}<span class="cell-sub">{{ d.reason }}</span>{% endif %}</th>{% endfor %}</tr></thead>
-    <tbody>{% for r in overview.rows %}<tr><th scope="row"><bdi>{{ r.time }}</bdi></th>
-      {% for c in r.cells %}<td>{# 027 FR-006: up to three lessons are named; more are a count that opens the table below. #}{% if c.lessons.len() >= 1 && c.lessons.len() <= 3 %}{% for l in c.lessons %}<a class="of-lesson" data-testid="overview-lesson" href="{{ l.href }}"{% if l.cancelled %} data-cancelled{% endif %}><strong>{{ l.group }}</strong><bdi>{{ l.time }}</bdi>{% if !l.teacher.is_empty() %}<span>{{ l.teacher }}</span>{% endif %}{% if !l.room.is_empty() %}<span>{{ l.room }}</span>{% endif %}{% if l.cancelled %}<span>{{ tr.t("tt-overview-cancelled") }}</span>{% endif %}</a>{% endfor %}
-        {% else if c.lessons.len() > 3 %}<a class="of-lesson" data-many{% if c.picked %} aria-current="true"{% endif %} data-testid="overview-many" href="{{ c.pick_href }}"><strong>{{ c.count }}</strong><span>{{ tr.t("tt-overview-details") }}</span></a>
-        {% else %}<span aria-hidden="true">{{ tr.t("ui-empty-cell") }}</span>{% endif %}</td>{% endfor %}</tr>{% endfor %}</tbody>
-  </table></div>
+  {% if !has_regular %}<p class="t-small" data-testid="regular-empty">{{ tr.t("tt-no-current") }}</p>{% endif %}
+  {% if can_edit_regular %}<p class="t-small" data-testid="regular-scope-note">{{ tr.t("wg-regular-scope-note") }}</p>{% endif %}
+  <div class="wg-toolbar" data-testid="week-toolbar">
+    <div class="wg-bar-start">
+      <form method="get" action="{{ regular_href }}" hx-get="{{ regular_href }}" hx-trigger="change" hx-target="#main" hx-select="#main" hx-swap="outerHTML" hx-push-url="true" class="wg-show">
+        <input type="hidden" name="view" value="{{ axis.mode.as_str() }}">
+        {% if axis.one_open %}<input type="hidden" name="day" value="{{ axis.selected_day }}">{% endif %}
+        <span class="field-wrap select-wrap"><select class="field-input" name="subject" aria-label="{{ tr.t("change-show") }}" data-testid="week-subject">
+          <option value="school">{{ tr.t("change-show-school") }}</option>
+          {% for (label, choices) in picks %}<optgroup label="{{ label }}">{% for c in choices %}<option value="{{ c.value }}"{% if c.value == pick %} selected{% endif %}>{{ c.label }}</option>{% endfor %}</optgroup>{% endfor %}
+        </select><span class="select-chevron" aria-hidden="true">{% call actions::sym("chevron-down", "md") %}{% endcall %}</span></span>
+        <noscript><button class="btn" type="submit" data-variant="secondary">{{ tr.t("change-show-button") }}</button></noscript>
+      </form>
+      {% call wg::view_switch(axis) %}{% endcall %}
+    </div>
+    <div class="wg-bar-end">
+      <span class="wg-month-tag" data-testid="regular-summary">{{ regular_summary }}</span>
+    </div>
+  </div>
+  {% call wg::week_axis(axis) %}{% endcall %}
+  {% if can_edit_regular %}
+  {#- What a drag sends; its words are the island's only words. #}
+  <form method="post" action="{{ preview_action }}" id="wg-move" hidden data-fits="{{ tr.t("change-fits") }}" data-locked="{{ tr.t("change-error-lesson-started") }}" data-swap="{{ tr.t("change-swaps-title") }}" data-digits="{{ digits }}" data-add="{{ add_href }}">
+    <input type="hidden" name="regular" value="1">
+    <input type="hidden" name="return_to" value="{{ return_to }}">
+    <input type="hidden" name="subject" value="{{ pick }}">
+    <input type="hidden" name="sessionId"><input type="hidden" name="place" disabled><input type="hidden" name="swap" disabled>
+  </form>
+  <p class="visually-hidden" id="wg-live" aria-live="polite" aria-atomic="true"></p>
   {% endif %}
-  <p class="of-foot" data-testid="overview-hint"><svg class="icon icon-md" aria-hidden="true"><use href="#i-info"/></svg>{{ overview.hint }}</p>
-</section>
-{% if let Some(p) = overview.pick %}
-<section class="of-panel" id="overview-pick" data-testid="overview-pick" aria-labelledby="pick-h">
-  <div class="of-panel-head"><h2 id="pick-h">{{ p.title }} <bdi>{{ p.time }}</bdi></h2></div>
-  <div class="of-scroll"><table class="of-table">
-    <thead><tr><th scope="col">{{ tr.t("ui-col-group") }}</th><th scope="col">{{ tr.t("ui-col-teacher") }}</th><th scope="col">{{ tr.t("ui-col-room") }}</th><th scope="col">{{ tr.t("ui-col-actions") }}</th></tr></thead>
-    <tbody>{% for r in p.rows %}<tr data-testid="overview-pick-row"><td data-label="{{ tr.t("ui-col-group") }}"><bdi>{{ r.group }}</bdi>{% if r.cancelled %} <span class="cell-sub">{{ tr.t("tt-overview-cancelled") }}</span>{% endif %}</td><td data-label="{{ tr.t("ui-col-teacher") }}">{{ r.teacher }}</td><td data-label="{{ tr.t("ui-col-room") }}">{{ r.room }}</td>
-      <td data-label="{{ tr.t("ui-col-actions") }}"><div class="td-actions"><a class="of-link" href="{{ r.open_href }}">{{ tr.t("office-open-session") }}</a> <a class="link" href="{{ r.group_href }}">{{ tr.t("tt-overview-group-week") }}</a></div></td></tr>{% endfor %}</tbody>
-  </table></div>
-</section>
-{% endif %}
 </div>
 {% else %}
 <div class="of-page tt-versions">

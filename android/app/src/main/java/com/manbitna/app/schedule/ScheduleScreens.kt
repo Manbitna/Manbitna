@@ -323,15 +323,18 @@ fun FamilyWeekScreen(
             verticalArrangement = Arrangement.spacedBy(space.s3),
         ) {
             if (weekDays.isNotEmpty()) {
+                val isCurrent = today != null && today in weekDays
+                val todayOffset = if (today != null && anchor != null) {
+                    val baseFirst = if (weekendDays != null) schoolWeekDays(anchor, weekendDays).first() else anchor
+                    val todayFirst = if (weekendDays != null) schoolWeekDays(today, weekendDays).first() else today
+                    ((todayFirst.toEpochDay() - baseFirst.toEpochDay()) / 7L).toInt()
+                } else 0
                 WeekNavigator(
-                    label = stringResource(
-                        R.string.schedule_week_label,
-                        formatShortDate(weekDays.first(), language, monthNames, digits),
-                        formatShortDate(weekDays.last(), language, monthNames, digits),
-                    ),
+                    isCurrent = isCurrent,
+                    monthTag = if (isCurrent) null else weekMonthTag(weekDays.first(), weekDays.last(), language, monthNames, digits),
                     onPrevious = { weekOffset-- },
                     onNext = { weekOffset++ },
-                    onCurrent = { weekOffset = 0 }.takeIf { weekOffset != 0 },
+                    onCurrent = { weekOffset = todayOffset },
                     modifier = Modifier.padding(horizontal = space.s4),
                 )
             }

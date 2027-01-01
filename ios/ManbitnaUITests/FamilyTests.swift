@@ -61,7 +61,7 @@ final class FamilyTests: ManbitnaUITestCase {
         app.buttons["الأسبوع التالي"].tap()
         let moved = NSPredicate(format: "label != %@", thisWeek)
         XCTAssertEqual(XCTWaiter().wait(for: [XCTNSPredicateExpectation(predicate: moved, object: weekLabel)], timeout: 10), .completed)
-        XCTAssertTrue(app.buttons["الأسبوع الحالي"].exists, "a way back to the current week")
+        XCTAssertTrue(app.buttons["هذا الأسبوع"].exists, "a way back to the current week")
 
         // Back to the first child on the week: that child is selected, and the attendance tab agrees.
         children().element(boundBy: 0).tap()

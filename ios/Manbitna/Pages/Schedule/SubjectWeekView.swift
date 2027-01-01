@@ -14,15 +14,21 @@ struct SubjectWeekView: View {
     var onAddLesson: ((_ draftId: String?) -> Void)?
     /// The teacher's own tab keeps the shell's name, «جدولي».
     var namesItself = true
+    /// 067: editable 066 lesson-change model for office group, teacher, and room timetables (nil for read-only views).
+    @State private var lessonChange: LessonChangeModel?
+    var canReportAbsence = false
+    var onOpenRoute: ((SchoolRoute) -> Void)?
 
     @Environment(\.mbTheme) private var theme
     @Environment(\.l10n) private var l10n
     @Environment(\.schoolDigits) private var digits
     @State private var choosing = false
+    @State private var toasts = MbToastState()
 
     init(
         model: SubjectWeekModel, monthNames: String?, onAddExtra: ((String?) -> Void)? = nil, namesItself: Bool = true,
         onAddLesson: ((_ draftId: String?) -> Void)? = nil,
+        lessonChange: LessonChangeModel? = nil, canReportAbsence: Bool = false, onOpenRoute: ((SchoolRoute) -> Void)? = nil,
         onOpenSubject: @escaping (WeekSubject) -> Void
     ) {
         _model = State(initialValue: model)
@@ -30,6 +36,9 @@ struct SubjectWeekView: View {
         self.onAddExtra = onAddExtra
         self.namesItself = namesItself
         self.onAddLesson = onAddLesson
+        _lessonChange = State(initialValue: lessonChange)
+        self.canReportAbsence = canReportAbsence
+        self.onOpenRoute = onOpenRoute
         self.onOpenSubject = onOpenSubject
     }
 
@@ -38,37 +47,76 @@ struct SubjectWeekView: View {
     var body: some View {
         let days = model.days
         let title = model.heading.map { l10n.t(model.subject.kind.titleKey, $0.name) } ?? l10n.t("subject-timetable-action")
-        SchedPage {
-            FailureBanner(failure: model.failure, onRetry: { Task { await model.load() } }) { model.failure = nil }
-            if model.heading?.active == false {
-                MbBanner(kind: .info, text: l10n.t("subject-week-inactive"))
+        let weekId = "\(model.offset)|\(model.draftId ?? "")"
+        PageFormatReader(monthNames: monthNames) { format in
+            SchedPage {
+                FailureBanner(failure: model.failure, onRetry: { Task { await model.load() } }) { model.failure = nil }
+                if model.heading?.active == false {
+                    MbBanner(kind: .info, text: l10n.t("subject-week-inactive"))
+                }
+                if let draft = model.draft {
+                    MbBanner(kind: .warning, text: l10n.t("subject-week-draft-warning", dateLabel(draft.effectiveFrom, weekday: false)))
+                }
+                MbWeekNavigator(
+                    days: days, monthNames: monthNames, showsCurrent: model.offset != 0, identifier: "subject.week.label",
+                    onPrevious: model.previous, onCurrent: model.current, onNext: model.next
+                )
+                table(days: days)
+                ForEach(model.exceptions, id: \.date) { day in
+                    MbListRow(primary: day.names.joined(separator: " · "), secondary: dateLabel(day.date))
+                }
+                otherWeeks
             }
-            if let draft = model.draft {
-                MbBanner(kind: .warning, text: l10n.t("subject-week-draft-warning", dateLabel(draft.effectiveFrom, weekday: false)))
-            }
-            MbWeekNavigator(
-                days: days, monthNames: monthNames, showsCurrent: model.offset != 0, identifier: "subject.week.label",
-                onPrevious: model.previous, onCurrent: model.current, onNext: model.next
-            )
-            table(days: days)
-            ForEach(model.exceptions, id: \.date) { day in
-                MbListRow(primary: day.names.joined(separator: " · "), secondary: dateLabel(day.date))
-            }
-            otherWeeks
-        }
-        .mbPageTitle(namesItself ? title : nil)
-        .preference(key: MbTitleMenuKey.self, value: menu)
-        .mbBottomSheet(isPresented: $choosing, title: l10n.t("subject-week-versions")) { versions }
-        .toolbar {
-            if let onAddExtra {
-                ToolbarItem(placement: .topBarTrailing) {
-                    MbIconButton(icon: "plus", label: l10n.t("extra-add-action")) { onAddExtra(model.focus.map(FamilyWeekLogic.iso)) }
-                        .accessibilityIdentifier("subject.week.extra.add")
+            .mbPageTitle(namesItself ? title : nil)
+            .preference(key: MbTitleMenuKey.self, value: menu)
+            .mbBottomSheet(isPresented: $choosing, title: l10n.t("subject-week-versions")) { versions }
+            .toolbar {
+                if let onAddExtra {
+                    ToolbarItem(placement: .topBarTrailing) {
+                        MbIconButton(icon: "plus", label: l10n.t("extra-add-action")) { onAddExtra(model.focus.map(FamilyWeekLogic.iso)) }
+                            .accessibilityIdentifier("subject.week.extra.add")
+                    }
                 }
             }
+            .background {
+                if let lessonChange, let onOpenRoute, model.draftId == nil {
+                    Color.clear.lessonChangeSheet(
+                        model: lessonChange, format: format, l10n: l10n, canReportAbsence: canReportAbsence, open: onOpenRoute
+                    )
+                }
+            }
+            .overlay(alignment: .bottom) { if lessonChange != nil { MbToastHost(state: toasts) } }
+            .mbLoad(owner: model, name: "context", refreshable: false) { await model.loadContext() }
+            .mbLoad(id: weekId, owner: model) {
+                await model.load()
+                if let lessonChange, model.draftId == nil, let first = model.days.first {
+                    lessonChange.selectDay(FamilyWeekLogic.iso(first))
+                    await lessonChange.load()
+                }
+                return model.failure == nil
+            }
+            .onChange(of: lessonChange?.toast) { _, toast in
+                guard let toast, let lessonChange else { return }
+                lessonChange.toast = nil
+                switch toast {
+                case .done(let change):
+                    toasts.show(l10n.t("change-done"), actionLabel: l10n.t("change-undo")) {
+                        Task { await lessonChange.undo(change) }
+                    }
+                case .added(let change):
+                    if let change {
+                        toasts.show(l10n.t("change-add-done"), actionLabel: l10n.t("change-undo")) {
+                            Task { await lessonChange.undo(change) }
+                        }
+                    } else {
+                        toasts.show(l10n.t("change-add-done"))
+                    }
+                case .undone:
+                    toasts.show(l10n.t("change-undone"))
+                }
+                Task { await model.load() }
+            }
         }
-        .mbLoad(owner: model, name: "context", refreshable: false) { await model.loadContext() }
-        .mbLoad(id: "\(model.offset)|\(model.draftId ?? "")", owner: model) { await model.load(); return model.failure == nil }
     }
 
     /// The other weeks this one leads to, each said to be a group, a teacher or a room (048 FR-020).
@@ -133,13 +181,27 @@ struct SubjectWeekView: View {
             marksDeparted: model.office, monthNames: monthNames
         )
         if !lessons.isEmpty {
+            let serverCounts: [Int: Int]? = (model.draftId == nil ? lessonChange?.dayCountsByDate : nil).flatMap { map in
+                guard !map.isEmpty else { return nil }
+                var byIndex: [Int: Int] = [:]
+                for (index, date) in days.enumerated() {
+                    if let count = map[FamilyWeekLogic.iso(date)] { byIndex[index] = count }
+                }
+                return byIndex.isEmpty ? nil : byIndex
+            }
+            let onSelect: ((String) -> Void)? = (model.draftId == nil && lessonChange != nil) ? { sessionId in
+                guard let lesson = lessonChange?.week?.lessons.first(where: { $0.sessionId == sessionId }) else { return }
+                lessonChange?.open(lesson)
+            } : nil
             MbWeekTable(
                 days: SchoolWeek.tableDays(
                     days: days, today: model.today, weekendDays: model.weekendDays,
                     language: language, monthNames: monthNames, digits: digits
                 ),
                 lessons: lessons, weekKey: FamilyWeekLogic.iso(days[0]),
-                initialDay: model.focus.flatMap { days.firstIndex(of: $0) }
+                initialDay: model.focus.flatMap { days.firstIndex(of: $0) },
+                dayCounts: serverCounts,
+                onSelectLesson: onSelect
             )
         } else {
             switch model.answer {

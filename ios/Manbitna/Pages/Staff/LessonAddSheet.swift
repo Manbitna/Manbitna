@@ -6,6 +6,7 @@ import SwiftUI
 @Observable @MainActor
 final class LessonAddModel {
     let form: ExtraFormModel
+    let regular: Bool
     var weekly = false
     var notifyFamilies = true
     private(set) var preview: LessonWire.Preview?
@@ -21,10 +22,12 @@ final class LessonAddModel {
     /// The day shown, the lesson hour the school starts with, and what the timetable shows (FR-026).
     init(
         service: any LessonChangeService, extra: any ExtraSessionsService, day: String, hours: LessonWire.Hours?,
-        subject: LessonSubject, teacherName: String? = nil, start: String? = nil
+        subject: LessonSubject, teacherName: String? = nil, start: String? = nil, regular: Bool = false
     ) {
         self.service = service
         self.subject = subject
+        self.regular = regular
+        self.weekly = regular
         form = ExtraFormModel(service: extra, office: true, date: LocalDate(iso: day))
         form.pickStart(start ?? hours?.start ?? "08:00")
         if let end = hours?.end { form.pickEnd(end) }
@@ -70,7 +73,7 @@ final class LessonAddModel {
         defer { busy = false }
         failure = nil
         do {
-            preview = try await service.preview(request)
+            preview = try await service.preview(request, regular: regular)
             clientId = UUID().uuidString.lowercased()
         } catch {
             failure = APIError.from(error)
@@ -91,7 +94,7 @@ final class LessonAddModel {
                     clientId: clientId, scope: .weekly, notifyFamilies: notifyFamilies,
                     fingerprints: .init(additionalProperties: preview.fingerprints.additionalProperties)
                 )
-            )).id
+            ), regular: regular).id
         } catch {
             let refusal = APIError.from(error)
             if case .transport = refusal { notSaved = true } else { failure = refusal }
@@ -154,11 +157,20 @@ struct LessonAddSheet: View {
         SchedDateField(label: l10n.t("change-field-date"), value: $form.date, format: format)
         MbTimePicker(label: l10n.t("change-field-start"), time: Binding(get: { form.start }, set: { form.pickStart($0) }))
         MbTimePicker(label: l10n.t("change-field-end"), time: Binding(get: { form.end }, set: { form.pickEnd($0) }))
-        MbRadioGroup(
-            legend: l10n.t("change-when"),
-            options: [MbOption(id: "once", label: l10n.t("change-once")), MbOption(id: "weekly", label: l10n.t("change-weekly"))],
-            selectedId: model.weekly ? "weekly" : "once"
-        ) { model.weekly = $0 == "weekly" }
+        if model.regular {
+            MbBanner(kind: .info, text: l10n.t("wg-regular-scope-note"))
+            MbRadioGroup(
+                legend: l10n.t("change-when"),
+                options: [MbOption(id: "weekly", label: l10n.t("change-weekly"))],
+                selectedId: "weekly"
+            ) { _ in model.weekly = true }
+        } else {
+            MbRadioGroup(
+                legend: l10n.t("change-when"),
+                options: [MbOption(id: "once", label: l10n.t("change-once")), MbOption(id: "weekly", label: l10n.t("change-weekly"))],
+                selectedId: model.weekly ? "weekly" : "once"
+            ) { model.weekly = $0 == "weekly" }
+        }
         if !model.weekly {
             ForEach(Array((form.check?.findings ?? []).enumerated()), id: \.offset) { _, finding in
                 MbBanner(kind: finding.blocks ? .error : .warning, text: finding.text)

@@ -113,6 +113,10 @@ struct MbWeekTable: View {
     /// Identifies the week; changing it resets the selected day and lesson.
     var weekKey = ""
     var initialDay: Int?
+    /// Optional server-supplied lesson counts per day index (067 FR-025); falls back to non-cancelled lessons when nil.
+    var dayCounts: [Int: Int]? = nil
+    /// Optional tap handler (067: opens the 066 edit sheet on editable office timetables).
+    var onSelectLesson: ((String) -> Void)? = nil
 
     @Environment(\.mbTheme) private var theme
     @Environment(\.l10n) private var l10n
@@ -122,11 +126,16 @@ struct MbWeekTable: View {
     @State private var selection: String?
     @State private var width: CGFloat = 0
 
-    init(days: [MbWeekTableDay], lessons: [MbLesson], weekKey: String = "", initialDay: Int? = nil) {
+    init(
+        days: [MbWeekTableDay], lessons: [MbLesson], weekKey: String = "", initialDay: Int? = nil,
+        dayCounts: [Int: Int]? = nil, onSelectLesson: ((String) -> Void)? = nil
+    ) {
         self.days = days
         self.lessons = lessons
         self.weekKey = weekKey
         self.initialDay = initialDay
+        self.dayCounts = dayCounts
+        self.onSelectLesson = onSelectLesson
     }
 
     /// How much taller than the base the axis is at the person's text size (1 to 2).
@@ -194,12 +203,15 @@ struct MbWeekTable: View {
     private func oneDay(placed: [Int: [PlacedLesson]], hours: ClosedRange<Int>, shown: Int) -> some View {
         let day = days[shown]
         let dayLessons = placed[shown] ?? []
+        let counts = Dictionary(uniqueKeysWithValues: days.indices.map { index in
+            (index, dayCounts?[index] ?? (placed[index] ?? []).filter { !$0.lesson.cancelled }.count)
+        })
         return VStack(alignment: .leading, spacing: Tokens.Space.s3) {
             Text(verbatim: l10n.t("wg-choose-day"))
                 .mbText(theme.type.caption)
                 .foregroundStyle(theme.colors.fg2)
                 .accessibilityAddTraits(.isHeader)
-            daySwitcher(counts: placed.mapValues(\.count), shown: shown)
+            daySwitcher(counts: counts, shown: shown)
             if dayLessons.isEmpty {
                 emptyDay(day)
             } else {
@@ -234,7 +246,7 @@ struct MbWeekTable: View {
                     chosenDay = index
                     selection = nil
                 } label: {
-                    VStack(spacing: 0) {
+                    VStack(spacing: 2) {
                         Text(verbatim: day.label)
                             .mbText(theme.type.caption).fontWeight(.semibold)
                             .foregroundStyle(on ? colors.onMain : day.restDay ? colors.fg2 : colors.fg)
@@ -244,6 +256,15 @@ struct MbWeekTable: View {
                                 .mbText(theme.type.bodyStrong)
                                 .foregroundStyle(on ? colors.onMain : colors.fg2)
                                 .lineLimit(1)
+                        }
+                        if let count = counts[index], count > 0 {
+                            Text(verbatim: digits.format(String(count)))
+                                .mbText(theme.type.caption).fontWeight(.semibold)
+                                .monospacedDigit()
+                                .foregroundStyle(on ? colors.onMain : colors.mainText)
+                                .padding(.horizontal, 5)
+                                .frame(minWidth: 18, minHeight: 16)
+                                .background(on ? colors.onMain.opacity(0.20) : colors.mainTint, in: Capsule())
                         }
                     }
                     .padding(.horizontal, 2)
@@ -264,13 +285,13 @@ struct MbWeekTable: View {
         }
     }
 
-    /// "الأحد، 6 ديسمبر، اليوم، عطلة أسبوعية، لا حصص".
+    /// "الأحد، 6 ديسمبر، اليوم، عطلة أسبوعية، 3 حصص".
     private func spoken(_ day: MbWeekTableDay, lessonCount: Int?) -> String {
         [
             day.label, day.dateLabel,
             day.isToday ? l10n.t("wg-today") : nil,
             day.restDay ? l10n.t("wg-rest-day") : nil,
-            lessonCount == 0 ? l10n.t("wg-day-empty") : nil,
+            lessonCount.map { $0 == 0 ? l10n.t("wg-day-empty") : digits.format(l10n.t("wg-cluster-count", $0)) },
         ].compactMap { $0 }.joined(separator: separator)
     }
 
@@ -399,7 +420,9 @@ struct MbWeekTable: View {
         let flagged = lesson.statusWord != nil && !extra
         let shape = RoundedRectangle(cornerRadius: theme.radius.control)
         let words = [lesson.group, lesson.timeLabel, lesson.room, lesson.teacher, lesson.statusWord, lesson.extraType].compactMap { $0 }
-        return Button { toggle(lesson.id) } label: {
+        return Button {
+            if let onSelectLesson { onSelectLesson(lesson.id) } else { toggle(lesson.id) }
+        } label: {
             VStack(alignment: .leading, spacing: 0) {
                 Text(verbatim: lesson.group)
                     .mbText(theme.type.small).fontWeight(.semibold)
@@ -467,9 +490,9 @@ struct MbWeekTable: View {
 
     // MARK: Details
 
-    private func lessonDetails(_ lesson: MbLesson) -> some View {
+    @ViewBuilder private func lessonDetails(_ lesson: MbLesson) -> some View {
         let colors = theme.colors
-        return VStack(alignment: .leading, spacing: 4) {
+        let card = VStack(alignment: .leading, spacing: 4) {
             Text(verbatim: l10n.t("wg-session-details"))
                 .mbText(theme.type.caption).foregroundStyle(colors.fg2)
                 .accessibilityAddTraits(.isHeader)
@@ -486,7 +509,13 @@ struct MbWeekTable: View {
         .padding(Tokens.Space.s4)
         .frame(maxWidth: .infinity, alignment: .leading)
         .mbCard()
-        .accessibilityElement(children: .contain)
+        if let onSelectLesson {
+            Button { onSelectLesson(lesson.id) } label: { card }
+                .buttonStyle(.plain)
+                .accessibilityElement(children: .combine)
+        } else {
+            card.accessibilityElement(children: .contain)
+        }
     }
 
     private func detailLine(_ label: String, _ value: String) -> some View {

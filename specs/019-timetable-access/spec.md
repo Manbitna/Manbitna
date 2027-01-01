@@ -181,6 +181,10 @@ and verify each week. Remove one guardian link and verify that child disappears 
   belong to on each date, marking time overlaps. A room's shows every session held in it.
 - **FR-007**: Every timetable MUST use 013's week table, move between weeks, mark one-off changes
   and cancellations (003 US5), and show times in the school timezone.
+  *Amended 2027-01-01 (Amended by 067): Group, teacher, room, and student timetables use the unified proportional scale
+  calendar (`week_axis`) with the compact segmented week selector and whole-week overview plus on-demand day focus.
+  Published office group, teacher, and room views enable direct 066 lesson editing, drag and drop, and pre-filled
+  lesson creation; teacher unavailable hours are hatched on the office teacher view (067 FR-014 to FR-018, FR-022).*
 - **FR-008**: Each session MUST show its group, teacher and room, except where the subject already
   is that one (a group's timetable does not repeat the group on every session).
 
@@ -203,6 +207,9 @@ and verify each week. Remove one guardian link and verify that child disappears 
   or more drafts are open (the regular draft and any special period drafts), MAY switch any
   subject's timetable to one of them. The draft view MUST be labelled with the draft's name and
   planned start, and shows each day as it would be once that draft is published.
+  *Amended 2027-01-01 (Amended by 067): When one or more drafts exist, the version picker sits inside the toolbar
+  dropdown slot where the global timetable places its subject picker. Version pills are not shown above the calendar
+  panel, and the dropdown is omitted when no draft exists or for non-office viewers (067 FR-015).*
 - **FR-014**: Teachers, students and guardians MUST only ever see published timetables (003 US4 #3).
 
 **Platforms**

@@ -15,18 +15,37 @@ struct OfficeDayView: View {
     @Environment(\.l10n) private var l10n
     @Environment(\.schoolDigits) private var digits
     @Environment(\.schoolCalendar) private var calendar
+    @Environment(\.schoolWeekendDays) private var weekendDays
     @Environment(\.dynamicTypeSize) private var typeSize
 
     private var language: String { l10n.language.rawValue }
     private var day: LocalDate { model.day.flatMap { LocalDate(iso: $0) } ?? calendar.today }
+    private var weekDays: [LocalDate] {
+        let loaded = model.timetableWeek?.days.compactMap { LocalDate(iso: $0.date) } ?? []
+        if !loaded.isEmpty { return loaded }
+        return SchoolWeek.days(anchor: day, weekendDays: Array(weekendDays ?? []))
+    }
+    private var isOffCurrentWeek: Bool { !weekDays.contains(calendar.today) }
 
     var body: some View {
         PageFormatReader(monthNames: monthNames) { format in
             ScrollView {
                 LazyVStack(alignment: .leading, spacing: Tokens.Space.s3) {
                     subjectPicker
-                    monthRow
-                    if let week = model.week { strip(week) }
+                    if model.regular {
+                        MbBanner(kind: .info, text: l10n.t("wg-regular-scope-note"))
+                    } else {
+                        MbWeekNavigator(
+                            days: weekDays,
+                            monthNames: monthNames,
+                            showsCurrent: isOffCurrentWeek,
+                            identifier: "office.week.nav",
+                            onPrevious: { model.shift(weeks: -1) },
+                            onCurrent: { model.selectDay(SchedDates.iso(calendar.today)) },
+                            onNext: { model.shift(weeks: 1) }
+                        )
+                    }
+                    if let week = model.timetableWeek { strip(week) }
                     FailureBanner(failure: model.failure, onRetry: { Task { await model.load() } }) { model.failure = nil }
                     if let week = model.week {
                         dayContent(week, format)
@@ -99,39 +118,51 @@ struct OfficeDayView: View {
         }
     }
 
-    private var monthRow: some View {
-        HStack(spacing: Tokens.Space.s2) {
-            Text(verbatim: formatMonthYear(YearMonth(year: day.year, month: day.month)!, language: language, monthNames: monthNames, digits: digits))
-                .mbText(theme.type.heading).foregroundStyle(theme.colors.fg)
-                .frame(maxWidth: .infinity, alignment: .leading)
-            MbIconButton(icon: "chevron-left", label: l10n.t("schedule-week-prev")) { model.shift(weeks: -1) }
-            MbButton(l10n.t("week-today"), variant: .quiet) { model.selectDay(SchedDates.iso(calendar.today)) }
-            MbIconButton(icon: "chevron-right", label: l10n.t("schedule-week-next")) { model.shift(weeks: 1) }
-        }
-    }
-
-    /// Seven equal days; at large text they scroll before their labels shrink.
-    private func strip(_ week: LessonWire.Week) -> some View {
-        let cells = HStack(spacing: 0) {
+    /// Seven equal days with per-day lesson counts (067 FR-025); at large text they scroll before labels shrink.
+    private func strip(_ week: TimetableWeek) -> some View {
+        let cells = HStack(spacing: Tokens.Space.s1) {
             ForEach(week.days, id: \.date) { item in
                 let on = item.date == model.day
                 let date = LocalDate(iso: item.date)
+                let count = model.dayLessonCount(item)
+                let weekdayText = date.map { weekdayName($0, language: language) } ?? item.name
+                let spoken = [
+                    item.name,
+                    model.regular ? nil : digits.format(String(date?.day ?? 0)),
+                    item.off,
+                    count == 0 ? l10n.t("wg-day-empty") : digits.format(l10n.t("wg-cluster-count", count)),
+                ].compactMap { $0 }.joined(separator: language == "ar" ? "، " : ", ")
                 Button { model.selectDay(item.date) } label: {
-                    VStack(spacing: 0) {
-                        Text(verbatim: item.name).mbText(theme.type.caption).lineLimit(1)
-                        Text(verbatim: digits.format(String(date?.day ?? 0))).mbText(theme.type.bodyStrong)
+                    VStack(spacing: 2) {
+                        Text(verbatim: weekdayText).mbText(theme.type.caption).fontWeight(.semibold).lineLimit(1)
+                        if !model.regular {
+                            Text(verbatim: digits.format(String(date?.day ?? 0))).mbText(theme.type.bodyStrong)
+                        }
+                        if count > 0 {
+                            Text(verbatim: digits.format(String(count)))
+                                .mbText(theme.type.caption).fontWeight(.semibold)
+                                .monospacedDigit()
+                                .foregroundStyle(on ? theme.colors.onMain : theme.colors.mainText)
+                                .padding(.horizontal, 5)
+                                .frame(minWidth: 18, minHeight: 16)
+                                .background(on ? theme.colors.onMain.opacity(0.20) : theme.colors.mainTint, in: Capsule())
+                        }
                     }
                     .foregroundStyle(on ? theme.colors.onMain : item.off != nil ? theme.colors.fg2 : theme.colors.fg)
                     .padding(.vertical, Tokens.Space.s2)
                     .frame(maxWidth: .infinity, minHeight: 64)
                     .background(
-                        on ? theme.colors.main : item.off != nil ? theme.colors.surface : .clear,
+                        on ? theme.colors.main : item.off != nil ? theme.colors.surface : theme.colors.raised,
                         in: RoundedRectangle(cornerRadius: theme.radius.control)
+                    )
+                    .overlay(
+                        RoundedRectangle(cornerRadius: theme.radius.control)
+                            .strokeBorder(on ? theme.colors.main : theme.colors.line, lineWidth: Tokens.Size.hair)
                     )
                     .contentShape(Rectangle())
                 }
                 .buttonStyle(.plain)
-                .accessibilityLabel([item.name, digits.format(String(date?.day ?? 0)), item.off].compactMap { $0 }.joined(separator: ", "))
+                .accessibilityLabel(spoken)
                 .accessibilityAddTraits(on ? .isSelected : [])
             }
         }
@@ -146,7 +177,10 @@ struct OfficeDayView: View {
 
     @ViewBuilder private func dayContent(_ week: LessonWire.Week, _ format: PageFormat) -> some View {
         if let iso = model.day {
-            Text(verbatim: formatDayDate(day, language: language, monthNames: monthNames, digits: digits))
+            let heading = model.regular
+                ? weekdayName(day, language: language)
+                : formatDayDate(day, language: language, monthNames: monthNames, digits: digits)
+            Text(verbatim: heading)
                 .mbText(theme.type.heading).foregroundStyle(theme.colors.fg)
                 .accessibilityAddTraits(.isHeader)
             if week.preparing { MbBanner(kind: .info, text: l10n.t("change-preparing")) }

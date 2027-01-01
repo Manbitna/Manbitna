@@ -22,7 +22,16 @@
   <p><a class="link" href="{{ roster_href }}" data-testid="group-progress-link">{{ tr.t("progress-roster") }}</a></p>
   {{ dv::data_view(list) }}
 </section>
-<section aria-label="{{ tr.t("timetable-grid-label") }}">
-{% call wg::week_grid(grid) %}{% endcall %}
+<section class="of-panel" aria-label="{{ tr.t("timetable-grid-label") }}">
+  <div class="wg-toolbar">
+    <div class="wg-bar-start">
+      {% call wg::view_switch(axis) %}{% endcall %}
+      {% if !nav.month_tag.is_empty() %}<span class="wg-month-tag" data-testid="week-month-tag">{{ nav.month_tag }}</span>{% endif %}
+    </div>
+    <div class="wg-bar-end">
+      {% call wg::week_nav(nav) %}{% endcall %}
+    </div>
+  </div>
+  {% call wg::week_axis(axis) %}{% endcall %}
 </section>
 {% endblock %}
