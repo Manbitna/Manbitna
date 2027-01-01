@@ -1,5 +1,8 @@
 name: ci
 
+# Long jobs are opt-in on pull requests: they run only when the PR carries their label, and always on
+# pushes to main. ci:access (rust-access), ci:demo (demo app/access/compose/e2e), ci:e2e (product
+# Playwright shards), ci:android (paparazzi), ci:ios (iPhone contract tests). See AGENTS.md.
 # Main CI (feature 009 T008, 001 T016, 003 T007, 004 T008, 010 T004/T014/T032).
 # Split into independent parallel jobs: Rust unit/tokens, Rust wasm, PostgreSQL access suites
 # (using tmpfs + template DBs), demo legs, prebuilt devserver artifacts -> sharded Playwright
@@ -9,6 +12,8 @@ on:
   push:
     branches: [main]
   pull_request:
+    # labeled/unlabeled: adding an opt-in label (see the `label` gates below) starts a fresh run.
+    types: [opened, synchronize, reopened, labeled, unlabeled]
 
 permissions:
   contents: read
@@ -102,7 +107,7 @@ jobs:
 
   rust-access:
     needs: ios-changes
-    if: needs.ios-changes.outputs.backend == 'true'
+    if: (needs.ios-changes.outputs.backend == 'true') && (github.event_name != 'pull_request' || contains(github.event.pull_request.labels.*.name, 'ci:access'))
     name: rust access and budget suites
     runs-on: ubuntu-latest
     services:
@@ -201,7 +206,7 @@ jobs:
 
   demo-app:
     needs: ios-changes
-    if: needs.ios-changes.outputs.backend == 'true'
+    if: (needs.ios-changes.outputs.backend == 'true') && (github.event_name != 'pull_request' || contains(github.event.pull_request.labels.*.name, 'ci:demo'))
     name: demo migrations and app tests
     runs-on: ubuntu-latest
     services:
@@ -258,7 +263,7 @@ jobs:
 
   demo-access:
     needs: ios-changes
-    if: needs.ios-changes.outputs.backend == 'true'
+    if: (needs.ios-changes.outputs.backend == 'true') && (github.event_name != 'pull_request' || contains(github.event.pull_request.labels.*.name, 'ci:demo'))
     name: demo access suite
     runs-on: ubuntu-latest
     services:
@@ -306,7 +311,7 @@ jobs:
   # and follows a role pick to a home page with the demo bar.
   demo-compose:
     needs: ios-changes
-    if: needs.ios-changes.outputs.backend == 'true'
+    if: (needs.ios-changes.outputs.backend == 'true') && (github.event_name != 'pull_request' || contains(github.event.pull_request.labels.*.name, 'ci:demo'))
     name: demo with docker compose
     runs-on: ubuntu-latest
     steps:
@@ -369,7 +374,7 @@ jobs:
 
   build-devserver:
     needs: ios-changes
-    if: needs.ios-changes.outputs.backend == 'true'
+    if: (needs.ios-changes.outputs.backend == 'true') && (github.event_name != 'pull_request' || contains(github.event.pull_request.labels.*.name, 'ci:e2e'))
     name: build devserver (product)
     # Match mcr.microsoft.com/playwright:v1.63.0-noble (Ubuntu 24.04) glibc.
     runs-on: ubuntu-24.04
@@ -392,7 +397,7 @@ jobs:
 
   build-devserver-demo:
     needs: ios-changes
-    if: needs.ios-changes.outputs.backend == 'true'
+    if: (needs.ios-changes.outputs.backend == 'true') && (github.event_name != 'pull_request' || contains(github.event.pull_request.labels.*.name, 'ci:demo'))
     name: build devserver (demo)
     # Match mcr.microsoft.com/playwright:v1.63.0-noble (Ubuntu 24.04) glibc.
     runs-on: ubuntu-24.04
@@ -485,7 +490,7 @@ jobs:
 
   paparazzi:
     needs: ios-changes
-    if: needs.ios-changes.outputs.android == 'true'
+    if: (needs.ios-changes.outputs.android == 'true') && (github.event_name != 'pull_request' || contains(github.event.pull_request.labels.*.name, 'ci:android'))
     name: paparazzi
     runs-on: ubuntu-latest
     steps:
@@ -583,7 +588,7 @@ jobs:
     # PostgreSQL is a Homebrew server.
     name: ios contract (${{ matrix.mode }})
     needs: ios-changes
-    if: needs.ios-changes.outputs.ios_contract == 'true'
+    if: (needs.ios-changes.outputs.ios_contract == 'true') && (github.event_name != 'pull_request' || contains(github.event.pull_request.labels.*.name, 'ci:ios'))
     runs-on: macos-15
     strategy:
       fail-fast: false

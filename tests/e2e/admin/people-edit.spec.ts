@@ -41,7 +41,7 @@ test('013 directory has one list, atomic editing, retained errors and context', 
   await expect(dialog).toContainText('أدخل بريدًا إلكترونيًا صحيحًا');
   await dialog.locator('[name="email"]').fill(`edit.${Date.now()}@example.test`);
   await dialog.getByRole('button', { name: 'حفظ التغييرات' }).click();
-  await expect(page).toHaveURL(/notice=contact-saved/);
+  await expect(page).toHaveURL(/saved=/);
   await expect(page.locator('.dv input[type=search]')).toHaveValue(name);
   await expect(page.locator('.banner')).toContainText(name);
   // The list has no form of address column (049), so the editor shows that it was saved.

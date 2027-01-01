@@ -116,7 +116,6 @@ test('V1 and V2: a name with diacritics survives the round trip and the record s
   const followUp = page.locator(phone ? '.record-hero .page-actions' : '[data-testid=student-follow-up]');
   await expect(followUp.locator('a[href$="/timetable"]')).toBeVisible();
   await expect(followUp.getByRole('link')).not.toHaveCount(0);
-  await page.getByRole('tab', { name: 'أولياء الأمور' }).click();
   const rows = page.locator('.guardian-row');
   await expect(rows).toHaveCount(2);
   await expect(rows.nth(0)).toContainText('هُدَى الجَزَائِرِي');

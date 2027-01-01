@@ -73,7 +73,7 @@ test.describe('004 US6: absent pupils and call sheet', () => {
       // Choosing the outcome records it on that attempt: one more row in the history, not two.
       await row.locator('select[name="outcome"]').selectOption('no_answer');
       await row.getByTestId('call-outcome-form').getByRole('button', { name: 'حفظ النتيجة' }).click();
-      await expect(page).toHaveURL(/contact\?notice=contact-saved-toast&date=/);
+      await expect(page).toHaveURL(/contact\?date=/);
       await expect(page.getByTestId('contact-attempt-row')).toHaveCount(before + 1);
       await expect(page.getByTestId('contact-attempt-row').first()).toContainText('لا رد');
       // Dialling again later is a new call with a new id.

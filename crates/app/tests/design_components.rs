@@ -199,7 +199,7 @@ fn action_components_keep_legacy_calls_and_render_labelled_sheets() {
     .render()
     .unwrap();
     assert!(html.contains(r##"href="#action" data-sheet-open aria-haspopup="dialog""##));
-    assert!(html.contains("</svg><span>Add</span>"));
+    assert!(html.contains("</svg><span class=\"header-action-label\">Add</span>"));
     assert!(html.contains(r#"class="sheet action-sheet" id="action" aria-labelledby="action-title" open"#));
     assert!(html.contains(r#"class="sheet" id="legacy" aria-labelledby="legacy-title">"#));
 }
