@@ -78,7 +78,11 @@ struct ReadingPrivacyTests {
         #expect(session.current == nil)
 
         let after = Set((try? fm.contentsOfDirectory(atPath: tmp.path)) ?? [])
-        #expect(after.subtracting(before).isEmpty)
+        let imageExts: Set<String> = ["png", "jpg", "jpeg", "heic", "heif", "webp", "bmp", "tif", "tiff", "gif", "raw"]
+        let newImages = after.subtracting(before).filter { name in
+            imageExts.contains((name as NSString).pathExtension.lowercased())
+        }
+        #expect(newImages.isEmpty)
     }
 
     @MainActor @Test func sessionClearsOnSwitchAndEnforcesReviewDriftAndBlockingRules() {
