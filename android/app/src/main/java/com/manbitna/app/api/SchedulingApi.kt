@@ -24,7 +24,7 @@ interface SchedulingApi : com.manbitna.app.followup.QueueSource {
     override suspend fun act(path: String, body: JSONObject): Unit = error("no list")
 
     // 066: the week the office can change. Fakes that show no lessons leave them.
-    suspend fun getTimetableWeek(week: String?, subject: String, subjectId: String?): TimetableWeek = error("no week")
+    suspend fun getTimetableWeek(week: String?, subject: String, subjectId: String?, regular: Boolean? = null): TimetableWeek = error("no week")
     suspend fun getLessonOptions(sessionId: String, week: String): LessonOptions = error("no week")
     suspend fun previewTimetableChange(change: LessonChange): ChangePreview = error("no week")
     suspend fun applyTimetableChange(change: ConfirmChange): TimetableChange = error("no week")
@@ -226,8 +226,13 @@ class HttpSchedulingApi(
         }
 
     // ── 066 ──
-    override suspend fun getTimetableWeek(week: String?, subject: String, subjectId: String?): TimetableWeek {
-        val query = listOfNotNull(week?.let { "week=${enc(it)}" }, "subject=$subject", subjectId?.let { "subjectId=${enc(it)}" })
+    override suspend fun getTimetableWeek(week: String?, subject: String, subjectId: String?, regular: Boolean?): TimetableWeek {
+        val query = listOfNotNull(
+            week?.takeIf { regular != true }?.let { "week=${enc(it)}" },
+            "subject=$subject",
+            subjectId?.let { "subjectId=${enc(it)}" },
+            if (regular == true) "regular=true" else null,
+        )
         return parseTimetableWeek(JSONObject(request("GET", "/timetable/week?${query.joinToString("&")}")))
     }
 
@@ -922,11 +927,12 @@ internal fun extraSessionEditBody(input: ExtraSessionInput): JSONObject = JSONOb
 internal fun lessonChangeJson(c: LessonChange): JSONObject = JSONObject()
     .put("action", c.action).putOpt("sessionId", c.sessionId).putOpt("groupId", c.groupId)
     .putOpt("withSessionId", c.withSessionId).putOpt("date", c.date).putOpt("start", c.start).putOpt("end", c.end)
-    .putOpt("teacherId", c.teacherId).putOpt("roomId", c.roomId)
+    .putOpt("teacherId", c.teacherId).putOpt("roomId", c.roomId).putOpt("regular", c.regular)
 
 internal fun confirmChangeJson(c: ConfirmChange): JSONObject = lessonChangeJson(c.change)
     .put("clientId", c.clientId).put("scope", c.scope).put("notifyFamilies", c.notifyFamilies)
     .put("singleChanges", c.singleChanges).put("fingerprints", JSONObject(c.fingerprints))
+    .putOpt("regular", c.regular ?: c.change.regular)
 
 private fun <T> JSONObject.list(key: String, parse: (JSONObject) -> T): List<T> = optJSONArray(key)?.mapObjects(parse).orEmpty()
 
@@ -939,8 +945,20 @@ private fun parseTimetableLesson(o: JSONObject) = TimetableLesson(
 )
 
 internal fun parseTimetableWeek(o: JSONObject) = TimetableWeek(
-    o.getString("from"), o.str("openDay"), o.list("days") { WeekDay(it.getString("date"), it.getString("name"), it.str("off")) },
-    o.list("lessons", ::parseTimetableLesson), o.list("movedAway", ::parseTimetableLesson), o.optBoolean("preparing"),
+    o.getString("from"),
+    o.str("openDay"),
+    o.list("days") {
+        WeekDay(
+            it.getString("date"),
+            it.getString("name"),
+            it.str("off"),
+            if (it.has("lessonCount") && !it.isNull("lessonCount")) it.optInt("lessonCount") else null,
+        )
+    },
+    o.list("lessons", ::parseTimetableLesson),
+    o.list("movedAway", ::parseTimetableLesson),
+    o.optBoolean("preparing"),
+    o.str("scopeLocked"),
 )
 
 private fun parseLessonFinding(o: JSONObject) = LessonFinding(o.getString("code"), o.getString("severity"), o.getString("text"))

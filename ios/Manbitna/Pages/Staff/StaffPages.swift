@@ -117,10 +117,15 @@ enum StaffPages: PageArea {
             ))
         case .SubjectWeek:
             guard let id = route.id, let kind = SubjectKind(rawValue: route.relatedId ?? "") else { return nil }
+            let editable = !teacherMode && [.group, .teacher, .room].contains(kind)
+            let todayDate = SchedDates.today(zone: school.school.timezone)
+            let lessonChange = editable ? LessonChangeModel(
+                service: service, today: SchedDates.iso(todayDate), query: [kind.rawValue: id]
+            ) : nil
             return AnyView(SubjectWeekView(
                 model: SubjectWeekModel(
                     service: service, subject: WeekSubject(kind: kind, id: id), office: !teacherMode,
-                    today: SchedDates.today(zone: school.school.timezone),
+                    today: todayDate,
                     week: route.date.flatMap { LocalDate(iso: $0) }, weekendDays: weekendDays ?? []
                 ),
                 monthNames: monthNames,
@@ -129,7 +134,10 @@ enum StaffPages: PageArea {
                 onAddLesson: teacherMode ? nil : { draft in
                     let new = ["new": kind == .group ? id : ""]
                     open(draft.map { SchoolRoute(.Timetable, id: $0, prefill: new) } ?? SchoolRoute(.Timetables, prefill: new))
-                }
+                },
+                lessonChange: lessonChange,
+                canReportAbsence: context.app.access?.allows(.ReportTeacherAbsence) == true,
+                onOpenRoute: open
             ) { open(SubjectWeekRoute.route($0.kind, id: $0.id)) })
         default:
             return nil

@@ -379,3 +379,240 @@ async fn a_timetable_is_prepared_with_the_weeks_gestures_and_reviewed() {
     let r = site.post(&format!("/s/sidr/teacher/office/timetables/{draft}/hours"), &teacher, &[]).await;
     assert_eq!(r.status, StatusCode::FORBIDDEN);
 }
+
+// ---------------------------------------------------------------------------------------------
+// 067-timetable-weekly-overview: T009, T013, T015, T019, T022
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn overview_clusters_focus_and_compact_week_nav() {
+    let Some(site) = site().await else { return };
+    let (_, keys, sunday, _) = published_sidr_week(&site.db, 7).await;
+    let director = site.cookie_for(ids::MEMBERSHIP_SIDR_DIRECTOR).await;
+    let office = "/s/sidr/director/office";
+
+    // Add 3 extra concurrent sessions on `sunday` 08:00-09:00 across separate groups so a cluster card appears.
+    let group: Uuid = site.db.owner.query_one("SELECT group_id FROM sessions WHERE slot_key = $1 LIMIT 1", &[&keys["first_sun"]]).await.unwrap().get(0);
+    for idx in 0..3u128 {
+        let gid = Uuid::from_u128(0x6700_1000 + idx);
+        let sid = Uuid::from_u128(0x6700_0000 + idx);
+        let label = format!("فوج عنقودي {}", idx + 1);
+        let status = if idx == 2 { "cancelled" } else { "scheduled" };
+        site.db
+            .owner
+            .execute(
+                "INSERT INTO groups (id, school_id, academic_year_id, programme_id, label, active_from, active_until, created_by) \
+                 SELECT $1, school_id, academic_year_id, programme_id, $3, active_from, active_until, created_by FROM groups WHERE id = $2",
+                &[&gid, &group, &label],
+            )
+            .await
+            .unwrap();
+        site.db
+            .owner
+            .execute(
+                "INSERT INTO sessions (id, school_id, group_id, session_date, start_time, end_time, source, status, cancel_reason) \
+                 VALUES ($1, $2, $3, $4, '08:00', '09:00', 'one_off'::session_source, $5::text::session_status, CASE WHEN $5 = 'cancelled' THEN 'office'::cancel_reason ELSE NULL END)",
+                &[&sid, &ids::SIDR, &gid, &sunday, &status],
+            )
+            .await
+            .unwrap();
+    }
+
+    // T009: Overview default with cluster card, modal, and Focus toggle.
+    let overview = site.page(&format!("{office}/timetables?week={sunday}"), &director).await;
+    assert!(overview.contains(r#"data-testid="week-axis""#) && overview.contains(r#"data-mode="week""#), "default Overview");
+    assert!(overview.contains(r#"data-testid="overview-cluster""#), "3+ concurrent sessions collapse into cluster");
+    let cid = overview.split_once(r#"data-cluster=""#).unwrap().1.split_once('"').unwrap().0.to_string();
+
+    let modal = site.page(&format!("{office}/timetables?week={sunday}&cluster={cid}"), &director).await;
+    assert!(modal.contains(r#"data-testid="cluster-dialog""#) && modal.contains(r#"data-testid="cluster-row""#), "cluster dialog renders rows");
+    assert!(modal.contains(r#"data-testid="cluster-zoom""#) && modal.contains("/timetable-lessons/"), "zoom button and direct edit links");
+
+    let focus = site.page(&format!("{office}/timetables?week={sunday}&view=focus&day=7"), &director).await;
+    assert!(focus.contains(r#"data-mode="focus""#) && focus.contains("data-narrow"), "Focus expands one day with narrow strips");
+    assert!(focus.contains("view=week"), "active day header / switch returns to Overview");
+
+    // T013: Compact segmented week selector and month tag off current week.
+    for id in ["week-nav", "week-prev", "week-current", "week-next", "week-view-switch", "view-week", "view-focus"] {
+        assert!(overview.contains(&format!(r#"data-testid="{id}""#)), "missing {id}");
+    }
+    assert!(overview.contains(r#"data-testid="week-month-tag""#), "non-current future week shows compact month tag");
+    assert!(overview.contains("i-arrow-right") && overview.contains("i-arrow-left"), "RTL arrows on prev/next");
+    assert!(!overview.contains(" هـ إلى "), "no verbose Gregorian/Hijri range sentence");
+
+    let current_week = site.page(&format!("{office}/timetables"), &director).await;
+    let cur_btn = current_week.split_once(r#"data-testid="week-current""#).unwrap().1.split_once('>').unwrap().0;
+    assert!(cur_btn.contains(r#"aria-current="true""#), "current week tinted");
+    assert!(!current_week.contains(r#"data-testid="week-month-tag""#), "month tag hidden on current week");
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn subject_weeks_unify_editing_toolbar_version_select_and_safe_return_to() {
+    use access_tests::timetable::{add_slot, draft, new_slot};
+    let Some(site) = site().await else { return };
+    let (_, keys, sunday, _) = published_sidr_week(&site.db, 7).await;
+    let director = site.cookie_for(ids::MEMBERSHIP_SIDR_DIRECTOR).await;
+    let office = "/s/sidr/director/office";
+    let group: Uuid = site.db.owner.query_one("SELECT group_id FROM sessions WHERE slot_key = $1 LIMIT 1", &[&keys["first_sun"]]).await.unwrap().get(0);
+    let lesson: Uuid = site.db.owner.query_one("SELECT id FROM sessions WHERE slot_key = $1 AND session_date = $2", &[&keys["first_sun"], &sunday]).await.unwrap().get(0);
+    let room: Uuid = site.db.owner.query_one("SELECT room_id FROM sessions WHERE id = $1", &[&lesson]).await.unwrap().get(0);
+
+    // No open draft: version dropdown omitted.
+    let g_path = format!("{office}/groups/{group}/timetable?week={sunday}");
+    let no_draft = site.page(&g_path, &director).await;
+    assert!(no_draft.contains(r#"data-testid="week-axis""#) && no_draft.contains(r#"data-testid="week-nav""#), "unified calendar");
+    assert!(!no_draft.contains(r#"data-testid="version-select""#), "omitted when no drafts exist");
+    assert!(no_draft.contains("return_to="), "lesson links carry return_to");
+    assert!(no_draft.contains(&format!("subject=group%3A{group}")), "add button pre-fills group");
+
+    // Record teacher availability so unavailability hatch renders on office teacher timetable.
+    site.db
+        .owner
+        .execute(
+            "INSERT INTO staff_availability (id, school_id, staff_id, weekday, start_time, end_time, created_by) VALUES ($1, $2, $3, 7, '10:00', '12:00', $4) ON CONFLICT DO NOTHING",
+            &[&access_tests::new_id(), &ids::SIDR, &staff::STAFF_SIDR_AMINA, &ids::MEMBERSHIP_SIDR_DIRECTOR],
+        )
+        .await
+        .unwrap();
+    let t_page = site.page(&format!("{office}/staff/{}/timetable?week={sunday}", staff::STAFF_SIDR_AMINA), &director).await;
+    assert!(t_page.contains("wg-unavail"), "teacher unavailability hatch rendered");
+
+    // Open draft -> version dropdown inside toolbar on every office subject view.
+    let draft_id = {
+        let mut app = site.db.app().await;
+        let req = site.db.act_as(&mut app, ids::MEMBERSHIP_SIDR_DIRECTOR).await;
+        let today = db::timetable::today(&req).await.unwrap();
+        let d = draft(&req, today, domain::timetable::Kind::Special, "مسودة الاختبار", sunday + chrono::Days::new(7), Some(sunday + chrono::Days::new(14)), None).await;
+        add_slot(&req, today, new_slot(d.id, group, 3, "12:00", "13:00", Some(staff::STAFF_SIDR_AMINA), None)).await;
+        req.commit().await.unwrap();
+        d.id
+    };
+    for path in [g_path.clone(), format!("{office}/staff/{}/timetable?week={sunday}", staff::STAFF_SIDR_AMINA), format!("{office}/rooms/{room}?week={sunday}")] {
+        let html = site.page(&path, &director).await;
+        assert!(html.contains(r#"data-testid="version-select""#) && html.contains(&draft_id.to_string()), "{path}: toolbar version select");
+    }
+
+    // return_to rejects external and cross-school URLs (falls back to /office/timetables).
+    let asked = site
+        .post(
+            &format!("{office}/timetable-changes/preview"),
+            &director,
+            &[field("sessionId", lesson), field("date", sunday), field("start", "11:00"), field("end", "12:00"), field("week", sunday), field("return_to", "https://evil.example/steal")],
+        )
+        .await;
+    assert_eq!(asked.status, StatusCode::OK);
+    let mut confirm = hidden(&asked.body, "change-confirm");
+    assert!(!confirm.iter().any(|(k, v)| k == "return_to" && v.contains("evil.example")), "external return_to rejected");
+    confirm.push(field("scope", "once"));
+    let done = site.post(&format!("{office}/timetable-changes"), &director, &confirm).await;
+    assert_eq!(done.status, StatusCode::SEE_OTHER);
+    assert!(done.location.starts_with(&format!("{office}/timetables?")), "{}", done.location);
+
+    // Zero messages created in `inbox_messages` (FR-029: reuses 066 delayed notices/demo mailbox).
+    let msg_count: i64 = site.db.owner.query_one("SELECT count(*) FROM inbox_messages WHERE school_id = $1", &[&ids::SIDR]).await.unwrap().get(0);
+    assert_eq!(msg_count, 0, "no message added to الرسائل");
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn regular_timetable_locks_weekly_scope_and_draft_has_mode_and_subject_controls() {
+    use access_tests::timetable::draft;
+    let Some(site) = site().await else { return };
+    let (regular_tt, keys, sunday, _) = published_sidr_week(&site.db, 7).await;
+    let director = site.cookie_for(ids::MEMBERSHIP_SIDR_DIRECTOR).await;
+    let office = "/s/sidr/director/office";
+    let lesson: Uuid = site.db.owner.query_one("SELECT id FROM sessions WHERE slot_key = $1 AND session_date = $2", &[&keys["first_sun"], &sunday]).await.unwrap().get(0);
+
+    // Regular timetable renders recurring week_axis without date stepper.
+    let reg = site.page(&format!("{office}/timetables/regular"), &director).await;
+    assert!(reg.contains(r#"data-testid="week-axis""#) && reg.contains(r#"data-testid="regular-summary""#), "recurring summary + axis");
+    assert!(!reg.contains(r#"data-testid="week-nav""#), "no date stepper on regular timetable");
+    assert!(reg.contains("regular=1"), "edit links lock scope");
+
+    // Preview with regular=1 hides `once` and defaults to `weekly`.
+    let preview = site
+        .post(
+            &format!("{office}/timetable-changes/preview"),
+            &director,
+            &[field("sessionId", lesson), field("date", sunday), field("start", "15:00"), field("end", "16:00"), field("week", sunday), field("regular", "1"), field("return_to", format!("{office}/timetables/regular"))],
+        )
+        .await;
+    assert_eq!(preview.status, StatusCode::OK, "{}", preview.body);
+    assert!(!preview.body.contains(r#"value="once""#), "once choice hidden on regular timetable");
+    assert!(preview.body.contains(r#"value="weekly" checked"#), "weekly checked by default");
+
+    // Submitting scope=once with regular=1 is rejected with 422.
+    let mut once_attempt = hidden(&preview.body, "change-confirm");
+    once_attempt.push(field("scope", "once"));
+    let refused = site.post(&format!("{office}/timetable-changes"), &director, &once_attempt).await;
+    assert_eq!(refused.status, StatusCode::UNPROCESSABLE_ENTITY, "{}", refused.body);
+
+    // Prepared draft includes view switch and subject dropdown beside bulk hours.
+    let d_id = {
+        let mut app = site.db.app().await;
+        let req = site.db.act_as(&mut app, ids::MEMBERSHIP_SIDR_DIRECTOR).await;
+        let today = db::timetable::today(&req).await.unwrap();
+        let d = draft(&req, today, domain::timetable::Kind::Special, "رمضان", sunday + chrono::Days::new(14), Some(sunday + chrono::Days::new(42)), Some(regular_tt)).await;
+        req.commit().await.unwrap();
+        d.id
+    };
+    let dp = site.page(&format!("{office}/timetables/{d_id}"), &director).await;
+    assert!(dp.contains(r#"data-testid="week-view-switch""#) && dp.contains(r#"data-testid="week-subject""#) && dp.contains(r#"data-testid="tt-hours""#), "draft toolbar controls");
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn read_only_role_timetables_hide_edit_controls_and_respect_second_school() {
+    let Some(site) = site().await else { return };
+    let (_, _, sunday, _) = published_sidr_week(&site.db, 7).await;
+
+    // Teacher self-view: unified read-only week_axis + compact week bar + no edit/version chrome.
+    let teacher = site.cookie_for(ids::MEMBERSHIP_SIDR_AMINA_TEACHER).await;
+    let t_week = site.page(&format!("/s/sidr/teacher/schedule?week={sunday}"), &teacher).await;
+    assert!(t_week.contains(r#"data-testid="week-axis""#) && t_week.contains(r#"data-testid="week-nav""#), "teacher unified calendar");
+    assert!(!t_week.contains("data-move=") && !t_week.contains(r#"data-testid="version-select""#), "no edit or version chrome for teacher");
+    assert!(t_week.contains("extra-sessions/new") || t_week.contains("extra-add-action"), "teacher keeps extra session action");
+
+    // Guardian child timetable: read-only, no teacher phone / version dropdown / edit controls.
+    let guardian = site.cookie_for(ids::MEMBERSHIP_SIDR_AMINA_GUARDIAN).await;
+    let g_entry = site.get(&format!("/s/sidr/guardian/schedule?week={sunday}"), &guardian).await;
+    let g_url = if g_entry.status == StatusCode::SEE_OTHER { g_entry.location } else { format!("/s/sidr/guardian/schedule?week={sunday}") };
+    let g_week = site.page(&g_url, &guardian).await;
+    assert!(g_week.contains(r#"data-testid="week-axis""#) && g_week.contains(r#"data-testid="week-nav""#), "guardian unified calendar");
+    assert!(!g_week.contains("data-move=") && !g_week.contains(r#"data-testid="version-select""#) && !g_week.contains("tel:"), "no edit/version/phone leaks");
+
+    // Second school (`nour`): RTL and unified week_axis render cleanly (FR-031).
+    let nour = site.cookie_for(ids::MEMBERSHIP_NOUR_DIRECTOR).await;
+    let n_week = site.page("/s/nour/director/office/timetables", &nour).await;
+    assert!(n_week.contains(r#"dir="rtl""#) && n_week.contains(r#"data-testid="week-axis""#) && n_week.contains(r#"data-testid="week-nav""#), "nour RTL unified calendar");
+    let n_reg = site.page("/s/nour/director/office/timetables/regular", &nour).await;
+    assert!(n_reg.contains(r#"dir="rtl""#) && n_reg.contains(r#"data-testid="regular-summary""#), "nour regular calendar");
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn past_recurring_lesson_opens_weekly_only_edit_flow() {
+    let Some(site) = site().await else { return };
+    let (_, keys, sunday, _) = published_sidr_week(&site.db, 7).await;
+    let director = site.cookie_for(ids::MEMBERSHIP_SIDR_DIRECTOR).await;
+    let office = "/s/sidr/director/office";
+    let lesson: Uuid = site.db.owner.query_one("SELECT id FROM sessions WHERE slot_key = $1 AND session_date = $2", &[&keys["first_sun"], &sunday]).await.unwrap().get(0);
+    let yesterday: chrono::NaiveDate = site.db.owner.query_one("SELECT ((now() AT TIME ZONE timezone)::date - 1) FROM schools WHERE id = $1", &[&ids::SIDR]).await.unwrap().get(0);
+    site.db.owner.execute("UPDATE sessions SET session_date = $2, locked_at = now() WHERE id = $1", &[&lesson, &yesterday]).await.unwrap();
+
+    // Window opens with weekly-only note and edit choices.
+    let win = site.page(&format!("{office}/timetable-lessons/{lesson}?week={sunday}"), &director).await;
+    assert!(win.contains("بدأت هذه الحصة أو سُجّل حضورها"), "past weekly-only banner");
+    assert!(win.contains(r#"data-testid="choose-time""#) && win.contains(r#"data-testid="choose-teacher""#), "edit choices visible");
+
+    // Preview omits `once` and defaults `weekly` checked.
+    let preview = site
+        .post(&format!("{office}/timetable-changes/preview"), &director, &[field("sessionId", lesson), field("date", sunday), field("start", "15:00"), field("end", "16:00"), field("week", sunday)])
+        .await;
+    assert_eq!(preview.status, StatusCode::OK, "{}", preview.body);
+    assert!(!preview.body.contains(r#"value="once""#), "once choice hidden for past recurring lesson");
+    assert!(preview.body.contains(r#"value="weekly" checked"#), "weekly checked by default");
+
+    // Confirm updates future weeks and leaves the past occurrence intact.
+    let mut confirm = hidden(&preview.body, "change-confirm");
+    confirm.push(field("scope", "weekly"));
+    let done = site.post(&format!("{office}/timetable-changes"), &director, &confirm).await;
+    assert_eq!(done.status, StatusCode::SEE_OTHER, "{}", done.body);
+    assert_eq!(site.start_of(lesson).await.0, "08:00", "past occurrence unchanged");
+}

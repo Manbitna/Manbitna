@@ -7077,3 +7077,36 @@ connect-expired-title = Sélection expirée
 connect-expired-body = Ce choix d’école a expiré ou a déjà été utilisé. Veuillez recommencer.
 connect-start-again = Recommencer
 connect-tagline = Manbitna · منبتنا (« notre lieu pour grandir »)
+
+# 067 · Unified weekly timetable and overview
+wg-view-week = Semaine
+wg-view-focus = Focus jour
+wg-view-label = Mode d’affichage
+wg-zoom-day = Zoomer sur { $day }
+wg-back-to-week = Retour à la semaine
+wg-cluster-count =
+    { $count ->
+        [one] { $count } séance
+       *[other] { $count } séances
+    }
+wg-cluster-title =
+    { $count ->
+        [one] { $count } séance simultanée
+       *[other] { $count } séances simultanées
+    }
+wg-cluster-more = +{ $count } autres
+wg-cluster-zoom = Zoomer sur { $day }
+subject-week-version-label = Version de l’emploi du temps
+wg-recurring-summary = { $sessions } récurrentes · { $groups }
+wg-legend-lesson = Séance
+wg-legend-cluster = 3+ séances simultanées
+wg-legend-closed = Hors horaires
+wg-legend-unavail = Indisponible
+wg-hint-overview = Cliquez sur une séance pour la modifier ou sur un groupe pour tout afficher et zoomer sur le jour
+wg-hint-focus = Vue détaillée du { $day } · Cliquez sur un autre jour pour y passer ou sur « Semaine » pour revenir
+wg-hint-readonly = Cliquez sur un jour pour afficher ses détails
+wg-regular-scope-note = Toute modification ici s’applique chaque semaine à l’emploi du temps habituel.
+schedule-week-prev-short = Préc.
+schedule-week-next-short = Suiv.
+wg-month-tag-span = { $from } / { $to } { $year }
+change-past-weekly-only = Cette séance a déjà commencé ou son appel est enregistré ; la modification s'appliquera uniquement aux semaines à venir.

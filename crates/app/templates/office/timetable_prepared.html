@@ -25,7 +25,6 @@
   <div class="tt-bar">
     {% if is_draft && publish %}<a class="btn" data-variant="primary" href="{{ publish_href }}" data-testid="tt-publish"><span class="btn-label">{{ tr.t("timetable-preview-publish") }}</span></a>{% endif %}
     {% if is_draft && manage %}<a class="btn" data-variant="secondary" href="{{ add_href }}" data-call-open="slot-sheet" data-testid="tt-add"><span class="btn-label">{{ tr.t("timetable-slot-add") }}</span></a>{% endif %}
-    {% if is_draft && manage %}<a class="btn" data-variant="secondary" href="{{ hours_href }}" data-testid="tt-hours">{{ tr.t("tt-hours") }}</a>{% endif %}
     {% if is_draft && manage %}{{ fb::dialog_open("discard-dialog", tr.t("timetable-discard")) }}{% endif %}
     {% if is_published && publish %}{{ fb::dialog_open("withdraw-dialog", tr.t("timetable-withdraw")) }}{% endif %}
   </div>
@@ -58,6 +57,21 @@
 {% endif %}
 
 {% if is_draft %}<p class="t-small" data-testid="tt-changed">{{ changed }}</p>{% endif %}
+<div class="wg-toolbar" data-testid="week-toolbar">
+  <div class="wg-bar-start">
+    <form method="get" action="{{ me_href }}" hx-get="{{ me_href }}" hx-trigger="change" hx-target="#main" hx-select="#main" hx-swap="outerHTML" hx-push-url="true" class="wg-show">
+      <input type="hidden" name="view" value="{{ axis.mode.as_str() }}">
+      {% if axis.one_open %}<input type="hidden" name="day" value="{{ axis.selected_day }}">{% endif %}
+      <span class="field-wrap select-wrap"><select class="field-input" name="subject" aria-label="{{ tr.t("change-show") }}" data-testid="week-subject">
+        <option value="school">{{ tr.t("change-show-school") }}</option>
+        {% for (label, choices) in picks %}<optgroup label="{{ label }}">{% for c in choices %}<option value="{{ c.value }}"{% if c.value == pick %} selected{% endif %}>{{ c.label }}</option>{% endfor %}</optgroup>{% endfor %}
+      </select><span class="select-chevron" aria-hidden="true">{% call actions::sym("chevron-down", "md") %}{% endcall %}</span></span>
+      <noscript><button class="btn" type="submit" data-variant="secondary">{{ tr.t("change-show-button") }}</button></noscript>
+    </form>
+    {% call wg::view_switch(axis) %}{% endcall %}
+  </div>
+  {% if is_draft && manage %}<div class="wg-bar-end"><a class="btn" data-variant="secondary" href="{{ hours_href }}" data-testid="tt-hours">{{ tr.t("tt-hours") }}</a></div>{% endif %}
+</div>
 {% call wg::week_axis(axis) %}{% endcall %}
 {% if is_draft && manage %}
 {#- What a drag sends; its words are the island's only words. #}

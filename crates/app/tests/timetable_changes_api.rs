@@ -244,3 +244,122 @@ async fn nobody_else_may_call_and_another_schools_ids_are_not_found() {
         assert_eq!(reply.status, StatusCode::NOT_FOUND, "{method} {path}: {}", reply.body);
     }
 }
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn regular_mode_locks_weekly_scope_emits_lesson_counts_and_enforces_access() {
+    let Some(site) = site().await else { return };
+    let (_, keys, sunday, _) = published_sidr_week(&site.db, 7).await;
+    let token = site.token_for(DIRECTOR).await;
+    let get = async |path: &str| site.api(Method::GET, DIRECTOR, path, &token, None).await;
+    let post = async |path: &str, body: Value| site.api(Method::POST, DIRECTOR, path, &token, Some(body)).await;
+
+    let lesson: Uuid = site
+        .db
+        .owner
+        .query_one("SELECT id FROM sessions WHERE slot_key = $1 AND session_date = $2", &[&keys["first_sun"], &sunday])
+        .await
+        .unwrap()
+        .get(0);
+
+    // Dated week: per-day lessonCount is present and scopeLocked is absent (backwards compatible).
+    let dated = get(&format!("/timetable/week?week={sunday}")).await;
+    assert_eq!(dated.status, StatusCode::OK, "{}", dated.body);
+    let dated = dated.json();
+    assert!(dated.get("scopeLocked").is_none(), "scopeLocked must be absent when regular=false: {dated}");
+    let dated_days = dated["days"].as_array().unwrap();
+    assert_eq!(dated_days.len(), 7);
+    let sunday_count = dated_days.iter().find(|d| d["date"] == sunday.to_string()).unwrap()["lessonCount"].as_u64().unwrap();
+    assert_eq!(sunday_count, 3, "expected 3 Sunday lessons: {dated}");
+    for day in dated_days {
+        assert!(day["lessonCount"].is_u64(), "day missing lessonCount: {day}");
+    }
+
+    // Apply a one-off move on first_sun so we can verify regular=true excludes one-off overrides and movedAway.
+    let one_off = json!({ "action": "move", "sessionId": lesson, "date": sunday.to_string(), "start": "12:00", "end": "13:00" });
+    let preview_once = post("/timetable/changes/preview", one_off.clone()).await.json();
+    let mut confirm_once = one_off.clone();
+    confirm_once["clientId"] = json!(new_id());
+    confirm_once["scope"] = json!("once");
+    confirm_once["fingerprints"] = preview_once["fingerprints"].clone();
+    assert_eq!(post("/timetable/changes", confirm_once).await.status, StatusCode::CREATED);
+
+    // Regular mode ignores `week`, sets scopeLocked="weekly", omits movedAway, includes lessonCount per day,
+    // and keeps the recurring slot start ("08:00") rather than the one-off override ("12:00").
+    let regular = get("/timetable/week?regular=true&week=2020-01-01").await;
+    assert_eq!(regular.status, StatusCode::OK, "{}", regular.body);
+    let regular = regular.json();
+    assert_eq!(regular["scopeLocked"], "weekly", "{regular}");
+    assert_eq!(regular["movedAway"].as_array().unwrap().len(), 0, "{regular}");
+    let reg_lessons = regular["lessons"].as_array().unwrap();
+    assert_eq!(reg_lessons.len(), 6, "expected 6 recurring Sidr slots: {regular}");
+    assert!(reg_lessons.iter().all(|l| l["weekly"] == true && l.get("mark").is_none()), "{regular}");
+    assert!(
+        reg_lessons.iter().any(|l| l["start"] == "08:00" && l["group"]["name"] == "الأولى أ"),
+        "expected recurring 08:00 slot without one-off override: {regular}"
+    );
+    let reg_days = regular["days"].as_array().unwrap();
+    assert_eq!(reg_days.len(), 7);
+    let reg_total: u64 = reg_days.iter().map(|d| d["lessonCount"].as_u64().expect("lessonCount")).sum();
+    assert_eq!(reg_total, 6, "{regular}");
+
+    // Subject filter works in regular mode.
+    let by_room = get(&format!("/timetable/week?regular=true&subject=room&subjectId={}", cal::SIDR_ROOM_1)).await;
+    assert_eq!(by_room.status, StatusCode::OK, "{}", by_room.body);
+    let by_room = by_room.json();
+    assert_eq!(by_room["scopeLocked"], "weekly");
+    assert!(by_room["lessons"].as_array().unwrap().iter().all(|l| l["room"]["id"] == cal::SIDR_ROOM_1.to_string()), "{by_room}");
+
+    // Invalid regular query flag returns 422.
+    assert_eq!(get("/timetable/week?regular=maybe").await.status, StatusCode::UNPROCESSABLE_ENTITY);
+
+    // Preview with regular=true disables once and allows weekly.
+    let reg_move = json!({ "action": "move", "sessionId": lesson, "date": sunday.to_string(), "start": "13:00", "end": "14:00", "regular": true });
+    let reg_preview = post("/timetable/changes/preview", reg_move.clone()).await;
+    assert_eq!(reg_preview.status, StatusCode::OK, "{}", reg_preview.body);
+    let reg_preview = reg_preview.json();
+    assert_eq!((&reg_preview["once"]["allowed"], &reg_preview["weekly"]["allowed"]), (&json!(false), &json!(true)), "{reg_preview}");
+
+    // Apply with regular=true and scope="once" is rejected with 422 on field "scope".
+    let mut reject_once = reg_move.clone();
+    reject_once["clientId"] = json!(new_id());
+    reject_once["scope"] = json!("once");
+    reject_once["fingerprints"] = reg_preview["fingerprints"].clone();
+    let rejected = post("/timetable/changes", reject_once).await;
+    assert_eq!(rejected.status, StatusCode::UNPROCESSABLE_ENTITY, "{}", rejected.body);
+    let rejected_json = rejected.json();
+    assert!(rejected_json["errors"].get("scope").is_some(), "expected 422 error on scope: {rejected_json}");
+
+    // Apply with regular=true and scope="weekly" succeeds.
+    let mut accept_weekly = reg_move;
+    accept_weekly["clientId"] = json!(new_id());
+    accept_weekly["scope"] = json!("weekly");
+    accept_weekly["fingerprints"] = reg_preview["fingerprints"].clone();
+    let accepted = post("/timetable/changes", accept_weekly).await;
+    assert_eq!(accepted.status, StatusCode::CREATED, "{}", accepted.body);
+    assert_eq!(accepted.json()["scope"], "weekly");
+
+    // Non-office roles get 403 and another school's director gets 404 on regular=true operations.
+    let reg_calls = [
+        (Method::GET, "/timetable/week?regular=true".to_string(), None),
+        (Method::POST, "/timetable/changes/preview".to_string(), Some(json!({ "action": "cancel", "sessionId": lesson, "regular": true }))),
+        (
+            Method::POST,
+            "/timetable/changes".to_string(),
+            Some(json!({ "action": "cancel", "sessionId": lesson, "regular": true, "clientId": new_id(), "scope": "weekly", "fingerprints": {} })),
+        ),
+    ];
+    for membership in [ids::MEMBERSHIP_SIDR_AMINA_TEACHER, ids::MEMBERSHIP_SIDR_AMINA_GUARDIAN] {
+        let tok = site.token_for(membership).await;
+        for (method, path, body) in &reg_calls {
+            let reply = site.api(method.clone(), membership, path, &tok, body.clone()).await;
+            assert_eq!(reply.status, StatusCode::FORBIDDEN, "{method} {path}: {}", reply.body);
+        }
+    }
+    let nour = ids::MEMBERSHIP_NOUR_DIRECTOR;
+    let nour_tok = site.token_for(nour).await;
+    assert_eq!(site.api(Method::GET, nour, &format!("/timetable/week?regular=true&subject=room&subjectId={}", cal::SIDR_ROOM_1), &nour_tok, None).await.status, StatusCode::NOT_FOUND);
+    for (method, path, body) in &reg_calls[1..] {
+        let reply = site.api(method.clone(), nour, path, &nour_tok, body.clone()).await;
+        assert_eq!(reply.status, StatusCode::NOT_FOUND, "{method} {path}: {}", reply.body);
+    }
+}

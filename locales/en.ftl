@@ -7065,3 +7065,36 @@ connect-expired-title = Selection expired
 connect-expired-body = This school selection expired or was already used. Please start again.
 connect-start-again = Start again
 connect-tagline = Manbitna · منبتنا ("our place to grow")
+
+# 067 · Unified weekly timetable and overview
+wg-view-week = Week
+wg-view-focus = Day focus
+wg-view-label = View mode
+wg-zoom-day = Focus { $day }
+wg-back-to-week = Back to week
+wg-cluster-count =
+    { $count ->
+        [one] { $count } lesson
+       *[other] { $count } lessons
+    }
+wg-cluster-title =
+    { $count ->
+        [one] { $count } concurrent lesson
+       *[other] { $count } concurrent lessons
+    }
+wg-cluster-more = +{ $count } more
+wg-cluster-zoom = Zoom { $day }
+subject-week-version-label = Timetable version
+wg-recurring-summary = { $sessions } recurring · { $groups }
+wg-legend-lesson = Lesson
+wg-legend-cluster = 3+ concurrent
+wg-legend-closed = Outside lesson hours
+wg-legend-unavail = Unavailable
+wg-hint-overview = Click a lesson to edit it, or a stacked card to view all lessons and zoom the day
+wg-hint-focus = Focused on { $day } · Click another day strip to switch or click "Week" to return
+wg-hint-readonly = Click any day to zoom into its details
+wg-regular-scope-note = Changes here apply every week to the regular timetable.
+schedule-week-prev-short = Prev
+schedule-week-next-short = Next
+wg-month-tag-span = { $from } / { $to } { $year }
+change-past-weekly-only = This lesson has already started or its register is marked; changes will apply to upcoming weeks only.

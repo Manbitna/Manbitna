@@ -7321,3 +7321,44 @@ connect-expired-title = انتهت صلاحية الجلسة
 connect-expired-body = انتهت صلاحية اختيار المدرسة أو استُعمل من قبل. ابدأ من جديد.
 connect-start-again = البدء من جديد
 connect-tagline = مَنبِتنا · «وَأَنبَتَهَا نَبَاتًا حَسَنًا»
+
+# 067 · Unified weekly timetable and overview
+wg-view-week = الأسبوع
+wg-view-focus = تركيز يوم
+wg-view-label = طريقة العرض
+wg-zoom-day = تركيز يوم { $day }
+wg-back-to-week = عودة للأسبوع
+wg-cluster-count =
+    { $count ->
+        [zero] لا حصص
+        [one] حصة واحدة
+        [two] حصتان
+        [few] { $count } حصص
+        [many] { $count } حصة
+       *[other] { $count } حصة
+    }
+wg-cluster-title =
+    { $count ->
+        [zero] لا حصص متزامنة
+        [one] حصة واحدة متزامنة
+        [two] حصتان متزامنتان
+        [few] { $count } حصص متزامنة
+        [many] { $count } حصة متزامنة
+       *[other] { $count } حصة متزامنة
+    }
+wg-cluster-more = +{ $count } أخرى
+wg-cluster-zoom = تكبير يوم { $day }
+subject-week-version-label = نسخة الجدول
+wg-recurring-summary = { $sessions } متكررة · { $groups }
+wg-legend-lesson = حصة
+wg-legend-cluster = ٣+ حصص متزامنة
+wg-legend-closed = خارج أوقات الحصص
+wg-legend-unavail = غير متاح
+wg-hint-overview = اضغط على حصة لتغييرها أو على بطاقة مجمّعة لعرض كل الحصص وتكبير اليوم
+wg-hint-focus = عرض مركّز ليوم { $day } · اضغط على أي يوم جانبي للانتقال إليه أو على «الأسبوع» للعودة
+wg-hint-readonly = اضغط على أي يوم لتكبير تفاصيله
+wg-regular-scope-note = أي تعديل هنا يُطبّق على الجدول المعتاد كل أسبوع.
+schedule-week-prev-short = السابق
+schedule-week-next-short = التالي
+wg-month-tag-span = { $from } / { $to } { $year }
+change-past-weekly-only = بدأت هذه الحصة أو سُجّل حضورها؛ التعديل يُطبَّق على الأسابيع القادمة فقط.

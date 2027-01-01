@@ -148,6 +148,25 @@ pub async fn write(tx: &Transaction<'_>, r: &Rows) -> Result<()> {
         .await?;
     }
 
+    // 067 (FR-030): five concurrent lessons inside the default current demo week (anchor + 2 days)
+    // with mixed normal, modified, and cancelled states so cluster cards and day focus appear immediately.
+    let mut busy_now = Vec::new();
+    for (idx, g) in r.groups.iter().take(5).enumerate() {
+        let teacher = (!busy_now.contains(&g.teacher)).then_some(g.teacher);
+        busy_now.push(g.teacher);
+        let (status, cancelled_reason, overridden): (&str, Option<&str>, &[&str]) = match idx {
+            1 => ("changed", None, &["time"]),
+            4 => ("cancelled", Some("office"), &[]),
+            _ => ("scheduled", None, &[]),
+        };
+        tx.execute(
+            "INSERT INTO public.sessions (id, school_id, group_id, session_date, start_time, end_time, teacher_id, source, status, cancel_reason, overridden) \
+             VALUES (app.uuid_v7(), $1, $2, $3, '17:00', '18:00', $4, 'one_off', $5::text::session_status, $6::text::cancel_reason, $7::text[]::override_field[])",
+            &[&SCHOOL, &g.id, &day(2), &teacher, &status, &cancelled_reason, &overridden],
+        )
+        .await?;
+    }
+
     // Ramadan, being prepared: the regular timetable with three differences.
     tx.execute(
         "WITH t AS ( \

@@ -129,6 +129,9 @@ pub(crate) async fn publication(req: &Request<'_>, id: Uuid, dates: &[NaiveDate]
 }
 
 async fn once(req: &Request<'_>, change: &ChangeRequest, confirm: &Confirm, ev: &Evaluation) -> Outcome<()> {
+    for l in &ev.preview.before {
+        super::preview::editable(l)?;
+    }
     if ev.place_passed {
         return Err(Refusal::LessonStarted);
     }

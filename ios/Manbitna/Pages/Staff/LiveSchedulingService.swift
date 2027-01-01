@@ -12,6 +12,7 @@ import Workspace001
 private typealias SC = Scheduling003.Components.Schemas
 
 struct LiveSchedulingService: StaffService, GroupsService, TimetableService, ChangesService, CalendarService {
+    let api: API
     let membershipId: String
     let scheduling: Scheduling003.Client
     let lessonChanges: Changes066.Client
@@ -20,6 +21,7 @@ struct LiveSchedulingService: StaffService, GroupsService, TimetableService, Cha
     let directories: Directories018.Client
 
     init(api: API, membershipId: String) {
+        self.api = api
         self.membershipId = membershipId
         scheduling = api.scheduling
         lessonChanges = api.lessonChanges

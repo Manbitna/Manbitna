@@ -1,9 +1,10 @@
 //! One subject's week: a group, a teacher, a room or a student (feature 019; FR-001 to FR-008, FR-012;
-//! contracts/timetable-views.md "Web routes"; data-model.md "Subject week", "Link set").
+//! 067 FR-014 to FR-018, FR-022 to FR-023; contracts/screens.md).
 //!
-//! The routes are added per story; each one resolves its subject and calls [`published`]. The access
-//! check and the existence check answer alike: an unknown id and an id outside the viewer's reach are
-//! both the not-found page (FR-012), so a refusal says nothing about what exists.
+//! All views share the unified `schedule::week_axis` scale calendar, compact `WeekNav`, and toolbar
+//! `view_switch`. The access check and the existence check answer alike: an unknown id and an id
+//! outside the viewer's reach are both the not-found page (FR-012), so a refusal says nothing about
+//! what exists.
 
 use std::collections::{HashMap, HashSet};
 
@@ -13,6 +14,7 @@ use axum::http::{HeaderMap, StatusCode};
 use axum::response::Response;
 use axum::routing::get;
 use axum::{Extension, Router};
+use chrono::{Duration, NaiveTime};
 use db::context::Request;
 use db::timetable::reads::{self, CalendarViewer, Filter, Reach, SessionView, Subject};
 use domain::{Action, Decision, RelationshipCheck, Resource, Role};
@@ -21,13 +23,14 @@ use uuid::Uuid;
 
 use crate::Config;
 use crate::auth::Auth;
+use crate::forms::url_encode;
 use crate::http::{Db, Problem, ProblemCode};
 use crate::layout::Layout;
 use crate::page::{Shell, display_name, member};
 use crate::render::SchoolFormat;
-use crate::schedule::{self, CellLinks, Name, SubjectLinks};
+use crate::schedule::{self, AxisInput, AxisMode, CellLinks, Name, SubjectLinks, WeekAxis, WeekLesson};
 use crate::school_host::school_path;
-use crate::ui::{HeaderAction, Tab, WeekGrid};
+use crate::ui::{HeaderAction, SessionMark, ToolbarSelect, WeekNav};
 use crate::web::students::common::chrome;
 use crate::web::teacher::schedule::window;
 use crate::web::{no_store, render};
@@ -87,48 +90,30 @@ pub struct SubjectWeekPage {
     pub tr: Translator,
     pub shell: Shell,
     pub title: String,
-    /// Names the draft on a draft view (FR-013), empty otherwise.
+    /// Names the draft on a draft view (FR-013), or the group's teacher/year on a published group view.
     pub subtitle: String,
     pub no_actions: Vec<HeaderAction>,
     pub back_href: String,
-    /// The office's switch between the timetable in force and each open draft; empty for other roles.
-    pub versions: Vec<Tab>,
+    /// The office's version dropdown inside `.wg-bar-start` when open drafts exist (067 FR-015).
+    pub version_select: Option<ToolbarSelect>,
+    pub nav: WeekNav,
+    pub axis: WeekAxis,
     /// The subject is no longer active today: archived group or room, ended stint, not enrolled.
     pub inactive: bool,
     pub empty: bool,
-    /// «إضافة حصة» of the office on an empty week of a group or a teacher: the open draft, or preparing one.
+    /// «إضافة حصة» target: pre-filled 066 new-lesson URL on published office subject views, or draft editor on drafts.
     pub add_href: String,
+    /// True when `add_href` opens a draft editor rather than the live 066 new-lesson form.
+    pub add_is_draft: bool,
     /// A group's week that holds today has no class today (027 FR-006).
     pub today_empty: bool,
-    pub grid: WeekGrid,
-    /// A group's published week laid out as the mockup's view 7 (027): occupied intervals only.
-    pub group_week: Option<GroupWeek>,
-}
-
-pub struct GroupWeekRow {
-    pub time: String,
-    pub cells: Vec<Vec<GroupLesson>>,
-}
-
-pub struct GroupLesson {
-    pub time: String,
-    pub group: String,
-    pub room: String,
-    pub room_href: Option<String>,
-    pub teacher: String,
-    pub teacher_href: Option<String>,
-    pub href: String,
-    pub cancel_href: String,
-    pub cancelled: bool,
-    pub marks: Vec<String>,
-}
-
-pub struct GroupWeek {
-    pub days: Vec<crate::web::office::timetable::OverviewDay>,
-    pub rows: Vec<GroupWeekRow>,
-    pub nav: crate::ui::WeekNav,
-    pub range: String,
-    pub is_current: bool,
+    /// True on published office group, teacher, and room views when the viewer has `ManageSessionChanges`.
+    pub manage: bool,
+    pub preview_action: String,
+    pub week: String,
+    pub subject_pick: String,
+    pub return_to: String,
+    pub digits: &'static str,
 }
 
 /// The same answer for an unknown subject and a refused one (FR-012).
@@ -250,7 +235,7 @@ pub enum Route {
 }
 
 /// The published week of `subject` (`base` is the page's own path, for the week links): refused and
-/// unknown alike as not found, then the subject's sessions, its calendar and the cells' links.
+/// unknown alike as not found, then the subject's sessions, its calendar and the unified scale axis.
 pub async fn published(auth: Auth, db: Db, subject: Subject, route: Route, mut query: HashMap<String, String>, base: String, back_href: String) -> Result<Response, Problem> {
     crate::web::teacher::schedule::dated(&mut query);
     let mut conn = db.lease().await.map_err(|e| auth.internal(e))?;
@@ -275,7 +260,6 @@ pub async fn published(auth: Auth, db: Db, subject: Subject, route: Route, mut q
     let fmt = SchoolFormat::new(&actor.school, tr);
     // US2: the office's open drafts, regular first. Other roles never read them and their `version` is
     // ignored (SC-006); an id that is not an open draft of this school is not found.
-    // Every version, not only the drafts: a draft lies over the timetable in force only on its own dates.
     let rows = if is_office { db::timetable::versions::list(&req.tx, None, None).await.map_err(|e| auth.internal(e))? } else { Vec::new() };
     let mut drafts: Vec<_> = rows.iter().filter(|t| t.status == "draft").collect();
     drafts.sort_by_key(|t| (t.kind != "regular", t.effective_from, t.id));
@@ -285,20 +269,10 @@ pub async fn published(auth: Auth, db: Db, subject: Subject, route: Route, mut q
     };
     let page_base = draft.map_or_else(|| base.clone(), |d| format!("{base}?version={}", d.id));
     let w = window(actor, tr, today, query.get("week").map(String::as_str), &page_base);
-    let versions: Vec<Tab> = if drafts.is_empty() {
-        Vec::new()
-    } else {
-        let in_force = Tab { label: tr.t("subject-week-in-force"), href: format!("{base}?week={}", w.from), selected: draft.is_none(), badge: String::new() };
-        std::iter::once(in_force)
-            .chain(drafts.iter().map(|d| Tab {
-                label: tr.t_args("subject-week-draft-label", &Args::new().str("name", d.label.clone()).str("start", fmt.date(d.effective_from))),
-                // A draft that starts after the viewed week opens on its first week.
-                href: format!("{base}?version={}&week={}", d.id, w.from.max(d.effective_from)),
-                selected: draft.is_some_and(|x| x.id == d.id),
-                badge: String::new(),
-            }))
-            .collect()
-    };
+    let mode = AxisMode::parse(query.get("view").map(String::as_str));
+    let open_day = query.get("day").map(String::as_str);
+    let cluster = query.get("cluster").map(String::as_str);
+
     let subtitle = draft.map_or_else(String::new, |d| format!("{} · {}", tr.t("subject-week-draft"), tr.t_args("subject-week-draft-label", &Args::new().str("name", d.label.clone()).str("start", fmt.date(d.effective_from)))));
     let calendar = reads::week_calendar(&req, CalendarViewer::Subject(subject), w.from, w.to, None).await.map_err(|e| auth.internal(e))?;
     let views = match (draft, subject) {
@@ -314,19 +288,188 @@ pub async fn published(auth: Auth, db: Db, subject: Subject, route: Route, mut q
         (None, Subject::Teacher(id)) => office(&req, &auth, w.from, w.to, Filter { teacher_id: Some(id), ..Filter::default() }).await?,
         (None, Subject::Room(id)) => office(&req, &auth, w.from, w.to, Filter { room_id: Some(id), ..Filter::default() }).await?,
     };
-    // Holiday rows never become cells: week_grid drops them and the calendar shades their day.
+    // 067 FR-018: office teacher view hatches hours outside recorded `staff_availability`.
+    let unavailable = match subject {
+        Subject::Teacher(id) if is_office => {
+            let windows = db::staff::availability::list(&req.tx, id).await.map_err(|e| auth.internal(e))?;
+            let tuples: Vec<(i16, NaiveTime, NaiveTime)> = windows.into_iter().map(|win| (win.weekday, win.start, win.end)).collect();
+            schedule::unavailable_from_availability(&tuples)
+        }
+        _ => Vec::new(),
+    };
+
+    // Published office group, teacher, and room views use 066 lesson windows and drag-and-drop.
+    let office_subject = is_office && draft.is_none() && !matches!(subject, Subject::Student(_));
+    let can_manage_changes = office_subject && crate::page::may(actor, Action::ManageSessionChanges);
+    let can_manage_timetable = crate::page::may(actor, Action::ManageTimetable);
+    let office_root = school_path(&actor.school.slug, format_args!("/{}/office", actor.role.as_str()));
+    let subject_pick = match subject {
+        Subject::Group(id) => format!("group:{id}"),
+        Subject::Teacher(id) => format!("teacher:{id}"),
+        Subject::Room(id) => format!("room:{id}"),
+        Subject::Student(_) => String::new(),
+    };
+
+    let mut here = format!("{page_base}{}week={}", schedule::query_sep(&page_base), w.from);
+    if mode == AxisMode::Focus {
+        here.push_str("&view=focus");
+        if let Some(d) = open_day.filter(|d| matches!(*d, "1" | "2" | "3" | "4" | "5" | "6" | "7")) {
+            here.push_str(&format!("&day={d}"));
+        }
+    }
+    let encoded_here = url_encode(&here);
+
+    // Holiday rows never become lesson cards; the calendar shades their day.
     let empty = !views.iter().any(|v| !v.is_holiday());
     // A student's two groups can meet at once (US1 scenario 3); a group, teacher or room clash is the
     // timetable editor's to show.
     let overlapping = if matches!(subject, Subject::Student(_)) { schedule::overlaps(&views) } else { HashSet::new() };
-    let here = format!("{page_base}{}week={}", if page_base.contains('?') { '&' } else { '?' }, w.from);
     let today_empty = matches!(subject, Subject::Group(_)) && (w.from..=w.to).contains(&w.today) && !views.iter().any(|v| v.date == w.today && !v.is_holiday());
-    let grid = schedule::week_grid(&views, &calendar, w.from, w.today, query.get("day").map(String::as_str), &page_base, tr, &fmt, |v| CellLinks {
-        overlap: overlapping.contains(&v.id),
-        ..links.cell(subject, v, w.from, &here)
-    });
+
+    let lessons: Vec<WeekLesson> = views
+        .iter()
+        .filter(|v| !v.is_holiday())
+        .map(|v| {
+            let (card_group, card_teacher, card_room) = match subject {
+                // FR-008: don't repeat the viewed subject's own name on its cards.
+                Subject::Group(_) => {
+                    let t = v.teacher_name.clone().unwrap_or_default();
+                    let r = v.room_name.clone().unwrap_or_default();
+                    if !t.is_empty() { (t, String::new(), r) } else if !r.is_empty() { (r, String::new(), String::new()) } else { (String::new(), String::new(), String::new()) }
+                }
+                Subject::Teacher(_) => (v.group_label.clone(), String::new(), v.room_name.clone().unwrap_or_default()),
+                Subject::Room(_) => (v.group_label.clone(), v.teacher_name.clone().unwrap_or_default(), String::new()),
+                Subject::Student(_) => (v.group_label.clone(), v.teacher_name.clone().unwrap_or_default(), v.room_name.clone().unwrap_or_default()),
+            };
+            let mut marks = schedule::session_marks(v);
+            if is_office && v.needs_teacher == "teacher_ended" {
+                marks.push(SessionMark::TeacherLeft);
+            }
+            if overlapping.contains(&v.id) {
+                marks.push(SessionMark::Overlap);
+            }
+            let mark = marks.into_iter().map(|m| tr.t(m.key())).collect::<Vec<_>>().join(" · ");
+            let href = if draft.is_some() {
+                String::new()
+            } else if office_subject {
+                format!("{office_root}/timetable-lessons/{}?week={}&return_to={encoded_here}", v.id, w.from)
+            } else {
+                links.cell(subject, v, w.from, &here).primary
+            };
+            let movable = if can_manage_changes && (v.editable || !v.extra) {
+                format!("{office_root}/timetable-lessons/{}/blocks?week={}", v.id, w.from)
+            } else {
+                String::new()
+            };
+            WeekLesson {
+                id: v.id.to_string(),
+                date: v.date,
+                start: v.start,
+                end: v.end,
+                group: card_group,
+                teacher: card_teacher,
+                room: card_room,
+                mark,
+                cancelled: v.status == "cancelled",
+                extra: v.extra,
+                highlighted: false,
+                href,
+                movable,
+            }
+        })
+        .collect();
+
+    let axis = schedule::week_axis(
+        AxisInput {
+            from: w.from,
+            now: today.and_time(NaiveTime::MIN),
+            open: open_day,
+            mode,
+            recurring: false,
+            cluster,
+            unavailable: &unavailable,
+            read_only: !can_manage_changes,
+            base: &page_base,
+            calendar: &calendar,
+            hours: &[],
+            lessons: &lessons,
+            places: &[],
+        },
+        tr,
+        &fmt,
+    );
+
+    let (is_current, month_tag) = schedule::compact_week_meta(w.from, w.today, tr, &fmt);
+    let nav_base = if mode == AxisMode::Focus {
+        format!("{page_base}{}view=focus", schedule::query_sep(&page_base))
+    } else {
+        page_base.clone()
+    };
+    let nav_sep = schedule::query_sep(&nav_base);
+    let nav = WeekNav {
+        label: w.label,
+        previous: format!("{nav_base}{nav_sep}week={}", w.from - Duration::days(7)),
+        next: format!("{nav_base}{nav_sep}week={}", w.from + Duration::days(7)),
+        current: nav_base,
+        is_current,
+        month_tag,
+    };
+
+    // 067 FR-015: version dropdown in `.wg-bar-start` for any office subject view when drafts exist.
+    let version_select = if is_office && !drafts.is_empty() {
+        let mut keep = vec![("week".into(), w.from.to_string())];
+        if mode == AxisMode::Focus {
+            keep.push(("view".into(), "focus".into()));
+            keep.push(("day".into(), axis.selected_day.to_string()));
+        }
+        let options = std::iter::once(("published".into(), tr.t("subject-week-in-force")))
+            .chain(drafts.iter().map(|d| {
+                (
+                    d.id.to_string(),
+                    tr.t_args("subject-week-draft-label", &Args::new().str("name", d.label.clone()).str("start", fmt.date(d.effective_from))),
+                )
+            }))
+            .collect();
+        Some(ToolbarSelect {
+            name: "version".into(),
+            label: tr.t("subject-week-version-label"),
+            action: base.clone(),
+            keep,
+            options,
+            groups: Vec::new(),
+            selected: draft.map_or_else(|| "published".into(), |d| d.id.to_string()),
+            test_id: "version-select".into(),
+        })
+    } else {
+        None
+    };
+
+    // 067 FR-017: pre-fill the viewed group/teacher/room on «إضافة حصة» for published office views.
+    let (add_href, add_is_draft) = if office_subject && heading.active && (can_manage_changes || can_manage_timetable) {
+        (format!("{office_root}/timetable-lessons/new?week={}&subject={}&return_to={encoded_here}", w.from, url_encode(&subject_pick)), false)
+    } else if empty && is_office && heading.active && can_manage_timetable {
+        let preset = match subject {
+            Subject::Group(id) => Some(format!("group={id}")),
+            Subject::Teacher(id) => Some(format!("teacher={id}")),
+            _ => None,
+        };
+        match preset {
+            Some(preset) => {
+                let tt_root = format!("{office_root}/timetables");
+                let href = match draft.or(drafts.first().copied()) {
+                    Some(d) => format!("{tt_root}/{}?new=1&{preset}#slot-sheet", d.id),
+                    None => format!("{tt_root}/versions?prepare=1"),
+                };
+                (href, true)
+            }
+            None => (String::new(), false),
+        }
+    } else {
+        (String::new(), false)
+    };
+
     // 027 view 7: a group's week names its teacher and returns to the group with a labelled button, not an arrow.
-    let (subtitle, no_actions, back_href) = if matches!(subject, Subject::Group(_)) {
+    let (subtitle, mut no_actions, back_href) = if matches!(subject, Subject::Group(_)) {
         let teacher = views.iter().find(|v| !v.is_holiday()).and_then(|v| v.teacher_name.clone()).unwrap_or_default();
         let year = match subject {
             Subject::Group(id) => db::groups::get(&req.tx, id, today).await.map_err(|e| auth.internal(e))?.map(|g| g.period_label()).unwrap_or_default(),
@@ -337,67 +480,38 @@ pub async fn published(auth: Auth, db: Db, subject: Subject, route: Route, mut q
     } else {
         (subtitle, Vec::new(), back_href)
     };
-    let group_week = if matches!(subject, Subject::Group(_)) && draft.is_none() {
-        use crate::web::office::timetable::{day_name, occupied_intervals, span, OverviewDay};
-        let real: Vec<&SessionView> = views.iter().filter(|v| !v.is_holiday()).collect();
-        let order = WeekGrid::weekdays(&actor.school.weekend_days);
-        let dates: Vec<chrono::NaiveDate> = (0..7).map(|i| w.from + chrono::Duration::days(i)).collect();
-        let days = order.iter().zip(&dates).enumerate().map(|(i, (d, date))| OverviewDay {
-            weekday: *d,
-            name: day_name(tr, *d),
-            date: fmt.day_month(*date),
-            reason: calendar.get(i).map(|c| c.exceptions.iter().map(|e| e.name.clone()).collect::<Vec<_>>().join(" · ")).unwrap_or_default(),
-            is_today: *date == w.today,
-        }).collect();
-        let mut spans: Vec<_> = real.iter().map(|v| (v.start, v.end)).collect();
-        let rows = occupied_intervals(&mut spans).into_iter().map(|(start, end)| GroupWeekRow {
-            time: span(&fmt, start, end),
-            cells: dates.iter().map(|date| real.iter().filter(|v| v.date == *date && v.start >= start && v.start < end).map(|v| {
-                let cell = links.cell(subject, v, w.from, &here);
-                let link_of = |n: Option<&Name>| match n { Some(Name::Link(h)) => Some(h.clone()), _ => None };
-                GroupLesson {
-                    time: span(&fmt, v.start, v.end),
-                    group: v.group_label.clone(),
-                    room: v.room_name.clone().unwrap_or_default(),
-                    room_href: link_of(cell.subjects.as_ref().map(|l| &l.room)),
-                    teacher: v.teacher_name.clone().unwrap_or_default(),
-                    teacher_href: link_of(cell.subjects.as_ref().map(|l| &l.teacher)),
-                    href: cell.primary,
-                    cancel_href: cell.cancel,
-                    cancelled: v.status == "cancelled",
-                    marks: {
-                        let mut marks: Vec<String> = crate::schedule::session_marks(v).iter().map(|m| tr.t(m.key())).collect();
-                        if cell.left {
-                            marks.push(tr.t(crate::ui::SessionMark::TeacherLeft.key()));
-                        }
-                        // 039 FR-018: an extra session's type and note under its mark.
-                        crate::extra_sessions::push_notes(v, tr, &mut marks);
-                        marks
-                    },
-                }
-            }).collect()).collect(),
-        }).collect();
-        Some(GroupWeek { days, rows, nav: grid.week.clone().unwrap_or_default(), range: grid.week.as_ref().map(|n| n.label.clone()).unwrap_or_else(|| format!("{} – {}", fmt.date(w.from), fmt.date(w.to))), is_current: (w.from..=w.to).contains(&w.today) })
+    if office_subject && heading.active && (can_manage_changes || can_manage_timetable) && !add_href.is_empty() {
+        no_actions.push(HeaderAction { href: add_href.clone(), icon: "plus".into(), label: tr.t("timetable-slot-add") });
+    }
+
+    let return_to = if mode == AxisMode::Focus {
+        format!("{page_base}{}week={}&view=focus&day={}", schedule::query_sep(&page_base), w.from, axis.selected_day)
     } else {
-        None
+        here
     };
-    // Lessons are added to a draft and shown once it is published (003 FR-011).
-    let preset = match subject {
-        Subject::Group(id) => Some(format!("group={id}")),
-        Subject::Teacher(id) => Some(format!("teacher={id}")),
-        _ => None,
+    let page = SubjectWeekPage {
+        layout,
+        tr,
+        shell,
+        title,
+        subtitle,
+        no_actions,
+        back_href,
+        version_select,
+        nav,
+        axis,
+        inactive: !heading.active,
+        empty,
+        add_href,
+        add_is_draft,
+        today_empty,
+        manage: can_manage_changes,
+        preview_action: format!("{office_root}/timetable-changes/preview"),
+        week: w.from.to_string(),
+        subject_pick,
+        return_to,
+        digits: if actor.school.digit_system == "arab" { "arab" } else { "latn" },
     };
-    let add_href = match preset.filter(|_| empty && is_office && heading.active && crate::page::may(actor, Action::ManageTimetable)) {
-        Some(preset) => {
-            let root = school_path(&actor.school.slug, format_args!("/{}/office/timetables", actor.role.as_str()));
-            match draft.or(drafts.first().copied()) {
-                Some(d) => format!("{root}/{}?new=1&{preset}#slot-sheet", d.id),
-                None => format!("{root}/versions?prepare=1"),
-            }
-        }
-        None => String::new(),
-    };
-    let page = SubjectWeekPage { layout, tr, shell, title, subtitle, no_actions, back_href, versions, inactive: !heading.active, empty, add_href, today_empty, grid, group_week };
     Ok(no_store(render(StatusCode::OK, &page, &HeaderMap::new())?))
 }
 

@@ -283,6 +283,9 @@ card stays visible while the navigation scrolls.
   with a time axis; no timetable may be shown as a day-by-day list. A teacher's group timetable
   shows that teacher's own sessions of the group (003 access unchanged). Home-page summaries of
   "today" and operational queues are not timetables and are out of scope.
+  *Amended 2027-01-01 (Amended by 067): All timetable views share the unified proportional scale calendar (`week_axis`)
+  with whole-week overview as default, on-demand day focus, and the compact segmented week selector where dated
+  (067 FR-001, FR-009, FR-014, FR-022).*
 - **FR-002**: Week tables MUST show all seven days in the order of the school's week, starting on
   the school's first day of the week.
 - **FR-003**: A day without teaching MUST be shown shaded with its reason (weekly rest day, holiday,
@@ -297,6 +300,9 @@ card stays visible while the navigation scrolls.
   when more overlap than fit, or sessions are too short to keep a 44 px target, each MUST stay
   selectable and the cell MUST show how many there are.
   *Amended 2026-12-31 by 066: the timetable week draws overlapping lessons side by side with one open day (066 FR-004).*
+  *Amended 2027-01-01 (Amended by 067): On desktop whole-week overview, one or two overlapping lessons share column width
+  directly, and three or more collapse into a proportional cluster card opening a centered modal with every lesson and a
+  zoom button. Day focus expands one day wide to show concurrent lessons side by side (067 FR-002 to FR-008).*
 - **FR-007**: Below 600 px, week tables MUST show one day on the time axis with a switcher of the
   seven days, each with its full day name (and its date in dated weeks); today MUST be selected by
   default in dated weeks, and a shaded day MUST look shaded in the switcher.
@@ -304,6 +310,9 @@ card stays visible while the navigation scrolls.
   day view may be used. In the full week, use FR-006's count and selection rather than clipping
   lesson details in narrow overlap lanes (015 FR-005).
   *Amended 2026-12-31 by 066: the timetable week follows 066 FR-002 to FR-004.*
+  *Amended 2027-01-01 (Amended by 067): On narrow web screens and phones, the unified calendar falls back to a single-day
+  view with a seven-day strip showing lesson counts per day and the compact segmented week selector. Desktop uses the
+  equal-width whole-week overview with cluster cards and optional day focus (067 FR-001 to FR-009, FR-025).*
 - **FR-008**: Whether a recurring slot may be created on a weekly rest day stays governed by 003;
   showing a day MUST NOT make it a teaching day.
 - **FR-009**: The demo school MUST include a programme that teaches on a weekly rest day, with a

@@ -42,25 +42,127 @@ enum LessonSubject: Equatable, Hashable, Sendable {
     }
 }
 
+/// 067 additive day metadata merged with 066 `Week.days`.
+struct TimetableDay: Equatable, Sendable, Decodable {
+    var date: String
+    var name: String
+    var off: String?
+    var lessonCount: Int?
+}
+
+/// 067 additive week model wrapping the generated 066 `Week` with `scopeLocked` and per-day `lessonCount`.
+struct TimetableWeek: Equatable, Sendable {
+    var wire: LessonWire.Week
+    var scopeLocked: String?
+    var dayCounts: [String: Int]
+
+    var from: String { wire.from }
+    var openDay: String? { wire.openDay }
+    var hours: [LessonWire.Hours] { wire.hours }
+    var lessons: [LessonWire.Lesson] { wire.lessons }
+    var movedAway: [LessonWire.Lesson] { wire.movedAway }
+    var preparing: Bool { wire.preparing }
+    var isScopeLockedWeekly: Bool { scopeLocked == "weekly" }
+    var days: [TimetableDay] {
+        wire.days.map { TimetableDay(date: $0.date, name: $0.name, off: $0.off, lessonCount: dayCounts[$0.date]) }
+    }
+
+    init(wire: LessonWire.Week, scopeLocked: String? = nil, dayCounts: [String: Int] = [:]) {
+        self.wire = wire
+        self.scopeLocked = scopeLocked
+        self.dayCounts = dayCounts
+    }
+
+    private struct Meta: Decodable {
+        var scopeLocked: String?
+        var days: [DayMeta]?
+        struct DayMeta: Decodable {
+            var date: String
+            var lessonCount: Int?
+        }
+    }
+
+    /// Decodes a 066/067 `GET /timetable/week` payload, tolerating absent `scopeLocked` / `lessonCount` for backwards compatibility.
+    static func decode(data: Data) throws -> TimetableWeek {
+        let decoder = JSONDecoder()
+        let wire = try decoder.decode(LessonWire.Week.self, from: data)
+        let meta = try? decoder.decode(Meta.self, from: data)
+        var counts: [String: Int] = [:]
+        for day in meta?.days ?? [] {
+            if let count = day.lessonCount { counts[day.date] = count }
+        }
+        return TimetableWeek(wire: wire, scopeLocked: meta?.scopeLocked, dayCounts: counts)
+    }
+}
+
 /// 066: the week the office can change (Android `LessonChangeViewModel`).
 protocol LessonChangeService: Sendable {
     /// The week that holds `date`; the current one without it.
     func week(_ date: String?, subject: LessonSubject) async throws -> LessonWire.Week
+    /// 067: the week or recurring regular timetable (`regular = true`) with per-day `lessonCount` and `scopeLocked`.
+    func week(_ date: String?, subject: LessonSubject, regular: Bool) async throws -> TimetableWeek
     func options(sessionId: String, week: String) async throws -> LessonWire.Options
     func preview(_ request: LessonWire.ChangeRequest) async throws -> LessonWire.Preview
+    func preview(_ request: LessonWire.ChangeRequest, regular: Bool) async throws -> LessonWire.Preview
     func apply(_ request: LessonWire.ConfirmRequest) async throws -> LessonWire.Change
+    func apply(_ request: LessonWire.ConfirmRequest, regular: Bool) async throws -> LessonWire.Change
     func recentChanges() async throws -> [LessonWire.Change]
     func undo(changeId: String, clientId: String) async throws -> LessonWire.Change
     func groupChoices() async throws -> [Sched.Ref]
     func slotChoices() async throws -> SlotChoices
 }
 
+extension LessonChangeService {
+    func week(_ date: String?, subject: LessonSubject, regular: Bool) async throws -> TimetableWeek {
+        TimetableWeek(wire: try await week(date, subject: subject), scopeLocked: regular ? "weekly" : nil)
+    }
+
+    func preview(_ request: LessonWire.ChangeRequest, regular: Bool) async throws -> LessonWire.Preview {
+        try await preview(request)
+    }
+
+    func apply(_ request: LessonWire.ConfirmRequest, regular: Bool) async throws -> LessonWire.Change {
+        try await apply(request)
+    }
+}
+
 extension LiveSchedulingService: LessonChangeService {
+    private static func jsonWithRegular(_ value: some Encodable) throws -> Data {
+        let encoded = try JSONEncoder().encode(value)
+        guard var object = try JSONSerialization.jsonObject(with: encoded) as? [String: Any] else {
+            throw APIError.transport(.unrecognized)
+        }
+        object["regular"] = true
+        return try JSONSerialization.data(withJSONObject: object)
+    }
+
+    private static var changeDecoder: JSONDecoder {
+        let decoder = JSONDecoder()
+        decoder.dateDecodingStrategy = .custom { decoder in
+            let container = try decoder.singleValueContainer()
+            return try LenientISO8601().decode(try container.decode(String.self))
+        }
+        return decoder
+    }
+
     func week(_ date: String?, subject: LessonSubject) async throws -> LessonWire.Week {
         try await lessonChanges.getTimetableWeek(
             path: .init(membershipId: membershipId),
             query: .init(week: date, subject: .init(rawValue: subject.kind), subjectId: subject.subjectId)
         ).ok.body.json
+    }
+
+    func week(_ date: String?, subject: LessonSubject, regular: Bool) async throws -> TimetableWeek {
+        var components = URLComponents()
+        components.path = "/m/\(membershipId)/timetable/week"
+        var items: [URLQueryItem] = [URLQueryItem(name: "subject", value: subject.kind)]
+        if !regular, let date { items.append(URLQueryItem(name: "week", value: date)) }
+        if let subjectId = subject.subjectId { items.append(URLQueryItem(name: "subjectId", value: subjectId)) }
+        if regular { items.append(URLQueryItem(name: "regular", value: "true")) }
+        components.queryItems = items
+        guard let path = components.string else { throw APIError.transport(.unrecognized) }
+        let data = try await api.queueData(.get, path: path, json: nil)
+        return try TimetableWeek.decode(data: data)
     }
 
     func options(sessionId: String, week: String) async throws -> LessonWire.Options {
@@ -75,11 +177,29 @@ extension LiveSchedulingService: LessonChangeService {
         ).ok.body.json
     }
 
+    func preview(_ request: LessonWire.ChangeRequest, regular: Bool) async throws -> LessonWire.Preview {
+        guard regular else { return try await preview(request) }
+        let data = try await api.sendJSON(
+            .post, path: "/m/\(membershipId)/timetable/changes/preview",
+            json: try Self.jsonWithRegular(request), operation: "previewTimetableChange"
+        )
+        return try JSONDecoder().decode(LessonWire.Preview.self, from: data)
+    }
+
     func apply(_ request: LessonWire.ConfirmRequest) async throws -> LessonWire.Change {
         let output = try await lessonChanges.applyTimetableChange(path: .init(membershipId: membershipId), body: .json(request))
         // 200: this `clientId` was already applied, when the first answer was lost.
         if case .ok(let done) = output { return try done.body.json }
         return try output.created.body.json
+    }
+
+    func apply(_ request: LessonWire.ConfirmRequest, regular: Bool) async throws -> LessonWire.Change {
+        guard regular else { return try await apply(request) }
+        let data = try await api.sendJSON(
+            .post, path: "/m/\(membershipId)/timetable/changes",
+            json: try Self.jsonWithRegular(request), operation: "applyTimetableChange"
+        )
+        return try Self.changeDecoder.decode(LessonWire.Change.self, from: data)
     }
 
     // shortcut: the first page only; page with `nextCursor` when a school outgrows it.
@@ -108,7 +228,11 @@ final class LessonChangeModel {
         case undone
     }
 
-    private(set) var week: LessonWire.Week?
+    private(set) var timetableWeek: TimetableWeek?
+    var week: LessonWire.Week? { timetableWeek?.wire }
+    /// True when editing the recurring regular timetable (`regular=true` or server `scopeLocked == "weekly"`).
+    let regular: Bool
+    var scopeLocked: Bool { regular || timetableWeek?.isScopeLockedWeekly == true }
     private(set) var recent: [LessonWire.Change] = []
     private(set) var groups: [Sched.Ref] = []
     private(set) var choices = SlotChoices()
@@ -148,14 +272,17 @@ final class LessonChangeModel {
     /// The new lesson a search result asked for (066 FR-043), taken once by the page.
     private var asked: [String: String]?
 
-    init(service: any LessonChangeService, today: String, query: [String: String] = [:]) {
+    init(service: any LessonChangeService, today: String, query: [String: String] = [:], regular: Bool = false) {
         self.service = service
         self.today = today
-        for kind in ["group", "teacher"] {
+        let regularQuery = query["regular"]
+        self.regular = regular || regularQuery == "1" || regularQuery == "true"
+        for kind in ["group", "teacher", "room"] {
             if let id = query[kind] { subject = LessonSubject(optionId: "\(kind):\(id)") }
         }
-        selectedDay = query["date"]
+        selectedDay = self.regular ? nil : query["date"]
         asked = query["once"] == nil ? nil : query
+        if self.regular { scope = .weekly }
     }
 
     // MARK: The week
@@ -171,21 +298,33 @@ final class LessonChangeModel {
     /// Lessons that left this day for another.
     var movedAway: [LessonWire.Lesson] { onDay(week?.movedAway ?? []) { $0.movedFrom ?? $0.date } }
 
+    /// Lesson count for a day strip cell: prefers server `lessonCount`, falling back to counting lessons on that date.
+    func dayLessonCount(_ item: TimetableDay) -> Int {
+        if let count = item.lessonCount { return count }
+        return (week?.lessons ?? []).filter { $0.date == item.date && (regular || $0.status != .cancelled) }.count
+    }
+
+    var dayCountsByDate: [String: Int] {
+        guard let timetableWeek else { return [:] }
+        return Dictionary(uniqueKeysWithValues: timetableWeek.days.map { ($0.date, dayLessonCount($0)) })
+    }
+
     private func onDay(_ all: [LessonWire.Lesson], _ date: (LessonWire.Lesson) -> String) -> [LessonWire.Lesson] {
         guard let day else { return [] }
         return all.filter { date($0) == day }.sorted { ($0.start, $0.group.name) < ($1.start, $1.group.name) }
     }
 
     /// What changes when the page must be read again.
-    var weekKey: String { "\(selectedDay ?? "")/\(subject.optionId)" }
+    var weekKey: String { regular ? "regular/\(subject.optionId)" : "\(selectedDay ?? "")/\(subject.optionId)" }
 
     func load() async {
-        let date = selectedDay, subject = subject
+        let date = regular ? nil : selectedDay, subject = subject, regular = regular
         failure = nil
         do {
-            let loaded = try await service.week(date, subject: subject)
+            let loaded = try await service.week(date, subject: subject, regular: regular)
             guard !Task.isCancelled, subject == self.subject else { return }
-            week = loaded
+            timetableWeek = loaded
+            if loaded.isScopeLockedWeekly { scope = .weekly }
             selectedDay = day
         } catch {
             if !Task.isCancelled { failure = APIError.from(error) }
@@ -220,7 +359,7 @@ final class LessonChangeModel {
         let teacher = choices.teachers.first { $0.id == subject.subjectId }
         return LessonAddModel(
             service: service, extra: extra, day: day, hours: start == nil ? week?.hours.first : nil, subject: subject,
-            teacherName: teacher?.name, start: start
+            teacherName: teacher?.name, start: start, regular: regular || scopeLocked
         )
     }
 
@@ -352,14 +491,14 @@ final class LessonChangeModel {
         defer { busy = false }
         sheetFailure = nil
         do {
-            let preview = try await service.preview(request)
+            let preview = try await service.preview(request, regular: regular || scopeLocked)
             // The sheet was closed meanwhile.
             guard step != nil else { return }
             if request.action != .teacher { newTeacher = nil }
             self.request = request
             self.preview = preview
-            // «هذه المرة فقط» first, and the least harm chosen for everything else (FR-010, FR-017).
-            scope = .once
+            // «هذه المرة فقط» first unless locked to the recurring weekly timetable (067 FR-020).
+            scope = scopeLocked ? .weekly : .once
             notifyFamilies = true
             replaceSingleChanges = false
             notSaved = false
@@ -370,10 +509,10 @@ final class LessonChangeModel {
         }
     }
 
-    var scopePreview: LessonWire.ScopePreview? { scope == .once ? preview?.once : preview?.weekly }
+    var scopePreview: LessonWire.ScopePreview? { (scopeLocked || scope == .weekly) ? preview?.weekly : preview?.once }
 
     /// Cancelling once is 038's own window, with its reasons and its notice.
-    var cancelsOnce: Bool { request?.action == .cancel && scope == .once }
+    var cancelsOnce: Bool { !scopeLocked && request?.action == .cancel && scope == .once }
 
     var canConfirm: Bool { !busy && (cancelsOnce || scopePreview?.allowed == true) }
 
@@ -385,6 +524,7 @@ final class LessonChangeModel {
             close()
             return request.sessionId
         }
+        let effectiveScope: Scope = scopeLocked ? .weekly : scope
         busy = true
         defer { busy = false }
         sheetFailure = nil
@@ -393,13 +533,13 @@ final class LessonChangeModel {
             let change = try await service.apply(.init(
                 value1: request,
                 value2: .init(
-                    clientId: clientId, scope: scope == .once ? .once : .weekly, notifyFamilies: notifyFamilies,
+                    clientId: clientId, scope: effectiveScope == .once ? .once : .weekly, notifyFamilies: notifyFamilies,
                     singleChanges: replaceSingleChanges ? .replace : .keep,
                     fingerprints: .init(additionalProperties: preview.fingerprints.additionalProperties)
                 )
-            ))
+            ), regular: regular || scopeLocked)
             // The day of the changed lesson opens (FR-004).
-            if request.action == .move, let date = request.date { selectedDay = date }
+            if !regular, request.action == .move, let date = request.date { selectedDay = date }
             close()
             toast = .done(change.id)
             await load()

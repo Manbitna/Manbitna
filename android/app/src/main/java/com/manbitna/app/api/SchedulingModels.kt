@@ -550,7 +550,7 @@ data class TimetableLesson(
     val movedFrom: String? = null,
 )
 
-data class WeekDay(val date: String, val name: String, val off: String? = null)
+data class WeekDay(val date: String, val name: String, val off: String? = null, val lessonCount: Int? = null)
 
 data class TimetableWeek(
     val from: String,
@@ -560,6 +560,8 @@ data class TimetableWeek(
     val movedAway: List<TimetableLesson>,
     /** A timetable is being prepared on the web (FR-046). */
     val preparing: Boolean,
+    /** `"weekly"` when showing the governing regular timetable (067 FR-020, FR-025). */
+    val scopeLocked: String? = null,
 )
 
 data class LessonFinding(val code: String, val severity: String, val text: String)
@@ -604,6 +606,8 @@ data class LessonChange(
     val teacherId: String? = null,
     val roomId: String? = null,
     val groupId: String? = null,
+    /** True when previewing against the governing regular timetable (067 FR-020). */
+    val regular: Boolean? = null,
 )
 
 data class ScopePreview(
@@ -639,6 +643,8 @@ data class ConfirmChange(
     val notifyFamilies: Boolean = true,
     /** keep or replace. */
     val singleChanges: String = "keep",
+    /** True when applying directly to the governing regular timetable (067 FR-020). */
+    val regular: Boolean? = null,
 )
 
 data class TimetableChange(

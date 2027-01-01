@@ -15,7 +15,7 @@ use db::timetable::reads::{Mark, SessionView};
 use i18n::{Args, Translator};
 
 use crate::render::SchoolFormat;
-use crate::ui::{DayShade, GridDay, GridSlot, GridTick, SessionMark, SlotSubject, WeekGrid, WeekNav, grid_hours};
+use crate::ui::{DayShade, GridDay, GridTick, SessionMark, WeekGrid};
 
 /// How one subject's name shows on a cell (feature 019 data-model.md "Cell").
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
@@ -80,132 +80,6 @@ pub fn query_sep(base: &str) -> char {
     if base.contains('?') { '&' } else { '?' }
 }
 
-/// The shared dated table, after the role's guarded session and calendar reads.
-#[allow(clippy::too_many_arguments)]
-pub fn week_grid(
-    views: &[SessionView],
-    calendar: &[db::timetable::reads::CalendarDay],
-    from: NaiveDate,
-    today: NaiveDate,
-    selected: Option<&str>,
-    base: &str,
-    tr: Translator,
-    fmt: &SchoolFormat,
-    links: impl Fn(&SessionView) -> CellLinks,
-) -> WeekGrid {
-    week_grid_with_holidays(views, calendar, from, today, selected, base, tr, fmt, links, false)
-}
-
-/// Office calendars can show the cancelled sessions on holidays as well as the day shading.
-#[allow(clippy::too_many_arguments)]
-pub fn week_grid_with_holidays(
-    views: &[SessionView], calendar: &[db::timetable::reads::CalendarDay], from: NaiveDate,
-    today: NaiveDate, selected: Option<&str>, base: &str, tr: Translator, fmt: &SchoolFormat,
-    links: impl Fn(&SessionView) -> CellLinks, include_holidays: bool,
-) -> WeekGrid {
-    let mins = |t: chrono::NaiveTime| t.hour() * 60 + t.minute();
-    let visible: Vec<_> = views.iter().filter(|v| v.date >= from && v.date < from + chrono::Duration::days(7) && (include_holidays || !v.is_holiday())).collect();
-    let (from_hour, hours) = grid_hours(visible.iter().map(|v| mins(v.start)).min(), visible.iter().map(|v| mins(v.end)).max());
-    let mut grid = WeekGrid {
-        label: tr.t("timetable-grid-label"),
-        from_hour,
-        hours,
-        selected_day: WeekGrid::selected(selected, today.weekday().number_from_monday() as i16),
-        week: Some(WeekNav {
-            label: tr.t_args("schedule-week-label", &Args::new().str("from", fmt.date(from)).str("to", fmt.date(from + chrono::Duration::days(6)))),
-            previous: format!("{base}{}week={}", query_sep(base), from - chrono::Duration::days(7)),
-            next: format!("{base}{}week={}", query_sep(base), from + chrono::Duration::days(7)),
-            current: base.to_string(),
-        }),
-        ..WeekGrid::default()
-    };
-    grid.days = (0..7)
-        .map(|offset| {
-            let date = from + chrono::Duration::days(offset);
-            let weekday = date.weekday().number_from_monday() as i16;
-            let date_label = fmt.date(date);
-            let date_day = date_label.split_whitespace().next().unwrap_or_default().to_string();
-            let mut day = GridDay {
-                weekday,
-                name: tr.t(&format!("weekday-{weekday}")),
-                date: date_label,
-                date_iso: date.to_string(),
-                is_today: date == today,
-                date_day,
-                href: format!("{base}{}week={from}&day={weekday}", query_sep(base)),
-                ..GridDay::default()
-            };
-            shade_day(&mut day, date, calendar, visible.iter().any(|v| v.date == date), tr);
-            // Older fixtures may represent a published holiday only by its cancelled session.
-            for v in views.iter().filter(|v| v.date == date && v.is_holiday()) {
-                if day.reason.is_empty() {
-                    let name = v.holiday_label.clone().unwrap_or_else(|| tr.t("wg-day-empty"));
-                    day.reason = name.clone();
-                    day.shade = Some(DayShade::Holiday { name });
-                }
-            }
-            day.slots = visible
-                .iter()
-                .filter(|v| v.date == date)
-                .map(|v| {
-                    let r = row(v, tr, fmt, "");
-                    let mut marks = session_marks(v);
-                    let CellLinks { primary, subjects, overlap, left, cancel, audio } = links(v);
-                    if left {
-                        marks.push(SessionMark::TeacherLeft);
-                    }
-                    if overlap {
-                        marks.push(SessionMark::Overlap);
-                    }
-                    let (title, sub, subjects) = match subjects {
-                        None => {
-                            let sub = if include_holidays {
-                                [v.teacher_name.as_deref().unwrap_or(""), r.room.as_str()].into_iter().filter(|s| !s.is_empty()).collect::<Vec<_>>().join(" · ")
-                            } else { r.room };
-                            (r.group, sub, Vec::new())
-                        }
-                        Some(l) => {
-                            let names = [(l.group, Some(r.group)), (l.teacher, v.teacher_name.clone()), (l.room, v.room_name.clone())];
-                            let shown = names
-                                .into_iter()
-                                .filter_map(|(name, label)| match (name, label.filter(|l| !l.is_empty())) {
-                                    (Name::Hidden, _) | (_, None) => None,
-                                    (Name::Plain, Some(label)) => Some(SlotSubject { label, href: String::new() }),
-                                    (Name::Link(href), Some(label)) => Some(SlotSubject { label, href }),
-                                })
-                                .collect();
-                            (String::new(), String::new(), shown)
-                        }
-                    };
-                    GridSlot {
-                        id: v.id.to_string(),
-                        href: primary,
-                        cancel_href: cancel,
-                        audio_href: audio.as_ref().map(|a| a.0.clone()).unwrap_or_default(),
-                        audio_label: audio.map(|a| a.1).unwrap_or_default(),
-                        weekday,
-                        title,
-                        sub,
-                        subjects,
-                        time: r.time,
-                        start: domain::timetable::format_time(v.start),
-                        end: domain::timetable::format_time(v.end),
-                        classes: WeekGrid::place(mins(v.start), mins(v.end)),
-                        session_marks: marks,
-                        notes: r.notes,
-                        cancelled: v.status == "cancelled",
-                        ..GridSlot::default()
-                    }
-                })
-                .collect();
-            day
-        })
-        .collect();
-    grid.ticks = (from_hour..from_hour + hours).map(|h| GridTick { label: fmt.digits(&format!("{h:02}:00")), classes: format!("wg-h{h} wg-m0") }).collect();
-    grid.assign_lanes();
-    grid
-}
-
 /// The shading of a day and its reason: a weekly rest day with no lesson, a holiday or a closure.
 fn shade_day(day: &mut GridDay, date: NaiveDate, calendar: &[db::timetable::reads::CalendarDay], has_lessons: bool, tr: Translator) {
     let Some(meta) = calendar.iter().find(|c| c.date == date) else { return };
@@ -233,6 +107,126 @@ fn shade_day(day: &mut GridDay, date: NaiveDate, calendar: &[db::timetable::read
 // ---------------------------------------------------------------------------------------------
 // The week drawn to scale (066 FR-002 to FR-005): the server places everything, in classes.
 
+/// 067 FR-001, FR-007: explicit calendar display mode replacing forced single-day collapse.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub enum AxisMode {
+    #[default]
+    Overview,
+    Focus,
+}
+
+impl AxisMode {
+    pub fn parse(value: Option<&str>) -> Self {
+        match value {
+            Some("focus") => Self::Focus,
+            _ => Self::Overview,
+        }
+    }
+
+    pub fn as_str(self) -> &'static str {
+        match self {
+            Self::Overview => "week",
+            Self::Focus => "focus",
+        }
+    }
+}
+
+/// 067 FR-003, FR-004: compact stacked card replacing 3+ overlapping lessons in `AxisMode::Overview`.
+#[derive(Clone, Debug, Default)]
+pub struct AxisCluster {
+    pub id: String,
+    pub classes: String,
+    pub count: usize,
+    pub count_label: String,
+    pub time_range: String,
+    pub preview_names: Vec<String>,
+    pub more_count: usize,
+    pub more_label: String,
+    pub has_modified: bool,
+    pub has_cancelled: bool,
+    pub has_extra: bool,
+    pub href: String,
+    pub full: String,
+}
+
+/// 067 FR-005, FR-006: one row inside the centered cluster modal.
+#[derive(Clone, Debug, Default)]
+pub struct ClusterLessonRow {
+    pub group: String,
+    pub time: String,
+    pub teacher: String,
+    pub room: String,
+    pub mark: String,
+    /// `late`, `absent`, `present`, or empty.
+    pub mark_tone: &'static str,
+    pub cancelled: bool,
+    pub href: String,
+}
+
+/// 067 FR-005, FR-006: centered dialog (bottom sheet on narrow screens) listing every lesson in a cluster.
+#[derive(Clone, Debug, Default)]
+pub struct ClusterDialog {
+    pub title: String,
+    pub subtitle: String,
+    pub rows: Vec<ClusterLessonRow>,
+    pub zoom_label: String,
+    pub zoom_href: String,
+    pub close_href: String,
+}
+
+/// 067 FR-018: hatched interval outside a teacher's recorded availability on office teacher views.
+#[derive(Clone, Debug, Default)]
+pub struct AxisUnavailable {
+    pub weekday: i16,
+    pub classes: String,
+}
+
+/// Build `CompactWeekNav` fields (`is_current` and `month_tag`) from the week start and today (067 FR-011).
+pub fn compact_week_meta(from: NaiveDate, today: NaiveDate, tr: Translator, fmt: &SchoolFormat) -> (bool, String) {
+    let last = from + chrono::Duration::days(6);
+    let is_current = (from..=last).contains(&today);
+    if is_current {
+        return (true, String::new());
+    }
+    let m1 = fmt.day_month(from);
+    let m2 = fmt.day_month(last);
+    let month_name = |s: String| s.split_whitespace().nth(1).unwrap_or(&s).to_string();
+    let (n1, n2) = (month_name(m1), month_name(m2));
+    let year = fmt.digits(&last.year().to_string());
+    let tag = if from.month() == last.month() && from.year() == last.year() {
+        format!("{n1} {year}")
+    } else {
+        tr.t_args("wg-month-tag-span", &Args::new().str("from", n1).str("to", n2).str("year", year))
+    };
+    (false, tag)
+}
+
+/// Build complementary unavailable intervals inside `[00:00, 24:00)` from weekly availability windows (067 FR-018).
+pub fn unavailable_from_availability(windows: &[(i16, NaiveTime, NaiveTime)]) -> Vec<(i16, NaiveTime, NaiveTime)> {
+    if windows.is_empty() {
+        return Vec::new();
+    }
+    let mut out = Vec::new();
+    for wd in 1i16..=7 {
+        let mut day_w: Vec<(NaiveTime, NaiveTime)> = windows.iter().filter(|(d, _, _)| *d == wd).map(|(_, s, e)| (*s, *e)).collect();
+        day_w.sort_unstable();
+        let mut cur = NaiveTime::from_hms_opt(0, 0, 0).unwrap();
+        let end_day = NaiveTime::from_hms_opt(23, 59, 0).unwrap();
+        for (s, e) in day_w {
+            if s > cur {
+                out.push((wd, cur, s));
+            }
+            if e > cur {
+                cur = e;
+            }
+        }
+        if cur < end_day {
+            out.push((wd, cur, end_day));
+        }
+    }
+    out
+}
+
 /// One lesson of the week shown.
 #[derive(Clone, Debug)]
 pub struct WeekLesson {
@@ -246,6 +240,8 @@ pub struct WeekLesson {
     /// A word on the block («ملغاة هذه المرة», «هذه المرة فقط»); empty for none.
     pub mark: String,
     pub cancelled: bool,
+    /// 067: true for one-off extra sessions (shows green dot on cluster cards and `present` chip in modal).
+    pub extra: bool,
     /// The lesson just changed.
     pub highlighted: bool,
     /// Where pressing it leads.
@@ -273,9 +269,19 @@ pub struct AxisInput<'a> {
     pub from: NaiveDate,
     /// The school's clock.
     pub now: NaiveDateTime,
-    /// The `?day=` parameter (ISO weekday): the day opened wide. After a change, the changed lesson's.
+    /// The `?day=` parameter (ISO weekday): the day opened wide in Focus mode.
     pub open: Option<&'a str>,
-    /// The page's address, for the day links; may carry a query.
+    /// 067 FR-001, FR-007: explicit calendar mode (`Overview` default, `Focus` opt-in).
+    pub mode: AxisMode,
+    /// 067 FR-019: true for recurring regular timetable (omits dates in day headers and today highlight).
+    pub recurring: bool,
+    /// 067 FR-005: active `?cluster=` key opening the centered cluster modal.
+    pub cluster: Option<&'a str>,
+    /// 067 FR-018: complementary unavailable intervals `(weekday, start, end)` for teacher views.
+    pub unavailable: &'a [(i16, NaiveTime, NaiveTime)],
+    /// 067 FR-022: read-only flag selecting the matching footer hint.
+    pub read_only: bool,
+    /// The page's address, for the day/mode/cluster links; may carry a query.
     pub base: &'a str,
     pub calendar: &'a [db::timetable::reads::CalendarDay],
     /// The lesson hours, read from the regular lessons; overlaps and repeats are fine.
@@ -301,17 +307,30 @@ pub struct WeekAxis {
     pub shut: Vec<String>,
     pub days: Vec<AxisDay>,
     pub selected_day: i16,
-    /// More than two lessons overlap somewhere: the open day is wide and the others are previews.
+    /// 067: current display mode.
+    pub mode: AxisMode,
+    /// True only when `mode == AxisMode::Focus` and there are no offered move places.
     pub one_open: bool,
     /// The most lessons side by side.
     pub lanes: usize,
+    pub recurring: bool,
+    pub overview_href: String,
+    pub focus_href: String,
+    pub hint: String,
+    pub has_unavailable: bool,
+    pub cluster_dialog: Option<ClusterDialog>,
 }
 
 #[derive(Clone, Debug, Default)]
 pub struct AxisDay {
     pub head: GridDay,
     pub narrow: bool,
+    pub zoomed: bool,
+    pub zoom_href: String,
+    pub lesson_count: usize,
     pub lessons: Vec<AxisLesson>,
+    pub clusters: Vec<AxisCluster>,
+    pub unavailable: Vec<AxisUnavailable>,
     pub places: Vec<AxisPlace>,
     /// The placement of the current-time line, on today only.
     pub now: Option<String>,
@@ -332,6 +351,7 @@ pub struct AxisLesson {
     /// Everything about the lesson, for the tooltip and screen readers.
     pub full: String,
     pub cancelled: bool,
+    pub extra: bool,
     pub highlighted: bool,
     pub href: String,
     /// It shares its time with another lesson.
@@ -412,6 +432,11 @@ pub fn week_axis(input: AxisInput<'_>, tr: Translator, fmt: &SchoolFormat) -> We
         }
     }
 
+    let week_q = if input.recurring { String::new() } else { format!("week={}&", input.from) };
+    let mode_q = if input.mode == AxisMode::Focus { "view=focus&" } else { "view=week&" };
+    let sep = query_sep(input.base);
+    let url_of = |extra: &str| format!("{}{sep}{extra}", input.base);
+
     let mut axis = WeekAxis {
         label: tr.t("timetable-grid-label"),
         from_minute: lo,
@@ -420,55 +445,170 @@ pub fn week_axis(input: AxisInput<'_>, tr: Translator, fmt: &SchoolFormat) -> We
         lines: format!("wg-m{}", (60 - lo % 60) % 60 / 5),
         ticks: (lo.div_ceil(60)..hi.div_ceil(60)).map(|h| GridTick { label: fmt.digits(&format!("{h:02}:00")), classes: top(h * 60) }).collect(),
         shut,
+        mode: input.mode,
+        recurring: input.recurring,
         lanes: 1,
+        has_unavailable: !input.unavailable.is_empty(),
         ..WeekAxis::default()
     };
 
     let today = input.now.date();
+    let cluster_mode = input.mode == AxisMode::Overview && input.places.is_empty();
+    let mut matched_dialog: Option<ClusterDialog> = None;
+
     for &date in &days {
         let weekday = date.weekday().number_from_monday() as i16;
+        let is_today = !input.recurring && date == today;
+        let short_date = if input.recurring { String::new() } else { fmt.day_month(date) };
         let mut head = GridDay {
             weekday,
             name: tr.t(&format!("weekday-{weekday}")),
-            date: fmt.date(date),
+            date: short_date.clone(),
             date_iso: date.to_string(),
-            date_day: fmt.date(date).split_whitespace().next().unwrap_or_default().to_string(),
-            is_today: date == today,
-            href: format!("{}{}week={}&day={weekday}", input.base, query_sep(input.base), input.from),
+            date_day: if input.recurring { String::new() } else { short_date.split_whitespace().next().unwrap_or_default().to_string() },
+            is_today,
+            href: url_of(&format!("{week_q}{mode_q}day={weekday}")),
             ..GridDay::default()
         };
-        let mut lessons: Vec<&WeekLesson> = shown.iter().copied().filter(|l| l.date == date).collect();
-        shade_day(&mut head, date, input.calendar, !lessons.is_empty(), tr);
-        lessons.sort_by(|a, b| (a.start, a.end, &a.group).cmp(&(b.start, b.end, &b.group)));
-        let times: Vec<(u32, u32)> = lessons.iter().map(|l| (minute(l.start) / 5 * 5, minute(l.end).div_ceil(5) * 5)).collect();
-        let lessons = lessons
-            .iter()
-            .zip(lanes(&times))
-            .zip(&times)
-            .map(|((l, (lane, count, width)), &(a, b))| {
-                let count = count.min(MAX_LANES);
-                axis.lanes = axis.lanes.max(count);
-                let range = span(fmt, l.start, l.end);
-                let usual = hours.contains(&(minute(l.start), minute(l.end)));
-                AxisLesson {
-                    id: l.id.clone(),
-                    classes: format!("{} wg-i{} wg-n{count} wg-w{}", place(a, b), lane.min(count - 1), width.min(count)),
-                    start: domain::timetable::format_time(l.start),
-                    end: domain::timetable::format_time(l.end),
-                    full: [&l.group, &l.teacher, &l.room, &range, &l.mark].into_iter().filter(|s| !s.is_empty()).map(String::as_str).collect::<Vec<_>>().join(" · "),
-                    group: l.group.clone(),
-                    teacher: l.teacher.clone(),
-                    room: l.room.clone(),
-                    mark: l.mark.clone(),
-                    time: if usual { String::new() } else { range },
-                    cancelled: l.cancelled,
-                    highlighted: l.highlighted,
-                    href: l.href.clone(),
-                    shared: count > 1,
-                    movable: l.movable.clone(),
+        let mut day_lessons: Vec<&WeekLesson> = shown.iter().copied().filter(|l| l.date == date).collect();
+        shade_day(&mut head, date, input.calendar, !day_lessons.is_empty(), tr);
+        day_lessons.sort_by(|a, b| (a.start, a.end, &a.group).cmp(&(b.start, b.end, &b.group)));
+        let lesson_count = day_lessons.len();
+        let times: Vec<(u32, u32)> = day_lessons.iter().map(|l| (minute(l.start) / 5 * 5, minute(l.end).div_ceil(5) * 5)).collect();
+        let laned = lanes(&times);
+
+        let build_card = |l: &WeekLesson, (lane, count, width): (usize, usize, usize), (a, b): (u32, u32)| {
+            let count = count.min(MAX_LANES);
+            let range = span(fmt, l.start, l.end);
+            let usual = hours.contains(&(minute(l.start), minute(l.end)));
+            AxisLesson {
+                id: l.id.clone(),
+                classes: format!("{} wg-i{} wg-n{count} wg-w{}", place(a, b), lane.min(count - 1), width.min(count)),
+                start: domain::timetable::format_time(l.start),
+                end: domain::timetable::format_time(l.end),
+                full: [&l.group, &l.teacher, &l.room, &range, &l.mark].into_iter().filter(|s| !s.is_empty()).map(String::as_str).collect::<Vec<_>>().join(" · "),
+                group: l.group.clone(),
+                teacher: l.teacher.clone(),
+                room: l.room.clone(),
+                mark: l.mark.clone(),
+                time: if usual { String::new() } else { range },
+                cancelled: l.cancelled,
+                extra: l.extra,
+                highlighted: l.highlighted,
+                href: l.href.clone(),
+                shared: count > 1,
+                movable: l.movable.clone(),
+            }
+        };
+
+        let mut out_lessons = Vec::new();
+        let mut out_clusters = Vec::new();
+
+        if cluster_mode {
+            // Connected overlap components: peak lanes <= 2 render as cards, 3+ collapse into AxisCluster.
+            let mut first = 0;
+            while first < day_lessons.len() {
+                let (mut last, mut end_m) = (first + 1, times[first].1);
+                while last < day_lessons.len() && times[last].0 < end_m {
+                    end_m = end_m.max(times[last].1);
+                    last += 1;
                 }
+                let peak = laned[first..last].iter().map(|x| x.1).max().unwrap_or(1);
+                if peak >= 3 {
+                    let group = &day_lessons[first..last];
+                    let cs = times[first..last].iter().map(|t| t.0).min().unwrap_or(lo);
+                    let ce = times[first..last].iter().map(|t| t.1).max().unwrap_or(cs + 60);
+                    let cid = format!("{weekday}-{cs}-{ce}");
+                    let count = group.len();
+                    let min_start = group.iter().map(|l| l.start).min().unwrap();
+                    let max_end = group.iter().map(|l| l.end).max().unwrap();
+                    let time_range = span(fmt, min_start, max_end);
+                    let show_max = if ce - cs >= 90 { 2 } else { 1 };
+                    let preview_names: Vec<String> = group.iter().take(show_max).map(|l| l.group.clone()).collect();
+                    let more_count = count.saturating_sub(preview_names.len());
+                    let count_label = tr.t_args("wg-cluster-count", &Args::new().num("count", count as i64));
+                    let more_label = if more_count > 0 { tr.t_args("wg-cluster-more", &Args::new().num("count", more_count as i64)) } else { String::new() };
+                    let has_modified = group.iter().any(|l| !l.cancelled && !l.extra && !l.mark.is_empty());
+                    let has_cancelled = group.iter().any(|l| l.cancelled);
+                    let has_extra = group.iter().any(|l| l.extra);
+                    let full_names = group.iter().map(|l| l.group.as_str()).collect::<Vec<_>>().join("، ");
+                    let full = format!("{count_label} · {time_range} · {full_names}");
+                    if input.cluster == Some(cid.as_str()) {
+                        let rows = group
+                            .iter()
+                            .map(|l| {
+                                let (mark, mark_tone) = if l.cancelled {
+                                    (if l.mark.is_empty() { tr.t("wg-cancelled") } else { l.mark.clone() }, "absent")
+                                } else if l.extra {
+                                    (if l.mark.is_empty() { tr.t("extra-mark") } else { l.mark.clone() }, "present")
+                                } else if !l.mark.is_empty() {
+                                    (l.mark.clone(), "late")
+                                } else {
+                                    (String::new(), "")
+                                };
+                                ClusterLessonRow {
+                                    group: l.group.clone(),
+                                    time: span(fmt, l.start, l.end),
+                                    teacher: l.teacher.clone(),
+                                    room: l.room.clone(),
+                                    mark,
+                                    mark_tone,
+                                    cancelled: l.cancelled,
+                                    href: l.href.clone(),
+                                }
+                            })
+                            .collect();
+                        let sub_when = if input.recurring { head.name.clone() } else { format!("{} {}", head.name, head.date) };
+                        matched_dialog = Some(ClusterDialog {
+                            title: tr.t_args("wg-cluster-title", &Args::new().num("count", count as i64)),
+                            subtitle: format!("{sub_when} · {time_range}"),
+                            rows,
+                            zoom_label: tr.t_args("wg-cluster-zoom", &Args::new().str("day", head.name.clone())),
+                            zoom_href: url_of(&format!("{week_q}view=focus&day={weekday}")),
+                            close_href: url_of(&format!("{week_q}view=week")),
+                        });
+                    }
+                    out_clusters.push(AxisCluster {
+                        href: url_of(&format!("{week_q}view=week&cluster={cid}")),
+                        id: cid,
+                        classes: place(cs, ce),
+                        count,
+                        count_label,
+                        time_range,
+                        preview_names,
+                        more_count,
+                        more_label,
+                        has_modified,
+                        has_cancelled,
+                        has_extra,
+                        full,
+                    });
+                } else {
+                    for i in first..last {
+                        axis.lanes = axis.lanes.max(laned[i].1.min(MAX_LANES));
+                        out_lessons.push(build_card(day_lessons[i], laned[i], times[i]));
+                    }
+                }
+                first = last;
+            }
+        } else {
+            for (i, &l) in day_lessons.iter().enumerate() {
+                axis.lanes = axis.lanes.max(laned[i].1.min(MAX_LANES));
+                out_lessons.push(build_card(l, laned[i], times[i]));
+            }
+        }
+
+        let unavailable: Vec<AxisUnavailable> = input
+            .unavailable
+            .iter()
+            .filter(|(wd, _, _)| *wd == weekday)
+            .filter_map(|(_, s, e)| {
+                let a = (minute(*s) / 5 * 5).max(lo);
+                let b = (minute(*e).div_ceil(5) * 5).min(hi);
+                (b > a).then(|| AxisUnavailable { weekday, classes: place(a, b) })
             })
             .collect();
+
         let now = minute(input.now.time());
         let mut offered: Vec<&WeekPlace> = input.places.iter().filter(|x| x.date == date).collect();
         offered.sort_by_key(|x| (x.start, x.end));
@@ -489,21 +629,44 @@ pub fn week_axis(input: AxisInput<'_>, tr: Translator, fmt: &SchoolFormat) -> We
                 }
             })
             .collect();
-        axis.days.push(AxisDay { now: (head.is_today && (lo..hi).contains(&now)).then(|| top(now)), head, lessons, places, narrow: false });
+        axis.days.push(AxisDay {
+            now: (head.is_today && (lo..hi).contains(&now)).then(|| top(now)),
+            head,
+            lesson_count,
+            lessons: out_lessons,
+            clusters: out_clusters,
+            unavailable,
+            places,
+            narrow: false,
+            zoomed: false,
+            zoom_href: String::new(),
+        });
     }
 
-    // Today opens first, otherwise the first teaching day (FR-004).
+    // Today opens first, otherwise the first teaching day.
     let teaches = |d: &&AxisDay| !matches!(d.head.shade, Some(DayShade::RestDay | DayShade::Holiday { .. }));
     let default = axis.days.iter().filter(teaches).find(|d| d.head.is_today).or_else(|| axis.days.iter().find(teaches));
     let default = default.map_or_else(|| input.from.weekday().number_from_monday() as i16, |d| d.head.weekday);
     axis.selected_day = WeekGrid::selected(input.open, default);
-    axis.one_open = axis.lanes > 2 && input.places.is_empty();
+    axis.overview_href = url_of(&format!("{week_q}view=week"));
+    axis.focus_href = url_of(&format!("{week_q}view=focus&day={}", axis.selected_day));
+    axis.one_open = input.mode == AxisMode::Focus && input.places.is_empty();
     if !input.places.is_empty() {
         axis.lanes = 1;
     }
+    let focused_name = axis.days.iter().find(|d| d.head.weekday == axis.selected_day).map(|d| d.head.name.clone()).unwrap_or_default();
+    axis.hint = match (axis.one_open, input.read_only) {
+        (true, _) => tr.t_args("wg-hint-focus", &Args::new().str("day", focused_name)),
+        (false, true) => tr.t("wg-hint-readonly"),
+        (false, false) => tr.t("wg-hint-overview"),
+    };
     for day in &mut axis.days {
+        day.zoomed = axis.one_open && day.head.weekday == axis.selected_day;
         day.narrow = axis.one_open && day.head.weekday != axis.selected_day;
+        // Clicking the currently zoomed day header returns to the whole-week overview (067 FR-007).
+        day.zoom_href = if day.zoomed { axis.overview_href.clone() } else { url_of(&format!("{week_q}view=focus&day={}", day.head.weekday)) };
     }
+    axis.cluster_dialog = matched_dialog;
     axis
 }
 
@@ -1069,6 +1232,7 @@ mod tests {
             room: "room".into(),
             mark: String::new(),
             cancelled: false,
+            extra: false,
             highlighted: false,
             href: format!("/lesson/{id}"),
             movable: String::new(),
@@ -1081,9 +1245,31 @@ mod tests {
     }
 
     fn axis_of(lessons: &[WeekLesson], open: Option<&str>, now: NaiveDateTime) -> WeekAxis {
+        axis_with_mode(lessons, open, now, AxisMode::Overview, None, &[])
+    }
+
+    fn axis_with_mode(lessons: &[WeekLesson], open: Option<&str>, now: NaiveDateTime, mode: AxisMode, cluster: Option<&str>, unavailable: &[(i16, NaiveTime, NaiveTime)]) -> WeekAxis {
         let (tr, fmt) = setup();
         let hours = [(time(8, 0), time(9, 0)), (time(9, 0), time(10, 0)), (time(14, 0), time(16, 0))];
-        week_axis(AxisInput { from: sunday(), now, open, base: "/week?by=all", calendar: &[], hours: &hours, lessons, places: &[] }, tr, &fmt)
+        week_axis(
+            AxisInput {
+                from: sunday(),
+                now,
+                open,
+                mode,
+                recurring: false,
+                cluster,
+                unavailable,
+                read_only: false,
+                base: "/week?by=all",
+                calendar: &[],
+                hours: &hours,
+                lessons,
+                places: &[],
+            },
+            tr,
+            &fmt,
+        )
     }
 
     #[test]
@@ -1110,19 +1296,46 @@ mod tests {
     }
 
     #[test]
-    fn a_third_overlap_opens_one_day_and_narrows_the_others() {
+    fn overview_clusters_three_or_more_and_focus_opens_one_day() {
         let (sun, mon) = (sunday(), sunday().succ_opt().unwrap());
         let mut week = vec![lesson("a", sun, (8, 0), (9, 0)), lesson("b", sun, (8, 0), (9, 0))];
         let at = mon.and_time(time(8, 0));
         let two = axis_of(&week, None, at);
-        assert!(!two.one_open && two.days.iter().all(|d| !d.narrow));
-        week.push(lesson("c", sun, (8, 30), (9, 30)));
-        let three = axis_of(&week, None, at);
-        assert!(three.one_open);
-        assert_eq!((three.lanes, three.selected_day), (3, 1), "today opens first");
-        assert_eq!(three.days.iter().filter(|d| !d.narrow).map(|d| d.head.weekday).collect::<Vec<_>>(), [1]);
-        assert_eq!(axis_of(&week, Some("7"), at).selected_day, 7, "the asked or changed day");
-        assert_eq!(axis_of(&week, None, at + chrono::Duration::days(30)).selected_day, 7, "otherwise the first day");
+        assert!(!two.one_open && two.days[0].clusters.is_empty() && two.days[0].lessons.len() == 2);
+
+        let mut c = lesson("c", sun, (8, 30), (9, 30));
+        c.extra = true;
+        let mut d = lesson("d", sun, (8, 30), (9, 30));
+        d.cancelled = true;
+        week.push(c);
+        week.push(d);
+
+        // Overview mode keeps all seven days equal and emits one cluster card with status flags.
+        let overview = axis_of(&week, None, at);
+        assert!(!overview.one_open);
+        assert!(overview.days.iter().all(|day| !day.narrow));
+        assert_eq!(overview.days[0].clusters.len(), 1);
+        assert!(overview.days[0].lessons.is_empty());
+        let cl = &overview.days[0].clusters[0];
+        assert_eq!(cl.count, 4);
+        assert!(cl.has_extra && cl.has_cancelled && !cl.has_modified);
+        assert_eq!(cl.more_count, 2);
+
+        // Opening the cluster builds the modal with ordered rows and a zoom link.
+        let with_modal = axis_with_mode(&week, None, at, AxisMode::Overview, Some(&cl.id), &[]);
+        let dialog = with_modal.cluster_dialog.expect("cluster modal");
+        assert_eq!(dialog.rows.len(), 4);
+        assert!(dialog.zoom_href.contains("view=focus&day=7"));
+        assert!(dialog.rows.iter().any(|r| r.mark_tone == "present"));
+        assert!(dialog.rows.iter().any(|r| r.mark_tone == "absent"));
+
+        // Focus mode expands the chosen day and narrows the other six.
+        let focus = axis_with_mode(&week, None, at, AxisMode::Focus, None, &[]);
+        assert!(focus.one_open);
+        assert_eq!((focus.lanes, focus.selected_day), (4, 1), "today opens first");
+        assert_eq!(focus.days.iter().filter(|d| !d.narrow).map(|d| d.head.weekday).collect::<Vec<_>>(), [1]);
+        assert_eq!(axis_with_mode(&week, Some("7"), at, AxisMode::Focus, None, &[]).selected_day, 7);
+        assert!(axis_with_mode(&week, Some("7"), at, AxisMode::Focus, None, &[]).days[0].zoom_href.contains("view=week"));
     }
 
     #[derive(askama::Template)]
@@ -1139,12 +1352,18 @@ mod tests {
         let mut week: Vec<_> = ["a", "b", "c"].iter().map(|id| lesson(id, sun, (8, 0), (9, 0))).collect();
         week[0].highlighted = true;
         week.push(WeekLesson { mark: "مرة".into(), cancelled: true, ..lesson("d", sun.succ_opt().unwrap(), (8, 30), (9, 30)) });
-        let w = axis_of(&week, None, sun.and_time(time(8, 0)));
-        let html = Page { w, tr: setup().0 }.render().unwrap();
+        // Focus view draws wide day + narrow preview strips.
+        let wf = axis_with_mode(&week, None, sun.and_time(time(8, 0)), AxisMode::Focus, None, &[(7, time(10, 0), time(12, 0))]);
+        let html = Page { w: wf, tr: setup().0 }.render().unwrap();
         assert!(html.contains("title=\"group a · teacher · room · ") && html.contains("aria-label=\"group a · "));
-        assert!(html.contains("data-hl") && html.contains("data-cancelled") && html.contains("wg-now") && html.contains("wg-shut"));
-        assert!(html.contains("wg-bar") && html.contains("data-narrow") && html.contains("href=\"/week?by=all&#38;week=2027-01-10&#38;day=1\""), "{html}");
+        assert!(html.contains("data-hl") && html.contains("data-cancelled") && html.contains("wg-now") && html.contains("wg-shut") && html.contains("wg-unavail"));
+        assert!(html.contains("wg-bar") && html.contains("data-narrow") && html.contains("view=focus"), "{html}");
         assert!(html.contains("wg-h1 wg-m0 wg-lh1 wg-lm0") && !html.contains("style="), "{html}");
+
+        // Overview view draws a cluster card and compact metadata.
+        let wo = axis_of(&week, None, sun.and_time(time(8, 0)));
+        let ov_html = Page { w: wo, tr: setup().0 }.render().unwrap();
+        assert!(ov_html.contains("wg-cluster") && ov_html.contains("cluster=7-480-540") && !ov_html.contains("style="), "{ov_html}");
     }
 
     #[test]
@@ -1155,7 +1374,7 @@ mod tests {
     }
 
     #[test]
-    fn dated_grid_shades_holidays_and_partial_closures_without_losing_other_sessions() {
+    fn dated_axis_shades_holidays_and_partial_closures_without_losing_other_sessions() {
         use db::timetable::reads::{CalendarDay, CalendarShade};
         let (tr, fmt) = setup();
         let v = view();
@@ -1166,26 +1385,19 @@ mod tests {
             },
             CalendarDay { date: from + chrono::Duration::days(5), rest: true, teaching: false, exceptions: Vec::new() },
         ];
-        let grid = week_grid(&[v.clone()], &calendar, from, v.date, Some("6"), "/week", tr, &fmt, |_| String::from("/session").into());
-        assert_eq!(grid.days.len(), 7);
-        let day = grid.days.iter().find(|d| d.date_iso == v.date.to_string()).unwrap();
-        assert!(day.is_today && day.shade.is_some());
-        assert_eq!(day.slots.len(), 1, "a partial closure cannot hide an unaffected session");
-        assert!(day.reason.contains("حلقة القرآن"));
-        assert_eq!(grid.selected_day, 6);
-        assert!(grid.days[5].reason.contains("عطلة أسبوعية"));
-        let mut holiday = v;
-        holiday.status = "cancelled".into();
-        holiday.cancel_reason = Some("holiday".into());
-        holiday.holiday_label = Some("عطلة الشتاء".into());
-        let grid = week_grid(&[holiday.clone()], &[], from, holiday.date, None, "/week", tr, &fmt, |_| CellLinks::default());
-        assert!(grid.days[3].slots.is_empty());
-        assert!(grid.days[3].reason.contains("عطلة الشتاء"));
-        let office = week_grid_with_holidays(&[holiday.clone()], &[], from, holiday.date, None, "/week", tr, &fmt, |_| "/session".to_string().into(), true);
-        let entries = office.days[3].slots.iter().chain(office.days[3].overflow.iter().flat_map(|o| &o.slots)).collect::<Vec<_>>();
-        assert_eq!(entries.len(), 1, "the office calendar keeps the cancelled dated session selectable");
-        assert_eq!(entries[0].href, "/session");
-        assert!(entries[0].cancelled);
+        let lesson = WeekLesson { id: v.id.to_string(), date: v.date, start: v.start, end: v.end, group: v.group_label.clone(), teacher: String::new(), room: String::new(), mark: String::new(), cancelled: false, extra: false, highlighted: false, href: "/session".into(), movable: String::new() };
+        let axis = week_axis(
+            AxisInput { from, now: v.date.and_time(v.start), open: Some("6"), mode: AxisMode::Focus, recurring: false, cluster: None, unavailable: &[], read_only: false, base: "/week", calendar: &calendar, hours: &[], lessons: &[lesson], places: &[] },
+            tr,
+            &fmt,
+        );
+        assert_eq!(axis.days.len(), 7);
+        let day = axis.days.iter().find(|d| d.head.date_iso == v.date.to_string()).unwrap();
+        assert!(day.head.is_today && day.head.shade.is_some());
+        assert_eq!(day.lessons.len(), 1, "a partial closure cannot hide an unaffected session");
+        assert!(day.head.reason.contains("حلقة القرآن"));
+        assert_eq!(axis.selected_day, 6);
+        assert!(axis.days[5].head.reason.contains("عطلة أسبوعية"));
     }
 
     #[test]
@@ -1232,29 +1444,5 @@ mod tests {
         assert_eq!(found, [a.id, b.id].into_iter().collect(), "back to back is not a clash, nor another day");
         b.status = "cancelled".into();
         assert!(overlaps(&[a, b]).is_empty(), "a cancelled session clashes with nothing");
-    }
-
-    #[test]
-    fn a_subject_cell_hides_its_own_kind_and_links_only_what_the_viewer_may_open() {
-        let (tr, fmt) = setup();
-        let mut v = view();
-        v.teacher_name = Some("أمينة".into());
-        v.room_name = Some("الغرفة ٢".into());
-        let from = v.date - chrono::Duration::days(3);
-        let links = SubjectLinks { group: Name::Hidden, teacher: Name::Link("/t".into()), room: Name::Plain };
-        let grid = week_grid(&[v.clone()], &[], from, v.date, None, "/week", tr, &fmt, |_| CellLinks {
-            primary: "/change".into(),
-            subjects: Some(links.clone()),
-            overlap: true,
-            ..CellLinks::default()
-        });
-        let day = grid.days.iter().find(|d| d.date_iso == v.date.to_string()).unwrap();
-        // Two marks make the cell a count to open (015 FR-005): look there too.
-        let slot = day.slots.iter().chain(day.overflow.iter().flat_map(|o| &o.slots)).next().unwrap();
-        assert!(slot.title.is_empty() && slot.sub.is_empty(), "the group page does not repeat the group");
-        let names: Vec<_> = slot.subjects.iter().map(|s| (s.label.as_str(), s.href.as_str())).collect();
-        assert_eq!(names, [("أمينة", "/t"), ("الغرفة ٢", "")]);
-        assert_eq!(slot.href, "/change");
-        assert!(slot.session_marks.iter().any(|m| m.key() == "subject-week-overlap"));
     }
 }

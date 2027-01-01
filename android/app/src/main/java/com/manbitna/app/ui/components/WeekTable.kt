@@ -72,6 +72,8 @@ data class MbWeekTableDay(
     val isToday: Boolean = false,
     /** A weekly rest day, shaded with its reason. Lessons on it (a weekend programme) still show. */
     val restDay: Boolean = false,
+    /** Number of non-holiday lessons on this day (067 FR-025). Falls back to counting placed lessons when null. */
+    val lessonCount: Int? = null,
 )
 
 private val WIDE_FROM = 600.dp
@@ -183,20 +185,21 @@ private fun DaySwitcher(days: List<MbWeekTableDay>, counts: Map<Int, Int>, selec
     val type = LocalMbType.current
     val space = LocalMbSpacing.current
     val shape = RoundedCornerShape(space.radiusControl)
+    val digits = LocalMbDigits.current
     val today = stringResource(R.string.wg_today)
     val rest = stringResource(R.string.wg_rest_day)
     val none = stringResource(R.string.wg_day_empty)
-    // One row of equal cells: the weekday, and under it the day of the month (no month: the week is one page).
+    // One row of equal cells: weekday, day of the month, and lesson count (067 FR-025).
     val labelStyle = type.caption.copy(fontWeight = FontWeight(600))
     MbDayStrip(days.size, selectedIndex, 4.dp, widestText(days.map { it.label }, labelStyle) + 4.dp) { index, cell ->
             val day = days[index]
             val on = index == selectedIndex
-            val lessonsToday = counts[index] ?: 0
+            val lessonsToday = day.lessonCount ?: (counts[index] ?: 0)
             val spoken = listOfNotNull(
                 day.label, day.dateLabel,
                 today.takeIf { day.isToday },
                 rest.takeIf { day.restDay },
-                none.takeIf { lessonsToday == 0 },
+                if (lessonsToday == 0) none else digits.format(lessonsToday),
             ).joinToString("، ")
             Column(
                 modifier = cell
@@ -227,6 +230,14 @@ private fun DaySwitcher(days: List<MbWeekTableDay>, counts: Map<Int, Int>, selec
                 (day.dayNumber ?: day.dateLabel)?.let {
                     BasicText(it, style = type.bodyStrong.copy(color = if (on) colors.onMain else colors.fg2), maxLines = 1)
                 }
+                BasicText(
+                    digits.format(lessonsToday),
+                    style = type.caption.copy(
+                        color = if (on) colors.onMain else colors.fg2,
+                        fontFeatureSettings = "tnum",
+                    ),
+                    maxLines = 1,
+                )
             }
     }
 }

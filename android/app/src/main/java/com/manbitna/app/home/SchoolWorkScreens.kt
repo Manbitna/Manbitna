@@ -281,6 +281,7 @@ internal fun SchedulingDestination(
                         roomId = id.takeIf { vm.subject == "room" },
                     ).apply { asked["start"]?.let(::pickStart) }
                 },
+                today = today,
             )
         }
         SchoolPage.Staff, SchoolPage.Employees -> {
@@ -356,6 +357,9 @@ internal fun SchedulingDestination(
             val kind = requireNotNull(SubjectKindRoute.of(route.relatedId))
             val subject = WeekSubject(kind, route.requiredId)
             val vm = rememberKept("subject-week", api, subject) { SubjectWeekViewModel(api) }
+            val editVm = if (access.office && kind in setOf(SubjectKind.Group, SubjectKind.Teacher, SubjectKind.Room)) {
+                rememberKept("subject-edit", api, subject) { LessonChangeViewModel(api) }
+            } else null
             SubjectWeekScreen(
                 vm = vm,
                 subject = subject,
@@ -364,6 +368,7 @@ internal fun SchedulingDestination(
                 week = route.date?.let { runCatching { LocalDate.parse(it) }.getOrNull() },
                 weekendDays = weekendDays,
                 arabicIndic = arabicIndic,
+                monthNames = monthNames,
                 loadHeading = {
                     when (kind) {
                         SubjectKind.Group -> api.getGroup(subject.id).let { SubjectHeading(it.label, !it.archived) }
@@ -381,6 +386,10 @@ internal fun SchedulingDestination(
                 },
                 onBack = back,
                 modifier = modifier,
+                editVm = editVm,
+                onCancelOnce = { open(SchoolRoute(SchoolPage.SessionCancellation, it)) },
+                onReportAbsence = { id: String -> open(SchoolRoute(SchoolPage.ReportTeacherAbsence, id)) }
+                    .takeIf { access.allows(SchoolPage.ReportTeacherAbsence) },
             )
         }
         SchoolPage.Timetables -> {

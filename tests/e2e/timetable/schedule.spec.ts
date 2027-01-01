@@ -1,14 +1,9 @@
-// Everyone's own timetable and the office's today (feature 003 US6 T107; quickstart V18, V20; FR-018 to FR-020).
+// Everyone's own timetable and the office's today (feature 003 US6 T107; feature 067 T030; quickstart V18, V20;
+// FR-018 to FR-020).
 //
-// Runs against the devserver with a fresh seeded database, which holds Sidr's published timetable (tools/seed T090).
-// Fixture people never sign in on their own: cookies come from sessionCookies (auth/support.ts). The test publishes
-// three one-off changes as the director (a room change for the teacher's group, a room change for the guardian's
-// child's group, and a session left without a teacher), reads the teacher's week, the child's week and the director's
-// today, and puts everything back. The desktop and phone projects share one database: the `timetable` lock, and dates of
-// each project's own.
-//
-// By the lead's rule (009 research R8) no `toHaveScreenshot` on app pages: they show live dates. RTL is asserted by
-// structure (direction, language, no horizontal scroll). Fictional data only.
+// Runs against the devserver with a fresh seeded database, which holds Sidr's published timetable (tools/seed T090)
+// and Nour's second-school fixture (Sat-Sun weekend, Europe/Paris, Arabic-Indic digits). Fixture people never sign in
+// on their own: cookies come from sessionCookies (auth/support.ts). Fictional data only.
 import { rowAction } from '../rows';
 import { test, expect, type Page } from '@playwright/test';
 import { AMINA as AMINA_EMAIL, DIRECTOR, needsDatabase, sessionCookies } from '../auth/support';
@@ -21,6 +16,7 @@ test.setTimeout(180_000);
 test.use({ actionTimeout: 15_000, navigationTimeout: 20_000 });
 
 const SALMA = '01930000-0000-7000-8000-000000090045'; // Amina's daughter, in the second group
+const NOUR_DIRECTOR = 'director@nour.example.test';
 
 async function expectRtl(page: Page) {
   await expect(page.locator('html')).toHaveAttribute('dir', 'rtl');
@@ -48,15 +44,20 @@ test('V18 V20 the teacher, the guardian and the director each see their own time
     await draftChange(director, { teacher_id: '' }, 'المعلّمة في إجازة');
     await publishAll(director);
 
-    // --- the teacher: her own week, her group's change marked with the usual room, never a colleague's session
+    // --- the teacher: her own week on the unified read-only calendar
     const teacher = await browser.newContext({ ...info.project.use, baseURL, storageState: undefined });
     await teacher.addCookies(await sessionCookies(browser, baseURL!, AMINA_EMAIL));
     const t = await teacher.newPage();
     await t.goto(`/s/sidr/teacher/schedule?week=${monday}&day=1`);
     await expectRtl(t);
-    const mine = t.locator('[data-testid=session-row]', { hasText: 'الأولى أ' }).filter({ hasText: 'معدّلة' });
+    await expect(t.getByTestId('week-axis')).toBeVisible();
+    await expect(t.getByTestId('week-nav')).toBeVisible();
+    await expect(t.getByTestId('week-view-switch')).toBeVisible();
+    await expect(t.locator('[data-move]')).toHaveCount(0);
+    await expect(t.getByTestId('version-switch')).toHaveCount(0);
+    const mine = t.locator('.wg-lesson', { hasText: 'الأولى أ' }).filter({ hasText: 'معدّلة' });
     await expect(mine).toHaveCount(1);
-    await expect(mine.getByTestId('session-note')).toContainText('غرفة ٣ بدل غرفة ١');
+    await expect(mine).toContainText('غرفة ٣');
     await expect(t.locator('body')).not.toContainText('الثانية ب');
     await expect(t.locator('body')).not.toContainText('العربية للمبتدئين');
     // The Tuesday session without a teacher is no longer hers.
@@ -67,7 +68,7 @@ test('V18 V20 the teacher, the guardian and the director each see their own time
     expect((await t.goto('/s/sidr/teacher/office/changes'))?.status()).toBe(403);
     await teacher.close();
 
-    // --- the guardian (the same person, in her other role): the child's week with the mark and the usual room
+    // --- the guardian (the same person, in her other role): the child's week on the unified read-only calendar
     const guardian = await browser.newContext({ ...info.project.use, baseURL, storageState: undefined });
     await guardian.addCookies(await sessionCookies(browser, baseURL!, AMINA_EMAIL));
     const g = await guardian.newPage();
@@ -77,9 +78,14 @@ test('V18 V20 the teacher, the guardian and the director each see their own time
     await g.goto(`/s/sidr/guardian/child/${SALMA}/schedule?week=${sunday}&day=7`);
     await expectRtl(g);
     await expect(g.locator('h1')).toContainText('جدول الحصص');
-    const child = g.locator('[data-testid=session-row]', { hasText: 'الثانية ب' }).filter({ hasText: 'معدّلة' });
+    await expect(g.getByTestId('week-axis')).toBeVisible();
+    await expect(g.getByTestId('week-nav')).toBeVisible();
+    await expect(g.getByTestId('week-view-switch')).toBeVisible();
+    await expect(g.locator('[data-move]')).toHaveCount(0);
+    await expect(g.getByTestId('version-switch')).toHaveCount(0);
+    const child = g.locator('.wg-lesson', { hasText: 'الثانية ب' }).filter({ hasText: 'معدّلة' });
     await expect(child).toHaveCount(1);
-    await expect(child.getByTestId('session-note')).toContainText('غرفة ٣ بدل غرفة ٢');
+    await expect(child).toContainText('غرفة ٣');
     // Nothing of the mother's own teaching is mixed in.
     await expect(g.locator('body')).not.toContainText('الأولى أ');
     await expect(g.locator('body')).not.toContainText('الثالثة أ');
@@ -119,4 +125,23 @@ test('V18 V20 the teacher, the guardian and the director each see their own time
     await director.goto(`/s/sidr/director/office/today?date=${tuesday}`);
     await expect(director.getByTestId('session-row').filter({ hasText: 'بلا معلّم' })).toHaveCount(0);
   });
+});
+
+test('second school (nour) renders unified timetables in RTL with Arabic-Indic digits', async ({ browser, baseURL }, info) => {
+  const ctx = await browser.newContext({ ...info.project.use, baseURL, storageState: undefined });
+  await ctx.addCookies(await sessionCookies(browser, baseURL!, NOUR_DIRECTOR));
+  const nour = await ctx.newPage();
+  await nour.goto('/s/nour/director/office/timetables');
+  await expectRtl(nour);
+  await expect(nour.getByTestId('week-axis')).toBeVisible();
+  await expect(nour.getByTestId('week-nav')).toBeVisible();
+  await expect(nour.getByTestId('week-view-switch')).toBeVisible();
+  expect(await nour.locator('.wg-axis').textContent()).toMatch(/[٠-٩]/);
+
+  await nour.goto('/s/nour/director/office/timetables/regular');
+  await expectRtl(nour);
+  await expect(nour.getByTestId('week-axis')).toBeVisible();
+  await expect(nour.getByTestId('week-nav')).toHaveCount(0);
+  await expect(nour.getByTestId('regular-summary')).toContainText(/[٠-٩]/);
+  await ctx.close();
 });

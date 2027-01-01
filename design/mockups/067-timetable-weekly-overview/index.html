@@ -1,0 +1,131 @@
+<!doctype html>
+<html lang="en" dir="ltr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Manbitna · 067 · Unified weekly timetable &amp; overview (mockup)</title>
+<link href="https://fonts.googleapis.com/css2?family=Figtree:ital,wght@0,400..700;1,400&display=swap" rel="stylesheet">
+<style>
+body{margin:0;background:#FAF9F7;color:#1C1B19;font:16px/1.6 Figtree,system-ui,sans-serif}
+main{max-width:1330px;margin:0 auto;padding:48px 24px 120px}
+h1{font-size:34px;line-height:1.2;margin:0;font-weight:650;letter-spacing:-0.015em}
+h2{font-size:23px;margin:64px 0 6px;font-weight:650;letter-spacing:-0.01em}
+p{color:#57534C;max-width:86ch;margin:6px 0}
+nav{display:flex;flex-wrap:wrap;gap:6px 20px;margin-top:20px;padding-top:16px;border-top:1px solid #E4E0D8;font-size:15px}
+a{color:inherit;text-underline-offset:4px}
+table{width:100%;border-collapse:collapse;font-size:15px;line-height:1.5;margin-top:14px}
+th,td{text-align:left;vertical-align:top;padding:10px 16px 10px 0;border-bottom:1px solid #E4E0D8}
+th{color:#57534C;font-weight:600}
+td:first-child{width:22%;font-weight:600}
+.ar{font-family:'IBM Plex Sans Arabic','Geeza Pro',sans-serif}
+figure{margin:28px 0 0}
+figcaption{margin-bottom:10px;max-width:94ch;color:#57534C;font-size:15px}
+figcaption b{color:#1C1B19}
+.scroll{overflow-x:auto;padding-bottom:4px}
+iframe{display:block;border:0;background:#fff}
+iframe.web{width:1280px;height:940px;border:1px solid #D8D2C6;border-radius:12px}
+.phones{display:flex;flex-wrap:wrap;gap:36px 28px}
+.phones figure{width:min-content}
+.two{display:flex;gap:16px}
+.fr{border:8px solid #1C1B19;border-radius:36px;overflow:hidden;width:390px;height:800px}
+.fr.ios{border-radius:52px}
+.fr iframe{width:390px;height:800px}
+ol.q{padding-left:22px;max-width:92ch}
+ol.q li{margin:0 0 12px}
+ol.q b{display:block;color:#1C1B19}
+ol.q span{color:#57534C}
+.pill{display:inline-block;padding:1px 8px;border:1px solid #D8D2C6;border-radius:999px;font-size:12px;color:#57534C;vertical-align:middle;margin-left:6px}
+</style></head><body><main>
+<h1>067 · Unified weekly timetable &amp; overview</h1>
+<p>Brings back the full 7-day week overview alongside on-demand day zoom, adopts the compact segmented week selector across every timetable screen, and uses the same scale grid and 066 edit flow everywhere: office week, group, teacher, room, regular timetable, draft, teacher view, and guardian view.</p>
+<p><b>Every frame is interactive.</b> Toggle <span class="ar">الأسبوع</span> and <span class="ar">تركيز يوم</span>, click any day header, open a stacked cluster card, step weeks, switch subject filters, or edit lessons inside the group and regular views. All data is fictional; Friday 1 January 2027 is today.</p>
+<nav id="toc"></nav>
+
+<section id="why">
+<h2>1 · What changes</h2>
+<table>
+<thead><tr><th>Area</th><th>Today (066 / PR #196)</th><th>Proposed (067)</th></tr></thead>
+<tbody>
+<tr><td>Week overview vs zoom</td><td>Whenever any slot has 3 or more concurrent lessons, <code>week_axis</code> forces one day wide and collapses the other 6 days into 70px strips. You lose the week overview.</td><td>Default is an equal 7-day overview. Single and paired lessons render as cards; 3+ overlapping lessons collapse into a cluster card showing count, time range, first two names, and change dots. Clicking <span class="ar">تركيز يوم</span> or any day header zooms that day wide while keeping the other 6 days beside it as strips.</td></tr>
+<tr><td>Week selector bar</td><td>The main office week uses arrow circles plus a long bilingual Gregorian/Hijri sentence. PR #196 put a segmented selector on the group page, still beside that long sentence.</td><td>Every dated timetable uses the compact 3-part segmented control (<bdi dir="rtl" class="ar">الأسبوع السابق</bdi>, <bdi dir="rtl" class="ar">هذا الأسبوع</bdi>, <bdi dir="rtl" class="ar">الأسبوع التالي</bdi>) without the verbose range sentence. A small month tag appears only when you leave the current week.</td></tr>
+<tr><td>Consistency across screens</td><td>Three separate renderers exist: <code>week_axis</code> on the office week and drafts, the legacy <code>of-week</code> table on groups and the regular timetable, and <code>wg::week_grid</code> on teachers, rooms, and families.</td><td>One component renders every timetable screen on web and shares the same 066 click-to-edit dialogs for every editable office surface. Teacher and guardian views stay read only.</td></tr>
+</tbody>
+</table>
+</section>
+
+<div id="sections"></div>
+
+<section id="questions">
+<h2>7 · Open product questions</h2>
+<p>Each frame follows the recommended answer below. Full spec notes are in <a href="NOTES.md">NOTES.md</a>.</p>
+<ol class="q">
+<li><b>Which view opens first on the office timetable?</b><span>Recommended: Whole-Week Overview, because it gives the director the full week immediately. Day Focus stays one tap away on any day header or the toolbar switch.</span></li>
+<li><b>What happens when you click a cluster card?</b><span>Recommended: open a centered modal listing all lessons in that slot (each clickable into the 066 action dialog) with a primary action to zoom that day. That lets staff fix one lesson in two clicks without collapsing the week.</span></li>
+<li><b>Should the week bar drop the date range completely?</b><span>Recommended: drop the verbose sentence and rely on day header dates (e.g. 28 ديسمبر through 3 جانفي). Show a small month/year pill only when browsing another week.</span></li>
+<li><b>Should edits on the Regular Timetable apply directly?</b><span>Recommended: yes, scoped to <span class="ar">كل أسبوع</span> without showing the <span class="ar">هذه المرة فقط</span> option.</span></li>
+<li><b>Do teachers and guardians get the same visual grid?</b><span>Recommended: yes, using the same scale grid and segmented week selector, kept read only (teachers still have <span class="ar">إضافة حصة إضافية</span> in the header band).</span></li>
+<li><b>Should the Student timetable on the office side also move to the unified grid?</b><span>Recommended: yes, read only, in the same change so legacy <code>wg::week_grid</code> can be retired.</span></li>
+</ol>
+</section>
+</main>
+<script src="shell.js"></script>
+<script>
+const root = document.getElementById('sections');
+const toc = document.getElementById('toc');
+const el = (h, p) => { const t = document.createElement('template'); t.innerHTML = h.trim(); return p.appendChild(t.content.firstChild); };
+const run = (c) => `<script src="app.js"><\/script><script>boot(document.getElementById('app'),${JSON.stringify(c)})<\/script>`;
+const head = SHELL[0].slice(0, SHELL[0].indexOf('<body>'));
+
+const webFrame = (cfg, parent) => {
+  const f = el('<iframe class="web" title="web mockup"></iframe>', el('<div class="scroll"></div>', parent));
+  const top = buildShell(cfg.role || 'office', cfg.nav || 'الجدول');
+  f.srcdoc = top + '<div id="app" class="stack"></div>' + SHELL[1].replace('</body>', run(cfg) + '</body>');
+};
+const phonePair = (cfg, parent) => {
+  const two = el('<div class="two"></div>', parent);
+  for (const os of ['and', 'ios']) {
+    const f = el(`<div class="fr ${os}"><iframe title="${os} mockup"></iframe></div>`, two).firstChild;
+    f.srcdoc = head + `<body class="phone ${os}">${SPRITE}<div id="app"></div>${run({ ...cfg, os })}</body></html>`;
+  }
+};
+
+const SECTIONS = [
+  ['office', '2 · Office weekly timetable', 'Default Whole-Week Overview plus on-demand Day Focus and the compact segmented week bar.', [
+    ['w', { page: 'office', mode: 'week' }, '<b>Whole-Week Overview (default).</b> Seven equal columns. Slots with 3 or more overlapping lessons collapse into a cluster card showing count, time range, first two names, and change dots. No verbose week sentence in the toolbar.'],
+    ['w', { page: 'office', mode: 'week', step: 'cluster', clusterIds: ['f14a','f14b','f14c','f14d','f14e'] }, '<b>Cluster modal.</b> Clicking the 5-lesson Friday 14:00–16:00 card opens a centered list of all five lessons. Click any row to edit it directly, or click <span class="ar">تكبير يوم الجمعة</span> to zoom the column.'],
+    ['w', { page: 'office', mode: 'focus', focusDay: 4 }, '<b>Day Focus (Friday zoomed).</b> All five concurrent 14:00–16:00 lessons sit side by side in full detail. The other six days stay as narrow strips showing day, date, count, and proportional bars.'],
+    ['w', { page: 'office', mode: 'week', week: 1 }, '<b>Next week state.</b> Stepping forward updates header dates, removes the active tint from <span class="ar">هذا الأسبوع</span> so it acts as a jump-back button, and shows a compact month tag.'],
+    ['w', { page: 'office', mode: 'week', by: 't:0' }, '<b>Filtered to one teacher.</b> Because no slot has 3+ overlaps for <span class="ar">أمينة بن علي</span>, every card shows full detail across all seven columns.'],
+  ]],
+  ['subjects', '3 · Group, teacher & room timetables', 'Same scale grid, same segmented week bar, and the same 066 edit dialogs across every record page.', [
+    ['w', { page: 'group', nav: 'المجموعات', by: 'g:0', mode: 'week' }, '<b>Group timetable.</b> Replaces the legacy <code>of-week</code> table. Uses the segmented week selector without the long range sentence, and places the timetable version selector (<span class="ar">الجدول الحالي</span> / <span class="ar">مسوّدة رمضان</span>) in the same toolbar dropdown slot as the global table.'],
+    ['w', { page: 'group', nav: 'المجموعات', by: 'g:0', mode: 'week', step: 'menu', id: 'f08a' }, '<b>Direct editing on the group page.</b> Clicking a lesson opens the exact same 066 action modal used on the main office week.'],
+    ['w', { page: 'teacher-record', nav: 'المعلّمون', by: 't:0', mode: 'week' }, '<b>Teacher timetable.</b> Replaces <code>wg::week_grid</code>. Unavailable hours show with a subtle diagonal hatch, and lessons open the 066 action modal.'],
+    ['w', { page: 'room', by: 'r:0', mode: 'week' }, '<b>Room timetable.</b> Shows every group using <span class="ar">قاعة 1</span> to scale, with direct editing for room swaps or moves.'],
+  ]],
+  ['regular', '4 · Regular timetable & prepared draft', 'Recurring schedules and drafts share the exact same layout and interaction model.', [
+    ['w', { page: 'regular', mode: 'week' }, '<b>Regular timetable.</b> Replaces the old <code>of-week</code> table. Because it is recurring, there is no date stepper; edits save straight to <span class="ar">كل أسبوع</span> without asking <span class="ar">هذه المرة فقط</span>.'],
+    ['w', { page: 'draft', mode: 'week' }, '<b>Prepared draft (Ramadan).</b> Same Whole-Week Overview and Day Focus toggle, plus the <span class="ar">أوقات الحصص</span> bulk hour control in the toolbar.'],
+  ]],
+  ['roles', '5 · Teacher & guardian timetables (read only)', 'Consistent scale grid and compact week selector for teachers and families, without edit actions.', [
+    ['w', { page: 'teacher-self', role: 'teacher', mode: 'week' }, '<b>Teacher (<span class="ar">جدولي</span>).</b> Same scale grid and segmented week selector. Read only, with <span class="ar">إضافة حصة إضافية</span> in the header band.'],
+    ['w', { page: 'guardian', role: 'guardian', mode: 'week' }, '<b>Guardian child timetable.</b> Child switcher pills above the unified panel, read-only cards with changed/cancelled labels, and the compact week bar.'],
+  ]],
+  ['phones', '6 · Android & iPhone parity', 'Phones keep the single-day list for legibility and adopt the same compact segmented week selector and 7-day strip with lesson counts.', [
+    ['p', { page: 'group', by: 'g:0' }, '<b>Office group timetable.</b> Compact segmented week bar, 7-day strip showing counts, tap any row to open the 066 bottom sheet.'],
+    ['p', { page: 'regular' }, '<b>Office regular timetable.</b> Recurring weekday strip with count indicators; no week stepper.'],
+    ['p', { page: 'guardian' }, '<b>Guardian timetable.</b> Same compact week selector, child switcher pills, and read-only lesson cards.'],
+  ]],
+];
+
+el('<a href="#why">1 · What changes</a>', toc);
+for (const [id, title, desc, frames] of SECTIONS) {
+  el(`<a href="#${id}">${title}</a>`, toc);
+  const sec = el(`<section id="${id}"><h2>${title}</h2><p>${desc}</p></section>`, root);
+  const container = frames[0][0] === 'p' ? el('<div class="phones"></div>', sec) : sec;
+  for (const [kind, cfg, caption] of frames) {
+    const fig = el(`<figure><figcaption>${caption}</figcaption></figure>`, container);
+    if (kind === 'w') webFrame(cfg, fig);
+    else phonePair(cfg, fig);
+  }
+}
+el('<a href="#questions">7 · Open product questions</a>', toc);
+</script>
+</body></html>

@@ -1,7 +1,15 @@
 package com.manbitna.app.schedule
 
 import com.manbitna.app.ui.theme.LocalMbSpacing
-import com.manbitna.app.ui.components.MbIconButton
+import androidx.compose.foundation.layout.defaultMinSize
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.Icon
+import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.semantics.selected
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.draw.clip
@@ -37,13 +45,16 @@ import com.manbitna.app.ui.components.MbLesson
 import com.manbitna.app.ui.components.MbWeekTable
 import com.manbitna.app.ui.components.MbWeekTableDay
 import com.manbitna.app.ui.components.minutesOf
+import com.manbitna.app.ui.formatMonthYear
 import com.manbitna.app.ui.formatShortDate
+import com.manbitna.app.ui.monthName
 import com.manbitna.app.ui.theme.LocalMbColors
 import com.manbitna.app.ui.theme.LocalMbType
 import com.manbitna.app.ui.timeRange
 import com.manbitna.app.ui.uiLanguage
 import com.manbitna.app.ui.weekdayName
 import java.time.LocalDate
+import java.time.YearMonth
 
 /**
  * The seven days of the school week that holds [anchor], starting on the school's first day of
@@ -85,12 +96,14 @@ internal fun SessionWeekTable(
     val changed = stringResource(R.string.schedule_chip_changed)
     val teacherLeft = stringResource(R.string.schedule_needs_teacher_ended)
     val tableDays = days.map { day ->
+        val dateText = day.toString()
         MbWeekTableDay(
             label = weekdayName(day, language),
             dateLabel = formatShortDate(day, language, monthNames, digits),
             dayNumber = digits.format(day.dayOfMonth.toString()),
             isToday = day == today,
             restDay = day.dayOfWeek.value in weekendDays,
+            lessonCount = sessions.count { it.sessionDate == dateText && it.status != "cancelled" },
         )
     }
     val lessons = sessions.mapNotNull { s ->
@@ -155,10 +168,36 @@ internal fun overlappingIds(sessions: List<SessionView>): Set<String> {
     }.mapTo(mutableSetOf()) { it.id }
 }
 
-/** One pill: previous, the week's dates, next; the dates lead back to this week when another shows (048 FR-022). */
+/** Compact month/year tag shown under the week bar when viewing a week other than today's (067 FR-025). */
+@Composable
+internal fun weekMonthTag(
+    first: LocalDate,
+    last: LocalDate,
+    language: String,
+    monthNames: String?,
+    digits: MbDigits,
+): String = when {
+    first.monthValue == last.monthValue && first.year == last.year ->
+        formatMonthYear(YearMonth.from(first), language, monthNames, digits)
+    first.year == last.year -> stringResource(
+        R.string.wg_month_tag_span,
+        monthName(first.monthValue, language, monthNames),
+        monthName(last.monthValue, language, monthNames),
+        digits.format(last.year),
+    )
+    else -> "${formatMonthYear(YearMonth.from(first), language, monthNames, digits)} / ${formatMonthYear(YearMonth.from(last), language, monthNames, digits)}"
+}
+
+/**
+ * Compact 3-part segmented week selector (067 FR-025): previous | this week | next.
+ * `this week` uses the school main tint only on the current week; off it, it becomes an untinted
+ * jump-back and a compact [monthTag] pill appears below. In RTL, `ic_arrow_left` auto-mirrors to
+ * `→` at the start (right) and `ic_arrow_right` auto-mirrors to `←` at the end (left).
+ */
 @Composable
 internal fun WeekNavigator(
-    label: String,
+    isCurrent: Boolean,
+    monthTag: String? = null,
     onPrevious: () -> Unit,
     onNext: () -> Unit,
     onCurrent: (() -> Unit)?,
@@ -167,21 +206,113 @@ internal fun WeekNavigator(
     val colors = LocalMbColors.current
     val space = LocalMbSpacing.current
     val type = LocalMbType.current
-    Row(
-        modifier.fillMaxWidth().clip(CircleShape).background(colors.raised).border(space.hair, colors.line, CircleShape),
-        verticalAlignment = Alignment.CenterVertically,
+    val shape = RoundedCornerShape(space.radiusControl)
+    val prevFull = stringResource(R.string.schedule_week_prev_label)
+    val thisFull = stringResource(R.string.schedule_week_this_label)
+    val nextFull = stringResource(R.string.schedule_week_next_label)
+    Column(
+        modifier = modifier.fillMaxWidth(),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.spacedBy(space.s1),
     ) {
-        MbIconButton(R.drawable.ic_chevron_left, stringResource(R.string.schedule_week_prev), onPrevious)
-        Column(
+        Row(
             Modifier
-                .weight(1f)
-                .then(if (onCurrent != null) Modifier.clickable(role = Role.Button, onClick = onCurrent) else Modifier)
-                .padding(vertical = space.s1),
-            horizontalAlignment = Alignment.CenterHorizontally,
+                .fillMaxWidth()
+                .clip(shape)
+                .background(colors.raised)
+                .border(space.hair, colors.line, shape),
+            verticalAlignment = Alignment.CenterVertically,
         ) {
-            BasicText(label, style = type.bodyStrong.copy(color = colors.fg, textAlign = TextAlign.Center))
-            if (onCurrent != null) BasicText(stringResource(R.string.schedule_week_back), style = type.small.copy(color = colors.mainText))
+            Row(
+                Modifier
+                    .weight(1f)
+                    .defaultMinSize(minHeight = space.control)
+                    .clickable(role = Role.Button, onClick = onPrevious)
+                    .semantics(mergeDescendants = true) { contentDescription = prevFull }
+                    .padding(horizontal = space.s2, vertical = space.s1),
+                horizontalArrangement = Arrangement.Center,
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Icon(
+                    painter = painterResource(R.drawable.ic_arrow_left),
+                    contentDescription = null,
+                    tint = colors.fg,
+                    modifier = Modifier.size(16.dp),
+                )
+                Spacer(Modifier.width(4.dp))
+                BasicText(
+                    stringResource(R.string.schedule_week_prev_short),
+                    style = type.small.copy(color = colors.fg, fontWeight = FontWeight(600)),
+                    maxLines = 1,
+                    softWrap = false,
+                    overflow = TextOverflow.Ellipsis,
+                )
+            }
+            Spacer(Modifier.width(space.hair).height(24.dp).background(colors.line))
+            Row(
+                Modifier
+                    .weight(1.25f)
+                    .defaultMinSize(minHeight = space.control)
+                    .background(if (isCurrent) colors.mainTint else colors.raised)
+                    .then(if (!isCurrent && onCurrent != null) Modifier.clickable(role = Role.Button, onClick = onCurrent) else Modifier)
+                    .semantics(mergeDescendants = true) {
+                        selected = isCurrent
+                        contentDescription = thisFull
+                    }
+                    .padding(horizontal = space.s2, vertical = space.s1),
+                horizontalArrangement = Arrangement.Center,
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                BasicText(
+                    thisFull,
+                    style = type.small.copy(
+                        color = if (isCurrent) colors.mainText else colors.fg,
+                        fontWeight = FontWeight(600),
+                        textAlign = TextAlign.Center,
+                    ),
+                    maxLines = 1,
+                    softWrap = false,
+                    overflow = TextOverflow.Ellipsis,
+                )
+            }
+            Spacer(Modifier.width(space.hair).height(24.dp).background(colors.line))
+            Row(
+                Modifier
+                    .weight(1f)
+                    .defaultMinSize(minHeight = space.control)
+                    .clickable(role = Role.Button, onClick = onNext)
+                    .semantics(mergeDescendants = true) { contentDescription = nextFull }
+                    .padding(horizontal = space.s2, vertical = space.s1),
+                horizontalArrangement = Arrangement.Center,
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                BasicText(
+                    stringResource(R.string.schedule_week_next_short),
+                    style = type.small.copy(color = colors.fg, fontWeight = FontWeight(600)),
+                    maxLines = 1,
+                    softWrap = false,
+                    overflow = TextOverflow.Ellipsis,
+                )
+                Spacer(Modifier.width(4.dp))
+                Icon(
+                    painter = painterResource(R.drawable.ic_arrow_right),
+                    contentDescription = null,
+                    tint = colors.fg,
+                    modifier = Modifier.size(16.dp),
+                )
+            }
         }
-        MbIconButton(R.drawable.ic_chevron_right, stringResource(R.string.schedule_week_next), onNext)
+        if (!isCurrent && !monthTag.isNullOrBlank()) {
+            BasicText(
+                monthTag,
+                modifier = Modifier
+                    .clip(RoundedCornerShape(space.radiusPill))
+                    .background(colors.surface)
+                    .border(space.hair, colors.line, RoundedCornerShape(space.radiusPill))
+                    .padding(horizontal = space.s3, vertical = 2.dp),
+                style = type.caption.copy(color = colors.fg2, fontFeatureSettings = "tnum"),
+                maxLines = 1,
+            )
+        }
     }
 }

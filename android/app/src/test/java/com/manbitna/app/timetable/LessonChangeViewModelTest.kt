@@ -17,10 +17,13 @@ import com.manbitna.app.api.TimetableWeek
 import com.manbitna.app.api.TransportFailure
 import com.manbitna.app.api.WeekDay
 import com.manbitna.app.api.confirmChangeJson
+import com.manbitna.app.api.lessonChangeJson
 import com.manbitna.app.api.parseLessonOptions
+import com.manbitna.app.api.parseTimetableWeek
 import kotlinx.coroutines.runBlocking
 import org.json.JSONObject
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotEquals
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
@@ -42,6 +45,8 @@ class LessonChangeViewModelTest {
 
     private inner class Api : FakeSchedulingApi() {
         var weekCalls = mutableListOf<Triple<String?, String, String?>>()
+        var regularCalls = mutableListOf<Boolean?>()
+        var scopeLockedResponse: String? = null
         var optionCalls = 0
         val previews = mutableListOf<LessonChange>()
         val confirmed = mutableListOf<ConfirmChange>()
@@ -54,11 +59,19 @@ class LessonChangeViewModelTest {
             fail?.let { fail = null; throw ProblemException(it) }
         }
 
-        override suspend fun getTimetableWeek(week: String?, subject: String, subjectId: String?): TimetableWeek {
+        override suspend fun getTimetableWeek(week: String?, subject: String, subjectId: String?, regular: Boolean?): TimetableWeek {
             weekCalls.add(Triple(week, subject, subjectId))
+            regularCalls.add(regular)
             val from = week ?: "2027-01-10"
-            return TimetableWeek(from, "2027-01-12", listOf(WeekDay(from, "الأحد"), WeekDay("2027-01-12", "الثلاثاء")), listOf(other, lesson),
-                listOf(other.copy(sessionId = "s-3", date = "2027-01-13", movedFrom = "2027-01-12")), false)
+            return TimetableWeek(
+                from,
+                "2027-01-12",
+                listOf(WeekDay(from, "الأحد", lessonCount = 0), WeekDay("2027-01-12", "الثلاثاء", lessonCount = 2)),
+                listOf(other, lesson),
+                listOf(other.copy(sessionId = "s-3", date = "2027-01-13", movedFrom = "2027-01-12")),
+                false,
+                scopeLocked = scopeLockedResponse ?: if (regular == true) "weekly" else null,
+            )
         }
 
         override suspend fun getLessonOptions(sessionId: String, week: String): LessonOptions {
@@ -265,5 +278,61 @@ class LessonChangeViewModelTest {
         assertEquals("راحة", options.times.single().warnings.single().text)
         assertEquals("s", options.swaps.single().swapWith?.sessionId)
         assertEquals("10:00", options.teachers.single().busyUntil)
+    }
+
+    @Test
+    fun regularModeLocksScopeToWeeklyAndPropagatesRegularFlag() = runBlocking {
+        val api = Api()
+        val vm = LessonChangeViewModel(api, regular = true)
+        vm.load()
+        assertTrue(vm.isRegular)
+        assertEquals(listOf(true), api.regularCalls)
+        assertNull(api.weekCalls.single().first)
+
+        // Week navigation is a no-op on the recurring regular timetable.
+        vm.moveWeek(1)
+        vm.goToCurrentWeek()
+        assertEquals(1, api.weekCalls.size)
+
+        vm.open(lesson)
+        vm.moveTo("2027-01-12", "14:00", "15:00")
+        assertEquals(LessonStep.Confirm, vm.step)
+        assertEquals("weekly", vm.scope)
+        assertEquals(true, api.previews.single().regular)
+
+        // Even if a caller mutates scope or cancels, regular mode confirms strictly as weekly.
+        vm.scope = "once"
+        assertNull(vm.confirm())
+        val sent = api.confirmed.single()
+        assertEquals("weekly", sent.scope)
+        assertEquals(true, sent.regular)
+        assertEquals(true, sent.change.regular)
+
+        // Cancelling in regular mode does not leave to the once-only 038 flow.
+        vm.open(lesson)
+        vm.cancelLesson()
+        vm.scope = "once"
+        assertNull(vm.confirm())
+        assertEquals("cancel", api.confirmed.last().change.action)
+        assertEquals("weekly", api.confirmed.last().scope)
+    }
+
+    @Test
+    fun speaks067WeekDeltaAndOptionalRegularField() {
+        val parsed = parseTimetableWeek(
+            JSONObject(
+                """{"from":"2027-01-10","openDay":"2027-01-12","scopeLocked":"weekly","days":[{"date":"2027-01-10","name":"الأحد","lessonCount":3},{"date":"2027-01-11","name":"الإثنين"}],"lessons":[],"movedAway":[],"preparing":false}""",
+            ),
+        )
+        assertEquals("weekly", parsed.scopeLocked)
+        assertEquals(3, parsed.days[0].lessonCount)
+        assertNull(parsed.days[1].lessonCount)
+
+        val withoutRegular = lessonChangeJson(LessonChange("move", "s-1"))
+        assertFalse(withoutRegular.has("regular"))
+        val withRegular = confirmChangeJson(
+            ConfirmChange(LessonChange("move", "s-1", regular = true), "k", "weekly", mapOf("s-1" to "f"), regular = true),
+        )
+        assertTrue(withRegular.getBoolean("regular"))
     }
 }

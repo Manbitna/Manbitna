@@ -238,7 +238,7 @@ private struct LessonChangeSheet: View {
             when(preview, request)
             if !model.cancelsOnce { consequences(preview) }
             MbSheetButtons(
-                confirm: l10n.t(model.cancelsOnce ? "change-continue" : model.scope == .once ? "change-confirm-once" : "change-confirm-weekly"),
+                confirm: l10n.t(model.cancelsOnce ? "change-continue" : (model.scopeLocked || model.scope == .weekly) ? "change-confirm-weekly" : "change-confirm-once"),
                 loading: model.busy, enabled: model.canConfirm, danger: request.action == .cancel
             ) {
                 Task {
@@ -249,21 +249,30 @@ private struct LessonChangeSheet: View {
     }
 
     @ViewBuilder private func when(_ preview: LessonWire.Preview, _ request: LessonWire.ChangeRequest) -> some View {
-        let once = "\(l10n.t("change-once")) · \(l10n.t("change-once-date", format.day(preview.once.from)))"
         let from = format.day(preview.weekly.from)
         let weekly = "\(l10n.t("change-weekly")) · " + (preview.weekly.until.map { l10n.t("change-weekly-until", from, format.date($0)) }
             ?? l10n.t("change-weekly-from", from))
-        // A lesson that does not repeat has no weekly answer.
-        let repeats = model.lesson?.weekly != false
-        MbRadioGroup(
-            legend: l10n.t("change-when"),
-            options: [MbOption(id: "once", label: once)] + (repeats ? [MbOption(id: "weekly", label: weekly)] : []),
-            selectedId: model.scope.rawValue
-        ) { model.scope = LessonChangeModel.Scope(rawValue: $0) ?? .once }
+        if model.scopeLocked {
+            MbBanner(kind: .info, text: l10n.t("wg-regular-scope-note"))
+            MbRadioGroup(
+                legend: l10n.t("change-when"),
+                options: [MbOption(id: "weekly", label: weekly)],
+                selectedId: "weekly"
+            ) { _ in model.scope = .weekly }
+        } else {
+            let once = "\(l10n.t("change-once")) · \(l10n.t("change-once-date", format.day(preview.once.from)))"
+            // A lesson that does not repeat has no weekly answer.
+            let repeats = model.lesson?.weekly != false
+            MbRadioGroup(
+                legend: l10n.t("change-when"),
+                options: [MbOption(id: "once", label: once)] + (repeats ? [MbOption(id: "weekly", label: weekly)] : []),
+                selectedId: model.scope.rawValue
+            ) { model.scope = LessonChangeModel.Scope(rawValue: $0) ?? .once }
+        }
     }
 
     @ViewBuilder private func consequences(_ preview: LessonWire.Preview) -> some View {
-        let weekly = model.scope == .weekly
+        let weekly = model.scopeLocked || model.scope == .weekly
         if let scope = model.scopePreview {
             ForEach(Array(scope.findings.enumerated()), id: \.offset) { _, finding in
                 MbBanner(

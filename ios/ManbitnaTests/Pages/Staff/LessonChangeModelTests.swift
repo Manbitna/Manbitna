@@ -13,9 +13,14 @@ struct LessonChangeModelTests {
         var previewFailure: APIError?
         var undoFailure: APIError?
         var onceAllowed = true
+        var scopeLocked: String?
+        var dayCounts: [String: Int] = [:]
         private(set) var weeks: [String?] = []
+        private(set) var regularWeeks: [Bool] = []
         private(set) var previews: [LessonWire.ChangeRequest] = []
+        private(set) var regularPreviews: [Bool] = []
         private(set) var applied: [LessonWire.ConfirmRequest] = []
+        private(set) var regularApplies: [Bool] = []
         private(set) var undone: [(String, String)] = []
 
         func week(_ date: String?, subject: LessonSubject) async throws -> LessonWire.Week {
@@ -24,6 +29,12 @@ struct LessonChangeModelTests {
                 LessonWire.Week.DaysPayloadPayload(date: $0, name: $0)
             }
             return .init(from: "2027-01-11", openDay: "2027-01-12", days: days, hours: [], lessons: lessons, movedAway: [], preparing: false)
+        }
+
+        func week(_ date: String?, subject: LessonSubject, regular: Bool) async throws -> TimetableWeek {
+            regularWeeks.append(regular)
+            let wire = try await week(date, subject: subject)
+            return TimetableWeek(wire: wire, scopeLocked: scopeLocked ?? (regular ? "weekly" : nil), dayCounts: dayCounts)
         }
 
         func options(sessionId: String, week: String) async throws -> LessonWire.Options {
@@ -40,10 +51,20 @@ struct LessonChangeModelTests {
             )
         }
 
+        func preview(_ request: LessonWire.ChangeRequest, regular: Bool) async throws -> LessonWire.Preview {
+            regularPreviews.append(regular)
+            return try await preview(request)
+        }
+
         func apply(_ request: LessonWire.ConfirmRequest) async throws -> LessonWire.Change {
             applied.append(request)
             if let applyFailure { throw applyFailure }
             return Self.change("c1")
+        }
+
+        func apply(_ request: LessonWire.ConfirmRequest, regular: Bool) async throws -> LessonWire.Change {
+            regularApplies.append(regular)
+            return try await apply(request)
         }
 
         func recentChanges() async throws -> [LessonWire.Change] { [Self.change("c1")] }
@@ -308,5 +329,109 @@ struct LessonChangeModelTests {
         #expect(await model.confirm() == "c1")
         #expect(script.applied.first?.value2.scope == .weekly && script.applied.first?.value2.notifyFamilies == false)
         #expect(extras.added.isEmpty)
+    }
+
+    // MARK: 067 unified weekly overview & regular scope lock
+
+    @Test func timetableWeekDecodesScopeLockedAndLessonCountsAndToleratesAbsence() throws {
+        let with067 = """
+        {
+          "from": "2027-01-11",
+          "openDay": "2027-01-12",
+          "scopeLocked": "weekly",
+          "days": [
+            { "date": "2027-01-11", "name": "الاثنين", "lessonCount": 3 },
+            { "date": "2027-01-12", "name": "الثلاثاء", "lessonCount": 0, "off": "عطلة" }
+          ],
+          "hours": [{ "start": "08:00", "end": "09:00" }],
+          "lessons": [],
+          "movedAway": [],
+          "preparing": false
+        }
+        """.data(using: .utf8)!
+        let decoded = try TimetableWeek.decode(data: with067)
+        #expect(decoded.scopeLocked == "weekly")
+        #expect(decoded.isScopeLockedWeekly)
+        #expect(decoded.days.map(\.lessonCount) == [3, 0])
+
+        let legacy066 = """
+        {
+          "from": "2027-01-11",
+          "days": [{ "date": "2027-01-11", "name": "الاثنين" }],
+          "hours": [],
+          "lessons": [],
+          "movedAway": [],
+          "preparing": false
+        }
+        """.data(using: .utf8)!
+        let legacy = try TimetableWeek.decode(data: legacy066)
+        #expect(legacy.scopeLocked == nil)
+        #expect(!legacy.isScopeLockedWeekly)
+        #expect(legacy.days.map(\.lessonCount) == [nil])
+    }
+
+    @Test func regularModeLocksWeeklyScopeAndSendsRegularFlag() async {
+        let script = Script()
+        let model = LessonChangeModel(service: script, today: "2027-01-11", query: ["regular": "true", "date": "2020-01-01"])
+        #expect(model.regular && model.scopeLocked && model.scope == .weekly)
+        await model.load()
+        #expect(script.regularWeeks == [true])
+        #expect(script.weeks == [nil], "regular mode omits week date")
+        model.open(script.lessons[0])
+        await model.cancelLesson()
+        #expect(model.scope == .weekly && !model.cancelsOnce && model.canConfirm)
+        model.scope = .once
+        #expect(await model.confirm() == nil)
+        #expect(script.regularPreviews == [true])
+        #expect(script.regularApplies == [true])
+        #expect(script.applied.first?.value2.scope == .weekly)
+    }
+
+    @Test func dayLessonCountPrefersServerCountAndFallsBackToLessons() async {
+        let script = Script()
+        script.lessons = [
+            Self.lesson("s1", "2027-01-12", "08:00"),
+            Self.lesson("s2", "2027-01-12", "10:00"),
+            .init(
+                sessionId: "s3", date: "2027-01-12", start: "12:00", end: "13:00",
+                group: .init(id: "g1", name: "G"), status: .cancelled, canChange: false, fingerprint: "f-s3"
+            ),
+        ]
+        script.dayCounts = ["2027-01-11": 5]
+        let model = await opened(script)
+        let days = model.timetableWeek!.days
+        #expect(model.dayLessonCount(days[0]) == 5, "uses server lessonCount when present")
+        #expect(model.dayLessonCount(days[1]) == 2, "falls back to counting non-cancelled lessons when absent")
+    }
+
+    @Test func regularAddModelDefaultsWeeklyAndSendsRegularFlag() async {
+        let script = Script(), extras = Extras()
+        let model = LessonAddModel(
+            service: script, extra: extras, day: "2027-01-12", hours: .init(start: "10:00", end: "10:45"),
+            subject: .group("g1"), regular: true
+        )
+        await model.load()
+        #expect(model.regular && model.weekly)
+        await model.showPreview()
+        #expect(script.regularPreviews == [true])
+        #expect(await model.confirm() == "c1")
+        #expect(script.regularApplies == [true])
+        #expect(script.applied.first?.value2.scope == .weekly)
+    }
+
+    @Test func weekNavigatorMonthTagRules() {
+        let l10n = L10n(.en)
+        let digits = SchoolDigits()
+        let sameMonth = [LocalDate(year: 2027, month: 1, day: 11)!, LocalDate(year: 2027, month: 1, day: 17)!]
+        let crossMonth = [LocalDate(year: 2027, month: 1, day: 25)!, LocalDate(year: 2027, month: 1, day: 31)!, LocalDate(year: 2027, month: 2, day: 1)!]
+        let crossYear = [LocalDate(year: 2026, month: 12, day: 28)!, LocalDate(year: 2027, month: 1, day: 3)!]
+
+        #expect(MbWeekNavigator.monthTag(days: sameMonth, showsCurrent: false, language: "en", monthNames: nil, digits: digits, l10n: l10n).isEmpty)
+        let single = MbWeekNavigator.monthTag(days: sameMonth, showsCurrent: true, language: "en", monthNames: nil, digits: digits, l10n: l10n)
+        #expect(single.contains("2027"))
+        let span = MbWeekNavigator.monthTag(days: crossMonth, showsCurrent: true, language: "en", monthNames: nil, digits: digits, l10n: l10n)
+        #expect(span.contains("/") && span.contains("2027"))
+        let yearSpan = MbWeekNavigator.monthTag(days: crossYear, showsCurrent: true, language: "en", monthNames: nil, digits: digits, l10n: l10n)
+        #expect(yearSpan.contains("2026") && yearSpan.contains("2027"))
     }
 }

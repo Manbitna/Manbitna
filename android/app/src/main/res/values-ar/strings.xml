@@ -6509,4 +6509,41 @@
     <string name="connect_expired_body">انتهت صلاحية اختيار المدرسة أو استُعمل من قبل. ابدأ من جديد.</string>
     <string name="connect_start_again">البدء من جديد</string>
     <string name="connect_tagline">مَنبِتنا · «وَأَنبَتَهَا نَبَاتًا حَسَنًا»</string>
+    <string name="wg_view_week">الأسبوع</string>
+    <string name="wg_view_focus">تركيز يوم</string>
+    <string name="wg_view_label">طريقة العرض</string>
+    <string name="wg_zoom_day">تركيز يوم %1$s</string>
+    <string name="wg_back_to_week">عودة للأسبوع</string>
+    <plurals name="wg_cluster_count">
+        <item quantity="zero">لا حصص</item>
+        <item quantity="one">حصة واحدة</item>
+        <item quantity="two">حصتان</item>
+        <item quantity="few">%1$d حصص</item>
+        <item quantity="many">%1$d حصة</item>
+        <item quantity="other">%1$d حصة</item>
+    </plurals>
+    <plurals name="wg_cluster_title">
+        <item quantity="zero">لا حصص متزامنة</item>
+        <item quantity="one">حصة واحدة متزامنة</item>
+        <item quantity="two">حصتان متزامنتان</item>
+        <item quantity="few">%1$d حصص متزامنة</item>
+        <item quantity="many">%1$d حصة متزامنة</item>
+        <item quantity="other">%1$d حصة متزامنة</item>
+    </plurals>
+    <string name="wg_cluster_more">+%1$d أخرى</string>
+    <string name="wg_cluster_zoom">تكبير يوم %1$s</string>
+    <string name="subject_week_version_label">نسخة الجدول</string>
+    <string name="wg_recurring_summary">%1$s متكررة · %2$s</string>
+    <string name="wg_legend_lesson">حصة</string>
+    <string name="wg_legend_cluster">٣+ حصص متزامنة</string>
+    <string name="wg_legend_closed">خارج أوقات الحصص</string>
+    <string name="wg_legend_unavail">غير متاح</string>
+    <string name="wg_hint_overview">اضغط على حصة لتغييرها أو على بطاقة مجمّعة لعرض كل الحصص وتكبير اليوم</string>
+    <string name="wg_hint_focus">عرض مركّز ليوم %1$s · اضغط على أي يوم جانبي للانتقال إليه أو على «الأسبوع» للعودة</string>
+    <string name="wg_hint_readonly">اضغط على أي يوم لتكبير تفاصيله</string>
+    <string name="wg_regular_scope_note">أي تعديل هنا يُطبّق على الجدول المعتاد كل أسبوع.</string>
+    <string name="schedule_week_prev_short">السابق</string>
+    <string name="schedule_week_next_short">التالي</string>
+    <string name="wg_month_tag_span">%1$s / %2$s %3$s</string>
+    <string name="change_past_weekly_only">بدأت هذه الحصة أو سُجّل حضورها؛ التعديل يُطبَّق على الأسابيع القادمة فقط.</string>
 </resources>

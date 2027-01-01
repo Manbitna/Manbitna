@@ -6329,4 +6329,33 @@
     <string name="connect_expired_body">This school selection expired or was already used. Please start again.</string>
     <string name="connect_start_again">Start again</string>
     <string name="connect_tagline">Manbitna · منبتنا (\"our place to grow\")</string>
+    <string name="wg_view_week">Week</string>
+    <string name="wg_view_focus">Day focus</string>
+    <string name="wg_view_label">View mode</string>
+    <string name="wg_zoom_day">Focus %1$s</string>
+    <string name="wg_back_to_week">Back to week</string>
+    <plurals name="wg_cluster_count">
+        <item quantity="one">%1$d lesson</item>
+        <item quantity="other">%1$d lessons</item>
+    </plurals>
+    <plurals name="wg_cluster_title">
+        <item quantity="one">%1$d concurrent lesson</item>
+        <item quantity="other">%1$d concurrent lessons</item>
+    </plurals>
+    <string name="wg_cluster_more">+%1$d more</string>
+    <string name="wg_cluster_zoom">Zoom %1$s</string>
+    <string name="subject_week_version_label">Timetable version</string>
+    <string name="wg_recurring_summary">%1$s recurring · %2$s</string>
+    <string name="wg_legend_lesson">Lesson</string>
+    <string name="wg_legend_cluster">3+ concurrent</string>
+    <string name="wg_legend_closed">Outside lesson hours</string>
+    <string name="wg_legend_unavail">Unavailable</string>
+    <string name="wg_hint_overview">Click a lesson to edit it, or a stacked card to view all lessons and zoom the day</string>
+    <string name="wg_hint_focus">Focused on %1$s · Click another day strip to switch or click \"Week\" to return</string>
+    <string name="wg_hint_readonly">Click any day to zoom into its details</string>
+    <string name="wg_regular_scope_note">Changes here apply every week to the regular timetable.</string>
+    <string name="schedule_week_prev_short">Prev</string>
+    <string name="schedule_week_next_short">Next</string>
+    <string name="wg_month_tag_span">%1$s / %2$s %3$s</string>
+    <string name="change_past_weekly_only">This lesson has already started or its register is marked; changes will apply to upcoming weeks only.</string>
 </resources>

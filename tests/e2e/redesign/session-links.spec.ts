@@ -25,18 +25,34 @@ test.describe('027: session links from the office pages', () => {
     };
 
     await page.goto(`${ROOT}/office/timetables/regular`);
-    await collect('overview', '[data-testid=overview-lesson]');
-    // Only a cell of four lessons or more opens the list (027 FR-006); the others name theirs.
-    if (await page.getByTestId('overview-many').count()) {
-      await page.getByTestId('overview-many').first().click();
-      await collect('overview pick', '[data-testid=overview-pick-row] a.of-link');
+    await expect(page.getByTestId('week-axis')).toBeVisible();
+    const collectLessonRegisters = async (from: string, selector: string) => {
+      const found = await page.locator(selector).evaluateAll((a) => a.map((x) => (x as HTMLAnchorElement).getAttribute('href') ?? ''));
+      const lessonLinks = [...new Set(found.filter((h) => /\/timetable-lessons\/[0-9a-f-]{36}/.test(h)))].slice(0, 4);
+      expect(lessonLinks.length, `${from} lists lesson links`).toBeGreaterThan(0);
+      for (const link of lessonLinks) {
+        const res = await page.request.get(link);
+        expect(res.status(), `${from}: ${link}`).toBe(200);
+        const html = await res.text();
+        const match = html.match(/href="([^"]*\/sessions\/[0-9a-f-]{36}\/register[^"]*)"[^>]*data-testid="lesson-open"/);
+        if (match) hrefs.set(match[1].replace(/&amp;/g, '&'), from);
+      }
+    };
+    if (await page.locator('.wg-lesson[href*="/timetable-lessons/"]').count()) {
+      await collectLessonRegisters('regular overview', '.wg-lesson');
+    }
+    if (await page.getByTestId('overview-cluster').count()) {
+      await page.getByTestId('overview-cluster').first().click();
+      await expect(page.getByTestId('cluster-dialog')).toBeVisible();
+      await collectLessonRegisters('cluster dialog', '[data-testid=cluster-row]');
     }
 
     await page.goto(`${ROOT}/office/groups`);
     const group = await page.locator('a[href*="/office/groups/"]').evaluateAll((a) => a.map((x) => x.getAttribute('href')!).find((h) => /groups\/[0-9a-f-]{36}$/.test(h)));
     await page.goto(`${group}/timetable`);
+    await expect(page.getByTestId('week-axis')).toBeVisible();
     await toNextWeek(page);
-    await collect('group week', '[data-testid=session-row] a[href*="/register"]');
+    await collectLessonRegisters('group week', '.wg-lesson');
 
     await page.goto(`${ROOT}/office/today`);
     // Today has no lesson on a weekend (Friday and Saturday at Sidr).
@@ -93,9 +109,10 @@ test.describe('027: no internal link or form action on the office pages is dead'
       await crawl(page, label);
     }
     await page.goto(`${ROOT}/office/timetables/regular`);
-    if (await page.getByTestId('overview-many').count()) {
-      await page.getByTestId('overview-many').first().click();
-      await crawl(page, 'overview pick');
+    if (await page.getByTestId('overview-cluster').count()) {
+      await page.getByTestId('overview-cluster').first().click();
+      await expect(page.getByTestId('cluster-dialog')).toBeVisible();
+      await crawl(page, 'cluster dialog');
     }
     await page.goto(`${ROOT}/office/groups`);
     const group = await page.locator('a[href*="/office/groups/"]').evaluateAll((a) => a.map((x) => x.getAttribute('href')!).find((h) => /groups\/[0-9a-f-]{36}$/.test(h)));

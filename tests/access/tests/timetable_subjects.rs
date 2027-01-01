@@ -369,14 +369,14 @@ async fn only_the_office_opens_the_office_subject_weeks_and_a_refusal_looks_like
     };
     let sidr = |role: &str| paths(role, "sidr", gid::SIDR_FIRST_A, staff::STAFF_SIDR_AMINA, room, pupil);
 
-    // Director and administrator: every kind opens, with the cells' links to the other subjects.
+    // Director and administrator: every kind opens on the unified week_axis calendar.
     for (membership, role) in [(ids::MEMBERSHIP_SIDR_DIRECTOR, "director"), (ids::MEMBERSHIP_SIDR_YUSUF, "administrator")] {
         let cookie = site.cookie_for(membership).await;
         for path in sidr(role) {
             let page = site.get(&path, &cookie).await;
             assert_eq!(page.status, StatusCode::OK, "{path}: {}", page.body);
-            assert!(page.body.contains(r#"data-testid="subject-week""#) && page.body.contains(r#"data-testid="subject-link""#), "{path}");
-            assert!(page.body.contains(&format!("?week={from}")), "{path}: the links keep the week");
+            assert!(page.body.contains(r#"data-testid="subject-week""#) && page.body.contains(r#"data-testid="week-axis""#), "{path}");
+            assert!(page.body.contains(&format!("week={from}")), "{path}: the links keep the week");
         }
     }
     // The student in two groups: both groups' sessions in one week (US1 scenario 3).
@@ -446,21 +446,19 @@ async fn only_the_office_sees_a_draft_and_another_schools_draft_is_not_found() {
         req.commit().await.unwrap();
         d.id
     };
-    let cells = |body: &str| body.matches(r#"data-testid="session-row""#).count();
-
-    // The director: the switch offers the draft on its own first week; the draft view names it and lays it out.
+    // The director: the toolbar dropdown offers the draft; the draft view names it and lays it out on week_axis.
     let director = site.cookie_for(ids::MEMBERSHIP_SIDR_DIRECTOR).await;
     let group = format!("/s/sidr/director/office/groups/{}/timetable", gid::SIDR_FIRST_A);
     let page = site.get(&format!("{group}?week={from}"), &director).await;
-    assert!(page.body.contains(r#"data-testid="version-switch""#), "the office has the switch");
-    let switch = page.body.split(r#"data-testid="version-switch""#).nth(1).and_then(|s| s.split("</nav>").next()).unwrap_or_default();
-    let tab = switch.split("href=\"").find(|h| h.starts_with(&format!("{group}?version={exams}"))).and_then(|h| h.split('"').next()).unwrap_or_default();
-    assert!(tab.ends_with(&format!("week={exam_week}")), "the draft opens on its first week: {switch}");
+    assert!(page.body.contains(r#"data-testid="version-switch""#) && page.body.contains(r#"data-testid="version-select""#), "the office has the toolbar version dropdown");
+    let switch = page.body.split(r#"data-testid="version-switch""#).nth(1).and_then(|s| s.split("</form>").next()).unwrap_or_default();
+    assert!(switch.contains(&format!(r#"value="{exams}""#)), "the draft is offered in the dropdown: {switch}");
     let published = site.get(&format!("{group}?week={exam_week}"), &director).await;
     let drafted = site.get(&format!("{group}?version={exams}&week={exam_week}"), &director).await;
     assert_eq!(drafted.status, StatusCode::OK, "{}", drafted.body);
     assert!(drafted.body.contains("أسبوع الامتحانات") && !published.body.split("page-sub").skip(1).any(|p| p[..p.len().min(200)].contains("أسبوع الامتحانات")), "the header names the draft");
-    assert_eq!((cells(&published.body), cells(&drafted.body)), (2, 1), "Sunday and Monday in force, Wednesday in the draft");
+    let cards = |body: &str| body.matches("data-lesson=").count();
+    assert_eq!((cards(&published.body), cards(&drafted.body)), (2, 1), "Sunday and Monday in force, Wednesday in the draft");
     // A draft for one Monday, with no class: the rest of its week stays the timetable in force (research R4).
     let monday_week = from + Duration::days(14);
     let monday = {
@@ -472,7 +470,7 @@ async fn only_the_office_sees_a_draft_and_another_schools_draft_is_not_found() {
         d.id
     };
     let one_day = site.get(&format!("{group}?version={monday}&week={monday_week}"), &director).await;
-    assert_eq!(cells(&one_day.body), 1, "Sunday in force, Monday the draft's (none)");
+    assert_eq!(cards(&one_day.body), 1, "Sunday in force, Monday the draft's (none)");
     // A version that is not an open draft of the school is not found, like an unknown one.
     let (a, b) = (site.get(&format!("{group}?version={}", ids::SIDR), &director).await, site.get(&format!("{group}?version=nope"), &director).await);
     assert_eq!(a.status, StatusCode::NOT_FOUND);
