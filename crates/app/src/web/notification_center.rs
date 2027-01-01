@@ -125,12 +125,12 @@ pub(crate) async fn print_list(auth: Auth, db: &Db, services: &Services, form: &
 }
 
 /// Follows an alert and records its first read. The browser prefetches links on hover: that is
-/// not a read, so it gets no answer to keep.
+/// not a read, so it gets no answer to keep. Not a 5xx, which would be logged as a failure.
 async fn open(
     auth: Auth, Extension(db): Extension<Db>, Path(params): Path<std::collections::HashMap<String, String>>, headers: HeaderMap,
 ) -> Result<Response, Problem> {
-    if headers.get("sec-purpose").and_then(|v| v.to_str().ok()).is_some_and(|v| v.contains("prefetch")) {
-        return Ok(no_store(StatusCode::SERVICE_UNAVAILABLE.into_response()));
+    if super::inbox::is_speculative(&headers) {
+        return Ok(no_store(StatusCode::TOO_EARLY.into_response()));
     }
     let id = params.get("alertId").and_then(|value| value.parse::<Uuid>().ok())
         .ok_or_else(|| auth.problem(ProblemCode::NotFound))?;
