@@ -84,3 +84,15 @@
   padding: 0;
   border: 0;
 }
+
+.staff-groups{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,20rem),1fr));gap:var(--mb-space-3);margin:0;padding:0;list-style:none}
+.staff-group{position:relative;display:grid;grid-template-columns:auto minmax(0,1fr) auto;align-items:start;gap:var(--mb-space-3);padding:var(--mb-space-4)}
+.staff-group-text{display:grid;gap:var(--mb-space-1)}
+.staff-group-link{color:inherit;text-decoration:none}
+.staff-group-link::after{content:"";position:absolute;inset:0}
+@media (hover:hover){.staff-group:has(.staff-group-link):hover{border-color:var(--mb-line-strong)}}
+.staff-way{display:flex;align-items:center;gap:var(--mb-space-2)}
+#staff-way .dv-mi:not([aria-current]) .icon{visibility:hidden}
+.staff-group-add{display:grid}
+.staff-group-add>button{display:grid;place-content:center;justify-items:center;gap:var(--mb-space-2);min-block-size:var(--mb-target);padding:var(--mb-space-4);border:var(--mb-hair) dashed var(--mb-line-strong);border-radius:var(--mb-radius-card);background:none;color:var(--mb-main-text);font:inherit;font-weight:600;cursor:pointer}
+@media (hover:hover){.staff-group-add>button:hover{background:var(--mb-surface)}}

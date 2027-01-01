@@ -1327,9 +1327,23 @@ staff-detail-dates = مدة العمل
 staff-detail-roles = الأدوار
 staff-detail-ended-reason = سبب الانتهاء
 staff-detail-none = –
+staff-tab-overview = نظرة عامة
+staff-tab-groups = المجموعات
+staff-tab-availability = أوقات التفرّغ
+staff-group-current = حالي
+staff-group-ended = منتهٍ
+staff-group-since = منذ { $from }
+staff-group-range = من { $from } حتى { $to }
+staff-group-pupils =
+    { $count ->
+        [zero] لا طلاب
+        [one] طالب واحد
+        [two] طالبان
+        [few] { $count } طلاب
+        [many] { $count } طالبًا
+       *[other] { $count } طالب
+    }
 staff-assignments = التكليف بالمجموعات
-staff-assignment-open = { $name }: منذ { $from }
-staff-assignment-range = { $name }: من { $from } حتى { $to }
 staff-change = تعديل البيانات
 staff-end = إنهاء العمل
 staff-end-title = إنهاء عمل هذا الموظف؟

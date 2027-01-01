@@ -206,24 +206,39 @@ pub fn facts(tr: Translator, fmt: &SchoolFormat, row: &StaffRow) -> Vec<Fact> {
 
 /// One assignment of a record, for people.
 pub struct AssignmentView {
-    pub text: String,
+    pub name: String,
+    /// The programme and the pupil count; empty when the group is not an open one.
+    pub meta: String,
+    pub period: String,
+    pub current: bool,
     /// The group's page; empty for who may not open it (048 FR-023).
     pub href: String,
 }
 
-pub fn assignment_views(tr: Translator, fmt: &SchoolFormat, detail: &Detail, groups: Option<&str>) -> Vec<AssignmentView> {
-    detail
+pub fn assignment_views(tr: Translator, fmt: &SchoolFormat, detail: &Detail, groups: Option<&str>, open: &[db::groups::GroupRow], today: NaiveDate) -> Vec<AssignmentView> {
+    let mut views: Vec<AssignmentView> = detail
         .assignments
         .iter()
         .map(|a| {
-            let args = Args::new().str("name", a.group_label.clone()).str("from", fmt.date(a.starts_on));
-            let text = match a.ends_on {
-                None => tr.t_args("staff-assignment-open", &args),
-                Some(end) => tr.t_args("staff-assignment-range", &args.str("to", fmt.date(inclusive_end(end)))),
+            let args = Args::new().str("from", fmt.date(a.starts_on));
+            let period = match a.ends_on {
+                None => tr.t_args("staff-group-since", &args),
+                Some(end) => tr.t_args("staff-group-range", &args.str("to", fmt.date(inclusive_end(end)))),
             };
-            AssignmentView { text, href: groups.map(|base| format!("{base}/{}", a.group_id)).unwrap_or_default() }
+            let meta = open.iter().find(|g| g.id == a.group_id).map_or_else(String::new, |g| {
+                format!("{} · {}", g.programme_name, tr.t_args("staff-group-pupils", &Args::new().num("count", g.student_count)))
+            });
+            AssignmentView {
+                name: a.group_label.clone(),
+                meta,
+                period,
+                current: a.ends_on.is_none_or(|end| end > today),
+                href: groups.map(|base| format!("{base}/{}", a.group_id)).unwrap_or_default(),
+            }
         })
-        .collect()
+        .collect();
+    views.sort_by_key(|v| !v.current);
+    views
 }
 
 /// A window of the weekly set, for people: `الأحد 08:00–12:00`, in the school's digits.
@@ -897,6 +912,9 @@ struct DetailPage {
     /// The sessions a departed teacher leaves, and where they are listed (FR-027).
     left: Option<(String, String)>,
     assignments: Vec<AssignmentView>,
+    /// `overview`, `groups` or `availability`.
+    tab: &'static str,
+    tabs: Vec<crate::ui::Tab>,
     /// «تكليف بمجموعة», for a teacher still at work.
     assign: Option<FormView>,
     groups: Vec<Choice>,
@@ -921,6 +939,8 @@ struct View {
     invite_recovery: Option<String>,
     problem: Option<String>,
     typed: Option<Typed>,
+    /// `?tab=` of the address, or the one a notice belongs to.
+    tab: Option<String>,
 }
 
 const SPARE_WINDOW_ROWS: usize = 3;
@@ -930,9 +950,11 @@ struct PaperWay {
     on_paper: bool,
     person: Uuid,
     staff: Uuid,
-    /// The sheets page with the print choices for this teacher alone.
-    print: String,
     action: String,
+    /// The print dialog (061 FR-009): the sheets page's endpoint and its usual choices.
+    print_action: String,
+    week: String,
+    memorise: Vec<Uuid>,
 }
 
 async fn build_detail(req: &Request<'_>, auth: &Auth, id: Uuid, view: &View) -> Result<DetailPage, Problem> {
@@ -990,10 +1012,32 @@ async fn build_detail(req: &Request<'_>, auth: &Auth, id: Uuid, view: &View) -> 
     let assign = (row.teaching && !ended && may(actor, Action::ManageGroups))
         .then(|| FormView::new("assign", format!("{base}/{id}/groups"), &[("group_id", String::new()), ("starts_on", today.max(row.starts_on).to_string())]).overlay(typed));
     let mut groups = vec![Choice::new("", tr.t("changes-choose-group"))];
+    let open = if detail.assignments.is_empty() && assign.is_none() {
+        Vec::new()
+    } else {
+        db::groups::list(&req.tx, &db::groups::GroupQuery { limit: 300, ..Default::default() }, today).await.map_err(|e| auth.internal(e))?
+    };
     if assign.is_some() {
-        let open = db::groups::list(&req.tx, &db::groups::GroupQuery { limit: 300, ..Default::default() }, today).await.map_err(|e| auth.internal(e))?;
         groups.extend(open.iter().filter(|g| !g.archived).map(|g| Choice::new(g.id.to_string(), format!("{} · {}", g.label, g.period_label()))));
     }
+    // 048 FR-014: one section at a time. Who neither teaches nor was ever assigned has no groups tab.
+    let has_groups = row.teaching || !detail.assignments.is_empty();
+    let wanted = match typed.map(|t| t.key.as_str()) {
+        Some("assign") => "groups",
+        Some("availability") => "availability",
+        Some(_) => "overview",
+        None => view.tab.as_deref().unwrap_or_default(),
+    };
+    let tab = match wanted {
+        "groups" if has_groups => "groups",
+        "availability" => "availability",
+        _ => "overview",
+    };
+    let tabs = [("overview", "staff-tab-overview"), ("groups", "staff-tab-groups"), ("availability", "staff-tab-availability")]
+        .into_iter()
+        .filter(|(key, _)| *key != "groups" || has_groups)
+        .map(|(key, label)| crate::ui::Tab { label: tr.t(label), href: format!("{base}/{id}?tab={key}"), selected: key == tab, badge: String::new() })
+        .collect();
     let left = match row.ends_on.filter(|_| manage) {
         Some(ends_on) => {
             let from = ends_on.max(today);
@@ -1055,8 +1099,11 @@ async fn build_detail(req: &Request<'_>, auth: &Auth, id: Uuid, view: &View) -> 
             on_paper: db::paper::on_paper(&req.tx, row.person_id).await.map_err(|e| auth.internal(e))?,
             person: row.person_id,
             staff: id,
-            print: format!("{base}?teacher={id}#print"),
             action: format!("{base}/work"),
+            print_action: format!("{base}/print"),
+            week: today.to_string(),
+            memorise: db::paper::classes(&req.tx, &[id], today).await.map_err(|e| auth.internal(e))?
+                .into_iter().filter(|c| c.2).map(|c| c.0).collect(),
         })
     } else {
         None
@@ -1121,7 +1168,9 @@ async fn build_detail(req: &Request<'_>, auth: &Auth, id: Uuid, view: &View) -> 
         kinds: kind_choices(tr),
         change,
         end,
-        assignments: assignment_views(tr, &fmt, &detail, may(actor, Action::ViewGroups).then(|| crate::web::office::groups::groups_path(actor)).as_deref()),
+        assignments: assignment_views(tr, &fmt, &detail, may(actor, Action::ViewGroups).then(|| crate::web::office::groups::groups_path(actor)).as_deref(), &open, today),
+        tab,
+        tabs,
         availability_action: format!("{base}/{id}/availability"),
         availability_error: typed.filter(|t| t.key == "availability").map(|t| t.errors.get("windows").cloned().unwrap_or_default()).unwrap_or_default(),
         windows,
@@ -1168,7 +1217,12 @@ async fn detail(
         Some("invite-replayed") => Some(tr.t("staff-invite-replayed")),
         _ => None,
     };
-    let view = View { notice: notice_text(tr, &query), invite_recovery, ..View::default() };
+    let tab = query.get("tab").cloned().or_else(|| match query.get("notice").map(String::as_str) {
+        Some("assigned") => Some("groups".into()),
+        Some("availability") => Some("availability".into()),
+        _ => None,
+    });
+    let view = View { notice: notice_text(tr, &query), invite_recovery, tab, ..View::default() };
     let page = build_detail(&req, &auth, id, &view).await?;
     Ok(no_store(render(StatusCode::OK, &page, &HeaderMap::new())?))
 }

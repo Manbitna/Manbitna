@@ -241,6 +241,8 @@ pub struct HeaderView {
     pub since: String,
     pub adult: bool,
     pub actions: Vec<StatusAction>,
+    /// Approve and decline of an applicant: shown on the page itself, never in a menu (048 FR-005).
+    pub decide: Vec<StatusAction>,
     pub dialogs: Vec<StatusDialog>,
     /// 048 FR-024: what the phone header keeps at hand: the open groups, edit, and the «المزيد» links.
     pub groups: String,
@@ -545,7 +547,7 @@ async fn history_page(
 
 /// The button and the dialog of the move from the student's status to `to`. `groups` are the choices of
 /// a move to enrolled.
-fn status_move(tr: Translator, actor: &db::context::Actor, loaded: &Loaded, to: StudentStatus, groups: &[db::groups::GroupRow]) -> (StatusAction, StatusDialog) {
+fn status_move(tr: Translator, actor: &db::context::Actor, loaded: &Loaded, to: StudentStatus, groups: &[db::groups::GroupRow], current: Option<Uuid>) -> (StatusAction, StatusDialog) {
     let r = &loaded.record;
     // A re-enrolment or an activation is the one primary action; leaving is quiet.
     let (variant, danger) = match to {
@@ -571,7 +573,13 @@ fn status_move(tr: Translator, actor: &db::context::Actor, loaded: &Loaded, to: 
         effective_on: loaded.today.to_string(),
         reason: String::new(),
         reason_optional: (r.status, to) == (StudentStatus::Applicant, StudentStatus::Enrolled),
-        gf: (to == StudentStatus::Enrolled).then(|| GroupField::new(tr, groups, &Default::default(), &FormErrors::default())),
+        gf: (to == StudentStatus::Enrolled).then(|| {
+            let pick = crate::groups::GroupPick { group_id: current.map(|id| id.to_string()).unwrap_or_default(), ..Default::default() };
+            let mut field = GroupField::new(tr, groups, &pick, &FormErrors::default());
+            // A place already held needs no override.
+            field.options.iter_mut().filter(|o| o.value == pick.group_id).for_each(|o| o.full = false);
+            field
+        }),
         errors: FormErrors::default(),
         date_cfg: date_cfg(actor, tr),
     };
@@ -583,6 +591,12 @@ fn insurance_of(actor: &db::context::Actor, tr: Translator, loaded: &Loaded) -> 
     let base = super::common::base_path(actor);
     crate::page::may(actor, domain::Action::ManageInsurance)
         .then(|| crate::web::listing::insurance_toggle(tr, &base, loaded.record.student_id, loaded.record.insured))
+}
+
+/// The group the student is in now, which an approval keeps selected (002 FR-024).
+async fn current_group(req: &Request<'_>, student_id: Uuid, today: chrono::NaiveDate) -> db::Result<Option<Uuid>> {
+    let all = crate::Enrolments::new(req).list_for_student(student_id).await.map_err(|e| db::Error::Data(e.to_string()))?;
+    Ok(all.iter().find(|g| g.ends_on.is_none_or(|end| end > today)).map(|g| g.group_id))
 }
 
 /// The header of a record: the status, its date and what it can become (office only).
@@ -606,13 +620,15 @@ async fn header_view(req: &Request<'_>, tr: Translator, loaded: &Loaded) -> db::
         more.push((format!("{record_href}/guardians/add"), tr.t("guardians-add-action")));
     }
     let mut actions = Vec::new();
+    let mut decide = Vec::new();
     let mut dialogs = Vec::new();
     if loaded.perms.write {
         let next = lifecycle::next_statuses(r.status);
         let open = if next.contains(&StudentStatus::Enrolled) { crate::groups::open_groups(req).await? } else { Vec::new() };
+        let current = if open.is_empty() { None } else { current_group(req, r.student_id, loaded.today).await? };
         for to in next {
-            let (action, dialog) = status_move(tr, actor, loaded, to, &open);
-            actions.push(action);
+            let (action, dialog) = status_move(tr, actor, loaded, to, &open, current);
+            if r.status == StudentStatus::Applicant { decide.push(action) } else { actions.push(action) }
             dialogs.push(dialog);
         }
     }
@@ -625,6 +641,7 @@ async fn header_view(req: &Request<'_>, tr: Translator, loaded: &Loaded) -> db::
         since: tr.t_args("students-status-since", &Args::new().str("date", fmt.date(r.status_since))),
         adult: r.adult_learner,
         actions,
+        decide,
         dialogs,
     })
 }
@@ -964,7 +981,8 @@ async fn dialog_for(req: &Request<'_>, auth: &Auth, tr: Translator, loaded: &Loa
         return Ok(None);
     }
     let open = if target == StudentStatus::Enrolled { crate::groups::open_groups(req).await? } else { Vec::new() };
-    let mut dialog = status_move(tr, &req.actor, loaded, target, &open).1;
+    let current = if open.is_empty() { None } else { current_group(req, loaded.record.student_id, loaded.today).await? };
+    let mut dialog = status_move(tr, &req.actor, loaded, target, &open, current).1;
     if let Some(back) = auth.return_to(&req.actor.school.slug) {
         dialog.action = crate::page::with_return(&dialog.action, &back.href);
     }

@@ -22,6 +22,11 @@
     {% for m in header.more %}<a class="btn record-phone" data-variant="secondary" href="{{ m.0 }}">{{ m.1 }}</a>{% endfor %}
     {% for a in header.actions %}{{ fb::dialog_open(a.dialog_id, a.label, a.variant) }}{% endfor %}
   </div>
-  {% for d in header.dialogs %}{% include "students/_status_dialog.html" %}{% endfor %}
   {% endif %}
+  {% if !header.decide.is_empty() %}
+  <div class="record-decide" data-testid="status-actions">
+    {% for a in header.decide %}{{ fb::dialog_open(a.dialog_id, a.label, a.variant) }}{% endfor %}
+  </div>
+  {% endif %}
+  {% for d in header.dialogs %}{% include "students/_status_dialog.html" %}{% endfor %}
 </div>

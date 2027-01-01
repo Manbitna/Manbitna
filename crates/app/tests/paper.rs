@@ -194,7 +194,7 @@ async fn a_printed_sheet_is_typed_in_the_teachers_name_and_alerts_only_on_the_da
     assert!(home.body.contains(&format!("href=\"{base}\"")), "{}", home.body);
     let teacher_page = format!("/s/sidr/director/office/staff/{}", staff::STAFF_SIDR_AMINA);
     let record = site.get(&teacher_page, &director).await;
-    assert!(record.body.contains(&format!("{base}?teacher={}#print", staff::STAFF_SIDR_AMINA)), "{}", record.body);
+    assert!(record.body.contains(&format!("action=\"{base}/print\"")) && record.body.contains("data-testid=\"staff-print-form\""), "{}", record.body);
     let fields = [("person", person.to_string()), ("paper", "1".into()), ("back", "staff".into()), ("staff", staff::STAFF_SIDR_AMINA.to_string())];
     let fields: Vec<(&str, &str)> = fields.iter().map(|(k, v)| (*k, v.as_str())).collect();
     assert_eq!(site.form(&format!("{base}/work"), &director, &fields).await.header("location"), teacher_page);

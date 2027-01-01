@@ -1121,9 +1121,18 @@
     <string name="staff_detail_roles">Rôles</string>
     <string name="staff_detail_ended_reason">Motif de fin</string>
     <string name="staff_detail_none">–</string>
+    <string name="staff_tab_overview">Aperçu</string>
+    <string name="staff_tab_groups">Groupes</string>
+    <string name="staff_tab_availability">Disponibilités</string>
+    <string name="staff_group_current">En cours</string>
+    <string name="staff_group_ended">Terminé</string>
+    <string name="staff_group_since">Depuis le %1$s</string>
+    <string name="staff_group_range">Du %1$s au %2$s</string>
+    <plurals name="staff_group_pupils">
+        <item quantity="one">%1$d élève</item>
+        <item quantity="other">%1$d élèves</item>
+    </plurals>
     <string name="staff_assignments">Affectations aux groupes</string>
-    <string name="staff_assignment_open">%1$s : depuis le %2$s</string>
-    <string name="staff_assignment_range">%1$s : du %2$s au %3$s</string>
     <string name="staff_change">Modifier</string>
     <string name="staff_end">Mettre fin au travail</string>
     <string name="staff_end_title">Mettre fin au travail de ce membre du personnel ?</string>

@@ -28,9 +28,11 @@
     {% for a in actions %}{{ nav::header_action(a, true) }}{% endfor %}
     {% if let Some(a) = &invite.button %}{{ invite::header_action(a) }}{% endif %}
     {% for a in invite.items %}{{ invite::header_action(a) }}{% endfor %}
-    {# Rare actions sit in the header's menu (048 FR-005). #}
+    {# Rare actions are buttons while the band has room, else the header's menu (048 FR-005). #}
     {% if !absence_href.is_empty() || (manage && !ended) %}
-    <button type="button" class="hdr-btn" popovertarget="staff-more" aria-label="{{ tr.t("nav-more") }}" data-testid="staff-more"><svg class="icon icon-lg" aria-hidden="true"><use href="#i-ellipsis-vertical"/></svg></button>
+    {% if !absence_href.is_empty() %}<a class="hdr-btn header-action hero-wide" href="{{ absence_href }}" title="{{ tr.t("absence-record") }}" data-testid="staff-record-absence-hero"><svg class="icon icon-md" aria-hidden="true"><use href="#i-user"/></svg><span class="header-action-label">{{ tr.t("absence-record") }}</span></a>{% endif %}
+    {% if manage && !ended %}<button type="button" class="hdr-btn header-action hero-wide" data-danger command="show-modal" commandfor="end-dialog" aria-haspopup="dialog" data-testid="staff-end-hero"><svg class="icon icon-md" aria-hidden="true"><use href="#i-x"/></svg><span class="header-action-label">{{ tr.t("staff-end") }}</span></button>{% endif %}
+    <button type="button" class="hdr-btn hero-narrow" popovertarget="staff-more" aria-label="{{ tr.t("nav-more") }}" data-testid="staff-more"><svg class="icon icon-lg" aria-hidden="true"><use href="#i-ellipsis-vertical"/></svg></button>
     <div class="dv-menu" id="staff-more" popover>
       {% if !absence_href.is_empty() %}<a class="dv-mi" href="{{ absence_href }}" data-testid="staff-record-absence"><svg class="icon icon-md" aria-hidden="true"><use href="#i-user"/></svg><span>{{ tr.t("absence-record") }}</span></a>{% endif %}
       {% if manage && !ended %}<button type="button" class="dv-mi" data-danger command="show-modal" commandfor="end-dialog" aria-haspopup="dialog" data-testid="staff-end"><svg class="icon icon-md" aria-hidden="true"><use href="#i-x"/></svg><span>{{ tr.t("staff-end") }}</span></button>{% endif %}
@@ -46,6 +48,9 @@
 {% endif %}
 {% if let Some(text) = problem %}{{ fb::banner("error", text) }}{% endif %}
 
+{{ nav::tabs(title, tabs) }}
+
+{% if tab == "overview" %}
 <section class="card staff-card" aria-labelledby="facts-h" data-testid="staff-facts"{% if manage %} data-inline-card data-editing="{{ inline_editing }}"{% endif %}>
   <h2 class="visually-hidden" id="facts-h">{{ title }}</h2>
   <div class="guardian-inline-head">
@@ -117,6 +122,25 @@
         </dd>
       </div>
       {% endif %}
+      {# 061 FR-001, FR-009: how a teacher records, and their sheets. Saves on choosing, outside the inline edit. #}
+      {% if let Some(p) = paper %}
+      <div data-testid="staff-paper">
+        <dt>{{ tr.t("paper-way-of-working") }}</dt>
+        <dd>
+          <span class="staff-way">
+            <button type="button" class="btn" data-variant="secondary" popovertarget="staff-way" aria-haspopup="menu" aria-label="{{ tr.t("paper-way-of-working") }}">{% if p.on_paper %}{{ tr.t("paper-on-paper") }}{% else %}{{ tr.t("paper-on-app") }}{% endif %}<svg class="icon icon-md" aria-hidden="true"><use href="#i-chevron-down"/></svg></button>
+            {% if p.on_paper %}<button type="button" class="icon-btn" command="show-modal" commandfor="print-dialog" aria-haspopup="dialog" aria-label="{{ tr.t("paper-print-title") }}" title="{{ tr.t("paper-print-title") }}" data-testid="staff-print-sheets"><svg class="icon icon-md" aria-hidden="true"><use href="#i-printer"/></svg></button>{% endif %}
+          </span>
+          <form class="dv-menu" id="staff-way" popover method="post" action="{{ p.action }}">
+            <input type="hidden" name="person" value="{{ p.person }}">
+            <input type="hidden" name="back" value="staff">
+            <input type="hidden" name="staff" value="{{ p.staff }}">
+            <button class="dv-mi" type="{% if p.on_paper %}submit{% else %}button{% endif %}" name="paper" value="0"{% if !p.on_paper %} aria-current="true" popovertarget="staff-way"{% endif %}><svg class="icon icon-md" aria-hidden="true"><use href="#i-check"/></svg><span>{{ tr.t("paper-on-app") }}</span></button>
+            <button class="dv-mi" type="{% if p.on_paper %}button{% else %}submit{% endif %}" name="paper" value="1"{% if p.on_paper %} aria-current="true" popovertarget="staff-way"{% endif %}><svg class="icon icon-md" aria-hidden="true"><use href="#i-check"/></svg><span>{{ tr.t("paper-on-paper") }}</span></button>
+          </form>
+        </dd>
+      </div>
+      {% endif %}
       {% if let Some(reason) = &ended_reason %}
       <div>
         <dt>{{ tr.t("staff-detail-ended-reason") }}</dt>
@@ -142,6 +166,9 @@
   </div>
 </dialog>
 {% endif %}{% endif %}
+{% endif %}
+{% endif %}
+{% if manage %}
 {% if !ended %}
   <dialog class="dialog" id="end-dialog" aria-labelledby="end-dialog-title" aria-describedby="end-dialog-body"{% if !end.e("ends_on").is_empty() || !end.e("reason").is_empty() %} open{% endif %}>
     <form class="dialog-form form-body" method="post" action="{{ end.action }}" novalidate>
@@ -163,14 +190,43 @@
 {% endif %}
 {% endif %}
 
+{% if let Some(p) = &paper %}{% if p.on_paper %}
+<dialog class="dialog" id="print-dialog" aria-labelledby="print-dialog-title">
+  <form class="dialog-form form-body" method="post" action="{{ p.print_action }}" target="_blank" data-testid="staff-print-form">
+    <h2 class="dialog-title t-title" id="print-dialog-title">{{ tr.t("paper-print-title") }}</h2>
+    <input type="hidden" name="teacher" value="{{ p.staff }}">
+    {% for class in &p.memorise %}<input type="hidden" name="memorise" value="{{ class }}">{% endfor %}
+    <input type="hidden" name="slips" value="1">
+    <input type="hidden" name="requests" value="1">
+    {% call dates::date("week", tr.t("paper-week-of"), date_cfg, p.week, false, "", "", "", true) %}{% endcall %}
+    <div class="dialog-actions">
+      <button type="submit" class="btn" data-variant="secondary" formmethod="dialog" formnovalidate value="cancel">{{ tr.t("action-cancel") }}</button>
+      <button type="submit" class="btn" data-variant="primary">{{ tr.t("paper-print") }}</button>
+    </div>
+  </form>
+</dialog>
+{% endif %}{% endif %}
+{% if tab == "groups" %}
 <section class="stack" aria-labelledby="assignments-h" data-testid="staff-assignments">
   <h2 class="t-heading" id="assignments-h">{{ tr.t("staff-assignments") }}</h2>
-  {% if assignments.is_empty() %}{{ fb::empty(tr.t("staff-no-assignments"), "", "", "", "users") }}{% else %}
-  <ul class="rows card staff-groups">
-    {% for a in assignments %}{{ content::row(a.text, "", a.href, "users", "", "", "", "", !a.href.is_empty()) }}{% endfor %}
+  {% if assignments.is_empty() %}{{ fb::empty(tr.t("staff-no-assignments"), "", "", "", "users") }}{% endif %}
+  {% if !assignments.is_empty() || assign.is_some() %}
+  <ul class="staff-groups">
+    {% for a in assignments %}
+    <li class="card staff-group" data-testid="staff-group" data-current="{{ a.current }}">
+      <svg class="icon icon-lg" aria-hidden="true"><use href="#i-users"/></svg>
+      <div class="staff-group-text">
+        {% if a.href.is_empty() %}<span class="row-primary">{{ a.name }}</span>{% else %}<a class="row-primary staff-group-link" href="{{ a.href }}">{{ a.name }}</a>{% endif %}
+        {% if !a.meta.is_empty() %}<span class="row-secondary">{{ a.meta }}</span>{% endif %}
+        <span class="row-secondary">{{ a.period }}</span>
+      </div>
+      {% if a.current %}{{ content::status("present", tr.t("staff-group-current")) }}{% else %}{{ content::status("neutral", tr.t("staff-group-ended")) }}{% endif %}
+    </li>
+    {% endfor %}
+    {# The way to add one is the last card of the set. #}
+    {% if assign.is_some() %}<li class="staff-group-add"><button type="button" command="show-modal" commandfor="assign-dialog" aria-haspopup="dialog"><svg class="icon icon-lg" aria-hidden="true"><use href="#i-plus"/></svg><span>{{ tr.t("staff-assign-group") }}</span></button></li>{% endif %}
   </ul>{% endif %}
   {% if let Some(f) = assign %}
-  <div>{{ fb::dialog_open("assign-dialog", tr.t("staff-assign-group")) }}</div>
   <dialog class="dialog" id="assign-dialog" aria-labelledby="assign-dialog-title"{% if !f.e("group_id").is_empty() || !f.e("staff_id").is_empty() || !f.e("starts_on").is_empty() %} open{% endif %}>
     <form class="dialog-form form-body" method="post" action="{{ f.action }}" novalidate data-testid="staff-assign-form">
       <h2 class="dialog-title t-title" id="assign-dialog-title">{{ tr.t("staff-assign-group") }}</h2>
@@ -186,20 +242,8 @@
   {% endif %}
 </section>
 
-{% if let Some(p) = paper %}
-<section class="stack" aria-labelledby="paper-h" data-testid="staff-paper">
-  <h2 class="t-heading" id="paper-h">{{ tr.t("paper-way-of-working") }}</h2>
-  <form method="post" action="{{ p.action }}">
-    <input type="hidden" name="person" value="{{ p.person }}">
-    <input type="hidden" name="back" value="staff">
-    <input type="hidden" name="staff" value="{{ p.staff }}">
-    <input type="hidden" name="paper" value="{% if p.on_paper %}0{% else %}1{% endif %}">
-    <span>{% if p.on_paper %}{{ tr.t("paper-on-paper") }}{% else %}{{ tr.t("paper-on-app") }}{% endif %}</span>
-    <button class="btn" data-variant="secondary" type="submit">{% if p.on_paper %}{{ tr.t("paper-use-app") }}{% else %}{{ tr.t("paper-use-paper") }}{% endif %}</button>
-  </form>
-  <div><a class="btn" data-variant="tinted" href="{{ p.print }}" data-testid="staff-print-sheets"><svg class="icon icon-md" aria-hidden="true"><use href="#i-printer"/></svg><span class="btn-label">{{ tr.t("paper-print-title") }}</span></a></div>
-</section>
 {% endif %}
+{% if tab == "availability" %}
 <section class="stack" aria-labelledby="availability-h" data-testid="staff-availability">
   <h2 class="t-heading" id="availability-h">{{ tr.t("staff-availability") }}</h2>
   <p class="t-small">{{ tr.t("staff-availability-help") }}</p>
@@ -229,4 +273,5 @@
   <ul class="sched-rows">{% for line in window_lines %}<li class="sched-row"><span class="row-primary">{{ line }}</span></li>{% endfor %}</ul>
   {% endif %}
 </section>
+{% endif %}
 {% endblock %}
