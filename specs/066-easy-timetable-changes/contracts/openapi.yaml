@@ -139,8 +139,8 @@ paths:
                       end: { type: string }
       responses:
         '204': { description: Every lesson of the old hours has the new ones }
-        '409': { description: Not a draft, or two lessons would clash }
-        '422': { description: Two hours overlap, or a time is wrong }
+        '409': { description: 'Not a draft, or two lessons would clash' }
+        '422': { description: 'Two hours overlap, or a time is wrong' }
   /m/{membershipId}/family/timetable-changes:
     parameters: [{ $ref: '#/components/parameters/Membership' }]
     get:
@@ -312,7 +312,7 @@ components:
       properties:
         allowed: { type: boolean }
         from: { type: string, format: date }
-        until: { type: string, format: date, description: Last day, when the timetable ends before the year }
+        until: { type: string, format: date, description: 'Last day, when the timetable ends before the year' }
         findings: { type: array, items: { $ref: '#/components/schemas/Finding' } }
         clashWeek: { type: string, format: date }
         singleChanges: { type: array, description: Later single changes to keep or replace, items: { $ref: '#/components/schemas/Lesson' } }

@@ -381,13 +381,23 @@ async fn every_page_that_shows_a_lesson_leads_to_the_confirmation() {
     for path in [
         "/s/sidr/director/office/today".to_string(),
         format!("/s/sidr/director/office/sessions?from={day}&to={day}"),
-        format!("/s/sidr/director/office/groups/{}/timetable?date={day}", gid::SIDR_FIRST_A),
-        format!("/s/sidr/director/office/staff/{}/timetable?date={day}", staff::STAFF_SIDR_AMINA),
         format!("/s/sidr/director/sessions/{id}/register"),
     ] {
         let page = site.web(Who::Director, Method::GET, &path, None).await;
         assert_eq!(page.status, StatusCode::OK, "{path}");
         assert!(page.body.contains(&link("director")), "no way to cancel on {path}");
+    }
+    // 067: the group and teacher weeks open the lesson window, whose choices lead to the confirmation.
+    let window = site.web(Who::Director, Method::GET, &format!("/s/sidr/director/office/timetable-lessons/{id}?week={day}"), None).await;
+    assert_eq!(window.status, StatusCode::OK, "{}", window.body);
+    assert!(window.body.contains(&link("director")) || window.body.contains("choose-cancel"), "no way to cancel in the lesson window");
+    for path in [
+        format!("/s/sidr/director/office/groups/{}/timetable?week={day}", gid::SIDR_FIRST_A),
+        format!("/s/sidr/director/office/staff/{}/timetable?week={day}", staff::STAFF_SIDR_AMINA),
+    ] {
+        let page = site.web(Who::Director, Method::GET, &path, None).await;
+        assert_eq!(page.status, StatusCode::OK, "{path}");
+        assert!(page.body.contains(&format!("timetable-lessons/{id}")), "the lesson does not open its window on {path}");
     }
     let own = site.web(Who::Amina, Method::GET, &format!("/s/sidr/teacher/sessions/{id}/register"), None).await;
     assert!(own.body.contains(&link("teacher")), "the teacher's own lesson");

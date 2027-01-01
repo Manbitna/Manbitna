@@ -156,8 +156,10 @@ test.describe('027: no internal link or form action on the office pages is dead'
       await page.getByTestId('btn-confirm-cancel').click();
       await expect(page.getByTestId('session-cancelled')).toBeVisible();
       await crawl(page, 'cancelled session');
-      const next = new Date(Date.now() + 8 * 864e5).toISOString().slice(0, 10);
-      await page.goto(`/s/nour/director/office/sessions?from=${next}&from_to=${next}`);
+      // A fortnight ahead, so the list has a session whichever weekday the suite runs on.
+      const day = (n: number) => new Date(Date.now() + n * 864e5).toISOString().slice(0, 10);
+      await page.goto(`/s/nour/director/office/sessions?from=${day(2)}&from_to=${day(16)}`);
+      await expect(page.locator('[data-testid=session-row] a.dv-id').first()).toBeVisible({ timeout: 15_000 });
       const upcoming = await page.locator('[data-testid=session-row] a.dv-id').first().getAttribute('href');
       expect(upcoming, 'next week has a session').toBeTruthy();
       {

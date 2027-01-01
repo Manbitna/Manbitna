@@ -54,7 +54,7 @@
       <td class="wg-corner">{{ tr.t("wg-time-axis") }}</td>
       {% for d in a.days %}<th scope="col" class="wg-head{% if d.head.shade.is_some() %} wg-day--shaded{% endif %}" data-weekday="{{ d.head.weekday }}"{% if d.head.weekday == a.selected_day %} data-active{% endif %}{% if d.zoomed %} data-zoomed{% endif %}{% if d.narrow %} data-narrow{% endif %}{% if d.head.is_today %} aria-current="date"{% endif %}>
         {% if d.narrow %}<a class="wg-open wg-head-btn" href="{{ d.zoom_href }}" title="{{ d.head.date }}"><span class="wg-head-top">{{ d.head.name }}</span>{% if !d.head.date_day.is_empty() %}<bdi class="wg-date">{{ d.head.date_day }}</bdi>{% endif %}</a>
-        {% else %}<a class="wg-head-btn" href="{{ d.zoom_href }}" aria-label="{% if d.zoomed %}{{ tr.t("wg-back-to-week") }}{% else %}{{ d.head.name }}{% endif %}">
+        {% else %}<a class="wg-head-btn" href="{{ d.zoom_href }}">
           <span class="wg-head-top"><span>{{ d.head.name }}</span><span class="wg-zoom-ic">{% if d.zoomed %}{% call actions::sym("minimize-2", "sm") %}{% endcall %}{% else %}{% call actions::sym("maximize-2", "sm") %}{% endcall %}{% endif %}</span></span>
           <span class="wg-head-sub">{% if !d.head.date.is_empty() %}<bdi class="wg-date">{{ d.head.date }}</bdi>{% endif %}{% if d.head.is_today %}<span>{{ tr.t("wg-today") }}</span>{% endif %}{% if d.lesson_count > 0 %}<span class="wg-cnt">{{ d.lesson_count }}</span>{% endif %}{% if d.zoomed %}<span class="wg-head-hint">{{ tr.t("wg-back-to-week") }}</span>{% endif %}</span>
         </a>{% endif %}
