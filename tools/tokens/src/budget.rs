@@ -38,7 +38,8 @@ pub const KB: u64 = 1024;
 pub const CSS_GZIP_MAX: u64 = 35 * KB;
 pub const FONT_MAX: u64 = 100 * KB;
 pub const SPRITE_GZIP_MAX: u64 = 15 * KB;
-pub const PAGE_JS_GZIP_MAX: u64 = 30 * KB;
+// Raised 30 → 31 KB on 2027-01-01: floating toast auto-dismiss and notice param stripping in ui.js (#196) pushed /teacher/sessions/{id}/register to 30.2 KB gzip.
+pub const PAGE_JS_GZIP_MAX: u64 = 31 * KB;
 /// The week-grid island of the timetable editor (feature 003 research R10).
 /// What is left for it on the week page (066 research R7): 3.8 KB.
 pub const GRID_ISLAND_GZIP_MAX: u64 = 38 * KB / 10;

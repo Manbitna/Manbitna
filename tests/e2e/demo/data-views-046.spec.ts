@@ -10,7 +10,10 @@ needsDatabase(test.skip);
 const EMPTY: Record<string, string> = {
   'office/today late': 'depends on the hour', 'office/today noteacher': 'depends on the day', 'office/today cancelled': 'depends on the day',
   'registers/outstanding ': 'nothing of today is late before the first lesson ends',
-  'attendance/absent ': 'nobody is absent before the first register', 'attendance/absent called': 'the same', 'attendance/absent all': 'the same',
+  'attendance/absent ': 'nobody is absent before the first register', 'attendance/absent called': 'the same', 'attendance/absent all': 'the same', 'attendance/absent announced': 'the same',
+  'groups/*/progress attention': 'depends on the day and demo window',
+  'groups/* repetition': 'depends on the day and demo window',
+  'groups/* absent': 'depends on the day and demo window',
   'cover ': 'one day, which may have no absence', 'cover decided': 'the same',
   'registers ': 'today only, and nothing is left to take after the last lesson', 'registers sent': 'today only, and no register is sent before the first lesson', 'registers closed': 'depends on the day and hour (the correction window stays open into the next day)',
   'inbox/threads handover': 'every private thread has someone answering it', 'inbox/threads ': 'the administrator answers them', 'inbox/threads office': 'the administrator answers them',

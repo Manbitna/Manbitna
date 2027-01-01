@@ -68,14 +68,14 @@
         {% for z in a.shut %}<span class="wg-shut {{ z }}"></span>{% endfor %}
         {% for u in d.unavailable %}<span class="wg-unavail {{ u.classes }}"></span>{% endfor %}
         {% for c in d.clusters %}
-        <a class="wg-cluster {{ c.classes }}" href="{{ c.href }}" title="{{ c.full }}" aria-label="{{ c.full }}" data-testid="overview-cluster" data-cluster="{{ c.id }}">
+        <a class="wg-cluster {{ c.classes }}" href="{{ c.href }}" title="{{ c.full }}" data-testid="overview-cluster" data-cluster="{{ c.id }}">
           <span class="wg-cl-head"><span class="wg-cl-badge">{{ c.count_label }}</span><span class="wg-cl-dots">{% if c.has_modified %}<i class="wg-dot"></i>{% endif %}{% if c.has_cancelled %}<i class="wg-dot" data-tone="absent"></i>{% endif %}{% if c.has_extra %}<i class="wg-dot" data-tone="present"></i>{% endif %}</span></span>
           <bdi class="wg-cl-time">{{ c.time_range }}</bdi>
           <span class="wg-cl-list">{% for name in c.preview_names %}<span>{{ name }}</span>{% endfor %}{% if c.more_count > 0 %}<span class="wg-cl-more">{{ c.more_label }}</span>{% endif %}</span>
         </a>
         {% endfor %}
         {% for l in d.lessons %}
-        <a class="wg-slot wg-lesson{% if d.narrow %} wg-bar{% endif %} {{ l.classes }}"{% if d.narrow %} href="{{ d.zoom_href }}" tabindex="-1"{% elif !l.href.is_empty() %} href="{{ l.href }}"{% else %} tabindex="0"{% endif %} title="{{ l.full }}" aria-label="{{ l.full }}" draggable="false"{% if !d.narrow && !l.movable.is_empty() %} data-move="{{ l.movable }}"{% endif %} data-lesson="{{ l.id }}" data-start="{{ l.start }}" data-end="{{ l.end }}"{% if l.cancelled %} data-cancelled{% endif %}{% if l.extra %} data-extra{% endif %}{% if l.highlighted %} data-hl{% endif %}>
+        <a class="wg-slot wg-lesson{% if d.narrow %} wg-bar{% endif %} {{ l.classes }}"{% if d.narrow %} href="{{ d.zoom_href }}" tabindex="-1"{% elif !l.href.is_empty() %} href="{{ l.href }}"{% else %} tabindex="0"{% endif %} title="{{ l.full }}"{% if d.narrow && l.shared %} aria-label="{{ l.full }}"{% endif %} draggable="false"{% if !d.narrow && !l.movable.is_empty() %} data-move="{{ l.movable }}"{% endif %} data-lesson="{{ l.id }}" data-start="{{ l.start }}" data-end="{{ l.end }}"{% if l.cancelled %} data-cancelled{% endif %}{% if l.extra %} data-extra{% endif %}{% if l.highlighted %} data-hl{% endif %}>
           {% if !d.narrow %}<span class="wg-title">{{ l.group }}</span>
           {% if !l.mark.is_empty() %}<em>{{ l.mark }}</em>{% endif %}
           {% if !l.time.is_empty() %}<bdi>{{ l.time }}</bdi>{% endif %}

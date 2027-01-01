@@ -151,7 +151,7 @@ test('a report says who hit it, on what device, and what led there', async ({ pa
   const signedIn = (membership: string) => `<!doctype html><meta charset="utf-8">
     <script defer src="/js/browser-telemetry.js" nonce="fixture" data-endpoint="${ingest}" data-screen="/s/{slug}/{role}/students"
       data-request-id="${documentId}" data-release="5bda712" data-user="account-1" data-email="someone@example.test"
-      data-membership="${membership}" data-school="school-1" data-role="director"></script>
+      data-membership="${membership}" data-school="school-1" data-role="director" data-skip-replay></script>
     <script defer src="/js/fixture-caller.js"></script>
     <form action="/s/fixture-school/director/students" method="post"><input name="n" value="${marker}"><button>Save</button></form>`;
   await page.route(`${origin}/js/*`, async (route) => {
