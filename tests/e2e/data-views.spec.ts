@@ -264,7 +264,9 @@ test('section tabs stay on one line, with the rest under «المزيد»', asyn
 test('a phone row wraps its details to a second line instead of cutting them (009 FR-040)', async ({ page }) => {
   await page.setViewportSize({ width: 375, height: 800 });
   await page.context().addCookies(director);
-  await page.goto('/s/sidr/director/office/today');
+  // A range of weeks, so the list has rows whatever day the suite runs on (today can be a rest day).
+  const around = (days: number) => new Date(Date.now() + days * 86_400_000).toISOString().slice(0, 10);
+  await page.goto(`/s/sidr/director/office/sessions?from=${around(-14)}&from_to=${around(14)}`);
   const details = page.locator('.dv-r .dv-second');
   await expect(details.first()).toBeVisible();
   expect(await details.evaluateAll((all) => all.filter((el) => el.scrollHeight > el.clientHeight + 1 || getComputedStyle(el).whiteSpace === 'nowrap').length)).toBe(0);

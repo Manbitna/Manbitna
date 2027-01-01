@@ -53,7 +53,7 @@ test('a charge, the follow-up, a desk payment and the new balance', async ({ bro
   await expect(page).toHaveURL(new RegExp(`${account}(\\?|$)`));
   await expect(page.locator('main')).toContainText('8 000.00');
   await page.goto(form);
-  await expect(page).toHaveURL(/notice=repeated/);
+  await expect(page).toHaveURL(new RegExp(`${account}(\\?|$)`));
   expect(Date.now() - started).toBeLessThan(120_000);
 
   // Nothing scrolls sideways.

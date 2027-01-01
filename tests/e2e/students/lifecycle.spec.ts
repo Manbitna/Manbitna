@@ -93,7 +93,7 @@ test('V16: withdraw in the dialog, the student leaves the directory, and the nam
   await expect(page.locator('input[name="to"]')).toHaveValue('enrolled');
   await page.locator('textarea[name="reason"]').fill('عادت إلى المدرسة');
   await page.getByRole('button', { name: 'تأكيد إعادة التسجيل' }).click();
-  await expect(page).toHaveURL(new RegExp(`${record}\\?notice=status-changed`));
+  await expect(page).toHaveURL(new RegExp(`${record}(\\?|$)`));
   await expect(page.locator('div.student-header-meta')).toContainText('مسجَّلة');
 
   // The history lists the enrolment, the withdrawal and the return, and two periods on one record.

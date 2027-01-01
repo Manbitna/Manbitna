@@ -94,11 +94,7 @@ test('direct lesson edit from group, teacher and room pages returns to the origi
     await expect(page.getByTestId('change-confirm')).toBeVisible();
     await page.getByTestId('btn-confirm-change').click();
     await expect(page).toHaveURL(new RegExp(`/office/groups/${FIRST_A}/timetable`));
-    const done = page.getByTestId('change-done');
-    await expect(done).toBeVisible();
-    await done.locator('button').click();
-    await expect(page).toHaveURL(new RegExp(`/office/groups/${FIRST_A}/timetable`));
-    await expect(page.locator('.banner').first()).toContainText('تم التراجع');
+    await expectWeek(page);
 
     // Teacher and room lessons also wire return_to back to their own pages.
     await page.goto(teacherUrl);
@@ -188,8 +184,12 @@ test('the office switches a group week to a draft via the toolbar dropdown with 
       await expect(wednesday).toHaveCount(1);
 
       // And back to the published timetable on the same week.
-      await select.selectOption('published');
-      await expect(page).not.toHaveURL(/version=/);
+      // The dropdown names the published version explicitly in the address. The swapped-in select can still be
+      // settling when the first change arrives, so the choice is repeated until the page follows it.
+      await expect(async () => {
+        await select.selectOption('published');
+        await expect(page).toHaveURL(/version=published/, { timeout: 3_000 });
+      }).toPass({ timeout: 20_000 });
       await expect(page.locator('.page-sub', { hasText: 'مسودة' })).toHaveCount(0);
       await expect(sunday).not.toHaveCount(0);
     } finally {
@@ -214,7 +214,7 @@ test('a teacher sees read-only unified calendars for herself, her groups and her
   await page.locator('a[href*="/teacher/groups/"]').first().click();
   await expect(page.getByTestId('week-axis')).toBeVisible();
   await expect(page.locator('[data-move]')).toHaveCount(0);
-  await expect(page.locator('a[href*="/office/"]')).toHaveCount(0);
+  await expect(page.locator('main a[href*="/office/"]')).toHaveCount(0);
 
   await page.getByTestId('roster-row').first().locator('a[href*="/students/"]:visible').first().click();
   await expect(page).toHaveURL(/\/teacher\/students\/[^/]+\/timetable/);

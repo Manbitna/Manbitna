@@ -115,16 +115,19 @@ test.describe('027: group roster, messages and calendar', () => {
     await expect(page.getByTestId('row')).toHaveCount(before);
   });
 
-  test('the group week shows its range, three labelled week buttons and only its own lessons', async ({ browser, baseURL }) => {
+  test('the group week shows day dates, three labelled week buttons and only its own lessons', async ({ browser, baseURL }) => {
     const page = await office(browser, baseURL);
     await page.goto(`${ROOT}/office/groups`);
     const href = await page.locator('a[href*="/office/groups/"]').evaluateAll((a) => a.map((x) => x.getAttribute('href')!).find((h) => /groups\/[0-9a-f-]{36}$/.test(h)));
     await page.goto(`${href}/timetable`);
-    await expect(page.getByTestId('week-label')).toContainText(/[0-9٠-٩]/);
+    await expect(page.getByTestId('week-axis')).toBeVisible();
+    // 067: no week-range sentence; the short dates sit in the day headers.
+    await expect(page.getByTestId('week-label')).toHaveCount(0);
+    await expect(page.locator('.wg-head .wg-date').first()).toContainText(/[0-9٠-٩]/);
     for (const [id, name] of [['week-prev', 'الأسبوع السابق'], ['week-current', 'هذا الأسبوع'], ['week-next', 'الأسبوع التالي']]) await expect(page.getByTestId(id)).toContainText(name);
-    await expect(page.locator('.page-sub')).toContainText('·');
     await toNextWeek(page);
-    await expect(page.getByTestId('session-row').first()).toBeVisible();
+    await expect(page.getByTestId('week-month-tag')).toBeVisible();
+    await expect(page.locator('.wg-lesson:visible, .wg-cluster:visible').first()).toBeVisible();
   });
 
   test('the calendar header names the selected tab and adding a school year is a separate control', async ({ browser, baseURL }) => {

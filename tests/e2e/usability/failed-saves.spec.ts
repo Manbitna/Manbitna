@@ -124,7 +124,7 @@ for (const [label, reply] of [
 
     // An explicit tap sends it again, the notice goes, and the save goes through once.
     await notice.getByRole('button', { name: 'إعادة الإرسال' }).click();
-    await expect(page).toHaveURL(/notice=contact-saved/);
+    await expect(page).toHaveURL(/saved=/);
     expect(saves.length, 'one more request, on the tap').toBe(2);
     await expect(page.locator('.form-failure')).toHaveCount(0);
     await expect(page.getByTestId('row')).toContainText(email);
@@ -169,7 +169,7 @@ test('no answer within the page\'s wait is also unconfirmed: the form stays, not
   // The ordinary wait is back before the tap, so the second request is judged as any save is.
   await setSaveWait(page, 30_000);
   await notice.getByRole('button', { name: 'إعادة الإرسال' }).click();
-  await expect(page).toHaveURL(/notice=contact-saved/);
+  await expect(page).toHaveURL(/saved=/);
   expect(saves.length, 'one more request, on the tap').toBe(2);
   await expect(page.getByTestId('row')).toContainText(email);
   await context.close();

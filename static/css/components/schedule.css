@@ -379,6 +379,7 @@
   .wg-reason,
   .wg-date,
   .wg-day-link bdi,
+  .wg-day-link .wg-cnt,
   .wg-tick,
   .wg-corner,
   [data-testid="tt-facts"] .t-small,

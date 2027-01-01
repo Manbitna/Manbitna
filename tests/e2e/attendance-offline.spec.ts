@@ -64,7 +64,7 @@ test.describe('004 US3: offline register island & service worker', () => {
         const indicator = page.getByTestId('sync-indicator-top');
         const [pupil, other] = unmarkedIds;
         const radio = (id: string, mark: string) => page.locator(`input[name="mark_${id}"][value="${mark}"]`);
-        await expect.poll(() => page.evaluate(() => Boolean(navigator.serviceWorker.controller))).toBe(true);
+        await expect.poll(() => page.evaluate(() => Boolean(navigator.serviceWorker.controller)), { timeout: 15_000 }).toBe(true);
         await page.reload();
         await radio(pupil, 'absent').check();
         await expect(indicator).toHaveAttribute('data-sync-state', 'sent');
@@ -303,7 +303,7 @@ test.describe('004 US3: offline register island & service worker', () => {
         await expect.poll(() => page.evaluate(async () =>
           (await navigator.serviceWorker.getRegistration())?.active?.state), { timeout: 15_000 }).toBe('activated');
         const warm = await page.goto(href);
-        await expect.poll(() => page.evaluate(() => Boolean(navigator.serviceWorker.controller))).toBe(true);
+        await expect.poll(() => page.evaluate(() => Boolean(navigator.serviceWorker.controller)), { timeout: 15_000 }).toBe(true);
         expect(warm?.fromServiceWorker()).toBe(true);
         expect(warm?.headers()['x-mb-register-scope']).toBeTruthy();
         await expect.poll(() => page.evaluate(async (path) => {
@@ -382,7 +382,7 @@ test.describe('004 US3: offline register island & service worker', () => {
     const page = await ctx.newPage();
     try {
       await withTeacherRegister(browser, page, url, async ({ href, unmarkedIds }) => {
-        await expect.poll(() => page.evaluate(() => Boolean(navigator.serviceWorker.controller))).toBe(true);
+        await expect.poll(() => page.evaluate(() => Boolean(navigator.serviceWorker.controller)), { timeout: 15_000 }).toBe(true);
         const pupil = unmarkedIds[0];
         const mark = page.locator(`input[name="mark_${pupil}"][value="late"]`);
         const ttl = 72 * 3600_000;

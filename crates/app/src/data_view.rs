@@ -657,14 +657,12 @@ mod tests {
         ("family/child.html", "the charges on a child's page"),
         ("finance/generate.html", "the preview of a run"),
         ("office/changes.html", "what to publish together"),
-        ("office/timetables.html", "a week"),
         ("ops/push.html", "operator console push reachability and funnel aggregates"),
         ("ops/usage.html", "the days of one school"),
         ("paper/extras.html", "a form"),
         ("paper/sheet.html", "a form"),
         ("progress/exercises.html", "a form"),
         ("progress/report.html", "a document"),
-        ("schedule/subject_week.html", "a week"),
         ("students/_import_rows.html", "the decisions of an import, with their forms"),
     ];
 

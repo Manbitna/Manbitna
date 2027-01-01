@@ -1,5 +1,8 @@
 name: ci
 
+# Long jobs are opt-in on pull requests: they run only when the PR carries their label, and always on
+# pushes to main. ci:access (rust-access), ci:demo (demo app/access/compose/e2e), ci:e2e (product
+# Playwright shards), ci:android (paparazzi), ci:ios (iPhone contract tests). See AGENTS.md.
 # Main CI (feature 009 T008, 001 T016, 003 T007, 004 T008, 010 T004/T014/T032).
 # Split into independent parallel jobs: Rust unit/tokens, Rust wasm, PostgreSQL access suites
 # (using tmpfs + template DBs), demo legs, prebuilt devserver artifacts -> sharded Playwright
@@ -9,6 +12,8 @@ on:
   push:
     branches: [main]
   pull_request:
+    # labeled/unlabeled: adding an opt-in label (see the `label` gates below) starts a fresh run.
+    types: [opened, synchronize, reopened, labeled, unlabeled]
 
 permissions:
   contents: read
@@ -42,6 +47,9 @@ jobs:
       - uses: dtolnay/rust-toolchain@stable
 
       - uses: Swatinem/rust-cache@v2
+        with:
+          shared-key: dev-native
+          save-if: false
 
       - name: cargo test (non-DB workspace suites; access-tests runs in rust-access)
         if: needs.ios-changes.outputs.backend == 'true'
@@ -101,9 +109,67 @@ jobs:
         run: cargo build -p app -p design -p db -p domain -p arabic -p i18n -p worker@0.1.0 --target wasm32-unknown-unknown
 
   rust-access:
+    needs: [ios-changes, build-rust]
+    if: needs.ios-changes.outputs.backend == 'true' && (github.event_name != 'pull_request' || contains(github.event.pull_request.labels.*.name, 'ci:access'))
+    name: rust access (${{ matrix.shard }}/4)
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [1, 2, 3, 4]
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_HOST_AUTH_METHOD: trust
+        ports:
+          - 5432:5432
+        options: >-
+          --tmpfs /var/lib/postgresql/data:rw,size=1g
+          --health-cmd "pg_isready -U postgres"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: devserver
+          path: target
+      - name: database roles and throwaway tuning
+        run: |
+          psql -h localhost -U postgres -v ON_ERROR_STOP=1 <<'SQL'
+          ALTER SYSTEM SET fsync = off;
+          ALTER SYSTEM SET synchronous_commit = off;
+          ALTER SYSTEM SET full_page_writes = off;
+          SELECT pg_reload_conf();
+          CREATE ROLE manbitna_owner LOGIN CREATEDB;
+          CREATE ROLE manbitna_app LOGIN;
+          CREATE DATABASE manbitna OWNER manbitna_owner;
+          SQL
+
+      - name: access suite shard ${{ matrix.shard }}/4 (prebuilt binary; the template databases are made once per job)
+        env:
+          MANBITNA_REQUIRE_DB: "1"
+          MANBITNA_TEST_TEMPLATE: mb_tpl_prod
+          MANBITNA_TEST_DEMO_TEMPLATE: mb_tpl_demo
+        run: |
+          chmod +x target/test-bins/*
+          .github/scripts/run_test_shard.sh target/test-bins/access tests/access ${{ matrix.shard }} 4
+      - name: access-tests library tests
+        if: matrix.shard == 1
+        env:
+          MANBITNA_REQUIRE_DB: "1"
+          MANBITNA_TEST_TEMPLATE: mb_tpl_prod
+          MANBITNA_TEST_DEMO_TEMPLATE: mb_tpl_demo
+        run: cd tests/access && ../../target/test-bins/access_tests
+
+  # Migration and seed idempotency (product and demo) and the register-budget spike: they need their own
+  # binaries, so they run apart from the sharded suites.
+  rust-budget:
     needs: ios-changes
-    if: needs.ios-changes.outputs.backend == 'true'
-    name: rust access and budget suites
+    if: needs.ios-changes.outputs.backend == 'true' && (github.event_name != 'pull_request' || contains(github.event.pull_request.labels.*.name, 'ci:access') || contains(github.event.pull_request.labels.*.name, 'ci:demo'))
+    name: migrations, seeds and register budget
     runs-on: ubuntu-latest
     services:
       postgres:
@@ -120,11 +186,11 @@ jobs:
           --health-retries 10
     steps:
       - uses: actions/checkout@v4
-
       - uses: dtolnay/rust-toolchain@stable
-
       - uses: Swatinem/rust-cache@v2
-
+        with:
+          shared-key: dev-native
+          save-if: false
       - name: database roles and throwaway tuning
         run: |
           psql -h localhost -U postgres -v ON_ERROR_STOP=1 <<'SQL'
@@ -138,20 +204,26 @@ jobs:
           SQL
 
       - name: migrate up (idempotent) and seed fixtures
+        if: (github.event_name != 'pull_request' || contains(github.event.pull_request.labels.*.name, 'ci:access'))
         run: |
           cargo run -q -p migrate -- up
           cargo run -q -p migrate -- up | tee /dev/stderr | grep -q "nothing to apply"
           cargo run -q -p seed -- fixtures
           cargo run -q -p seed -- fixtures --with-attendance
 
-      - name: access, timetable, student and attendance suites against PostgreSQL 17
+      - name: migrate up --demo twice (idempotent), then seed demo-template twice
+        if: (github.event_name != 'pull_request' || contains(github.event.pull_request.labels.*.name, 'ci:demo'))
         env:
-          MANBITNA_REQUIRE_DB: "1"
-          MANBITNA_TEST_TEMPLATE: mb_tpl_prod
-          MANBITNA_TEST_DEMO_TEMPLATE: mb_tpl_demo
-        run: cargo test -p access-tests
+          DATABASE_URL_OWNER: postgres://manbitna_owner@localhost:5432/manbitna_demo?sslmode=disable
+        run: |
+          psql -h localhost -U postgres -c "CREATE DATABASE manbitna_demo OWNER manbitna_owner"
+          cargo run -q -p migrate -- up --demo
+          cargo run -q -p migrate -- up --demo | tee /dev/stderr | grep -q "nothing to apply"
+          cargo run -q -p seed -- demo-template
+          cargo run -q -p seed -- demo-template | tee /dev/stderr | grep -q "nothing changed"
 
       - name: register-budget spike (004 T003, research R16)
+        if: (github.event_name != 'pull_request' || contains(github.event.pull_request.labels.*.name, 'ci:access'))
         env:
           MANBITNA_REQUIRE_DB: "1"
           MANBITNA_TEST_TEMPLATE: mb_tpl_prod
@@ -200,8 +272,8 @@ jobs:
           cargo build -p worker@0.1.0 --features demo --target wasm32-unknown-unknown
 
   demo-app:
-    needs: ios-changes
-    if: needs.ios-changes.outputs.backend == 'true'
+    needs: [ios-changes, build-devserver-demo]
+    if: needs.ios-changes.outputs.backend == 'true' && (github.event_name != 'pull_request' || contains(github.event.pull_request.labels.*.name, 'ci:demo'))
     name: demo migrations and app tests
     runs-on: ubuntu-latest
     services:
@@ -219,11 +291,10 @@ jobs:
           --health-retries 10
     steps:
       - uses: actions/checkout@v4
-
-      - uses: dtolnay/rust-toolchain@stable
-
-      - uses: Swatinem/rust-cache@v2
-
+      - uses: actions/download-artifact@v4
+        with:
+          name: devserver-demo
+          path: target
       - name: database roles and throwaway tuning
         run: |
           psql -h localhost -U postgres -v ON_ERROR_STOP=1 <<'SQL'
@@ -236,31 +307,37 @@ jobs:
           CREATE DATABASE manbitna OWNER manbitna_owner;
           SQL
 
-      - name: migrate up --demo twice (idempotent), then seed demo-template twice
-        run: |
-          cargo run -q -p migrate -- up --demo
-          cargo run -q -p migrate -- up --demo | tee /dev/stderr | grep -q "nothing to apply"
-          cargo run -q -p seed -- demo-template
-          cargo run -q -p seed -- demo-template | tee /dev/stderr | grep -q "nothing changed"
-
-      - name: app demo suites against a database migrated with --demo
+      - name: app demo suites against a database migrated with --demo (prebuilt binaries)
         env:
           MANBITNA_REQUIRE_DB: "1"
           MANBITNA_TEST_DEMO: "1"
           MANBITNA_TEST_TEMPLATE: mb_tpl_prod
           MANBITNA_TEST_DEMO_TEMPLATE: mb_tpl_demo
-        run: cargo test -p app --features demo --lib --test demo --test demo_mailbox
+        run: |
+          chmod +x target/test-bins-demo/*
+          cd crates/app
+          ../../target/test-bins-demo/app
+          ../../target/test-bins-demo/demo
+          ../../target/test-bins-demo/demo_mailbox
 
       - name: app demo suites skip cleanly without a database
         env:
           DATABASE_URL_OWNER: ""
-        run: cargo test -p app --features demo --lib --test demo --test demo_mailbox
+        run: |
+          cd crates/app
+          ../../target/test-bins-demo/app
+          ../../target/test-bins-demo/demo
+          ../../target/test-bins-demo/demo_mailbox
 
   demo-access:
-    needs: ios-changes
-    if: needs.ios-changes.outputs.backend == 'true'
-    name: demo access suite
+    needs: [ios-changes, build-rust]
+    if: needs.ios-changes.outputs.backend == 'true' && (github.event_name != 'pull_request' || contains(github.event.pull_request.labels.*.name, 'ci:demo'))
+    name: demo access (${{ matrix.shard }}/4)
     runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [1, 2, 3, 4]
     services:
       postgres:
         image: postgres:17
@@ -276,11 +353,10 @@ jobs:
           --health-retries 10
     steps:
       - uses: actions/checkout@v4
-
-      - uses: dtolnay/rust-toolchain@stable
-
-      - uses: Swatinem/rust-cache@v2
-
+      - uses: actions/download-artifact@v4
+        with:
+          name: devserver
+          path: target
       - name: database roles and throwaway tuning
         run: |
           psql -h localhost -U postgres -v ON_ERROR_STOP=1 <<'SQL'
@@ -293,20 +369,30 @@ jobs:
           CREATE DATABASE manbitna OWNER manbitna_owner;
           SQL
 
-      - name: access suite against a database migrated with --demo
+      - name: access suite shard ${{ matrix.shard }}/4 (prebuilt binary; the template databases are made once per job)
         env:
           MANBITNA_REQUIRE_DB: "1"
           MANBITNA_TEST_DEMO: "1"
           MANBITNA_TEST_TEMPLATE: mb_tpl_prod
           MANBITNA_TEST_DEMO_TEMPLATE: mb_tpl_demo
-        run: cargo test -p access-tests
+        run: |
+          chmod +x target/test-bins/*
+          .github/scripts/run_test_shard.sh target/test-bins/access tests/access ${{ matrix.shard }} 4
+      - name: access-tests library tests
+        if: matrix.shard == 1
+        env:
+          MANBITNA_REQUIRE_DB: "1"
+          MANBITNA_TEST_DEMO: "1"
+          MANBITNA_TEST_TEMPLATE: mb_tpl_prod
+          MANBITNA_TEST_DEMO_TEMPLATE: mb_tpl_demo
+        run: cd tests/access && ../../target/test-bins/access_tests
 
   # Feature 010 (T032): the one-command demo. Builds the image (unoptimized in CI for speed;
   # local `docker compose up --build` still defaults to opt-level=2), starts the compose stack,
   # and follows a role pick to a home page with the demo bar.
   demo-compose:
     needs: ios-changes
-    if: needs.ios-changes.outputs.backend == 'true'
+    if: (needs.ios-changes.outputs.backend == 'true') && (github.event_name != 'pull_request' || contains(github.event.pull_request.labels.*.name, 'ci:demo'))
     name: demo with docker compose
     runs-on: ubuntu-latest
     steps:
@@ -367,55 +453,72 @@ jobs:
       - name: stylelint (logical properties only, no colour literals outside tokens.css)
         run: npx --yes stylelint@18.1.0 "static/css/**/*.css"
 
-  build-devserver:
+  # One compile of the product workspace, shared by everything that needs it: the devserver for Playwright and
+  # the access-suite test binaries, which the sharded jobs below run without compiling anything. Only this job
+  # writes the shared `dev-native` Rust cache; the others read it.
+  build-rust:
     needs: ios-changes
-    if: needs.ios-changes.outputs.backend == 'true'
-    name: build devserver (product)
+    if: needs.ios-changes.outputs.backend == 'true' && (github.event_name != 'pull_request' || contains(github.event.pull_request.labels.*.name, 'ci:e2e') || contains(github.event.pull_request.labels.*.name, 'ci:access') || contains(github.event.pull_request.labels.*.name, 'ci:demo'))
+    name: build devserver and test binaries (product)
     # Match mcr.microsoft.com/playwright:v1.63.0-noble (Ubuntu 24.04) glibc.
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v4
       - uses: dtolnay/rust-toolchain@stable
       - uses: Swatinem/rust-cache@v2
+        with:
+          shared-key: dev-native
       - name: build devserver binary for Playwright shards
         run: |
           cargo build -p devserver
           cargo test -p app --test us1 render_school_install_fixture
           cp target/debug/devserver target/devserver
+      - name: compile the access suite once (the shards only run it)
+        run: .github/scripts/collect_test_bins.sh target/test-bins -p access-tests
       - uses: actions/upload-artifact@v4
         with:
           name: devserver
           path: |
             target/devserver
             target/school-install/
+            target/test-bins/
           retention-days: 1
 
   build-devserver-demo:
     needs: ios-changes
-    if: needs.ios-changes.outputs.backend == 'true'
-    name: build devserver (demo)
+    if: needs.ios-changes.outputs.backend == 'true' && (github.event_name != 'pull_request' || contains(github.event.pull_request.labels.*.name, 'ci:demo'))
+    name: build devserver and test binaries (demo)
     # Match mcr.microsoft.com/playwright:v1.63.0-noble (Ubuntu 24.04) glibc.
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v4
       - uses: dtolnay/rust-toolchain@stable
       - uses: Swatinem/rust-cache@v2
+        with:
+          shared-key: dev-demo
       - name: build demo devserver binary for Playwright demo suite
-        run: cargo build -p app -p devserver --features demo
+        run: |
+          cargo build -p app -p devserver --features demo
+          cp target/debug/devserver target/devserver
+      - name: compile the demo app suites once
+        run: .github/scripts/collect_test_bins.sh target/test-bins-demo -p app --features demo --lib --test demo --test demo_mailbox
       - uses: actions/upload-artifact@v4
         with:
           name: devserver-demo
-          path: target/debug/devserver
+          path: |
+            target/devserver
+            target/test-bins-demo/
           retention-days: 1
 
   playwright:
-    name: playwright (${{ matrix.shard }}/4)
-    needs: build-devserver
+    name: playwright (${{ matrix.shard }}/8)
+    needs: [ios-changes, build-rust]
+    if: needs.ios-changes.outputs.backend == 'true' && (github.event_name != 'pull_request' || contains(github.event.pull_request.labels.*.name, 'ci:e2e'))
     runs-on: ubuntu-latest
     strategy:
       fail-fast: false
       matrix:
-        shard: [1, 2, 3, 4]
+        shard: [1, 2, 3, 4, 5, 6, 7, 8]
     # Screenshots are compared only inside the official Playwright image, where the baselines are
     # made (workflow visual-baselines.yml), so system fonts and rendering never differ.
     container:
@@ -442,16 +545,21 @@ jobs:
         with:
           name: devserver
           path: target
-      - name: Run Playwright e2e shard ${{ matrix.shard }}/4
+      - name: Run Playwright e2e shard ${{ matrix.shard }}/8
         run: |
           chmod +x target/devserver
           npm ci
-          npx playwright test --shard=${{ matrix.shard }}/4
+          npx playwright test --shard=${{ matrix.shard }}/8
 
   playwright-demo:
-    name: playwright demo suite
-    needs: build-devserver-demo
+    name: playwright demo suite (${{ matrix.shard }}/2)
+    needs: [ios-changes, build-devserver-demo]
+    if: needs.ios-changes.outputs.backend == 'true' && (github.event_name != 'pull_request' || contains(github.event.pull_request.labels.*.name, 'ci:demo'))
     runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [1, 2]
     container:
       image: mcr.microsoft.com/playwright:v1.63.0-noble
     services:
@@ -481,11 +589,11 @@ jobs:
         run: |
           chmod +x target/devserver
           npm ci
-          npx playwright test --project demo --project demo-phone
+          npx playwright test --project demo --project demo-phone --shard=${{ matrix.shard }}/2
 
   paparazzi:
     needs: ios-changes
-    if: needs.ios-changes.outputs.android == 'true'
+    if: (needs.ios-changes.outputs.android == 'true') && (github.event_name != 'pull_request' || contains(github.event.pull_request.labels.*.name, 'ci:android'))
     name: paparazzi
     runs-on: ubuntu-latest
     steps:
@@ -583,7 +691,7 @@ jobs:
     # PostgreSQL is a Homebrew server.
     name: ios contract (${{ matrix.mode }})
     needs: ios-changes
-    if: needs.ios-changes.outputs.ios_contract == 'true'
+    if: (needs.ios-changes.outputs.ios_contract == 'true') && (github.event_name != 'pull_request' || contains(github.event.pull_request.labels.*.name, 'ci:ios'))
     runs-on: macos-15
     strategy:
       fail-fast: false
@@ -724,7 +832,7 @@ jobs:
   # cancelled one does not. A new job must be added to `needs`.
   ci-ok:
     name: ci-ok
-    needs: [ios-changes, rust-unit, rust-wasm, rust-access, demo-wasm, demo-app, demo-access, demo-compose, stylelint, build-devserver, build-devserver-demo, playwright, playwright-demo, paparazzi, ios-unit, ios-contract, ios-demo-build, ios-size]
+    needs: [ios-changes, rust-unit, rust-wasm, rust-access, demo-wasm, demo-app, demo-access, demo-compose, stylelint, build-rust, build-devserver-demo, rust-budget, playwright, playwright-demo, paparazzi, ios-unit, ios-contract, ios-demo-build, ios-size]
     if: always()
     runs-on: ubuntu-latest
     steps:

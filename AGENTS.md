@@ -82,6 +82,23 @@ every app test as a routine check: each takes several minutes, and CI runs them 
 - Run a wider set only when a change cuts across features (request context, shared migrations,
   dispatch scope) or when asked. Say in the pull request what you ran and what you left to CI.
 
+## Long CI jobs run on demand (pull requests)
+
+On a pull request the slow jobs are skipped unless the PR carries their label. Every push to `main`
+runs all of them, so a skipped job is a delay, not an exemption. When you open or update a PR, add only
+the labels your change needs (`gh pr edit <n> --add-label ci:e2e`); adding a label starts a new run.
+
+| Label | Jobs it enables | Add it when you changed |
+|---|---|---|
+| `ci:access` | rust access and budget suites | SQL, migrations, `crates/db`, request context, anything the access suites cover |
+| `ci:e2e` | product build + 4 Playwright shards | a web page, template, CSS/JS, a redirect or a flow the browser tests exercise (`tests/e2e`) |
+| `ci:demo` | demo app, demo access, demo compose, demo Playwright | demo data, the demo mailbox or build, `tools/seed/src/demo/` |
+| `ci:android` | paparazzi | Android screens or its API client |
+| `ci:ios` | iPhone contract tests | iPhone screens or an API contract the app reads |
+
+Fast jobs (unit tests, wasm build, stylelint, iOS unit tests) always run. If you change a test under
+`tests/e2e` or `tests/access`, label the PR with the suite that runs it. Doubt about a label: add it.
+
 ## Screens
 
 Before adding or changing a screen, read `DESIGN.md`; phone screens are checked against its

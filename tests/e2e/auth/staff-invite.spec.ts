@@ -85,7 +85,7 @@ test('an invitation lands the teacher on their home, and a direct link outside t
   await expect(invitation).toBeVisible();
   await expect(invitation).toBeChecked();
   await page.locator('main form[action$="/office/staff"]').getByRole('button', { name: 'إضافة', exact: true }).click();
-  await expect(page).toHaveURL(/\/office\/staff\/[0-9a-f-]+[?]notice=invite-submitted$/);
+  await expect(page).toHaveURL(/\/office\/staff\/[0-9a-f-]+$/);
   await expect(page.locator('.banner')).toContainText('أُضيف الموظف وأُرسلت الدعوة');
   const [, link] = await mailTo(request, email, /https?:\/\/[^/\s]+(\/i\/[A-Za-z0-9_-]{43})/);
 

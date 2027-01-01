@@ -148,7 +148,7 @@ async fn a_teacher_finds_report_my_absence_on_home_and_my_absences_from_the_week
 
         let mine = site.web(who, Method::GET, "/s/sidr/teacher/absences", None).await;
         assert_eq!(mine.status, StatusCode::OK);
-        assert!(mine.body.contains("<span>الإبلاغ عن غياب</span>"), "{who:?}: its add action says what it does");
+        assert!(mine.body.contains("<span class=\"header-action-label\">الإبلاغ عن غياب</span>"), "{who:?}: its add action says what it does");
         // Neither shortcut leads to a refusal.
         assert_eq!(site.web(who, Method::GET, "/s/sidr/teacher/absences/new", None).await.status, StatusCode::OK);
     }

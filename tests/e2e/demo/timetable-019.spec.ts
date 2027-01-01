@@ -31,10 +31,11 @@ test('a guardian opens the children timetable from the navigation and switches c
 
   // The next week, then the other child: the week stays.
   await page.getByTestId('week-next').click();
-  const label = await page.getByTestId('week-label').innerText();
+  const week = new URL(page.url()).searchParams.get('week');
+  expect(week).toBeTruthy();
   await tabs.and(page.locator(':not([aria-current=page])')).first().click();
   await expect(page).not.toHaveURL(new RegExp(first));
-  await expect(page.getByTestId('week-label')).toHaveText(label);
+  expect(new URL(page.url()).searchParams.get('week')).toBe(week);
   await expect(page.locator('table.wg')).toHaveCount(1);
 });
 
@@ -51,15 +52,23 @@ test('the office sees last week\'s cover on the group week and on the substitute
   await page.goto(`${group}/timetable`);
   await page.getByTestId('week-prev').click();
   await page.goto(`${page.url()}&day=2`);
-  const covered = page.locator('td[data-weekday="2"] div[data-testid=session-row]').filter({ has: page.locator('.wg-mark', { hasText: 'تعويض' }) });
+  const covered = page.locator('.wg-col[data-weekday="2"] .wg-lesson').filter({ has: page.locator('em', { hasText: 'تعويض' }) });
   await expect(covered).toHaveCount(1);
-  const label = await page.getByTestId('week-label').innerText();
+  const week = new URL(page.url()).searchParams.get('week');
+  expect(week).toBeTruthy();
 
-  // The substitute's week, the same week: the same session, with the same mark.
-  const staff = await covered.locator('a[data-testid=subject-link][href*="/office/staff/"]').getAttribute('href');
-  await page.goto(`${staff}&day=2`);
-  await expect(page.getByTestId('week-label')).toHaveText(label);
-  await expect(page.locator('.wg-col[data-weekday="2"] .wg-mark', { hasText: 'تعويض' }).first()).toBeVisible();
+  // The lesson prints its teacher and room as plain text; the staff list links each person's week.
+  const words = (await covered.locator('span').allInnerTexts()).flatMap((t) => t.split('·').map((w) => w.trim())).filter(Boolean);
+  // The office week's «show» list holds every teaching person as `teacher:<id>`; that id is the staff page's.
+  await page.goto(`${root}/office/timetables?week=${week}`);
+  const values = await page.getByTestId('week-subject').locator('option').evaluateAll((all, names) =>
+    all.filter((o) => names.includes(o.textContent!.trim())).map((o) => (o as HTMLOptionElement).value), words);
+  const id = values.find((v) => v.startsWith('teacher:'))?.slice('teacher:'.length);
+  expect(id, `a teacher option for one of ${words.join(' | ')}`).toBeTruthy();
+  const staff = `${root}/office/staff/${id}/timetable`;
+  await page.goto(`${staff}?week=${week}&day=2`);
+  expect(new URL(page.url()).searchParams.get('week')).toBe(week);
+  await expect(page.locator('.wg-col[data-weekday="2"] .wg-lesson em', { hasText: 'تعويض' }).first()).toBeVisible();
 });
 
 test('a student opens their week from the navigation', async ({ page }) => {

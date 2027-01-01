@@ -415,7 +415,7 @@ async fn drafts_and_empty_weeks_lead_to_the_next_step() {
 
     let far = day + Duration::days(28);
     let week = get(&site, Who::Director, &format!("{office}/groups/{}/timetable?week={far}", seed::scheduling::groups::ids::SIDR_FIRST_A)).await;
-    assert!(week.contains("week-add-lesson") && week.contains("office/timetables/"), "{week}");
+    assert!(week.contains("week-add-lesson") && week.contains("office/timetable-lessons/new"), "{week}");
     let versions = get(&site, Who::Director, &format!("{office}/timetables/versions?prepare=1")).await;
     assert!(!versions.contains("ui-col-"), "a raw key");
 }

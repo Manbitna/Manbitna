@@ -195,7 +195,6 @@ test('RTL structure of the directory and the record in Sidr', async ({ page }) =
   await expect(page.locator('html')).toHaveAttribute('dir', 'rtl');
   await expect(page.getByRole('heading', { level: 1 })).toHaveText('أمين بن علي');
   await expect(page.locator('.student-id').first()).toHaveCSS('direction', 'ltr');
-  await page.getByRole('tab', { name: 'أولياء الأمور' }).click();
   await expect(page.locator('.guardian-row')).toHaveCount(2);
   await noHorizontalScroll(page);
 });

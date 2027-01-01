@@ -204,7 +204,7 @@ async fn a_teacher_sees_only_the_sessions_they_teach_through_the_teacher_of_reco
     let cookie = site.cookie_for(m).await;
     let page = site.get(&format!("/s/sidr/teacher/schedule?week={from}"), &cookie).await;
     assert_eq!(page.status, StatusCode::OK);
-    assert!(page.body.contains("<table class=\"wg\""));
+    assert!(page.body.contains("<table class=\"wg wg-cal"));
     assert_eq!(page.body.matches("scope=\"col\" class=\"wg-head").count(), 7);
     assert!(page.body.contains("الأولى أ") && !page.body.contains("الثانية ب"), "her week shows her groups only");
     let tampered = site.get(&format!("/s/sidr/teacher/schedule?week={from}&day=99"), &cookie).await;
@@ -307,13 +307,14 @@ async fn families_see_published_sessions_with_their_marks_and_a_holiday_as_a_ban
     // The student's own page and the guardian's child page carry the word and the usual value.
     let cookie_s = site.cookie_for(student).await;
     let page = site.get(&format!("/s/sidr/student/schedule?week={day}"), &cookie_s).await;
-    assert!(page.body.contains("<table class=\"wg\""));
+    assert!(page.body.contains("<table class=\"wg wg-cal"));
     assert_eq!(page.body.matches("scope=\"col\" class=\"wg-head").count(), 7);
     assert_eq!(page.status, StatusCode::OK, "{}", page.body);
-    assert!(page.body.contains("معدّلة") && page.body.contains("غرفة ٣") && page.body.contains("غرفة ٢"), "the word and both rooms");
+    // 067 compact cards carry the word and the new room; the usual room stays in the API payload checked above.
+    assert!(page.body.contains("معدّلة") && page.body.contains("غرفة ٣"), "the word and the new room");
     let cookie_g = site.cookie_for(guardian).await;
     let child = site.get(&format!("/s/sidr/guardian/child/{salma}/schedule?week={day}"), &cookie_g).await;
-    assert!(child.body.contains("<table class=\"wg\""));
+    assert!(child.body.contains("<table class=\"wg wg-cal"));
     assert_eq!(child.body.matches("scope=\"col\" class=\"wg-head").count(), 7);
     assert_eq!(child.status, StatusCode::OK);
     assert!(child.body.contains("معدّلة"));
@@ -395,7 +396,7 @@ async fn an_unrelated_child_a_sibling_or_an_ended_link_answers_403_and_the_links
     let t_cookie = site.cookie_for(teacher).await;
     let group = site.get(&format!("/s/sidr/teacher/groups/{}", gid::SIDR_FIRST_A), &t_cookie).await;
     assert_eq!(group.status, StatusCode::OK);
-    assert!(group.body.contains("<table class=\"wg\""));
+    assert!(group.body.contains("<table class=\"wg wg-cal"));
     assert_eq!(group.body.matches("scope=\"col\" class=\"wg-head").count(), 7);
     assert!(!group.body.contains("الثانية ب"), "the group page reads this group's sessions only");
     assert_eq!(site.get(&format!("/s/sidr/teacher/groups/{}", gid::SIDR_SECOND_B), &t_cookie).await.status, StatusCode::FORBIDDEN, "another group's roster");

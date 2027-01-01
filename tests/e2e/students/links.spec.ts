@@ -84,7 +84,7 @@ test('V14: change the payer from a date, see the effect line, and the history ke
   await expect(effect).toContainText('من ');
   await expect(effect).toContainText('الأم دافعة');
   // Today nothing changed: the father is still the payer in the flags of his row.
-  await expect(rows.nth(1).locator('.guardian-flag', { hasText: 'الدافع' })).toContainText('نعم');
+  await expect(rows.nth(1).locator('.guardian-flag', { hasText: 'الدافع' }).getByRole('switch')).toBeChecked();
   await noHorizontalScroll(page);
 
   // The history tab lists the new period with its reason and who recorded it.
@@ -139,7 +139,7 @@ test('V13: end the father (no warning), then the last guardian asks to confirm a
   await dialog.getByRole('button', { name: 'إنهاء الارتباط' }).click();
   await page.locator('input[name="leave_without_guardian"]').check();
   await page.getByRole('button', { name: 'إنهاء الارتباط' }).click();
-  await expect(page.locator('.banner')).toContainText('تم إنهاء الارتباط');
+  await expect(page.locator('.banner[data-kind="success"]')).toContainText('تم إنهاء الارتباط');
   await page.goto(`/s/sidr/administrator/students?attention=no_guardian&q=${encodeURIComponent(`طالب الإنهاء ${stamp}`)}`);
   await expect(page.locator('#dv-students tbody tr', { hasText: `طالب الإنهاء ${stamp}` })).toHaveCount(1);
 });

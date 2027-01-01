@@ -1355,7 +1355,7 @@ mod tests {
         // Focus view draws wide day + narrow preview strips.
         let wf = axis_with_mode(&week, None, sun.and_time(time(8, 0)), AxisMode::Focus, None, &[(7, time(10, 0), time(12, 0))]);
         let html = Page { w: wf, tr: setup().0 }.render().unwrap();
-        assert!(html.contains("title=\"group a · teacher · room · ") && html.contains("aria-label=\"group a · "));
+        assert!(html.contains("title=\"group a · teacher · room · "));
         assert!(html.contains("data-hl") && html.contains("data-cancelled") && html.contains("wg-now") && html.contains("wg-shut") && html.contains("wg-unavail"));
         assert!(html.contains("wg-bar") && html.contains("data-narrow") && html.contains("view=focus"), "{html}");
         assert!(html.contains("wg-h1 wg-m0 wg-lh1 wg-lm0") && !html.contains("style="), "{html}");

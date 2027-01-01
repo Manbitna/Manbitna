@@ -6110,6 +6110,7 @@ display: none;
 .wg-reason,
 .wg-date,
 .wg-day-link bdi,
+.wg-day-link .wg-cnt,
 .wg-tick,
 .wg-corner,
 [data-testid="tt-facts"] .t-small,
@@ -7501,7 +7502,7 @@ border-color: var(--mb-main-pressed);
 .guardian-phone-main { display: flex; flex-wrap: wrap; align-items: center; gap: var(--mb-space-2); min-inline-size: 0; }
 .guardian-shared { display: grid; gap: var(--mb-space-2); margin-block-start: var(--mb-space-2); }
 .student-inline { display: grid; gap: var(--mb-space-3); }
-.student-inline-details { display: grid; }
+.student-inline-details { display: grid; grid-template-columns: minmax(0, 1fr); }
 @media (min-width: 860px) {
 .record-hero .page-actions .header-action:not(:has(use[href="#i-bell"], use[href="#i-mail"])) { display: none; }
 .record-hero .record-tools { display: flex; }
