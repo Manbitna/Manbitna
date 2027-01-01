@@ -140,7 +140,7 @@ resource "cloudflare_queue" "email_dlq" {
 # Binding name in the Worker: TIMETABLE_QUEUE (feature 003, research R4 and R17). Session generation
 # runs through it in 14-day windows, one school per message. Producer and consumer are the same
 # Worker, wired in the rendered wrangler.jsonc. 003 adds no cron trigger: the daily catch-up is a row
-# of the dispatch table behind the single `*/10 * * * *` schedule.
+# of the dispatch table behind the Worker's cron schedule.
 resource "cloudflare_queue" "timetable" {
   account_id = var.account_id
   queue_name = "${local.name_prefix}-timetable"
@@ -158,7 +158,7 @@ resource "cloudflare_queue" "timetable_dlq" {
 # teacher absence, cover and attendance announces its events here, in messages of at most 25 outbox ids of
 # one school. 004 only PRODUCES: feature 005 adds the consumer that resolves the recipients and delivers, and
 # reuses this queue and binding. 004 adds no cron trigger: the outbox sweep is a row of the dispatch table
-# behind the single `*/10 * * * *` schedule.
+# behind the Worker's cron schedule.
 resource "cloudflare_queue" "events" {
   account_id = var.account_id
   queue_name = "${local.name_prefix}-events"

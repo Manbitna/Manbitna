@@ -839,7 +839,8 @@ Disable video, screen share, chat and recording. The server validates media pres
 
 Once the owner approves staging usage, release the fictional school (below) and have its director
 enable voice in the school's settings. Complete the staging walkthrough before releasing a school in
-production. Withdrawing the release stops new joins at once and ends live rooms on the cleanup tick.
+production. Withdrawing the release stops new joins at once and ends live rooms on the cleanup tick
+(hourly outside the school day, daily on staging; 001 research R16).
 Retain the provider credentials until cleanup is confirmed. No release enables media in the
 separately built demo Worker.
 

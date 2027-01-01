@@ -81,14 +81,14 @@ variable "compatibility_date" {
 }
 
 variable "cron_schedules" {
-  description = "Cron triggers (UTC), rendered into wrangler.jsonc. Exactly one per Worker: Workers Free allows 5 per account, shared by staging and production. The scheduled handler dispatches every job by time (001 research R16)."
+  description = "Cron triggers (UTC), rendered into wrangler.jsonc. Every tick wakes the database, and Neon bills the time it stays awake, so the default is one tick a day, which runs every job. Workers Free allows 5 triggers per account, shared by all environments. The schedules must include a 02:00 tick (the daily jobs) and never fire twice in the same minute (001 research R16)."
   type        = map(string)
   default = {
-    tick = "*/10 * * * *" # every-tick jobs; daily jobs (quota release, code cleanup, usage_daily, …) run in the 02:00 UTC tick
+    daily = "0 2 * * *"
   }
   validation {
-    condition     = length(var.cron_schedules) == 1
-    error_message = "Use a single cron trigger per Worker and register jobs in crates/worker/src/schedule.rs (research R16)."
+    condition     = contains([1, 2], length(var.cron_schedules))
+    error_message = "Use one or two cron triggers per Worker and register jobs in crates/worker/src/schedule.rs (research R16)."
   }
 }
 

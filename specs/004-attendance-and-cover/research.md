@@ -695,6 +695,9 @@ with other features" and, for data shapes, in data-model.md "Dependencies".
 
 ## R19. Scheduled work: one cron trigger, a dispatch table
 
+**Amended 2027-01-01**: ticks are 10 minutes apart only in production during the school day, hourly
+there at other times, and daily on staging and demo (001 research R16).
+
 **Decision**:
 - 004 adds **no cron trigger**. Each Worker has exactly one, `*/10 * * * *` (Cloudflare Free allows five per
   account and staging and production share them). The scheduled handler dispatches jobs by time from one

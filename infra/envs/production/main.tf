@@ -133,6 +133,13 @@ module "cloudflare" {
     traces = { destinations = ["grafana-traces"] }
   } : null
 
+  # 001 research R16: every 10 minutes during the school day (07:00 to 18:59 in Algeria), hourly outside
+  # it so that the database can sleep. The daily jobs run in the hourly 02:00 UTC tick.
+  cron_schedules = {
+    hourly     = "0 * * * *"
+    school_day = "10,20,30,40,50 6-17 * * *"
+  }
+
   # 014: production CI approval gates rollout; deploy validates slugs before attaching the route.
   enable_school_hosts = true
 

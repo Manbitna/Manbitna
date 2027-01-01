@@ -1,6 +1,8 @@
 //! The scheduled handler's job dispatch table (research R16).
 //!
-//! The Worker has exactly one cron trigger, `*/10 * * * *`. Every tick runs the jobs of
+//! The cron schedule is set per environment in `infra/` (`cron_schedules`): once a day on staging and
+//! demo; in production every 10 minutes during the school day and hourly outside it. Every tick wakes the
+//! database, which Neon bills by the time it stays awake. Every tick runs the jobs of
 //! [`Cadence::EveryTick`]; the tick at 02:00 UTC also runs those of [`Cadence::Daily`]. Features
 //! register a job by adding a row to [`JOBS`]; they never add a cron trigger. A job enqueues work
 //! or does a small, chunked step, so a tick stays within the Worker's CPU limit. A failing job is
@@ -17,7 +19,7 @@ use app::jobs::{self, EventsQueue, JobError, TimetableQueue, UsageSource};
 /// When a job runs.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Cadence {
-    /// On every tick (every 10 minutes).
+    /// On every tick: 10 minutes to a day apart, depending on the environment and the hour.
     EveryTick,
     /// In the first tick of each UTC hour (`:00`..`:09`).
     Hourly,
@@ -60,7 +62,7 @@ pub struct Job {
 /// The table. 001 registers three daily jobs, 002 adds `import_purge` (the 7-day purge of spreadsheet
 /// imports) and 003 the daily timetable catch-up (no cron trigger of its own: it runs in the 02:00 UTC
 /// tick) and 004 the every-tick `outbox_sweep` (no cron trigger of its own either). A demo build (feature 010) adds
-/// `demo.erase_expired` on every tick: no cron trigger is added, the one `*/10 * * * *` trigger runs it.
+/// `demo.erase_expired` on every tick: no cron trigger is added.
 pub const JOB_COUNT: usize = 13 + cfg!(feature = "demo") as usize;
 
 pub static JOBS: [Job; JOB_COUNT] = [
@@ -143,7 +145,7 @@ pub static JOBS: [Job; JOB_COUNT] = [
 
 const MINUTE_MS: u64 = 60_000;
 const DAY_MINUTES: u64 = 24 * 60;
-/// The daily tick is the one in [02:00, 02:10) UTC: with ticks 10 minutes apart that is exactly one.
+/// The daily tick is the one in [02:00, 02:10) UTC: with ticks at least 10 minutes apart that is exactly one.
 const DAILY_FROM_MINUTE: u64 = 2 * 60;
 const TICK_MINUTES: u64 = 10;
 
@@ -328,7 +330,7 @@ fn push_stats_daily(ctx: &JobContext) -> BoxFuture<'_, JobResult> {
 
 // Feature 010
 
-/// Every tick, demo builds only: erases up to 5 copies idle for 7 days and prunes the address counts
+/// Every tick, demo builds only: erases the copies idle for 7 days and prunes the address counts
 /// (`app.demo_erase_expired`). Counts only in the log.
 #[cfg(feature = "demo")]
 fn demo_erase_expired(ctx: &JobContext) -> BoxFuture<'_, JobResult> {
