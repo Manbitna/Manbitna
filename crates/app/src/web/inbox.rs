@@ -950,7 +950,7 @@ struct NoticePage {
 /// A request a browser makes on its own guess, ahead of any tap: a prefetch or prerender from the
 /// speculation rules every page carries, or a link preview. `Sec-Purpose` is the standard header; the
 /// others are what older browsers and previewers send.
-fn is_speculative(headers: &HeaderMap) -> bool {
+pub(super) fn is_speculative(headers: &HeaderMap) -> bool {
     let named = |name: &str| {
         headers
             .get_all(name)

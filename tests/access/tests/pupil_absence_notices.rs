@@ -61,6 +61,30 @@ fn no_reason(what: &str, text: &str) {
     }
 }
 
+/// 041 FR-008: a link the browser fetches on hover is not opened. It is declined as 425, because a 5xx is
+/// logged as a failure; the click then opens the alert and marks it read.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn a_prefetched_notification_link_stays_unread() {
+    let Some((site, today)) = start().await else { return };
+    report(&site, Who::Fatima, AMINE, today, today).await;
+    let unread = async || {
+        let list = site.api(Who::Director, Method::GET, "/notifications?filter=unread", None).await.json();
+        let items = list["items"].as_array().unwrap();
+        items.iter().filter(|e| e["kind"] == "pupil_absence").map(|e| e["id"].as_str().unwrap().to_string()).collect::<Vec<_>>()
+    };
+    let before = unread().await;
+    assert_eq!(before.len(), 1);
+    let link = format!("/s/sidr/director/notifications/{}/open", before[0]);
+    for hint in [("sec-purpose", "prefetch"), ("sec-purpose", "prefetch;prerender"), ("purpose", "prefetch")] {
+        let declined = site.web_with(Who::Director, Method::GET, &link, &[hint], None).await;
+        assert_eq!(declined.status, StatusCode::TOO_EARLY, "{hint:?}");
+        assert_eq!(declined.headers["cache-control"], "no-store", "{hint:?}");
+    }
+    assert_eq!(unread().await, before);
+    assert_eq!(site.web(Who::Director, Method::GET, &link, None).await.status, StatusCode::SEE_OTHER);
+    assert!(unread().await.is_empty());
+}
+
 /// Sends the first session of `day` with `marks` for the named pupils and present for the others.
 async fn submit(site: &AttendanceSite, session: Uuid, marks: &[(Uuid, &str)]) {
     let register = site.api(Who::Amina, Method::GET, &format!("/sessions/{session}/register"), None).await;
