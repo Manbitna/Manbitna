@@ -1,0 +1,6 @@
+<p class="print-note t-small" role="status" data-testid="print-pages">{{ note }}</p>
+{% if !problem.is_empty() %}<p class="print-note t-small" role="alert">{{ problem }}</p>{% endif %}
+<div class="dialog-actions">
+  <button type="submit" class="btn" data-variant="secondary" formmethod="dialog" formnovalidate value="cancel">{{ tr.t("action-cancel") }}</button>
+  <button type="submit" class="btn" data-variant="primary"{% if !problem.is_empty() %} disabled{% endif %}>{{ tr.t("paper-print") }}</button>
+</div>

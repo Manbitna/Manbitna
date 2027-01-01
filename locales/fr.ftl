@@ -7120,3 +7120,19 @@ schedule-week-prev-short = Préc.
 schedule-week-next-short = Suiv.
 wg-month-tag-span = { $from } / { $to } { $year }
 change-past-weekly-only = Cette séance a déjà commencé ou son appel est enregistré ; la modification s'appliquera uniquement aux semaines à venir.
+
+# 068 paper sheets page
+paper-tab-sheets = Feuilles
+paper-tab-teachers = Enseignants sur papier
+paper-print-week-action = Imprimer la semaine
+paper-enter-sheet = Saisir une feuille
+paper-kind = Type
+paper-print-what = À imprimer
+paper-print-attendance-included = Présence — toujours imprimée
+paper-print-none = Rien à imprimer. Choisissez un enseignant ou une feuille.
+paper-print-too-many = Plus de { $max } pages. Imprimez en plusieurs fois.
+paper-print-left-out = Aucune feuille numérotée cette semaine : { $names }
+paper-teacher-groups = Groupes
+paper-check-in-type = Saisir le numéro
+paper-choose-teachers = Choisir les enseignants
+paper-photo-image = Choisir une image

@@ -1,6 +1,7 @@
 //! Teachers on paper (061) and photo reading (060 FR-026): one teacher on paper, the printable
 //! attendance sheet for their group (layout 1), one past returned attendance sheet linked to a
-//! submitted register with `from_photo = true`, and the school's nine end-of-term choices.
+//! submitted register with `from_photo = true`, and the school's nine end-of-term choices. One sheet
+//! stands in each of the sheets page's views (068): waiting, not returned, not printed, entered.
 
 use chrono::Duration;
 use tokio_postgres::Transaction;
@@ -12,8 +13,9 @@ use crate::Result;
 
 #[derive(Default)]
 pub struct Data {
-    /// The ids of the way of working, printable sheet, its printing, photo-read sheet, its events, and choices.
-    ids: [Uuid; 8],
+    /// The ids of the way of working, printable sheet, its printing, photo-read sheet, its events, choices,
+    /// the sheet not returned and its printing, the sheet not printed, and the photo sheet's closing.
+    ids: [Uuid; 12],
     group: Uuid,
 }
 
@@ -29,7 +31,7 @@ pub fn build(r: &Rows, ids: &mut Ids) -> Data {
 }
 
 pub async fn write(tx: &Transaction<'_>, data: &Data) -> Result<()> {
-    let [work, sheet, printed, photo_sheet, photo_printed, photo_returned, photo_entered, choices] = data.ids;
+    let [work, sheet, printed, photo_sheet, photo_printed, photo_returned, photo_entered, choices, late, late_printed, unprinted, photo_finished] = data.ids;
     let last_sunday = ANCHOR - Duration::days(7);
     let last_thursday = ANCHOR - Duration::days(3);
     // A teacher of the class with no sign-in of their own comes first: the personas keep the app.
@@ -89,6 +91,33 @@ pub async fn write(tx: &Transaction<'_>, data: &Data) -> Result<()> {
         &[&SCHOOL, &data.group, &photo_sheet, &photo_printed, &photo_returned, &photo_entered, &last_sunday, &last_thursday],
     )
     .await?;
+    // 068: nothing more is expected from last week's photo sheet.
+    tx.execute(
+        "INSERT INTO paper_sheet_events (id, school_id, sheet_id, kind, actor_membership_id) \
+         SELECT $3, school_id, id, 'finished', created_by FROM paper_sheets WHERE school_id = $1 AND id = $2",
+        &[&SCHOOL, &photo_sheet, &photo_finished],
+    )
+    .await?;
+    // 068: last week's availability sheet was printed and never came back.
+    tx.execute(
+        "WITH taught AS (SELECT staff_id, created_by FROM paper_sheets WHERE id = $2), \
+         sheet AS ( \
+             INSERT INTO paper_sheets (id, school_id, number, kind, layout, staff_id, starts_on, ends_on, content, created_by) \
+             SELECT $3, $1, 3, 'availability', 1, staff_id, $5, $6, '{}'::jsonb, created_by FROM taught) \
+         INSERT INTO paper_sheet_events (id, school_id, sheet_id, kind, actor_membership_id) \
+         SELECT $4, $1, $3, 'printed', created_by FROM taught",
+        &[&SCHOOL, &sheet, &late, &late_printed, &last_sunday, &last_thursday],
+    )
+    .await?;
+    // 068: and this week's sheet, made again, still waits for the printer.
+    tx.execute(
+        "INSERT INTO paper_sheets (id, school_id, number, kind, layout, staff_id, group_id, starts_on, ends_on, content, created_by) \
+         SELECT $3, school_id, 4, kind, layout, staff_id, group_id, starts_on, ends_on, content, created_by FROM paper_sheets \
+          WHERE school_id = $1 AND id = $2",
+        &[&SCHOOL, &sheet, &unprinted],
+    )
+    .await
+    .map(drop)?;
     tx.execute(
         "INSERT INTO paper_choices (id, school_id, labels, actor_membership_id) \
          SELECT $2, $1, ARRAY['الاجتهاد', 'المشاركة', 'التحسّن', 'الانتباه', 'المراجعة', 'ترتيب الكراس', \

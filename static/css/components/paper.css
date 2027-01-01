@@ -1,0 +1,142 @@
+/* ---- Paper sheets (068) ---- */
+.print-who,
+.print-what,
+.print-classes {
+  display: grid;
+  gap: var(--mb-space-1);
+  min-inline-size: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.print-who {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--mb-space-2);
+}
+
+.print-pill,
+.print-opt {
+  display: flex;
+  align-items: center;
+  gap: var(--mb-space-2);
+  min-block-size: var(--mb-target);
+}
+
+.print-pill {
+  padding-inline: var(--mb-space-3);
+  border: var(--mb-hair) solid var(--mb-line-strong);
+  border-radius: var(--mb-radius-control);
+}
+
+.print-pill:has(input:checked) {
+  background-color: var(--mb-main-tint);
+  color: var(--mb-main-text);
+}
+
+.print-classes {
+  padding-inline-start: var(--mb-space-5);
+}
+
+.print-week {
+  display: grid;
+  gap: var(--mb-space-2);
+}
+
+.print-week .of-week-nav {
+  justify-self: start;
+}
+
+/* The timetables' control is links; here they are buttons. */
+.print-week button.of-week-btn {
+  border-block: 0;
+  border-inline-end: 0;
+  cursor: pointer;
+}
+
+.print-week button.of-week-btn:not([aria-current="true"]) {
+  background-color: transparent;
+}
+
+.print-week button.of-week-btn:first-child {
+  border-inline-start: 0;
+}
+
+.print-week p,
+.print-note {
+  margin: 0;
+}
+
+.paper-teachers {
+  overflow-x: auto;
+}
+
+.paper-teachers table {
+  inline-size: 100%;
+  border-collapse: collapse;
+}
+
+.paper-teachers th,
+.paper-teachers td {
+  padding: var(--mb-space-2) var(--mb-space-3);
+  border-block-end: var(--mb-hair) solid var(--mb-line);
+  text-align: start;
+}
+
+.paper-teachers td.end {
+  text-align: end;
+}
+
+.paper-teachers tr[data-returned] {
+  color: var(--mb-fg2);
+}
+
+.way-menu .dv-mi:not([aria-current]) .icon {
+  visibility: hidden;
+}
+
+.hero-progress {
+  position: relative;
+}
+
+.hero-line {
+  position: absolute;
+  inset-block-end: 0;
+  inset-inline: 0;
+  inline-size: 100%;
+  block-size: 4px;
+  appearance: none;
+  border: 0;
+  background-color: color-mix(in srgb, var(--mb-on-main) 20%, transparent);
+}
+
+.hero-line::-webkit-progress-bar {
+  background-color: transparent;
+}
+
+.hero-line::-webkit-progress-value {
+  background-color: var(--mb-accent);
+}
+
+.hero-line::-moz-progress-bar {
+  background-color: var(--mb-accent);
+}
+
+@media (max-width: 640px) {
+  .paper-teachers .wide {
+    display: none;
+  }
+
+  .print-week .of-week-nav {
+    justify-self: stretch;
+  }
+
+  dialog.dialog:has(.print-week) {
+    inline-size: 100%;
+    max-inline-size: 100%;
+    margin-block: auto 0;
+    border-end-start-radius: 0;
+    border-end-end-radius: 0;
+  }
+}

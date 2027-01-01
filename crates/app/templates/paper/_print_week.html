@@ -1,0 +1,7 @@
+<input type="hidden" name="week" value="{{ d.week.week }}">
+<p class="field-label t-small">{{ tr.t("paper-week") }} · <bdi data-testid="print-range">{{ d.week.range }}</bdi></p>
+<div class="of-week-nav" role="group" aria-label="{{ tr.t("schedule-week-nav") }}">
+  <button type="button" class="of-week-btn" hx-post="{{ d.base }}/print/preview" hx-vals='{"step":"-1"}' hx-include="closest form" hx-target="closest .print-week" aria-label="{{ tr.t("schedule-week-prev") }}" data-testid="print-prev"><svg class="icon icon-sm" aria-hidden="true" data-mirror="true"><use href="#i-arrow-left"/></svg><span>{{ tr.t("schedule-week-prev-label") }}</span></button>
+  <button type="button" class="of-week-btn" hx-post="{{ d.base }}/print/preview" hx-vals='{"step":"0"}' hx-include="closest form" hx-target="closest .print-week"{% if d.week.current %} aria-current="true"{% endif %} data-testid="print-this"><span>{{ tr.t("schedule-week-this-label") }}</span></button>
+  <button type="button" class="of-week-btn" hx-post="{{ d.base }}/print/preview" hx-vals='{"step":"1"}' hx-include="closest form" hx-target="closest .print-week" aria-label="{{ tr.t("schedule-week-next") }}" data-testid="print-next"><span>{{ tr.t("schedule-week-next-label") }}</span><svg class="icon icon-sm" aria-hidden="true" data-mirror="true"><use href="#i-arrow-right"/></svg></button>
+</div>

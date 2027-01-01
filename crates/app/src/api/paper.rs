@@ -13,7 +13,7 @@ use chrono::{Datelike, NaiveDate};
 use db::context::Request;
 use db::paper::{self, Filter};
 use domain::attendance::Mark;
-use domain::paper::{Kind, State as Sheet};
+use domain::paper::Kind;
 use domain::{Action, Resource};
 use i18n::Translator;
 use serde_json::{Value, json};
@@ -86,19 +86,7 @@ fn summary(req: &Request<'_>, s: &Standing) -> Value {
         false => format!("{} – {}", fmt.date(s.sheet.starts_on), fmt.date(s.sheet.ends_on)),
     });
     // The day a partly entered sheet still waits for, else the one a scan opens on.
-    let day = |d: NaiveDate| tr.t(&format!("weekday-{}", d.weekday().number_from_monday()));
-    let left = s.sessions.iter().find(|x| x.held && !x.submitted && x.date <= today);
-    let partly = left.filter(|_| s.sessions.iter().any(|x| x.submitted));
-    if let Some(x) = left {
-        out["day"] = json!(day(x.date));
-    }
-    let (chip, label) = match (s.state, partly) {
-        (Sheet::WithTeacher | Sheet::Returned, Some(x)) => ("waiting", tr.t_args("paper-chip-left", &i18n::Args::new().str("day", day(x.date)))),
-        (Sheet::Returned, None) => ("waiting", tr.t("paper-chip-to-enter")),
-        (Sheet::NotReturned, _) => ("missing", tr.t("paper-state-not-returned")),
-        (Sheet::Entered, _) => ("done", tr.t("paper-state-entered")),
-        (state, _) => ("with_teacher", crate::paper::web::state_label(tr, state)),
-    };
+    let (chip, label) = crate::paper::chip(tr, today, s);
     out["chip"] = json!({ "kind": chip, "label": label });
     out
 }
@@ -116,21 +104,14 @@ async fn list(auth: Auth, State(config): State<Config>, Extension(db): Extension
     let req = open(&auth, &mut conn).await?;
     let today = req.actor.school.today;
     let view = query.get("view").map_or("waiting", String::as_str);
-    let in_view = |view: &str, state: Sheet| match view {
-        "not_returned" => state == Sheet::NotReturned,
-        "unprinted" => state == Sheet::Unprinted,
-        "entered" => state == Sheet::Entered,
-        // What waits, and this week's sheets still out.
-        _ => state.waiting() || state == Sheet::WithTeacher,
-    };
     let found = recent(&req, &config, since(today)).await.map_err(|e| auth.internal(e))?;
-    let counts: serde_json::Map<String, Value> = ["waiting", "not_returned", "unprinted", "entered"]
+    let counts: serde_json::Map<String, Value> = crate::paper::VIEWS
         .into_iter()
-        .map(|v| (v.to_string(), json!(found.iter().filter(|s| in_view(v, s.state)).count())))
+        .map(|v| (v.to_string(), json!(found.iter().filter(|s| crate::paper::in_view(v, s.state)).count())))
         .collect();
     let teachers = paper::teachers(&req.tx, today).await.map_err(|e| auth.internal(e))?;
     let body = json!({
-        "items": found.iter().filter(|s| in_view(view, s.state)).map(|s| summary(&req, s)).collect::<Vec<_>>(),
+        "items": found.iter().filter(|s| crate::paper::in_view(view, s.state)).map(|s| summary(&req, s)).collect::<Vec<_>>(),
         "counts": counts,
         "teachers": teachers.iter().map(|t| json!({ "staff_id": t.staff_id, "name": t.name, "on_paper": t.on_paper })).collect::<Vec<_>>(),
     });
@@ -507,7 +488,10 @@ async fn preview(auth: Auth, State(config): State<Config>, Extension(db): Extens
     let term = extras::active_classes(&req, &auth, want_term, &staff).await?;
     let forms = Forms { slips, requests, exercises, term, availability: want_av };
     let pages = crate::paper::print::count(&req, &config, week, &staff, &classes, &forms).await.map_err(|e| auth.internal(e))?;
-    Ok(reply(StatusCode::OK, &json!({ "pages": pages, "batches": usize::from(pages > 0) })))
+    let (_, fmt) = words(&req);
+    let (from, to) = crate::paper::week_of(week);
+    let range = format!("{} – {}", fmt.date(from), fmt.date(to));
+    Ok(reply(StatusCode::OK, &json!({ "pages": pages, "batches": usize::from(pages > 0), "range": range })))
 }
 
 async fn print(

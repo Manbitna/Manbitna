@@ -6367,4 +6367,18 @@
     <string name="schedule_week_next_short">Suiv.</string>
     <string name="wg_month_tag_span">%1$s / %2$s %3$s</string>
     <string name="change_past_weekly_only">Cette séance a déjà commencé ou son appel est enregistré ; la modification s\'appliquera uniquement aux semaines à venir.</string>
+    <string name="paper_tab_sheets">Feuilles</string>
+    <string name="paper_tab_teachers">Enseignants sur papier</string>
+    <string name="paper_print_week_action">Imprimer la semaine</string>
+    <string name="paper_enter_sheet">Saisir une feuille</string>
+    <string name="paper_kind">Type</string>
+    <string name="paper_print_what">À imprimer</string>
+    <string name="paper_print_attendance_included">Présence — toujours imprimée</string>
+    <string name="paper_print_none">Rien à imprimer. Choisissez un enseignant ou une feuille.</string>
+    <string name="paper_print_too_many">Plus de %1$s pages. Imprimez en plusieurs fois.</string>
+    <string name="paper_print_left_out">Aucune feuille numérotée cette semaine : %1$s</string>
+    <string name="paper_teacher_groups">Groupes</string>
+    <string name="paper_check_in_type">Saisir le numéro</string>
+    <string name="paper_choose_teachers">Choisir les enseignants</string>
+    <string name="paper_photo_image">Choisir une image</string>
 </resources>

@@ -6559,4 +6559,18 @@
     <string name="schedule_week_next_short">التالي</string>
     <string name="wg_month_tag_span">%1$s / %2$s %3$s</string>
     <string name="change_past_weekly_only">بدأت هذه الحصة أو سُجّل حضورها؛ التعديل يُطبَّق على الأسابيع القادمة فقط.</string>
+    <string name="paper_tab_sheets">الأوراق</string>
+    <string name="paper_tab_teachers">المعلّمون على الورق</string>
+    <string name="paper_print_week_action">طباعة الأسبوع</string>
+    <string name="paper_enter_sheet">إدخال ورقة</string>
+    <string name="paper_kind">النوع</string>
+    <string name="paper_print_what">ما يُطبع</string>
+    <string name="paper_print_attendance_included">الحضور — يُطبع دائمًا</string>
+    <string name="paper_print_none">لا شيء للطباعة. اختر معلّمًا أو ورقة.</string>
+    <string name="paper_print_too_many">أكثر من %1$s صفحة. اطبع على دفعات.</string>
+    <string name="paper_print_left_out">بلا ورقة مرقّمة هذا الأسبوع: %1$s</string>
+    <string name="paper_teacher_groups">المجموعات</string>
+    <string name="paper_check_in_type">إدخال الرقم يدويًا</string>
+    <string name="paper_choose_teachers">اختيار المعلّمين</string>
+    <string name="paper_photo_image">اختيار صورة</string>
 </resources>

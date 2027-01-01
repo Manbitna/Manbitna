@@ -951,10 +951,8 @@ struct PaperWay {
     person: Uuid,
     staff: Uuid,
     action: String,
-    /// The print dialog (061 FR-009): the sheets page's endpoint and its usual choices.
-    print_action: String,
-    week: String,
-    memorise: Vec<Uuid>,
+    /// The print dialog (061 FR-009, 068 FR-009): the week alone, with the usual choices.
+    dialog: crate::paper::web::PrintDialog,
 }
 
 async fn build_detail(req: &Request<'_>, auth: &Auth, id: Uuid, view: &View) -> Result<DetailPage, Problem> {
@@ -1100,10 +1098,15 @@ async fn build_detail(req: &Request<'_>, auth: &Auth, id: Uuid, view: &View) -> 
             person: row.person_id,
             staff: id,
             action: format!("{base}/work"),
-            print_action: format!("{base}/print"),
-            week: today.to_string(),
-            memorise: db::paper::classes(&req.tx, &[id], today).await.map_err(|e| auth.internal(e))?
-                .into_iter().filter(|c| c.2).map(|c| c.0).collect(),
+            dialog: crate::paper::web::PrintDialog {
+                id: "print-dialog".into(),
+                testid: "staff-print-form",
+                full: false,
+                teachers: vec![(id, String::new())],
+                classes: db::paper::classes(&req.tx, &[id], today).await.map_err(|e| auth.internal(e))?,
+                week: crate::paper::web::print_week(&fmt, today, today),
+                base,
+            },
         })
     } else {
         None

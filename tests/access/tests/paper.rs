@@ -278,3 +278,15 @@ async fn paper_phase5_db_helpers_respect_school_and_from_photo() {
     let req_other = db.act_as(&mut app_other, ids::MEMBERSHIP_NOUR_DIRECTOR).await;
     assert_eq!(paper::choices(&req_other.tx).await.unwrap()[0], domain::paper::DEFAULT_CHOICES[0]);
 }
+
+/// 068 FR-013: the teachers tab's groups are the school's own, whoever is asked about.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn a_teachers_classes_are_read_in_their_school_only() {
+    let Some(db) = TestDb::start().await else { return };
+    for (membership, sees) in [(ids::MEMBERSHIP_SIDR_DIRECTOR, true), (ids::MEMBERSHIP_NOUR_DIRECTOR, false)] {
+        let mut app = db.app().await;
+        let req = db.act_as(&mut app, membership).await;
+        let found = paper::teacher_classes(&req.tx, &[staff::STAFF_SIDR_AMINA], req.actor.school.today).await.unwrap();
+        assert_eq!(!found.is_empty(), sees, "{found:?}");
+    }
+}

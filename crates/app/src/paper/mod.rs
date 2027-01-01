@@ -15,6 +15,7 @@ use db::paper::{self, Enrolment, Filter, NewSheet, Session, Sheet};
 use db::registers::{self, MarkOpInput, SheetSource, SubmitInput, SyncBatchInput};
 use domain::attendance::Mark;
 use domain::paper::{Event, Kind, State, landing, missing_pages, pages, returned_pages, state};
+use i18n::Translator;
 use serde_json::{Value, json};
 use uuid::Uuid;
 
@@ -24,6 +25,32 @@ pub fn week_of(day: NaiveDate) -> (NaiveDate, NaiveDate) {
     // weekend here once one differs.
     let start = day - chrono::Days::new(u64::from(day.weekday().num_days_from_sunday()));
     (start, start + chrono::Days::new(6))
+}
+
+/// The list's views, the same on the web and the phones (068 FR-003); the first is the default.
+pub const VIEWS: [&str; 4] = ["waiting", "not_returned", "unprinted", "entered"];
+
+pub fn in_view(view: &str, state: State) -> bool {
+    match view {
+        "not_returned" => state == State::NotReturned,
+        "unprinted" => state == State::Unprinted,
+        "entered" => state == State::Entered,
+        // What waits, and this week's sheets still out.
+        _ => state.waiting() || state == State::WithTeacher,
+    }
+}
+
+/// What is still missing from a sheet, as `(kind, words)`: the phones' chip and the web's state cell.
+pub fn chip(tr: Translator, today: NaiveDate, s: &Standing) -> (&'static str, String) {
+    let day = |d: NaiveDate| tr.t(&format!("weekday-{}", d.weekday().number_from_monday()));
+    let partly = s.sessions.iter().find(|x| x.held && !x.submitted && x.date <= today).filter(|_| s.sessions.iter().any(|x| x.submitted));
+    match (s.state, partly) {
+        (State::WithTeacher | State::Returned, Some(x)) => ("waiting", tr.t_args("paper-chip-left", &i18n::Args::new().str("day", day(x.date)))),
+        (State::Returned, None) => ("waiting", tr.t("paper-chip-to-enter")),
+        (State::NotReturned, _) => ("missing", tr.t("paper-state-not-returned")),
+        (State::Entered, _) => ("done", tr.t("paper-state-entered")),
+        (state, _) => ("with_teacher", web::state_label(tr, state)),
+    }
 }
 
 fn ids(content: &Value, key: &str) -> Vec<Uuid> {

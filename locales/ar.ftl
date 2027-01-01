@@ -7376,3 +7376,19 @@ schedule-week-prev-short = السابق
 schedule-week-next-short = التالي
 wg-month-tag-span = { $from } / { $to } { $year }
 change-past-weekly-only = بدأت هذه الحصة أو سُجّل حضورها؛ التعديل يُطبَّق على الأسابيع القادمة فقط.
+
+# 068 paper sheets page
+paper-tab-sheets = الأوراق
+paper-tab-teachers = المعلّمون على الورق
+paper-print-week-action = طباعة الأسبوع
+paper-enter-sheet = إدخال ورقة
+paper-kind = النوع
+paper-print-what = ما يُطبع
+paper-print-attendance-included = الحضور — يُطبع دائمًا
+paper-print-none = لا شيء للطباعة. اختر معلّمًا أو ورقة.
+paper-print-too-many = أكثر من { $max } صفحة. اطبع على دفعات.
+paper-print-left-out = بلا ورقة مرقّمة هذا الأسبوع: { $names }
+paper-teacher-groups = المجموعات
+paper-check-in-type = إدخال الرقم يدويًا
+paper-choose-teachers = اختيار المعلّمين
+paper-photo-image = اختيار صورة

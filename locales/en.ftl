@@ -7108,3 +7108,19 @@ schedule-week-prev-short = Prev
 schedule-week-next-short = Next
 wg-month-tag-span = { $from } / { $to } { $year }
 change-past-weekly-only = This lesson has already started or its register is marked; changes will apply to upcoming weeks only.
+
+# 068 paper sheets page
+paper-tab-sheets = Sheets
+paper-tab-teachers = Teachers on paper
+paper-print-week-action = Print the week
+paper-enter-sheet = Enter a sheet
+paper-kind = Kind
+paper-print-what = What to print
+paper-print-attendance-included = Attendance — always printed
+paper-print-none = Nothing to print. Choose a teacher or a sheet.
+paper-print-too-many = More than { $max } pages. Print in batches.
+paper-print-left-out = No numbered sheet this week: { $names }
+paper-teacher-groups = Groups
+paper-check-in-type = Type the number
+paper-choose-teachers = Choose teachers
+paper-photo-image = Choose an image

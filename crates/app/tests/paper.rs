@@ -891,3 +891,88 @@ async fn web_photo_reading_routes_provenance_and_school_isolation() {
     let reg_photo: bool = o.query_one("SELECT from_photo FROM registers WHERE session_id = $1", &[&session]).await.unwrap().get(0);
     assert!(reg_photo, "web HTML confirm with from_photo=1 records provenance");
 }
+
+/// 068 US1 to US4: the list's views, search and filters; a print preview that steps weeks and records
+/// nothing; the check-in count; and the teachers tab. Nobody but the office, and nothing of another school.
+#[tokio::test]
+async fn the_sheets_page_lists_previews_counts_and_says_who_works_on_paper() {
+    let Some(site) = site().await else { return };
+    let o = &site.db.owner;
+    let director = site.cookie_for(ids::MEMBERSHIP_SIDR_DIRECTOR).await;
+    let teacher = site.cookie_for(sids::MEMBERSHIP_SIDR_TEACHER2).await;
+    let base = "/s/sidr/director/office/sheets";
+    let preview = format!("{base}/print/preview");
+    let today: chrono::NaiveDate = o.query_one("SELECT (now() AT TIME ZONE 'Africa/Algiers')::date", &[]).await.unwrap().get(0);
+    let teachers_tab = format!("{base}?tab=teachers");
+
+    // Nobody on paper and no sheet: the page says where to start.
+    let empty = site.get(base, &director).await;
+    assert!(empty.body.contains(&format!("href=\"{teachers_tab}\"")) && !empty.body.contains("data-testid=\"print-open\""), "{}", empty.body);
+
+    let session = new_id();
+    o.execute(
+        "INSERT INTO sessions (id, school_id, group_id, session_date, start_time, end_time, teacher_id, status, source) \
+         VALUES ($1, $2, $3, $4, TIME '00:00', TIME '00:30', $5, 'scheduled', 'one_off')",
+        &[&session, &ids::SIDR, &gid::SIDR_FIRST_A, &today, &staff::STAFF_SIDR_AMINA],
+    )
+    .await
+    .unwrap();
+    let person: Uuid = o.query_one("SELECT person_id FROM staff WHERE id = $1", &[&staff::STAFF_SIDR_AMINA]).await.unwrap().get(0);
+    let on = site.form(&format!("{base}/work"), &director, &[("person", &person.to_string()), ("paper", "1")]).await;
+    assert_eq!(on.header("location"), teachers_tab, "the change keeps the tab");
+    let staff_id = staff::STAFF_SIDR_AMINA.to_string();
+    let week = today.to_string();
+    let tab = site.get(&teachers_tab, &director).await;
+    assert!(tab.body.contains(&format!("id=\"print-{staff_id}\"")), "{}", tab.body);
+    assert_eq!(tab.body.matches("data-testid=\"teacher-print\"").count(), 1, "only who works on paper prints");
+
+    // A preview counts and records nothing; stepping moves the week and back.
+    let ask = |step: &'static str, week: String| {
+        let (site, director, preview, staff_id) = (&site, &director, &preview, &staff_id);
+        async move { site.form(preview, director, &[("dialog", "print-dialog"), ("week", &week), ("teacher", staff_id), ("step", step)]).await }
+    };
+    let now = ask("0", week.clone()).await;
+    assert_eq!(now.status, StatusCode::OK, "{}", now.body);
+    assert!(now.body.contains("hx-swap-oob") && !now.body.contains("disabled"), "{}", now.body);
+    let before = ask("-1", week.clone()).await;
+    let earlier = (today - chrono::Days::new(7)).to_string();
+    assert_eq!(field(&before.body, "week"), earlier, "{}", before.body);
+    // No session that week: she is named as getting no numbered sheet.
+    let amina: String = o.query_one("SELECT coalesce(nullif(btrim(p.name_ar), ''), p.name_latin, '') FROM persons p WHERE p.id = $1", &[&person]).await.unwrap().get(0);
+    assert!(before.body.contains(&amina), "{}", before.body);
+    let finance = site.member("finance_officer", "finance.paper@sidr.example.test").await;
+    let finance = site.cookie_for(finance).await;
+    assert_eq!(site.form(&preview, &finance, &[("week", &week)]).await.status, StatusCode::FORBIDDEN);
+    assert_eq!(field(&ask("1", earlier).await.body, "week"), week);
+    let none = site.form(&preview, &director, &[("dialog", "print-dialog"), ("week", &week)]).await;
+    assert!(none.body.contains("disabled") && none.body.contains("role=\"alert\""), "{}", none.body);
+    // Another school's teacher is nobody here.
+    let foreign = site.form(&preview, &director, &[("week", &week), ("teacher", &new_id().to_string())]).await;
+    assert!(foreign.body.contains("disabled"), "{}", foreign.body);
+    assert_eq!(site.form(&preview, &teacher, &[("week", &week)]).await.status, StatusCode::FORBIDDEN);
+    assert_eq!(o.query_one("SELECT count(*) FROM paper_sheets", &[]).await.unwrap().get::<_, i64>(0), 0, "a preview creates nothing");
+
+    assert_eq!(site.form(&format!("{base}/print"), &director, &[("week", &week), ("teacher", &staff_id)]).await.status, StatusCode::OK);
+    let number: i32 = o.query_one("SELECT number FROM paper_sheets", &[]).await.unwrap().get(0);
+    let row = format!("data-testid=\"sheet-{number}\"");
+    let listed = |query: String| {
+        let (site, director) = (&site, &director);
+        async move { site.get(&format!("/s/sidr/director/office/sheets{query}"), director).await.body }
+    };
+    assert!(listed(String::new()).await.contains(&row));
+    assert!(!listed("?view=entered".into()).await.contains(&row));
+    assert!(listed(format!("?q={number:04}")).await.contains(&row));
+    assert!(!listed("?q=zzzz".into()).await.contains(&row));
+    assert!(listed(format!("?teacher={staff_id}&kind=attendance")).await.contains(&row));
+    assert!(!listed("?kind=term".into()).await.contains(&row));
+    assert_eq!(site.get(base, &teacher).await.status, StatusCode::FORBIDDEN);
+
+    // Checking in: the count follows, and undo brings it back.
+    let pile = format!("{base}/check-in");
+    let page = site.get(&pile, &director).await;
+    assert!(page.body.contains("max=\"1\" value=\"0\""), "{}", page.body);
+    let taken = site.form(&pile, &director, &[("sheet", &number.to_string())]).await;
+    assert!(taken.body.contains("max=\"1\" value=\"1\"") && taken.body.contains("data-returned"), "{}", taken.body);
+    let undone = site.form(&pile, &director, &[("undo", &field(&taken.body, "undo"))]).await;
+    assert!(undone.body.contains("max=\"1\" value=\"0\""), "{}", undone.body);
+}

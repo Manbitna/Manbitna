@@ -41,7 +41,7 @@ mod extras;
 mod form;
 mod memorise;
 
-const SHEETS: ListDef<'static> = ListDef { views: &["all"], filters: &[], aliases: &[] };
+const SHEETS: ListDef<'static> = ListDef { views: &super::VIEWS, filters: &["teacher", "kind"], aliases: &[] };
 
 const BASE: &str = "/s/{slug}/{role}/office/sheets";
 
@@ -51,6 +51,7 @@ pub fn routes() -> Router<Config> {
         .route(BASE, get(list))
         .route(&format!("{BASE}/work"), post(work))
         .route(&format!("{BASE}/print"), post(print))
+        .route(&format!("{BASE}/print/preview"), post(preview))
         .route(&format!("{BASE}/choices"), get(extras::choices_page).post(extras::choices_save))
         .route(&format!("{BASE}/check-in"), get(pile).post(take_in))
         .route(&format!("{BASE}/check-in.json"), post(check_in_api))
@@ -63,10 +64,38 @@ pub fn routes() -> Router<Config> {
         .route(&format!("{BASE}/{{id}}/enter"), post(enter))
 }
 
+/// The school week a print dialog holds (068 FR-007).
+pub(crate) struct PrintWeek {
+    /// A day of the week, as the print form posts it.
+    pub week: String,
+    pub range: String,
+    pub current: bool,
+}
+
+pub(crate) fn print_week(fmt: &SchoolFormat, today: NaiveDate, day: NaiveDate) -> PrintWeek {
+    let (from, to) = week_of(day);
+    PrintWeek { week: day.to_string(), range: format!("{} – {}", fmt.date(from), fmt.date(to)), current: from == week_of(today).0 }
+}
+
+/// The dialog of `paper/_print_dialog.html`: with every choice on the sheets page (`full`), with only
+/// the week for one teacher (068 FR-009).
+pub(crate) struct PrintDialog {
+    pub id: String,
+    pub testid: &'static str,
+    /// The sheets page's address.
+    pub base: String,
+    pub full: bool,
+    pub teachers: Vec<(Uuid, String)>,
+    /// `(group, label, ticked)`: the memorisation classes.
+    pub classes: Vec<(Uuid, String, bool)>,
+    pub week: PrintWeek,
+}
+
 struct TeacherRow {
     person: Uuid,
     staff: Uuid,
     name: String,
+    groups: String,
     on_paper: bool,
 }
 
@@ -77,16 +106,16 @@ struct ListPage {
     tr: Translator,
     shell: Shell,
     title: String,
-    actions: Vec<crate::ui::HeaderAction>,
     back_href: String,
     base: String,
-    week: String,
-    paper: Vec<TeacherRow>,
-    others: Vec<TeacherRow>,
-    /// `(group, label, ticked)`.
-    classes: Vec<(Uuid, String, bool)>,
+    tabs: Vec<crate::ui::Tab>,
+    teachers_tab: bool,
+    /// Nobody works on paper and no sheet exists.
+    nobody: bool,
+    teachers_href: String,
+    teachers: Vec<TeacherRow>,
     list: DataView,
-    check_in: String,
+    dialogs: Vec<PrintDialog>,
 }
 
 async fn open<'a>(auth: &Auth, conn: &'a mut db::tokio_postgres::Client) -> Result<Request<'a>, Problem> {
@@ -365,9 +394,6 @@ async fn list(
     let mut conn = db.lease().await.map_err(|e| auth.internal(e))?;
     let req = open(&auth, &mut conn).await?;
     let today = req.actor.school.today;
-    let day = query.get("week").and_then(|w| w.parse::<NaiveDate>().ok()).unwrap_or(today);
-    let teachers = paper::teachers(&req.tx, today).await.map_err(|e| auth.internal(e))?;
-    // What still waits, and this week's.
     let found = standings(&req, Filter { from: Some(week_of(today).0 - chrono::Days::new(56)), ..Filter::default() }, now_utc(&config))
         .await
         .map_err(|e| auth.internal(e))?;
@@ -375,53 +401,64 @@ async fn list(
     let fmt = SchoolFormat::new(&req.actor.school, tr);
     let base = base(&req);
     let state = ListState::parse(SHEETS, query.iter().map(|(k, v)| (k.as_str(), v.as_str())));
-    let mut list = listing::empty_list(tr, "paper-sheets", tr.t("paper-sheets"), base.clone(), &state, tr.t("paper-sheets-empty"));
-    list.columns = vec![
-        listing::column(tr, "number", "paper-number", 12),
-        listing::column(tr, "teacher", "paper-teacher", 28),
-        DvColumn { optional: true, ..listing::column(tr, "group", "paper-group", 18) },
-        DvColumn { optional: true, ..listing::column(tr, "dates", "paper-dates", 28) },
-        listing::column(tr, "state", "paper-state", 14),
-    ];
-    list.rows = found
-        .iter()
-        .filter(|s| s.state.waiting() || s.sheet.ends_on >= week_of(today).0)
-        .map(|s| {
-            let number = fmt.digits(&format!("{:04}", s.sheet.number));
-            let dates = format!("{} – {}", fmt.date(s.sheet.starts_on), fmt.date(s.sheet.ends_on));
-            let label = state_label(tr, s.state);
-            let (teacher, group) = (s.sheet.teacher.clone(), s.sheet.group_label.clone());
-            Row {
-                id: s.sheet.id.to_string(),
-                name: number.clone(),
-                href: format!("{base}/{}", s.sheet.id),
-                second: format!("{teacher} · {group} · {label}"),
-                cells: vec![Cell::plain(number), Cell::plain(teacher), Cell::plain(group), Cell::plain(dates), Cell::plain(label)],
-                testid: format!("sheet-{}", s.sheet.number),
-                ..Row::default()
-            }
-        })
-        .collect();
-    let list = listing::paged(list, &state, &fmt);
+    let list = sheet_list(tr, &fmt, today, &found, &base, &state);
     if listing::wants_list(&headers) {
         return listing::fragment(list, &headers);
     }
-    // From a teacher's page the print choices hold that teacher alone, on paper or not (FR-003, FR-009).
-    let only = query.get("teacher").and_then(|t| t.parse::<Uuid>().ok());
-    let (on, off): (Vec<_>, Vec<_>) = teachers.into_iter().partition(|t| only.map_or(t.on_paper, |id| t.staff_id == id));
-    let staff: Vec<Uuid> = on.iter().map(|t| t.staff_id).collect();
-    let classes = paper::classes(&req.tx, &staff, today).await.map_err(|e| auth.internal(e))?;
-    let row = |t: paper::Teacher| TeacherRow { person: t.person_id, staff: t.staff_id, name: t.name, on_paper: t.on_paper };
+    let teachers = paper::teachers(&req.tx, today).await.map_err(|e| auth.internal(e))?;
+    let staff: Vec<Uuid> = teachers.iter().map(|t| t.staff_id).collect();
+    let taught = paper::teacher_classes(&req.tx, &staff, today).await.map_err(|e| auth.internal(e))?;
+    let on: Vec<&paper::Teacher> = teachers.iter().filter(|t| t.on_paper).collect();
+    let classes_of = |ids: &[Uuid]| {
+        let mut out: Vec<(Uuid, String, bool)> = Vec::new();
+        for (_, group, label, ticked) in taught.iter().filter(|c| ids.contains(&c.0)) {
+            if !out.iter().any(|o| o.0 == *group) {
+                out.push((*group, label.clone(), *ticked));
+            }
+        }
+        out
+    };
+    let dialog = |id: String, full: bool, who: &[&paper::Teacher]| PrintDialog {
+        id,
+        testid: "paper-print-form",
+        base: base.clone(),
+        full,
+        teachers: who.iter().map(|t| (t.staff_id, t.name.clone())).collect(),
+        classes: classes_of(&who.iter().map(|t| t.staff_id).collect::<Vec<_>>()),
+        week: print_week(&fmt, today, today),
+    };
+    let teachers_tab = query.get("tab").is_some_and(|t| t == "teachers");
+    let mut dialogs = Vec::new();
+    if !on.is_empty() {
+        dialogs.push(dialog("print-dialog".into(), true, &on));
+    }
+    if teachers_tab {
+        dialogs.extend(on.iter().map(|t| dialog(format!("print-{}", t.staff_id), false, &[t])));
+    }
+    let tabs = [(false, "paper-tab-sheets", base.clone()), (true, "paper-tab-teachers", format!("{base}?tab=teachers"))]
+        .into_iter()
+        .map(|(key, label, href)| crate::ui::Tab { label: tr.t(label), href, selected: key == teachers_tab, badge: String::new() })
+        .collect();
+    let rows = teachers
+        .iter()
+        .map(|t| TeacherRow {
+            person: t.person_id,
+            staff: t.staff_id,
+            name: t.name.clone(),
+            groups: taught.iter().filter(|c| c.0 == t.staff_id).map(|c| c.2.as_str()).collect::<Vec<_>>().join(" · "),
+            on_paper: t.on_paper,
+        })
+        .collect();
     let page = ListPage {
         back_href: home_path(&req.actor.school.slug, req.actor.role),
         title: tr.t("paper-title"),
-        actions: Vec::new(),
-        week: day.to_string(),
-        paper: on.into_iter().map(row).collect(),
-        others: off.into_iter().map(row).collect(),
-        classes,
+        nobody: on.is_empty() && found.is_empty(),
+        teachers_href: format!("{base}?tab=teachers"),
+        tabs,
+        teachers_tab,
+        teachers: rows,
+        dialogs,
         list,
-        check_in: format!("{base}/check-in"),
         layout,
         tr,
         shell,
@@ -429,6 +466,85 @@ async fn list(
     };
     req.commit().await.map_err(|e| auth.internal(e))?;
     Ok(no_store(render(axum::http::StatusCode::OK, &page, &HeaderMap::new())?))
+}
+
+/// The sheets of the chosen view, searched by number, teacher or group (068 FR-003, FR-004).
+fn sheet_list(tr: Translator, fmt: &SchoolFormat, today: NaiveDate, found: &[Standing], base: &str, state: &ListState) -> DataView {
+    let kind = |s: &Standing| tr.t(&format!("paper-kind-{}", s.sheet.kind.as_str()));
+    let (mut teachers, mut kinds) = (Vec::<(String, String)>::new(), Vec::<(String, String)>::new());
+    for s in found {
+        let teacher = (s.sheet.staff_id.to_string(), s.sheet.teacher.clone());
+        if !teachers.contains(&teacher) {
+            teachers.push(teacher);
+        }
+        let k = (s.sheet.kind.as_str().to_string(), kind(s));
+        if !kinds.contains(&k) {
+            kinds.push(k);
+        }
+    }
+    let q = arabic::normalise(&state.q);
+    let rows = found
+        .iter()
+        .filter(|s| super::in_view(&state.view, s.state))
+        .filter(|s| state.filter("teacher").is_empty() || s.sheet.staff_id.to_string() == state.filter("teacher"))
+        .filter(|s| state.filter("kind").is_empty() || s.sheet.kind.as_str() == state.filter("kind"))
+        .filter_map(|s| {
+            let plain = format!("{:04}", s.sheet.number);
+            let number = fmt.digits(&plain);
+            let (teacher, group) = (s.sheet.teacher.clone(), s.sheet.group_label.clone());
+            let hit = q.is_empty() || arabic::normalise(&format!("{plain} {number} {teacher} {group}")).contains(&q);
+            if !hit {
+                return None;
+            }
+            let (chip, words) = super::chip(tr, today, s);
+            let chip = match chip {
+                "done" => "present",
+                "missing" => "late",
+                "waiting" => "unmarked",
+                _ => "neutral",
+            };
+            let dates = format!("{} – {}", fmt.date(s.sheet.starts_on), fmt.date(s.sheet.ends_on));
+            Some(Row {
+                id: s.sheet.id.to_string(),
+                name: number.clone(),
+                href: format!("{base}/{}", s.sheet.id),
+                second: format!("{teacher} · {group} · {words}"),
+                cells: vec![Cell::plain(number), Cell::plain(teacher), Cell::plain(group), Cell::plain(kind(s)), Cell::plain(dates), Cell::chip(chip, words)],
+                testid: format!("sheet-{}", s.sheet.number),
+                ..Row::default()
+            })
+        })
+        .collect();
+    let labels = ["paper-views-waiting", "paper-state-not-returned", "paper-views-unprinted", "paper-state-entered"];
+    let views = super::VIEWS
+        .iter()
+        .zip(labels)
+        .map(|(view, label)| (*view, tr.t(label), found.iter().filter(|s| super::in_view(view, s.state)).count() as i64))
+        .collect();
+    let list = listing::Listing {
+        id: "paper-sheets",
+        title_key: "paper-sheets",
+        base: base.to_string(),
+        search: Some(tr.t("paper-search")),
+        views,
+        filters: vec![listing::filter("teacher", tr.t("paper-teacher"), teachers), listing::filter("kind", tr.t("paper-kind"), kinds)],
+        columns: vec![
+            listing::column(tr, "number", "paper-number", 10),
+            listing::column(tr, "teacher", "paper-teacher", 22),
+            DvColumn { optional: true, ..listing::column(tr, "group", "paper-group", 20) },
+            DvColumn { optional: true, ..listing::column(tr, "kind", "paper-kind", 12) },
+            DvColumn { optional: true, ..listing::column(tr, "dates", "paper-dates", 20) },
+            listing::column(tr, "state", "paper-state", 16),
+        ],
+        rows,
+        paged: None,
+        empty: tr.t("paper-sheets-empty"),
+        bulk: Vec::new(),
+    };
+    let mut list = listing::view_of(list, tr, fmt, state);
+    // Sheets print from the dialog, not from the list (068 FR-006).
+    list.print = String::new();
+    list
 }
 
 async fn work(auth: Auth, State(config): State<Config>, Extension(db): Extension<Db>, body: Bytes) -> Result<Response, Problem> {
@@ -444,43 +560,101 @@ async fn work(auth: Auth, State(config): State<Config>, Extension(db): Extension
     paper::set_work(&req, uuid_v7((config.now_ms)()), person, on).await.map_err(|e| auth.internal(e))?;
     let to = match Uuid::parse_str(&form.text("staff")) {
         Ok(staff) if form.text("back") == "staff" => school_path(&req.actor.school.slug, format_args!("/{}/office/staff/{staff}", req.actor.role.as_str())),
-        _ => base(&req),
+        _ => format!("{}?tab=teachers", base(&req)),
     };
     req.commit().await.map_err(|e| auth.internal(e))?;
     Ok(see_other(&to))
 }
 
-/// Makes the week's attendance sheets of the chosen paper teachers and returns them as one PDF.
-async fn print(auth: Auth, State(config): State<Config>, Extension(db): Extension<Db>, Extension(services): Extension<Services>, body: Bytes) -> Result<Response, Problem> {
-    let mut conn = db.lease().await.map_err(|e| auth.internal(e))?;
-    let req = open(&auth, &mut conn).await?;
-    let form = Form::parse(&body);
-    let day = form.text("week").parse::<NaiveDate>().map_err(|_| auth.problem(ProblemCode::ValidationFailed))?;
-    let wanted: Vec<Uuid> = form.all("teacher").into_iter().filter_map(|v| Uuid::parse_str(v).ok()).collect();
-    // No box ticked prints nothing, not everyone.
-    if wanted.is_empty() {
-        return Err(auth.problem(ProblemCode::ValidationFailed));
-    }
-    let memorise: Vec<Uuid> = form.all("memorise").into_iter().filter_map(|v| Uuid::parse_str(v).ok()).collect();
-    let exercises = if form.get("exercises").is_some() {
-        paper::classes(&req.tx, &wanted, day).await.map_err(|e| auth.internal(e))?.into_iter().map(|c| c.0).collect()
-    } else {
-        Vec::new()
-    };
-    let term = if form.get("term").is_some() {
-        paper::classes(&req.tx, &wanted, day).await.map_err(|e| auth.internal(e))?.into_iter().map(|c| c.0).collect()
-    } else {
-        Vec::new()
+/// What a print dialog asks for: the teachers ticked and the sheets wanted on `day`.
+async fn asked(req: &Request<'_>, form: &Form, day: NaiveDate) -> db::Result<(Vec<Uuid>, Vec<Uuid>, super::print::Forms)> {
+    let ids = |name: &str| form.all(name).into_iter().filter_map(|v| Uuid::parse_str(v).ok()).collect::<Vec<_>>();
+    let wanted = ids("teacher");
+    let optional = async |name: &str| -> db::Result<Vec<Uuid>> {
+        match form.get(name) {
+            Some(_) if !wanted.is_empty() => Ok(paper::classes(&req.tx, &wanted, day).await?.into_iter().map(|c| c.0).collect()),
+            _ => Ok(Vec::new()),
+        }
     };
     let forms = super::print::Forms {
         slips: form.get("slips").is_some(),
         requests: form.get("requests").is_some(),
-        exercises,
-        term,
+        exercises: optional("exercises").await?,
+        term: optional("term").await?,
         availability: form.get("availability").is_some(),
     };
+    Ok((wanted, ids("memorise"), forms))
+}
+
+fn posted_day(auth: &Auth, form: &Form) -> Result<NaiveDate, Problem> {
+    form.text("week").parse().map_err(|_| auth.problem(ProblemCode::ValidationFailed))
+}
+
+/// Makes the week's sheets of the chosen teachers and returns them as one PDF.
+async fn print(auth: Auth, State(config): State<Config>, Extension(db): Extension<Db>, Extension(services): Extension<Services>, body: Bytes) -> Result<Response, Problem> {
+    let mut conn = db.lease().await.map_err(|e| auth.internal(e))?;
+    let req = open(&auth, &mut conn).await?;
+    let form = Form::parse(&body);
+    let day = posted_day(&auth, &form)?;
+    let (wanted, memorise, forms) = asked(&req, &form, day).await.map_err(|e| auth.internal(e))?;
+    // No box ticked prints nothing, not everyone.
+    if wanted.is_empty() {
+        return Err(auth.problem(ProblemCode::ValidationFailed));
+    }
     let bytes = super::print::week(&auth, req, &config, &services, day, &wanted, &memorise, forms).await?;
     Ok(pdf::file(bytes, "sheets"))
+}
+
+#[derive(Template)]
+#[template(path = "paper/_print_preview.html")]
+struct PreviewView {
+    tr: Translator,
+    d: PrintDialog,
+    /// What the dialog says under the choices.
+    note: String,
+    problem: String,
+}
+
+/// The dialog's week block and page count for what it holds now (068 FR-007, FR-008). Nothing is
+/// created or recorded.
+async fn preview(auth: Auth, State(config): State<Config>, Extension(db): Extension<Db>, body: Bytes) -> Result<Response, Problem> {
+    let mut conn = db.lease().await.map_err(|e| auth.internal(e))?;
+    let req = open(&auth, &mut conn).await?;
+    let form = Form::parse(&body);
+    let today = req.actor.school.today;
+    let day = match form.text("step").as_str() {
+        "0" => today,
+        "-1" => posted_day(&auth, &form)?.checked_sub_days(chrono::Days::new(7)).ok_or_else(|| auth.problem(ProblemCode::ValidationFailed))?,
+        "1" => posted_day(&auth, &form)?.checked_add_days(chrono::Days::new(7)).ok_or_else(|| auth.problem(ProblemCode::ValidationFailed))?,
+        _ => posted_day(&auth, &form)?,
+    };
+    let (wanted, memorise, forms) = asked(&req, &form, day).await.map_err(|e| auth.internal(e))?;
+    let (pages, left_out) = match wanted.is_empty() {
+        true => (0, Vec::new()),
+        false => super::print::preview(&req, &config, day, &wanted, &memorise, &forms).await.map_err(|e| auth.internal(e))?,
+    };
+    let tr = crate::page::translator_for_actor(&req.actor);
+    let fmt = SchoolFormat::new(&req.actor.school, tr);
+    let count = |n: usize| fmt.digits(&n.to_string());
+    let problem = match pages {
+        0 => tr.t("paper-print-none"),
+        n if n > super::print::MAX_PAGES => tr.t_args("paper-print-too-many", &i18n::Args::new().str("max", count(super::print::MAX_PAGES))),
+        _ => String::new(),
+    };
+    let mut note = match problem.is_empty() {
+        true => fmt.digits(&tr.t_args("paper-print-pages", &i18n::Args::new().num("count", pages as i64))),
+        false => String::new(),
+    };
+    if !left_out.is_empty() {
+        let names = tr.t_args("paper-print-left-out", &i18n::Args::new().str("names", left_out.join("، ")));
+        note = [note, names].into_iter().filter(|s| !s.is_empty()).collect::<Vec<_>>().join(" · ");
+    }
+    // Only the id and the week travel back: the choices stay as the person left them.
+    let id = Some(form.text("dialog")).filter(|d| d == "print-dialog" || d.strip_prefix("print-").is_some_and(|s| Uuid::parse_str(s).is_ok())).unwrap_or_else(|| "print-dialog".into());
+    let d = PrintDialog { id, testid: "paper-print-form", base: base(&req), full: false, teachers: Vec::new(), classes: Vec::new(), week: print_week(&fmt, today, day) };
+    let view = PreviewView { tr, d, note, problem };
+    req.commit().await.map_err(|e| auth.internal(e))?;
+    Ok(no_store(render(axum::http::StatusCode::OK, &view, &HeaderMap::new())?))
 }
 
 #[derive(Default)]
@@ -499,12 +673,13 @@ struct CheckInPage {
     tr: Translator,
     shell: Shell,
     title: String,
-    actions: Vec<crate::ui::HeaderAction>,
     back_href: String,
     action: String,
     sheets_base: String,
     photo_i18n: String,
     count: String,
+    returned_n: usize,
+    total_n: usize,
     said: String,
     warnings: Vec<String>,
     error: String,
@@ -533,12 +708,13 @@ async fn check_in_view(req: &Request<'_>, auth: &Auth, config: &Config, said: St
         .str("expected", fmt.digits(&(returned.len() + expected.len()).to_string()));
     Ok(CheckInPage {
         title: tr.t("paper-check-in"),
-        actions: Vec::new(),
         back_href: base.clone(),
         action: format!("{base}/check-in"),
         sheets_base: base.clone(),
         photo_i18n: photo_i18n_json(tr),
         count: tr.t_args("paper-check-in-count", &count),
+        returned_n: returned.len(),
+        total_n: returned.len() + expected.len(),
         returned: returned.iter().map(row).collect(),
         expected: expected.iter().map(row).collect(),
         said,
