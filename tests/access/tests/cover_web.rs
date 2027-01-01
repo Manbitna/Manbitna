@@ -354,7 +354,7 @@ async fn a_departed_teacher_and_a_used_room_lead_to_their_lessons() {
     let today: NaiveDate = site.db.owner.query_one("SELECT (now() AT TIME ZONE 'Africa/Algiers')::date", &[]).await.unwrap().get(0);
 
     let khaled = format!("{office}/staff/{}", staff::STAFF_SIDR_KHALED);
-    let page = get(&site, Who::Director, &khaled).await;
+    let page = get(&site, Who::Director, &format!("{khaled}?tab=groups")).await;
     assert!(page.contains("تكليف بمجموعة") && page.contains(r#"data-testid="staff-end""#), "{page}");
     let group = seed::scheduling::groups::ids::SIDR_SECOND_B;
     let to = location(&post(&site, Who::Director, &format!("{khaled}/groups"), &format!("assign_group_id={group}&assign_starts_on={today}")).await);

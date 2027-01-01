@@ -33,11 +33,36 @@ pub fn generate(root: &Path) -> Result<(String, String), String> {
         let path = dir.join(&name);
         let css = std::fs::read_to_string(&path).map_err(|e| format!("{}: {e}", path.display()))?;
         let stripped = strip_comments(&css);
-        out.push_str(stripped.trim());
+        out.push_str(&compact(stripped.trim()));
         out.push('\n');
     }
     out.push_str("}\n");
     Ok((OUT_PATH.to_string(), out))
+}
+
+/// Puts a rule's declarations on one line and drops the spaces around them: the 35 KB budget of
+/// `tools/tokens/tests/budget.rs` is spent on rules, not layout. A string continued over lines keeps
+/// its break.
+fn compact(css: &str) -> String {
+    let mut out = String::with_capacity(css.len());
+    for line in css.lines() {
+        let mut line = line.to_string();
+        let name = line.bytes().take_while(|b| b.is_ascii_lowercase() || *b == b'-').count();
+        if name > 0 && line.ends_with(';') && line[name..].starts_with(": ") {
+            line.remove(name + 1);
+        }
+        if line.ends_with(" {") {
+            line.remove(line.len() - 2);
+        }
+        if line == "}" && out.ends_with(';') {
+            out.pop();
+        }
+        out.push_str(&line);
+        if !line.ends_with(['{', ';', ',', '}']) {
+            out.push('\n');
+        }
+    }
+    out.trim_end().to_string()
 }
 
 /// Strips comments and indentation outside quoted strings, and collapses blank lines, so the
@@ -105,6 +130,12 @@ mod tests {
         assert!(css.ends_with(".b { color: var(--mb-fg); }\n}\n"));
         assert!(!css.contains("ignored"));
         std::fs::remove_dir_all(&root).unwrap();
+    }
+
+    #[test]
+    fn compacts_rules_without_joining_strings_or_selectors() {
+        let css = ".x,\n.y > a: hover {\ncolor: red;\ncontent: \"a\\\nb\";\n}";
+        assert_eq!(compact(css), ".x,.y > a: hover{color:red;content: \"a\\\nb\"}");
     }
 
     #[test]
