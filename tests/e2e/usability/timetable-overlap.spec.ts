@@ -75,7 +75,7 @@ for (const text of ['100%', '200%']) {
       await expect(blocks.filter({ hasText: SECOND }), where).toHaveCount(1);
       for (const block of await blocks.all()) {
         // The hours are on the axis and in the block's full text; the group is read on the block.
-        await expect(block, where).toHaveAttribute('aria-label', /08:00.*09:00/);
+        await expect(block, where).toHaveAttribute('title', /08:00.*09:00/);
         expect(await reachable(block), `${where}: reachable`).toBe(true);
         const box = (await block.boundingBox())!;
         expect(box.height, `${where}: at least a 44 px target`).toBeGreaterThanOrEqual(43.5);
