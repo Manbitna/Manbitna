@@ -8,7 +8,7 @@
 //! - **queue**: the `EMAIL_QUEUE` consumer ([`consumer`]), invitations within the daily email
 //!   quota (research R5), and the `TIMETABLE_QUEUE` consumer ([`queue`]), session generation in
 //!   14-day windows (feature 003, research R4); the batch's queue name says which.
-//! - **scheduled**: the one `*/10 * * * *` cron, dispatching jobs from the table in [`schedule`]
+//! - **scheduled**: the cron ticks, dispatching jobs from the table in [`schedule`]
 //!   (research R16).
 //!
 //! Feature 004 adds the producer of `EVENTS_QUEUE` ([`events`]) and the every-tick job `outbox_sweep`; it has no

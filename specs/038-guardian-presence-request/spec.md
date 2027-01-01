@@ -716,6 +716,8 @@ In this spec "the office" means the director and administrators. 038 does not us
   confirmation, whatever the entry point.
 - **SC-003**: Within 10 minutes of an urgent request, every recipient guardian has either answered or
   is on the follow-up owner's call list; no unanswered urgent request goes without an alert.
+  *(Amended 2027-01-01: if the delayed check itself is lost, the backstop raises the alert at its next
+  run, within about 10 minutes during the school day and within about an hour outside it.)*
 - **SC-004**: A guardian answers an urgent request in two taps from the push.
 - **SC-005**: No push, lock screen or log of this feature contains a child name, reason or note, and
   no printed list, export or MCP result contains an urgent reason (checked by automated tests with

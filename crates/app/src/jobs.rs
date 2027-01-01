@@ -261,18 +261,26 @@ pub async fn purge_sign_in_codes(db: &Db) -> Result<u64, JobError> {
     Ok(db::auth::purge_sign_in_codes(&*conn).await?)
 }
 
-/// How many copies one tick of the demo's cleanup erases (feature 010 research R8): 5 copies is about
-/// 10 subrequests, far under the Worker's 50, and up to 720 erasures a day.
+/// How many copies one call of the demo's cleanup erases, in one transaction (feature 010 research R8).
 #[cfg(feature = "demo")]
-pub const DEMO_ERASE_PER_TICK: i32 = 5;
+const DEMO_ERASE_PER_CALL: i32 = 5;
 
-/// The demo's cleanup, `demo.erase_expired` (feature 010 T029; FR-010, FR-016): erases up to
-/// [`DEMO_ERASE_PER_TICK`] copies idle for 7 days and prunes the address counts and salts older than a
-/// day, in one call. Returns the number erased. Demo builds only.
+/// The demo's cleanup, `demo.erase_expired` (feature 010 T029; FR-010, FR-016): erases the
+/// copies idle for 7 days, at most the demo's default capacity, and prunes the address counts and salts
+/// older than a day. The demo ticks once a day, so one run clears them all. Returns the number erased.
+/// Demo builds only.
 #[cfg(feature = "demo")]
 pub async fn demo_erase_expired(db: &Db) -> Result<i32, JobError> {
     let conn = db.lease().await?;
-    Ok(db::demo::erase_expired(&*conn, DEMO_ERASE_PER_TICK).await?)
+    let mut total = 0;
+    while total < db::demo::DEFAULT_MAX_COPIES {
+        let erased = db::demo::erase_expired(&*conn, DEMO_ERASE_PER_CALL).await?;
+        total += erased;
+        if erased < DEMO_ERASE_PER_CALL {
+            break;
+        }
+    }
+    Ok(total)
 }
 
 /// Where the day's free-tier figures come from (research R14): the Cloudflare analytics and the

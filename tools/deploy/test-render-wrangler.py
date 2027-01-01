@@ -29,7 +29,7 @@ def fixture(environment):
         "email_consumer": None if environment == "demo" else consumer,
         "timetable_consumer": consumer,
         "events_consumer": {"enabled": False, **consumer},
-        "cron_schedules": ["*/10 * * * *"],
+        "cron_schedules": ["0 * * * *", "10,20,30,40,50 6-17 * * *"] if environment == "production" else ["0 2 * * *"],
         "code_limiter": {"namespace_id": "1001", "limit": 10, "period": 60},
     }
     for queue in ("email_queue", "email_dlq", "timetable_queue", "timetable_dlq", "events_queue", "events_dlq"):

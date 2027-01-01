@@ -213,8 +213,9 @@ construction (constitution); and the check makes "each feature adds its demo dat
     the same call.
   - If no copy is that idle, it answers `demo_busy` and the entrance says so.
 - **Cleanup:** the cron dispatch table gains `demo.erase_expired`, run every tick in demo builds
-  only. It erases up to 5 copies idle for 7 days, one transaction each. That is 10 subrequests per
-  tick, and up to 720 erasures a day.
+  only. *Amended 2027-01-01*: the demo ticks once a day (001 research R16), so one run erases copies
+  idle for 7 days in calls of 5, one transaction each, until none is left or 150 are erased (the
+  default capacity).
 - **Counts:** `demo_daily (day, created, erased, busy)` feeds the operator console (FR-016).
 
 **Rationale**: SC-007 asks for at least 100 copies within the free tier. At about 2 MB each, 150

@@ -9,7 +9,7 @@
 use std::sync::Arc;
 
 use access_tests::TestDb;
-use access_tests::demo::ANCHOR;
+use access_tests::demo::{ANCHOR, day_in_week, new_copy, visit};
 use app::auth::Token;
 use app::demo::{PERSONAS, Settings};
 use app::http::{BoxFuture, Db, Holder, Lease, Source};
@@ -823,4 +823,23 @@ async fn the_operator_console_of_a_demo_shows_the_anonymous_counts() {
     assert_eq!(numbers, ["2", "0", "0", "1"], "{numbers:?}");
     // Nothing about a visitor: no address, hashed or not.
     assert!(!usage.body.contains("198.51.100.70"));
+}
+
+/// 010 FR-010: the demo ticks once a day, so one run clears more expired copies than one call erases.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn one_cleanup_run_erases_every_expired_copy() {
+    let Some(site) = site().await else { return };
+    let mut made = Vec::new();
+    for n in 1..=7 {
+        made.push(new_copy(&site.db.owner, &visit(n), day_in_week(0)).await);
+    }
+    // All but the last were created, and never entered, 8 days ago.
+    site.db
+        .owner
+        .execute("UPDATE demo_copies SET created_at = now() - interval '8 days' WHERE school_id = ANY ($1)", &[&&made[..6]])
+        .await
+        .unwrap();
+    let erased = app::jobs::demo_erase_expired(&Db::new(TestSource(site.db.clone()))).await.unwrap();
+    assert_eq!(erased, 6);
+    assert_eq!(copies(&site).await, 1, "the fresh copy is kept");
 }

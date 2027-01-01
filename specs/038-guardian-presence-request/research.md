@@ -65,7 +65,9 @@ the gates that cannot be settled locally are listed at the end.
   `presence.urgent.escalated` outbox row and enqueues the next level (backup) with the same delay.
   «اتصلوا بي» escalates inside the answer transaction. A backstop job on the existing `*/10` tick
   (`Cadence::EveryTick`) lists schools the way `outbox_sweep` does and escalates any request whose
-  `next_escalation_at` passed more than two minutes ago, in case a message was lost. Target: the 005
+  `next_escalation_at` passed more than two minutes ago, in case a message was lost. *Amended
+  2027-01-01*: the tick is hourly outside 06:00 to 17:59 UTC (001 research R16), so a lost message can
+  then delay an escalation by up to an hour. The delayed message itself is unchanged. Target: the 005
   FR-021 owner, then backup; if either is not a request handler (FR-005), an administrator, then the
   director.
 - **Rationale**: the only cron fires every 10 minutes, so a cron-only design escalates up to 10 minutes

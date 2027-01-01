@@ -19,6 +19,13 @@ resource "neon_project" "this" {
     role_name     = var.owner_role
   }
 
+  # Neon bills CPU size times hours awake, so the cap bounds the bill (001 research R16). The project's own
+  # autoscaling limits would not do: they apply only to computes created later.
+  primary_compute {
+    autoscaling_limit_min_cu = 0.25
+    autoscaling_limit_max_cu = 0.5
+  }
+
   lifecycle {
     # Destroying the project deletes the data. Remove this line in a reviewed change to tear one down.
     prevent_destroy = true

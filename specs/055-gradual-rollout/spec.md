@@ -59,7 +59,7 @@ Inside a released school, the owner limits the feature to named teachers or a pe
 - **FR-004**: Invited pupils and guardians MUST follow the lesson's host. They are never targeted individually.
 - **FR-005**: Release only hides or offers a feature. It MUST NOT grant access: school opt-in, roles, assignments, cover and relationships are checked as before.
 - **FR-006**: The release MUST be checked on the server when a feature is offered and again when it is used, on every client and the assistant connector.
-- **FR-007**: A feature that is off, unknown or undecidable MUST NOT start anything new. An explicit off MUST refuse new joins at once and end live lessons at the next cleanup run, within 10 minutes, as `VOICE_LIVE_ENABLED=0` does today. A cleanup run handles a bounded number of schools and rooms, so the 10 minutes holds at pilot scale. No lesson alert is sent for a lesson that is explicitly off. When the release cannot be decided, a lesson already live keeps its invitation card and can still be joined.
+- **FR-007** *(amended 2027-01-01)*: A feature that is off, unknown or undecidable MUST NOT start anything new. An explicit off MUST refuse new joins at once and end live lessons at the next cleanup run: in production within 10 minutes from 06:00 to 17:59 UTC and within an hour at other times; on staging, at the daily run. A cleanup run handles a bounded number of schools and rooms, so these times hold at pilot scale. No lesson alert is sent for a lesson that is explicitly off. When the release cannot be decided, a lesson already live keeps its invitation card and can still be joined.
 - **FR-008**: The live voice release MUST replace `VOICE_LIVE_ENABLED`, which is removed. An environment missing the voice provider's configuration still offers no voice.
 - **FR-009**: Only opaque school and teacher identifiers MAY be sent to the flag service. No names, contacts, pupil or guardian data.
 - **FR-010**: Each gated feature and the flag service's application MUST be declared as infrastructure code, separately for staging and production. Who is targeted is changed in the provider's dashboard, recorded as an exception in the infrastructure notes, and an infrastructure apply MUST NOT undo those changes (constitution 2.1.0, Infrastructure as code).
@@ -79,7 +79,7 @@ No new communications: releasing or withdrawing sends no notification (constitut
 
 ## Success Criteria *(mandatory)*
 
-- **SC-001**: The owner releases or withdraws a school in under 1 minute, with no deploy, new starts and joins follow within 1 minute, and a withdrawn school's live lessons are closed within 10 minutes.
+- **SC-001**: The owner releases or withdraws a school in under 1 minute, with no deploy, new starts and joins follow within 1 minute, and a withdrawn school's live lessons are closed within the times of FR-007.
 - **SC-002**: Across two schools and two teachers, no unreleased person can see or start a lesson on any client or by direct request.
 - **SC-003**: Every invited pupil and guardian of an included teacher's lesson can join.
 - **SC-004**: With the flag service unreachable, ordinary school work is unaffected and no new lesson starts.

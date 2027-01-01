@@ -36,7 +36,7 @@
 
 ## Ending lessons
 
-**Decision**: keep the 10-minute cron. Admission and join check the release at once; the sweep closes rooms of withdrawn lessons.
+**Decision**: keep the existing cron (*amended 2027-01-01*: every 10 minutes during the school day, hourly outside it; 001 R16). Admission and join check the release at once; the sweep closes rooms of withdrawn lessons.
 
 **Rationale**: one cron per Worker (001 R16). Spec FR-007 changed from 2 to 10 minutes accordingly.
 

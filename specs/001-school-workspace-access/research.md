@@ -595,6 +595,24 @@ part of the design.
 
 ## R16. Scheduled work: one cron trigger per Worker
 
+**Amended 2027-01-01 (Neon cost)**: the schedule now differs by environment, because every tick wakes
+the database and Neon bills the time it stays awake. Three databases woken every 10 minutes cost about
+2 € a day with almost no traffic.
+- Staging and demo: one tick a day, `0 2 * * *`. It runs every job.
+- Production: every 10 minutes from 06:00 to 17:59 UTC (07:00 to 18:59 in Algeria), hourly the rest of
+  the day. This takes two triggers, `0 * * * *` and `10,20,30,40,50 6-17 * * *`, which never fire
+  together. The 02:00 UTC tick is one of the hourly ones.
+- The account uses 4 of its 5 free triggers. Features still register jobs in the table and never add a
+  trigger. The schedules are in `infra/modules/cloudflare/variables.tf` and `infra/envs/production/main.tf`.
+- The "every tick" jobs are backstops for work the queues already do. Outside the school day a lost
+  message can wait up to an hour. On staging and demo it can wait a day.
+- Every Neon compute scales between 0.25 and 0.5 CU (`infra/modules/neon/main.tf`), so one database
+  awake all day costs at most 12 CU-hours.
+- Neon stays on its paid plan, which the founder took on 2026-12-31 after production passed the free
+  compute allowance. Going back to the free plan is decided on measured use.
+
+The original decision follows.
+
 **Decision**: each Worker has exactly one cron trigger, `*/10 * * * *`. The scheduled handler
 (`crates/worker/src/schedule.rs`) holds a dispatch table:
 - every-tick jobs run on each tick (for example 004's outbox sweep);
