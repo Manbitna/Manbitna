@@ -9,7 +9,7 @@
 use std::collections::{HashMap, HashSet};
 
 use askama::Template;
-use axum::extract::{Path, Query, State};
+use axum::extract::{Path, Query};
 use axum::http::{HeaderMap, StatusCode};
 use axum::response::Response;
 use axum::routing::get;
@@ -24,7 +24,7 @@ use uuid::Uuid;
 use crate::Config;
 use crate::auth::Auth;
 use crate::forms::url_encode;
-use crate::http::{Db, Problem, ProblemCode, uuid_v7};
+use crate::http::{Db, Problem, ProblemCode};
 use crate::layout::Layout;
 use crate::page::{Shell, display_name, member};
 use crate::render::SchoolFormat;
@@ -54,32 +54,32 @@ fn role_root(params: &HashMap<String, String>) -> String {
     school_path(params.get("slug").map_or("", String::as_str), format_args!("/{}", params.get("role").map_or("", String::as_str)))
 }
 
-async fn group_week(auth: Auth, State(config): State<Config>, Path(params): Path<HashMap<String, String>>, Extension(db): Extension<Db>, Query(query): Query<HashMap<String, String>>) -> Result<Response, Problem> {
+async fn group_week(auth: Auth, Path(params): Path<HashMap<String, String>>, Extension(db): Extension<Db>, Query(query): Query<HashMap<String, String>>) -> Result<Response, Problem> {
     let id = subject_id(&auth, &params)?;
     let root = role_root(&params);
-    published(auth, db, (config.now_ms)(), Subject::Group(id), Route::Office, query, format!("{root}/office/groups/{id}/timetable"), format!("{root}/office/groups/{id}")).await
+    published(auth, db, Subject::Group(id), Route::Office, query, format!("{root}/office/groups/{id}/timetable"), format!("{root}/office/groups/{id}")).await
 }
 
-async fn teacher_week(auth: Auth, State(config): State<Config>, Path(params): Path<HashMap<String, String>>, Extension(db): Extension<Db>, Query(query): Query<HashMap<String, String>>) -> Result<Response, Problem> {
+async fn teacher_week(auth: Auth, Path(params): Path<HashMap<String, String>>, Extension(db): Extension<Db>, Query(query): Query<HashMap<String, String>>) -> Result<Response, Problem> {
     let id = subject_id(&auth, &params)?;
     let root = role_root(&params);
-    published(auth, db, (config.now_ms)(), Subject::Teacher(id), Route::Office, query, format!("{root}/office/staff/{id}/timetable"), format!("{root}/office/staff/{id}")).await
+    published(auth, db, Subject::Teacher(id), Route::Office, query, format!("{root}/office/staff/{id}/timetable"), format!("{root}/office/staff/{id}")).await
 }
 
-async fn student_week(auth: Auth, State(config): State<Config>, Path(mut params): Path<HashMap<String, String>>, Extension(db): Extension<Db>, Query(query): Query<HashMap<String, String>>) -> Result<Response, Problem> {
+async fn student_week(auth: Auth, Path(mut params): Path<HashMap<String, String>>, Extension(db): Extension<Db>, Query(query): Query<HashMap<String, String>>) -> Result<Response, Problem> {
     if let Some(id) = params.remove("student_id") {
         params.insert("id".into(), id);
     }
     let id = subject_id(&auth, &params)?;
     let root = role_root(&params);
-    published(auth, db, (config.now_ms)(), Subject::Student(id), Route::Any, query, format!("{root}/students/{id}/timetable"), format!("{root}/students/{id}")).await
+    published(auth, db, Subject::Student(id), Route::Any, query, format!("{root}/students/{id}/timetable"), format!("{root}/students/{id}")).await
 }
 
 /// The room page is the room's week (research R5); its route is the calendar's `rooms/{id}`.
-pub async fn room_week(auth: Auth, State(config): State<Config>, Path(params): Path<HashMap<String, String>>, Extension(db): Extension<Db>, Query(query): Query<HashMap<String, String>>) -> Result<Response, Problem> {
+pub async fn room_week(auth: Auth, Path(params): Path<HashMap<String, String>>, Extension(db): Extension<Db>, Query(query): Query<HashMap<String, String>>) -> Result<Response, Problem> {
     let id = subject_id(&auth, &params)?;
     let root = role_root(&params);
-    published(auth, db, (config.now_ms)(), Subject::Room(id), Route::Office, query, format!("{root}/office/rooms/{id}"), format!("{root}/office/calendar?tab=rooms")).await
+    published(auth, db, Subject::Room(id), Route::Office, query, format!("{root}/office/rooms/{id}"), format!("{root}/office/calendar?tab=rooms")).await
 }
 
 #[derive(Template)]
@@ -113,11 +113,6 @@ pub struct SubjectWeekPage {
     pub week: String,
     pub subject_pick: String,
     pub return_to: String,
-    /// 067 FR-016: the success notice after an undo sent the office back to this week.
-    pub notice: Option<String>,
-    /// The change just made on this week: its undo address, empty when it can no longer be undone.
-    pub done: Option<String>,
-    pub client_id: String,
     pub digits: &'static str,
 }
 
@@ -241,7 +236,7 @@ pub enum Route {
 
 /// The published week of `subject` (`base` is the page's own path, for the week links): refused and
 /// unknown alike as not found, then the subject's sessions, its calendar and the unified scale axis.
-pub async fn published(auth: Auth, db: Db, now_ms: u64, subject: Subject, route: Route, mut query: HashMap<String, String>, base: String, back_href: String) -> Result<Response, Problem> {
+pub async fn published(auth: Auth, db: Db, subject: Subject, route: Route, mut query: HashMap<String, String>, base: String, back_href: String) -> Result<Response, Problem> {
     crate::web::teacher::schedule::dated(&mut query);
     let mut conn = db.lease().await.map_err(|e| auth.internal(e))?;
     let req = auth.begin(&mut conn).await?;
@@ -494,11 +489,6 @@ pub async fn published(auth: Auth, db: Db, now_ms: u64, subject: Subject, route:
     } else {
         here
     };
-    let done = match query.get("done").filter(|_| can_manage_changes).and_then(|v| Uuid::parse_str(v).ok()) {
-        Some(id) => db::timetable_changes::list::get(&req, id).await.map_err(|e| auth.internal(e))?.map(|c| if c.can_undo { format!("{office_root}/timetable-changes/{}/undo", c.id) } else { String::new() }),
-        None => None,
-    };
-    let notice = (can_manage_changes && query.get("notice").is_some_and(|n| n == "undone")).then(|| tr.t("change-undone"));
     let page = SubjectWeekPage {
         layout,
         tr,
@@ -520,9 +510,6 @@ pub async fn published(auth: Auth, db: Db, now_ms: u64, subject: Subject, route:
         week: w.from.to_string(),
         subject_pick,
         return_to,
-        notice,
-        done,
-        client_id: uuid_v7(now_ms).to_string(),
         digits: if actor.school.digit_system == "arab" { "arab" } else { "latn" },
     };
     Ok(no_store(render(StatusCode::OK, &page, &HeaderMap::new())?))

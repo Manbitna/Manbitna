@@ -6,13 +6,11 @@
 {% block web_push_offer %}{% endblock %}
 {% import "components/actions.html" as actions %}
 {% import "components/navigation.html" as nav %}
-{% import "components/feedback.html" as fb %}
 {% import "components/week_grid.html" as wg %}
 {% block page_head %}{% if manage %}<script src="/js/toast.js" defer></script><script nonce="{{ layout.nonce }}" src="/js/timetable-grid.js" defer></script>{% endif %}{% endblock %}
 {% block page %}
 {{ nav::page_header(title, no_actions, back_href, tr.t("action-back"), subtitle, false, true) }}
 {% include "layouts/_place_tabs.html" %}
-{% if let Some(text) = notice %}{{ fb::banner("success", text, "", "", tr.t("action-close")) }}{% endif %}
 <div class="of-page">
 <section class="of-panel" aria-labelledby="week-h" data-testid="subject-week">
   <h2 class="visually-hidden" id="week-h">{{ title }}</h2>
@@ -50,11 +48,5 @@
   <input type="hidden" name="swap" disabled>
 </form>
 <p class="visually-hidden" id="wg-live" aria-live="polite" aria-atomic="true"></p>
-{% endif %}
-{% if let Some(undo) = done %}
-<div class="toast-region"><div class="toast" role="status" data-testid="change-done">
-  <span class="toast-text">{{ tr.t("change-done") }}</span>
-  {% if !undo.is_empty() %}<form method="post" action="{{ undo }}"><input type="hidden" name="clientId" value="{{ client_id }}"><input type="hidden" name="week" value="{{ week }}"><input type="hidden" name="subject" value="{{ subject_pick }}"><input type="hidden" name="return_to" value="{{ return_to }}"><button class="toast-undo" type="submit">{{ tr.t("change-undo") }}</button></form>{% endif %}
-</div></div>
 {% endif %}
 {% endblock %}

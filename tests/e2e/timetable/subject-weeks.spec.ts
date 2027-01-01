@@ -94,11 +94,7 @@ test('direct lesson edit from group, teacher and room pages returns to the origi
     await expect(page.getByTestId('change-confirm')).toBeVisible();
     await page.getByTestId('btn-confirm-change').click();
     await expect(page).toHaveURL(new RegExp(`/office/groups/${FIRST_A}/timetable`));
-    const done = page.getByTestId('change-done');
-    await expect(done).toBeVisible();
-    await done.locator('button').click();
-    await expect(page).toHaveURL(new RegExp(`/office/groups/${FIRST_A}/timetable`));
-    await expect(page.locator('.banner').first()).toContainText('تم التراجع');
+    await expectWeek(page);
 
     // Teacher and room lessons also wire return_to back to their own pages.
     await page.goto(teacherUrl);
