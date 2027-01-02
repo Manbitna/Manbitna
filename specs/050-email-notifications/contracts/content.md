@@ -2,11 +2,23 @@
 
 Generated from the approved [mockup](../../../design/mockups/050-email-notifications/index.html). Implementation reproduces these lines, detail labels and their order; values are examples.
 
-Every push: title = school name, body = the line. Every email: subject and heading = the line, then the details, button «فتح في منبتنا», «وصلك هذا البريد لأنك فعّلت البريد لفئة «{category}».», «تفضيلات التنبيهات», «بدعم من منبتنا».
+For the original categories below, every push: title = school name, body = the line. Every email: subject and heading = the line, then the details, button «فتح في منبتنا», «وصلك هذا البريد لأنك فعّلت البريد لفئة «{category}».», «تفضيلات التنبيهات», «بدعم من منبتنا».
 
 Hours such as 16:00–17:00 are sent inside the left-to-right marks of 009 FR-037, not written here.
 
 All lines are approved by the founder (2026-12-25), including the versions added after the first mockup.
+
+## Verified payer · Monthly tuition (068 draft)
+
+[068 FR-024–029](../../068-tuition/spec.md) adds the category «تذكيرات الرسوم الدراسية». The examples below use January 2027. Use the actual billing month and school date preferences.
+
+- Push title — school name.
+- Inbox line, push body, email subject and heading — نرجو زيارة مكتب المالية بالمدرسة لتسديد رسوم جانفي 2027.
+- Email details — المدرسة = مدرسة النور النموذجية · الشهر = جانفي 2027.
+- Button — «فتح كشف الحساب» opens the signed-in school statement.
+- Footer — «يمكنك إيقاف رسائل التذكير بالرسوم الدراسية من تفضيلات التنبيهات.» Link «تفضيلات التنبيهات» to the school role’s preferences. Keep «بدعم من منبتنا».
+
+Omit pupil names, amounts, contacts and adjustment reasons. This category defaults to email on, so its footer makes no claim that the payer enabled it manually.
 
 ## Guardian
 

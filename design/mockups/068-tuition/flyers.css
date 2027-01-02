@@ -1,0 +1,159 @@
+@import url("typography.css");
+@page {
+  size: A4;
+  margin: 10mm;
+}
+body.printout:has(.sheet) {
+  margin: 0;
+  print-color-adjust: exact;
+  -webkit-print-color-adjust: exact;
+}
+.sheet {
+  container-type: inline-size;
+}
+.sheet .flyer {
+  box-sizing: border-box;
+  display: flex;
+  align-items: stretch;
+  position: relative;
+  height: 36cqw;
+  padding: 2cqw 0;
+  border-bottom: 1px dashed #aaa69b;
+  color: #22241e;
+  font: 2.22cqw/1.65 var(--tuition-body);
+  background: white;
+  break-inside: avoid;
+}
+.flyer .seal {
+  width: 22%;
+  flex: none;
+  position: relative;
+  isolation: isolate;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-direction: column;
+  color: #0f5a50;
+  background: #f7f3e8;
+  border: 1px solid #e6dac0;
+  border-radius: 0 2cqw 2cqw 0;
+}
+.seal::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: #b78730;
+  opacity: 0.5;
+  z-index: -1;
+  mask: url(../../../static/img/lattice.svg) center/7cqw 7cqw;
+  clip-path: polygon(
+    0 0,
+    100% 0,
+    100% 20%,
+    50% 9%,
+    0 20%,
+    0 80%,
+    50% 91%,
+    100% 80%,
+    100% 100%,
+    0 100%
+  );
+}
+.flyer .mark {
+  width: 7cqw;
+  height: 7cqw;
+  margin-bottom: 1.2cqw;
+}
+.flyer .seal b {
+  font: 700 3.45cqw/1.5 var(--tuition-heading);
+}
+.flyer .seal span {
+  font: 600 2.45cqw var(--tuition-body);
+  letter-spacing: 0.3cqw;
+}
+.flyer .letter {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  padding: 2.6cqw 4cqw;
+  border: 1px solid #ddd7c8;
+  border-inline-start: 0.55cqw solid #0f5a50;
+  border-radius: 2cqw 0 0 2cqw;
+}
+.flyer .sender,
+.flyer .signoff {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+.flyer .sender {
+  font: 600 2.12cqw var(--tuition-heading);
+  color: #0f5a50;
+}
+.flyer .sender span {
+  font: 600 1.95cqw var(--tuition-body);
+  color: #675738;
+}
+.flyer .recipient {
+  font-size: 2.55cqw;
+}
+.flyer .recipient strong {
+  font: 600 2.9cqw var(--tuition-body);
+}
+.flyer .signoff {
+  font-size: 1.92cqw;
+  color: #575044;
+  border-top: 1px solid #e7dfd1;
+  padding-top: 1.25cqw;
+}
+.flyer .signoff b {
+  color: #0f5a50;
+}
+#popup:has(.sheet) {
+  width: min(720px, 96vw);
+}
+@media (max-width: 600px) {
+  #popup .sheet .flyer {
+    height: auto;
+    min-height: 44cqw;
+    font-size: 3.3cqw;
+  }
+  #popup .flyer .sender,
+  #popup .flyer .recipient strong,
+  #popup .flyer .recipient {
+    font-size: 3.35cqw;
+  }
+  #popup .flyer .sender span,
+  #popup .flyer .signoff {
+    font-size: 2.75cqw;
+  }
+}
+.flyer .amounts {
+  display: flex;
+  align-items: center;
+  gap: 2.5cqw;
+  font-size: 2cqw;
+  white-space: nowrap;
+}
+.flyer .amounts strong {
+  margin-inline-start: auto;
+  color: #0f5a50;
+  font-size: 2.45cqw;
+}
+@media (max-width: 600px) {
+  #popup .amounts {
+    font-size: 3cqw;
+    flex-wrap: wrap;
+    gap: 1cqw 3cqw;
+  }
+  #popup .amounts strong {
+    font-size: 3.6cqw;
+    margin: 0;
+  }
+}
+
+.flyer .amounts strong {
+  font-family: var(--tuition-heading);
+  font-weight: 700;
+}
