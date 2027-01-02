@@ -57,8 +57,8 @@ pub async fn write(tx: &Transaction<'_>, data: &Data) -> Result<()> {
                                         AND s.session_date BETWEEN taught.session_date AND taught.session_date + 4)), \
                     director.id \
                FROM taught, director) \
-         INSERT INTO paper_sheet_events (id, school_id, sheet_id, kind, actor_membership_id) \
-         SELECT $5, $1, $4, 'printed', director.id FROM director",
+         INSERT INTO paper_sheet_events (id, school_id, sheet_id, kind, actor_membership_id, at) \
+         SELECT $5, $1, $4, 'printed', director.id, $6::date - 1 + time '15:00' FROM director",
         &[&SCHOOL, &data.group, &work, &sheet, &printed, &ANCHOR],
     )
     .await?;
@@ -81,21 +81,21 @@ pub async fn write(tx: &Transaction<'_>, data: &Data) -> Result<()> {
                     director.id \
                FROM last_taught, director), \
          ev_printed AS ( \
-             INSERT INTO paper_sheet_events (id, school_id, sheet_id, kind, actor_membership_id) \
-             SELECT $4, $1, $3, 'printed', director.id FROM director), \
+             INSERT INTO paper_sheet_events (id, school_id, sheet_id, kind, actor_membership_id, at) \
+             SELECT $4, $1, $3, 'printed', director.id, $7::date - 1 + time '15:00' FROM director), \
          ev_returned AS ( \
-             INSERT INTO paper_sheet_events (id, school_id, sheet_id, kind, page, actor_membership_id) \
-             SELECT $5, $1, $3, 'returned', 1, director.id FROM director) \
-         INSERT INTO paper_sheet_events (id, school_id, sheet_id, kind, actor_membership_id, from_photo) \
-         SELECT $6, $1, $3, 'entered', director.id, true FROM director",
+             INSERT INTO paper_sheet_events (id, school_id, sheet_id, kind, page, actor_membership_id, at) \
+             SELECT $5, $1, $3, 'returned', 1, director.id, $8::date + time '13:00' FROM director) \
+         INSERT INTO paper_sheet_events (id, school_id, sheet_id, kind, actor_membership_id, from_photo, at) \
+         SELECT $6, $1, $3, 'entered', director.id, true, $8::date + time '14:00' FROM director",
         &[&SCHOOL, &data.group, &photo_sheet, &photo_printed, &photo_returned, &photo_entered, &last_sunday, &last_thursday],
     )
     .await?;
     // 068: nothing more is expected from last week's photo sheet.
     tx.execute(
-        "INSERT INTO paper_sheet_events (id, school_id, sheet_id, kind, actor_membership_id) \
-         SELECT $3, school_id, id, 'finished', created_by FROM paper_sheets WHERE school_id = $1 AND id = $2",
-        &[&SCHOOL, &photo_sheet, &photo_finished],
+        "INSERT INTO paper_sheet_events (id, school_id, sheet_id, kind, actor_membership_id, at) \
+         SELECT $3, school_id, id, 'finished', created_by, $4::date + time '15:00' FROM paper_sheets WHERE school_id = $1 AND id = $2",
+        &[&SCHOOL, &photo_sheet, &photo_finished, &last_thursday],
     )
     .await?;
     // 068: last week's availability sheet was printed and never came back.
@@ -104,8 +104,8 @@ pub async fn write(tx: &Transaction<'_>, data: &Data) -> Result<()> {
          sheet AS ( \
              INSERT INTO paper_sheets (id, school_id, number, kind, layout, staff_id, starts_on, ends_on, content, created_by) \
              SELECT $3, $1, 3, 'availability', 1, staff_id, $5, $6, '{}'::jsonb, created_by FROM taught) \
-         INSERT INTO paper_sheet_events (id, school_id, sheet_id, kind, actor_membership_id) \
-         SELECT $4, $1, $3, 'printed', created_by FROM taught",
+         INSERT INTO paper_sheet_events (id, school_id, sheet_id, kind, actor_membership_id, at) \
+         SELECT $4, $1, $3, 'printed', created_by, $5::date - 1 + time '15:00' FROM taught",
         &[&SCHOOL, &sheet, &late, &late_printed, &last_sunday, &last_thursday],
     )
     .await?;
