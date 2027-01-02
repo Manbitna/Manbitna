@@ -2929,6 +2929,11 @@
     <string name="profile_photo_remove">Remove photo</string>
     <string name="profile_photo_invalid">This image could not be used. Choose another still photo.</string>
     <string name="profile_photo_unavailable">The photo could not be saved or loaded right now. Try again.</string>
+    <string name="profile_photo_take">Take photo</string>
+    <string name="profile_photo_choose">Choose from library</string>
+    <string name="profile_photo_camera_denied">Camera access is denied. Allow it in settings or choose an image from your device.</string>
+    <string name="profile_photo_camera_unavailable">The camera could not be opened right now. Choose an image from your device.</string>
+    <string name="profile_photo_capture">Capture</string>
     <string name="attendance_card_label">Student card</string>
     <string name="attendance_card_provider">Manbitna</string>
     <string name="nav_section_office">Office</string>

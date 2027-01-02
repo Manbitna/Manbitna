@@ -2929,6 +2929,11 @@
     <string name="profile_photo_remove">Retirer la photo</string>
     <string name="profile_photo_invalid">Impossible d’utiliser cette image. Choisissez une autre photo fixe.</string>
     <string name="profile_photo_unavailable">Impossible d’enregistrer ou d’afficher la photo pour le moment. Réessayez.</string>
+    <string name="profile_photo_take">Prendre une photo</string>
+    <string name="profile_photo_choose">Choisir dans la galerie</string>
+    <string name="profile_photo_camera_denied">L’accès à l’appareil photo est refusé. Autorisez-le dans les réglages ou choisissez une image sur l’appareil.</string>
+    <string name="profile_photo_camera_unavailable">Impossible d’ouvrir l’appareil photo pour le moment. Choisissez une image sur l’appareil.</string>
+    <string name="profile_photo_capture">Capturer</string>
     <string name="attendance_card_label">Carte élève</string>
     <string name="attendance_card_provider">Manbitna</string>
     <string name="nav_section_office">Bureau</string>

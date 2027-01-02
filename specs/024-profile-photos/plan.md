@@ -34,6 +34,7 @@ Rust/Askama and htmx, PostgreSQL, Cloudflare Workers and R2, Android Compose and
 1. Define the [data model](data-model.md) and [shared HTTP contract](contracts/openapi.yaml).
 2. Connect profile, form and card [surfaces](contracts/surfaces.md).
 3. Verify using [quickstart](quickstart.md).
+4. Camera capture (FR-011): Android uses `FileProvider` (`cache-path`) with `ActivityResultContracts.TakePicture` after runtime `CAMERA` permission check; iPhone uses `UIImagePickerController` (`.camera`) in `.fullScreenCover` after `AVCaptureDevice` permission check and updated `NSCameraUsageDescription`; Web uses `<input type="file" accept="image/*" capture="environment">` on coarse-pointer/mobile browsers plus a lightweight inline `getUserMedia` capture flow on desktop, feeding the existing 384px JPEG canvas pipeline and existing multipart/JSON routes.
 
 ## Complexity Tracking
 

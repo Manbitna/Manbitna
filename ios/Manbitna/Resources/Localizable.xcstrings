@@ -96214,6 +96214,75 @@
         }
       }
     },
+    "profile-photo-camera-denied" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "إذن الكاميرا غير مسموح. اسمح به من الإعدادات أو اختر صورة من الجهاز."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Camera access is denied. Allow it in settings or choose an image from your device."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "L’accès à l’appareil photo est refusé. Autorisez-le dans les réglages ou choisissez une image sur l’appareil."
+          }
+        }
+      }
+    },
+    "profile-photo-camera-unavailable" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "تعذّر فتح الكاميرا الآن. اختر صورة من الجهاز."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The camera could not be opened right now. Choose an image from your device."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Impossible d’ouvrir l’appareil photo pour le moment. Choisissez une image sur l’appareil."
+          }
+        }
+      }
+    },
+    "profile-photo-capture" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "التقاط"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Capture"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Capturer"
+          }
+        }
+      }
+    },
     "profile-photo-change" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -96233,6 +96302,29 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Changer la photo"
+          }
+        }
+      }
+    },
+    "profile-photo-choose" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "اختيار من المعرض"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Choose from library"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Choisir dans la galerie"
           }
         }
       }
@@ -96325,6 +96417,29 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Enregistrer la photo"
+          }
+        }
+      }
+    },
+    "profile-photo-take" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "التقاط صورة"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Take photo"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Prendre une photo"
           }
         }
       }

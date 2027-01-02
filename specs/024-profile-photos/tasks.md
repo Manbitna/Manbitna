@@ -41,3 +41,11 @@ T001–T005 form the foundation. The profile, creation and card stories may be e
 
 - [x] T014 Make the portrait open the picker, or offer change and remove, in `android/app/src/main/java/com/manbitna/app/ui/components/ProfilePhoto.kt` and `ios/Manbitna/UI/Components/ProfilePhoto.swift`, on student and staff records and in the enrolment, staff and invitation forms. (FR-010)
 - [ ] T015 Check picking, saving and removing on both apps, records and forms. (FR-003, FR-010)
+
+## Phase 8 — Camera capture for portraits (FR-011, added 2027-01-02)
+
+- [x] T016 Add camera capture and error localization keys in `locales/{ar,fr,en}.ftl` and regenerate exports with `cargo run -p i18n-export`. (FR-008, FR-011)
+- [x] T017 Offer camera capture alongside library selection in `crates/app/templates/components/profile_photo.html`, `static/js/profile-photo.js`, and reuse existing `.cluster` CSS without adding rules to `static/css/components/content.css`. (FR-011)
+- [x] T018 Register `FileProvider` in `android/app/src/main/AndroidManifest.xml` and `android/app/src/main/res/xml/file_paths.xml`, add camera capture to `android/app/src/main/java/com/manbitna/app/ui/components/ProfilePhoto.kt`, and add `ProfilePhotoTest.kt`. (FR-010, FR-011)
+- [x] T019 Update `NSCameraUsageDescription` in `ios/Manbitna/Info.plist`, add camera capture to `ios/Manbitna/UI/Components/ProfilePhoto.swift`, and add orientation/resize tests in `ios/ManbitnaTests/UI/ProfilePhotoTests.swift`. (FR-010, FR-011)
+- [ ] T020 Run full verification checks (remaining: iOS `xcodebuild test` once unrelated `Changes066` OpenAPI 409 response is fixed, DB-backed Rust tests with `DATABASE_URL_OWNER`, and minified JS budget with `esbuild`). (FR-011)

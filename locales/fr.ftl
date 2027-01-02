@@ -3250,6 +3250,11 @@ profile-photo-save = Enregistrer la photo
 profile-photo-remove = Retirer la photo
 profile-photo-invalid = Impossible d’utiliser cette image. Choisissez une autre photo fixe.
 profile-photo-unavailable = Impossible d’enregistrer ou d’afficher la photo pour le moment. Réessayez.
+profile-photo-take = Prendre une photo
+profile-photo-choose = Choisir dans la galerie
+profile-photo-camera-denied = L’accès à l’appareil photo est refusé. Autorisez-le dans les réglages ou choisissez une image sur l’appareil.
+profile-photo-camera-unavailable = Impossible d’ouvrir l’appareil photo pour le moment. Choisissez une image sur l’appareil.
+profile-photo-capture = Capturer
 
 attendance-card-label = Carte élève
 attendance-card-provider = Manbitna

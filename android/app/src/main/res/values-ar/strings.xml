@@ -2993,6 +2993,11 @@
     <string name="profile_photo_remove">إزالة الصورة</string>
     <string name="profile_photo_invalid">تعذّر استخدام هذه الصورة. اختر صورة ثابتة أخرى.</string>
     <string name="profile_photo_unavailable">تعذّر حفظ الصورة أو عرضها الآن. حاول مرة أخرى.</string>
+    <string name="profile_photo_take">التقاط صورة</string>
+    <string name="profile_photo_choose">اختيار من المعرض</string>
+    <string name="profile_photo_camera_denied">إذن الكاميرا غير مسموح. اسمح به من الإعدادات أو اختر صورة من الجهاز.</string>
+    <string name="profile_photo_camera_unavailable">تعذّر فتح الكاميرا الآن. اختر صورة من الجهاز.</string>
+    <string name="profile_photo_capture">التقاط</string>
     <string name="attendance_card_label">بطاقة التلميذ</string>
     <string name="attendance_card_provider">منبتنا</string>
     <string name="nav_section_office">المكتب</string>
