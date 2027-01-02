@@ -121,6 +121,56 @@
   margin: 0;
 }
 
+.slip-body,
+.slip-slip {
+  display: grid;
+  gap: var(--mb-space-3);
+}
+
+.slip-seg {
+  display: flex;
+  gap: var(--mb-space-2);
+}
+
+.slip-seg .btn {
+  flex: 1;
+}
+
+.slip-field {
+  display: grid;
+  gap: var(--mb-space-1);
+  margin: 0;
+}
+
+.slip-list {
+  padding-inline: var(--mb-space-3);
+  border: var(--mb-hair) solid var(--mb-line);
+  border-radius: var(--mb-radius-card);
+}
+
+.slip-line {
+  display: flex;
+  align-items: center;
+  gap: var(--mb-space-3);
+  min-block-size: var(--mb-target);
+  padding-block: var(--mb-space-2);
+  color: inherit;
+  text-decoration: none;
+}
+
+.slip-line + .slip-line {
+  border-block-start: var(--mb-hair) solid var(--mb-line);
+}
+
+.slip-line span {
+  flex: 1;
+}
+
+.slip-line small {
+  display: block;
+  color: var(--mb-fg2);
+}
+
 .paper-teachers {
   overflow: auto;
 }
@@ -139,10 +189,6 @@
 
 .paper-teachers td.end {
   text-align: end;
-}
-
-.paper-teachers tr[data-returned] {
-  color: var(--mb-fg2);
 }
 
 .way-menu .dv-mi:not([aria-current]) .icon {
@@ -185,7 +231,8 @@
     justify-self: stretch;
   }
 
-  dialog.dialog:has(.print-week) {
+  dialog.dialog:has(.print-week),
+  #slip-dialog {
     inline-size: 100%;
     max-inline-size: 100%;
     margin-block: auto 0;

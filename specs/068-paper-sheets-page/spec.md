@@ -53,19 +53,23 @@ The office prints from a dialog: it picks the week as on the timetables, the tea
 
 ### User Story 3 - Check the pile in (Priority: P2)
 
-The office scans sheets one after the other and watches the count fill.
+The office marks sheets returned on the sheets page itself: by scanner, camera, image, a row action or for
+several ticked rows (amended 2027-01-02, founder review round 5: the separate check-in page goes away).
 
-**Why this priority**: Daily, and already possible; this makes it clearer.
+**Why this priority**: Daily, and a second page for it only split the work.
 
-**Independent Test**: Check three sheets in by camera, image and typed number.
+**Independent Test**: Mark three sheets returned by scanner, row action and selection.
 
 **Acceptance Scenarios**:
 
-1. **Given** three expected sheets, **When** one is scanned, **Then** the header reads that 1 of 3 is back and the
-   sheet moves below those still expected.
-2. **Given** a torn code, **When** the office types the printed number, **Then** the sheet is checked in.
+1. **Given** sheets still out, **When** one is marked returned, **Then** the header counts it, it moves to
+   «للإدخال» and the message offers undo.
+2. **Given** a torn code, **When** the office searches the printed number and chooses «استُلمت», **Then** the
+   sheet is checked in.
 3. **Given** a hand scanner, **When** it reads a code anywhere on the page, **Then** the sheet is checked in.
-4. **Given** a sheet checked in by mistake, **When** the office undoes it, **Then** it is expected again.
+4. **Given** a returned sheet marked by mistake, **When** the office chooses «تراجع» in its row menu, **Then** it
+   is still out again.
+5. **Given** several ticked sheets, **When** the office marks them returned, **Then** all of them are.
 
 ---
 
@@ -99,11 +103,14 @@ The office sees every teacher with their way of working and changes it in place.
 
 - **FR-001**: The web page MUST have two tabs, «الأوراق» (default) and «المعلّمون على الورق», and no print form,
   button stack or way-of-working list in the page body.
-- **FR-002**: Its header MUST offer: print the week, check sheets in, enter a sheet, and the end-of-term choices.
-- **FR-003**: «الأوراق» MUST offer the views to enter (default), not returned, not printed and entered, each with its
-  count; search by number, teacher or group; and filters by teacher and kind (061 FR-005).
-- **FR-004**: Each row MUST show number, teacher, group, kind, week and what is still missing, at one row height.
-  Opening a row opens the sheet.
+- **FR-002**: Its header MUST offer: print the week, receive sheets by camera, a slip or request written by hand, the
+  end-of-term choices, and receiving from an image; icon-only actions sit at the end (amended 2027-01-02).
+- **FR-003**: «الأوراق» MUST offer the views not returned, to enter, entered and not printed, each with its count;
+  it opens on not returned while any sheet is out, otherwise on to enter. Search by number, teacher or group, and
+  filters by teacher and kind (061 FR-005; amended 2027-01-02). Phones keep their views.
+- **FR-004**: Each row MUST show number, teacher, group, kind, week and what is still missing, at one row height,
+  with the product's list actions: «استُلمت» for a sheet still out; «إدخال», with «تراجع» in the row menu, for a
+  returned one. Opening a row opens the sheet.
 - **FR-005**: «المعلّمون على الورق» MUST list the school's teachers with their groups and way of working, changeable in
   place as on the teacher's page. Paper teachers have a print action on their row.
 
@@ -120,15 +127,21 @@ The office sees every teacher with their way of working and changes it in place.
   the same week and paper choices, without the teacher choice (061 FR-009; amended 2027-01-02, founder feedback).
 - **FR-010**: The print sheet on Android and iPhone MUST offer the same week choice (061 FR-040).
 
-**Check-in**
+**Receiving sheets**
 
-- **FR-011**: The header MUST hold the camera (main action), choosing an image, and typing a number. No number field
-  is shown until asked for.
-- **FR-012**: A hand scanner MUST work anywhere on the page without first selecting a field.
-- **FR-013**: The header MUST show how many of the expected sheets are back, in words and as a line, both updated
-  after each scan or undo. After a check-in or undo, screen readers MUST hear the result and the count, although the page reloads.
-- **FR-014**: One table MUST list expected sheets first, then those returned, each returned one with undo. The
-  warnings of 061 FR-048 still show.
+- **FR-011**: Receiving MUST happen on the sheets page: row action, selection of several rows, camera, image or hand
+  scanner. A typed number goes in the search. There is no check-in page; its address leads to the sheets page.
+- **FR-012**: A hand scanner MUST work anywhere on the sheets page without first selecting a field.
+- **FR-013**: The header MUST show how many of the sheets awaited are back, in words and as a line. After receiving
+  or undoing, screen readers MUST hear the result and the count, although the page reloads.
+- **FR-014**: The camera and photo readings MUST open above the list, without a page change. The warnings of 061
+  FR-048 still show.
+
+**Slips and requests**
+
+- **FR-018**: «قسيمة أو طلب» MUST be a dialog on the sheets page: the teacher, then a behaviour slip (pupil of that
+  teacher, director only) or a request (each line opens the screen that records it). A scanned slip or request code
+  opens it with the teacher chosen.
 
 **General**
 
@@ -145,7 +158,7 @@ The office sees every teacher with their way of working and changes it in place.
 
 - **SC-001**: From the sheets page, the office prints a past week with the usual choices in at most four actions.
 - **SC-002**: On a 1440×900 screen, at least eight sheets are visible without scrolling.
-- **SC-003**: Checking in ten sheets by scanner needs no click between scans.
+- **SC-003**: Receiving ten sheets by scanner needs no click between scans.
 - **SC-004**: The founder accepts the page against the approved mockups.
 
 ## Assumptions

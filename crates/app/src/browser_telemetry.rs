@@ -209,7 +209,7 @@ mod tests {
             ("paper/sheet.html", include_str!("../templates/paper/sheet.html")),
             ("paper/memorise.html", include_str!("../templates/paper/memorise.html")),
             ("paper/extras.html", include_str!("../templates/paper/extras.html")),
-            ("paper/check_in.html", include_str!("../templates/paper/check_in.html")),
+            ("paper/list.html", include_str!("../templates/paper/list.html")),
         ];
         for (name, body) in templates {
             assert!(body.contains(marker), "{name} must disable session replay (063 FR-022)");

@@ -78,3 +78,9 @@ MVP is US1 plus US2: together they remove everything that made the page unusable
 
 - [X] T029 One print dialog everywhere: week centred, school colour, papers grouped, teachers and classes through one picker (`templates/paper/_print_dialog.html`, `_print_pick.html`, `static/js/paper-sheets.js`) (FR-006, FR-009)
 - [X] T030 Exercises and end of term take the ticked classes on the web (`paper/web.rs`), with tests (FR-006)
+
+## Phase 9: One page (founder, 2027-01-02, round 5)
+
+- [X] T031 Receive sheets on the list: row action, selection, header count, undo, scanner, camera and image; `/check-in` redirects (`paper/web.rs`, `templates/paper/list.html`, `data-view.html`) (FR-002 to FR-004, FR-011 to FR-014)
+- [X] T032 «قسيمة أو طلب» dialog replaces the entry page (`paper/web/form.rs`, `templates/paper/_slip_body.html`) (FR-018)
+- [X] T033 Date the demo's sheet events so a visitor's receipt is not undone by «printed» (`tools/seed/src/demo/paper.rs`, `demo_template.rs`)

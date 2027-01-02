@@ -1,5 +1,5 @@
 // The office's paper sheets page (feature 068): printing from a dialog that steps weeks, a hand
-// scanner on the check-in page, and no sideways scroll right to left on a desk or a phone.
+// scanner on the sheets page, and no sideways scroll right to left on a desk or a phone.
 import { expect, test } from '@playwright/test';
 import { DIRECTOR, needsDatabase, sessionCookies } from './auth/support';
 
@@ -8,7 +8,7 @@ const SHEETS = '/s/sidr/director/office/sheets';
 test.describe('068: paper sheets', () => {
   test.beforeEach(({}, info) => needsDatabase(info.skip));
 
-  test('prints a past week from the dialog and takes a scanner on check-in', async ({ browser, baseURL }) => {
+  test('prints a past week from the dialog and takes a scanner on the page', async ({ browser, baseURL }) => {
     const url = baseURL ?? 'http://localhost:8787';
     const ctx = await browser.newContext({ baseURL: url, viewport: { width: 1440, height: 900 } });
     await ctx.addCookies(await sessionCookies(browser, url, DIRECTOR));
@@ -39,14 +39,18 @@ test.describe('068: paper sheets', () => {
     await expect(dialog.locator('button[type="submit"][data-variant="primary"]')).toBeDisabled();
 
     // A hand scanner types and presses Enter, with no field selected.
-    await page.goto(`${SHEETS}/check-in`);
+    await page.goto(SHEETS);
     await page.keyboard.type('999999');
     await page.keyboard.press('Enter');
     await expect(page.locator('.banner').first()).toBeVisible();
 
+    // A handwritten slip or request is a dialog on the same page.
+    await page.getByTestId('slip-open').click();
+    await expect(page.locator('#slip-dialog select[name="staff"]')).toBeVisible();
+
     for (const width of [1440, 390]) {
       await page.setViewportSize({ width, height: 900 });
-      for (const path of [SHEETS, `${SHEETS}?tab=teachers`, `${SHEETS}/check-in`]) {
+      for (const path of [SHEETS, `${SHEETS}?tab=teachers`]) {
         await page.goto(path);
         await expect(page.locator('html')).toHaveAttribute('dir', 'rtl');
         expect(await page.evaluate(() => document.documentElement.scrollWidth), `${path} at ${width}`).toBeLessThanOrEqual(width);

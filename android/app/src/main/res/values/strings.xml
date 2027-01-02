@@ -5360,6 +5360,17 @@
     <string name="audit_field_from_photo">From photo</string>
     <string name="audit_field_labels">Term report choices</string>
     <string name="spotlight_alias_page_sheets">paper sheets print</string>
+    <string name="paper_receive">Received</string>
+    <string name="paper_receive_selected">Receive selected</string>
+    <string name="paper_received_many">%1$d sheets received</string>
+    <string name="paper_views_to_enter">To enter</string>
+    <string name="paper_slip_open">Slip or request</string>
+    <string name="paper_slip_title">Handwritten slip or request</string>
+    <string name="paper_slip_what">What is asked</string>
+    <string name="paper_slip_opens_away">Opens an absence in the teacher’s name</string>
+    <string name="paper_slip_opens_extra">Opens extra sessions</string>
+    <string name="paper_slip_opens_cancel">Opens the schedule</string>
+    <string name="paper_slip_opens_message">Opens messages</string>
     <string name="paper_check_in">Check sheets in</string>
     <string name="paper_check_in_field">Sheet number or link</string>
     <string name="paper_check_in_add">Check in</string>

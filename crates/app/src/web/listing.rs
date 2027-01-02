@@ -179,6 +179,7 @@ pub(crate) fn empty_list(tr: Translator, id: &str, label: String, base: String, 
         Empty { title: empty, ..Empty::default() }
     };
     DataView {
+        select_only: false,
         tr,
         id: id.into(),
         label,

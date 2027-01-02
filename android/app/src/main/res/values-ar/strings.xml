@@ -5492,6 +5492,17 @@
     <string name="audit_field_from_photo">من صورة</string>
     <string name="audit_field_labels">اختيارات التقرير الفصلي</string>
     <string name="spotlight_alias_page_sheets">أوراق المعلمين على الورق</string>
+    <string name="paper_receive">استُلمت</string>
+    <string name="paper_receive_selected">استلام المحددة</string>
+    <string name="paper_received_many">استُلمت %1$d أوراق</string>
+    <string name="paper_views_to_enter">للإدخال</string>
+    <string name="paper_slip_open">قسيمة أو طلب</string>
+    <string name="paper_slip_title">قسيمة أو طلب مكتوب باليد</string>
+    <string name="paper_slip_what">ما المطلوب</string>
+    <string name="paper_slip_opens_away">يفتح تسجيل غياب باسم المعلّم</string>
+    <string name="paper_slip_opens_extra">يفتح الحصص الإضافية</string>
+    <string name="paper_slip_opens_cancel">يفتح الجدول</string>
+    <string name="paper_slip_opens_message">يفتح الرسائل</string>
     <string name="paper_check_in">استلام الأوراق</string>
     <string name="paper_check_in_field">رقم الورقة أو رابطها</string>
     <string name="paper_check_in_add">استلام</string>

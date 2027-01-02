@@ -5360,6 +5360,17 @@
     <string name="audit_field_from_photo">Depuis une photo</string>
     <string name="audit_field_labels">Choix du bilan trimestriel</string>
     <string name="spotlight_alias_page_sheets">feuilles imprimées papier</string>
+    <string name="paper_receive">Reçue</string>
+    <string name="paper_receive_selected">Réceptionner la sélection</string>
+    <string name="paper_received_many">%1$d feuilles reçues</string>
+    <string name="paper_views_to_enter">À saisir</string>
+    <string name="paper_slip_open">Billet ou demande</string>
+    <string name="paper_slip_title">Billet ou demande manuscrits</string>
+    <string name="paper_slip_what">Objet de la demande</string>
+    <string name="paper_slip_opens_away">Ouvre une absence au nom de l’enseignant</string>
+    <string name="paper_slip_opens_extra">Ouvre les séances supplémentaires</string>
+    <string name="paper_slip_opens_cancel">Ouvre l’emploi du temps</string>
+    <string name="paper_slip_opens_message">Ouvre les messages</string>
     <string name="paper_check_in">Réception des feuilles</string>
     <string name="paper_check_in_field">Numéro ou lien de la feuille</string>
     <string name="paper_check_in_add">Réceptionner</string>

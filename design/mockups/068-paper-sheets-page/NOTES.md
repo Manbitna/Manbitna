@@ -31,3 +31,19 @@ Menu «المتابعة الورقية» (unchanged). Teacher page keeps its own
 - Founder, round 2: check-in actions live in the header; progress is shown in the header, not in a card.
 - Founder, round 3: no number field in the header. The scan identifies the sheet; typing the number is a fallback (torn code) behind a pencil button, and hand-scanner input is caught page-wide.
 - Founder, round 4 (2027-01-01): approved. The recommended answers to the open questions stand.
+
+## Round 5 (2027-01-02): one page (`merged.html`)
+Founder feedback: the check-in page and the «no number» entry page should not be pages of their own.
+
+Drawn:
+- The list opens on sheets still out, with a row action, bulk selection and the returned count in the header.
+- Camera and image move to this header; a hand scanner works on the page; a typed number goes in the search.
+- «إدخال ورقة» becomes «قسيمة أو طلب», a dialog for hand-written slips and requests.
+
+Open questions (recommended answer drawn):
+5. Which view opens first? **«لم تُعد»** while any sheet is out, otherwise «للإدخال».
+6. Keep a separate typed-number button? **No**, the search and the row action cover it.
+
+Spec impact: 068 user story 3 and 061 FR-007 and FR-046 need amending. Web only; no new data or sender.
+- Founder, round 5 (2027-01-02): the image-import icon goes at the end of the header; rows use the product’s list actions.
+- Founder, round 5 (2027-01-02): approved. Built as 068 FR-011 to FR-014 and FR-018.

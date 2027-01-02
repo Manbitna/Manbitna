@@ -22,7 +22,7 @@ use uuid::Uuid;
 use super::{Column, Refused, Standing, code, recitation, standing, standings, week_of};
 use crate::Config;
 use crate::auth::{Auth, Token, session_token};
-use crate::data_view::{DataView, DvColumn, ListDef, ListState, Row};
+use crate::data_view::{Action as RowAction, Bulk, DataView, DvColumn, ListDef, ListState, Row, RowActions};
 use crate::ui::Cell;
 use crate::web::listing;
 use crate::forms::Form;
@@ -41,7 +41,22 @@ mod extras;
 mod form;
 mod memorise;
 
-const SHEETS: ListDef<'static> = ListDef { views: &super::VIEWS, filters: &["teacher", "kind"], aliases: &[] };
+/// The web list's views (068 FR-003): the sheets still out first, or those to enter when none is.
+const OUT_FIRST: ListDef<'static> = ListDef { views: &["not_returned", "returned", "entered", "unprinted"], filters: &["teacher", "kind"], aliases: &[] };
+const BACK_FIRST: ListDef<'static> = ListDef { views: &["returned", "not_returned", "entered", "unprinted"], filters: &["teacher", "kind"], aliases: &[] };
+
+fn is_out(state: Sheet) -> bool {
+    matches!(state, Sheet::WithTeacher | Sheet::NotReturned)
+}
+
+fn in_web_view(view: &str, state: Sheet) -> bool {
+    match view {
+        "not_returned" => is_out(state),
+        "returned" => state == Sheet::Returned,
+        "entered" => state == Sheet::Entered,
+        _ => state == Sheet::Unprinted,
+    }
+}
 
 const BASE: &str = "/s/{slug}/{role}/office/sheets";
 
@@ -169,6 +184,29 @@ struct ListPage {
     teachers: Vec<TeacherRow>,
     list: DataView,
     dialogs: Vec<PrintDialog>,
+    photo_i18n: String,
+    count: String,
+    returned_n: usize,
+    total_n: usize,
+    /// What was just received, and the sheets «تراجع» takes back.
+    said: String,
+    undo: Vec<Uuid>,
+    /// The count is read aloud after receiving or undoing (068 FR-013).
+    announce: bool,
+    warnings: Vec<String>,
+    error: String,
+    /// The slip or request dialog, already filled when a scanned code asked for it.
+    slip: Option<form::SlipBody>,
+}
+
+/// What receiving or undoing leaves to say on the page.
+#[derive(Default)]
+struct Outcome {
+    said: String,
+    undo: Vec<Uuid>,
+    announce: bool,
+    warnings: Vec<String>,
+    error: String,
 }
 
 async fn open<'a>(auth: &Auth, conn: &'a mut db::tokio_postgres::Client) -> Result<Request<'a>, Problem> {
@@ -446,18 +484,35 @@ async fn list(
 ) -> Result<Response, Problem> {
     let mut conn = db.lease().await.map_err(|e| auth.internal(e))?;
     let req = open(&auth, &mut conn).await?;
+    let response = sheets_page(&req, &auth, &config, &headers, &query, Outcome::default()).await?;
+    req.commit().await.map_err(|e| auth.internal(e))?;
+    Ok(response)
+}
+
+async fn recent(req: &Request<'_>, config: &Config) -> db::Result<Vec<Standing>> {
+    let from = week_of(req.actor.school.today).0 - chrono::Days::new(56);
+    standings(req, Filter { from: Some(from), ..Filter::default() }, now_utc(config)).await
+}
+
+async fn sheets_page(req: &Request<'_>, auth: &Auth, config: &Config, headers: &HeaderMap, query: &HashMap<String, String>, outcome: Outcome) -> Result<Response, Problem> {
     let today = req.actor.school.today;
-    let found = standings(&req, Filter { from: Some(week_of(today).0 - chrono::Days::new(56)), ..Filter::default() }, now_utc(&config))
-        .await
-        .map_err(|e| auth.internal(e))?;
-    let (tr, layout, shell) = chrome(&req, &auth, &crate::page::translator_for_actor(&req.actor).t("paper-title")).await?;
+    let found = recent(req, config).await.map_err(|e| auth.internal(e))?;
+    let (tr, layout, shell) = chrome(req, auth, &crate::page::translator_for_actor(&req.actor).t("paper-title")).await?;
     let fmt = SchoolFormat::new(&req.actor.school, tr);
-    let base = base(&req);
-    let state = ListState::parse(SHEETS, query.iter().map(|(k, v)| (k.as_str(), v.as_str())));
+    let base = base(req);
+    let def = if found.iter().any(|s| is_out(s.state)) { OUT_FIRST } else { BACK_FIRST };
+    let state = ListState::parse(def, query.iter().map(|(k, v)| (k.as_str(), v.as_str())));
     let list = sheet_list(tr, &fmt, today, &found, &base, &state);
-    if listing::wants_list(&headers) {
-        return listing::fragment(list, &headers);
+    if listing::wants_list(headers) {
+        return listing::fragment(list, headers);
     }
+    let returned_n = found.iter().filter(|s| s.state == Sheet::Returned).count();
+    let total_n = returned_n + found.iter().filter(|s| is_out(s.state)).count();
+    let count = i18n::Args::new().str("returned", fmt.digits(&returned_n.to_string())).str("expected", fmt.digits(&total_n.to_string()));
+    let slip = match query.get("slip") {
+        Some(form) => Some(form::slip_body(req, auth, tr, query.get("staff").map(String::as_str), form == "2").await?),
+        None => None,
+    };
     let teachers = paper::teachers(&req.tx, today).await.map_err(|e| auth.internal(e))?;
     let staff: Vec<Uuid> = teachers.iter().map(|t| t.staff_id).collect();
     let taught = paper::teacher_classes(&req.tx, &staff, today).await.map_err(|e| auth.internal(e))?;
@@ -516,12 +571,21 @@ async fn list(
         teachers: rows,
         dialogs,
         list,
+        photo_i18n: photo_i18n_json(tr),
+        count: tr.t_args("paper-check-in-count", &count),
+        returned_n,
+        total_n,
+        said: outcome.said,
+        undo: outcome.undo,
+        announce: outcome.announce,
+        warnings: outcome.warnings,
+        error: outcome.error,
+        slip,
         layout,
         tr,
         shell,
         base,
     };
-    req.commit().await.map_err(|e| auth.internal(e))?;
     Ok(no_store(render(axum::http::StatusCode::OK, &page, &HeaderMap::new())?))
 }
 
@@ -542,7 +606,7 @@ fn sheet_list(tr: Translator, fmt: &SchoolFormat, today: NaiveDate, found: &[Sta
     let q = arabic::normalise(&state.q);
     let rows = found
         .iter()
-        .filter(|s| super::in_view(&state.view, s.state))
+        .filter(|s| in_web_view(&state.view, s.state))
         .filter(|s| state.filter("teacher").is_empty() || s.sheet.staff_id.to_string() == state.filter("teacher"))
         .filter(|s| state.filter("kind").is_empty() || s.sheet.kind.as_str() == state.filter("kind"))
         .filter_map(|s| {
@@ -561,10 +625,22 @@ fn sheet_list(tr: Translator, fmt: &SchoolFormat, today: NaiveDate, found: &[Sta
                 _ => "neutral",
             };
             let dates = format!("{} – {}", fmt.date(s.sheet.starts_on), fmt.date(s.sheet.ends_on));
+            let (id, href) = (s.sheet.id.to_string(), format!("{base}/{}", s.sheet.id));
+            let post = |icon: &str, key: &str, field: &str| {
+                let mut fields = state.pairs();
+                fields.push((field.to_string(), id.clone()));
+                RowAction { post: format!("{base}/check-in"), fields, ..RowAction::link(icon, tr.t(key), String::new()) }
+            };
+            let actions = match s.state {
+                Sheet::WithTeacher | Sheet::NotReturned => RowActions { button: Some(post("check", "paper-receive", "id")), items: Vec::new() },
+                Sheet::Returned => RowActions { button: Some(RowAction::link("pencil", tr.t("paper-enter"), href.clone())), items: vec![post("circle-x", "paper-check-in-undo", "undo")] },
+                _ => RowActions::default(),
+            };
             Some(Row {
-                id: s.sheet.id.to_string(),
+                id: id.clone(),
                 name: number.clone(),
-                href: format!("{base}/{}", s.sheet.id),
+                href: href.clone(),
+                actions,
                 second: format!("{teacher} · {group} · {words}"),
                 cells: vec![Cell::plain(number), Cell::plain(teacher), Cell::plain(group), Cell::plain(kind(s)), Cell::plain(dates), Cell::chip(chip, words)],
                 testid: format!("sheet-{}", s.sheet.number),
@@ -572,11 +648,9 @@ fn sheet_list(tr: Translator, fmt: &SchoolFormat, today: NaiveDate, found: &[Sta
             })
         })
         .collect();
-    let labels = ["paper-views-waiting", "paper-state-not-returned", "paper-views-unprinted", "paper-state-entered"];
-    let views = super::VIEWS
-        .iter()
-        .zip(labels)
-        .map(|(view, label)| (*view, tr.t(label), found.iter().filter(|s| super::in_view(view, s.state)).count() as i64))
+    let views = [("not_returned", "paper-state-not-returned"), ("returned", "paper-views-to-enter"), ("entered", "paper-state-entered"), ("unprinted", "paper-views-unprinted")]
+        .into_iter()
+        .map(|(view, label)| (view, tr.t(label), found.iter().filter(|s| in_web_view(view, s.state)).count() as i64))
         .collect();
     let list = listing::Listing {
         id: "paper-sheets",
@@ -599,8 +673,14 @@ fn sheet_list(tr: Translator, fmt: &SchoolFormat, today: NaiveDate, found: &[Sta
         bulk: Vec::new(),
     };
     let mut list = listing::view_of(list, tr, fmt, state);
-    // Sheets print from the dialog, not from the list (068 FR-006).
+    // Rows are ticked only to receive several at once; sheets print from the dialog (068 FR-006, FR-011).
+    list.select_only = true;
     list.print = String::new();
+    if state.view == "not_returned" && !list.rows.is_empty() {
+        let receive = format!("{base}/check-in");
+        list.print = receive.clone();
+        list.bulk = vec![Bulk { icon: "check".into(), label: tr.t("paper-receive-selected"), action: receive, same_tab: true }];
+    }
     list
 }
 
@@ -716,84 +796,16 @@ async fn preview(auth: Auth, State(config): State<Config>, Extension(db): Extens
     Ok(no_store(render(axum::http::StatusCode::OK, &view, &HeaderMap::new())?))
 }
 
-#[derive(Default)]
-struct PileRow {
-    id: Uuid,
-    number: String,
-    teacher: String,
-    group: String,
-    href: String,
-}
-
-#[derive(Template)]
-#[template(path = "paper/check_in.html")]
-struct CheckInPage {
-    layout: Layout,
-    tr: Translator,
-    shell: Shell,
-    title: String,
-    back_href: String,
-    action: String,
-    sheets_base: String,
-    photo_i18n: String,
-    count: String,
-    returned_n: usize,
-    total_n: usize,
-    said: String,
-    warnings: Vec<String>,
-    error: String,
-    expected: Vec<PileRow>,
-    returned: Vec<PileRow>,
-}
-
-async fn check_in_view(req: &Request<'_>, auth: &Auth, config: &Config, said: String, warnings: Vec<String>, error: String) -> Result<CheckInPage, Problem> {
-    let today = req.actor.school.today;
-    let found = standings(req, Filter { from: Some(week_of(today).0 - chrono::Days::new(56)), ..Filter::default() }, now_utc(config))
-        .await
-        .map_err(|e| auth.internal(e))?;
-    let (tr, layout, shell) = chrome(req, auth, &crate::page::translator_for_actor(&req.actor).t("paper-check-in")).await?;
-    let fmt = SchoolFormat::new(&req.actor.school, tr);
-    let base = base(req);
-    let row = |s: &&Standing| PileRow {
-        id: s.sheet.id,
-        number: fmt.digits(&format!("{:04}", s.sheet.number)),
-        teacher: s.sheet.teacher.clone(),
-        group: s.sheet.group_label.clone(),
-        href: format!("{base}/{}", s.sheet.id),
-    };
-    let (returned, expected) = super::pile(&found);
-    let count = i18n::Args::new()
-        .str("returned", fmt.digits(&returned.len().to_string()))
-        .str("expected", fmt.digits(&(returned.len() + expected.len()).to_string()));
-    Ok(CheckInPage {
-        title: tr.t("paper-check-in"),
-        back_href: base.clone(),
-        action: format!("{base}/check-in"),
-        sheets_base: base.clone(),
-        photo_i18n: photo_i18n_json(tr),
-        count: tr.t_args("paper-check-in-count", &count),
-        returned_n: returned.len(),
-        total_n: returned.len() + expected.len(),
-        returned: returned.iter().map(row).collect(),
-        expected: expected.iter().map(row).collect(),
-        said,
-        warnings,
-        error,
-        layout,
-        tr,
-        shell,
-    })
-}
-
-async fn pile(auth: Auth, State(config): State<Config>, Extension(db): Extension<Db>) -> Result<Response, Problem> {
+/// The check-in page is the sheets page (068 FR-011).
+async fn pile(auth: Auth, Extension(db): Extension<Db>) -> Result<Response, Problem> {
     let mut conn = db.lease().await.map_err(|e| auth.internal(e))?;
     let req = open(&auth, &mut conn).await?;
-    let page = check_in_view(&req, &auth, &config, String::new(), Vec::new(), String::new()).await?;
+    let to = base(&req);
     req.commit().await.map_err(|e| auth.internal(e))?;
-    Ok(no_store(render(axum::http::StatusCode::OK, &page, &HeaderMap::new())?))
+    Ok(see_other(&to))
 }
 
-/// A typed number or a link read by a hand scanner checks a sheet in; `undo` takes it back.
+/// Receives sheets: one typed or scanned (`sheet`), or rows of the list (`id`); `undo` takes them back.
 async fn take_in(
     auth: Auth,
     State(config): State<Config>,
@@ -808,25 +820,58 @@ async fn take_in(
     let uuid = || uuid_v7((config.now_ms)());
     let tr = crate::page::translator_for_actor(&req.actor);
     let fmt = SchoolFormat::new(&req.actor.school, tr);
-    let undo = Uuid::parse_str(&form.text("undo")).ok();
-    let (mut said, mut warnings, mut error) = (String::new(), Vec::new(), String::new());
-    if let Some(id) = undo {
-        let found = standing(&req, id, now).await.map_err(|e| auth.internal(e))?.ok_or_else(|| auth.problem(ProblemCode::NotFound))?;
-        super::undo_return(&req, &found, uuid).await.map_err(|e| auth.internal(e))?;
+    let ids = |name: &str| form.all(name).into_iter().filter_map(|v| Uuid::parse_str(v).ok()).collect::<Vec<_>>();
+    let (undo, rows, typed) = (ids("undo"), ids("id"), form.text("sheet"));
+    let mut outcome = Outcome { announce: true, ..Outcome::default() };
+
+    // The rows named, and the typed or scanned sheet with its page.
+    let mut targets: Vec<(Standing, Option<u8>)> = Vec::new();
+    if !undo.is_empty() || !rows.is_empty() {
+        let mut found = recent(&req, &config).await.map_err(|e| auth.internal(e))?;
+        for id in undo.iter().chain(&rows) {
+            let at = found.iter().position(|s| s.sheet.id == *id).ok_or_else(|| auth.problem(ProblemCode::NotFound))?;
+            targets.push((found.swap_remove(at), None));
+        }
     } else {
-        match super::resolve(&req, &services.settings.check_in_secret, &form.text("sheet"), now).await.map_err(|e| auth.internal(e))? {
-            None => error = tr.t("paper-error-unknown"),
-            Some((found, page)) => {
-                super::check_in(&req, &found, page, uuid).await.map_err(|e| auth.internal(e))?;
-                let after = standing(&req, found.sheet.id, now).await.map_err(|e| auth.internal(e))?.ok_or_else(|| auth.problem(ProblemCode::NotFound))?;
-                said = format!("{} {} · {}", tr.t("paper-sheet"), fmt.digits(&format!("{:04}", after.sheet.number)), after.sheet.teacher);
-                warnings = super::warnings(&after, req.actor.school.today).into_iter().map(|k| tr.t(k)).collect();
+        match super::resolve(&req, &services.settings.check_in_secret, &typed, now).await.map_err(|e| auth.internal(e))? {
+            None => outcome.error = tr.t("paper-error-unknown"),
+            Some(target) => targets.push(target),
+        }
+    }
+
+    let (mut received, today) = (Vec::new(), req.actor.school.today);
+    for (standing, page) in &targets {
+        if !undo.is_empty() {
+            super::undo_return(&req, standing, uuid).await.map_err(|e| auth.internal(e))?;
+            continue;
+        }
+        if super::check_in(&req, standing, *page, uuid).await.map_err(|e| auth.internal(e))? {
+            received.push(standing);
+        }
+        for key in super::warnings(standing, today) {
+            let warning = tr.t(key);
+            if !outcome.warnings.contains(&warning) {
+                outcome.warnings.push(warning);
             }
         }
     }
-    let page = check_in_view(&req, &auth, &config, said, warnings, error).await?;
+    let named = |s: &Standing| format!("{} {} · {}", tr.t("paper-sheet"), fmt.digits(&format!("{:04}", s.sheet.number)), s.sheet.teacher);
+    outcome.said = match (received.as_slice(), targets.as_slice()) {
+        _ if !undo.is_empty() => String::new(),
+        ([one], _) => named(one),
+        // Already in, or entered: still say which sheet was read.
+        ([], [(one, _)]) => named(one),
+        ([], _) => String::new(),
+        (many, _) => tr.t_args("paper-received-many", &i18n::Args::new().num("count", many.len() as i64)),
+    };
+    outcome.said = fmt.digits(&outcome.said);
+    outcome.undo = received.iter().map(|s| s.sheet.id).collect();
+
+    // The list returns as it was, search and filters included.
+    let query: HashMap<String, String> = ["view", "q", "teacher", "kind", "sort"].into_iter().map(|k| (k.to_string(), form.text(k))).collect();
+    let response = sheets_page(&req, &auth, &config, &HeaderMap::new(), &query, outcome).await?;
     req.commit().await.map_err(|e| auth.internal(e))?;
-    Ok(no_store(render(axum::http::StatusCode::OK, &page, &HeaderMap::new())?))
+    Ok(response)
 }
 
 struct Pupil {

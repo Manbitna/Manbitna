@@ -1,0 +1,32 @@
+{# «قسيمة أو طلب» (068 FR-018): teacher, then the pupil of a behaviour slip or where a request is recorded. #}
+{% if director %}
+<nav class="slip-seg" aria-label="{{ tr.t("paper-slip-title") }}">
+  {% if let Some(id) = staff %}
+  <button type="button" class="btn" data-variant="{% if request_form %}quiet{% else %}secondary{% endif %}"{% if !request_form %} aria-current="true"{% endif %} hx-get="{{ url }}?form=1&amp;staff={{ id }}" hx-target="#slip-body">{{ tr.t("paper-form-slip") }}</button>
+  <button type="button" class="btn" data-variant="{% if request_form %}secondary{% else %}quiet{% endif %}"{% if request_form %} aria-current="true"{% endif %} hx-get="{{ url }}?form=2&amp;staff={{ id }}" hx-target="#slip-body">{{ tr.t("paper-form-request") }}</button>
+  {% endif %}
+</nav>
+{% endif %}
+<label class="slip-field">{{ tr.t("paper-teacher") }}
+  <select class="field-input" name="staff" hx-get="{{ url }}?form={% if request_form %}2{% else %}1{% endif %}" hx-target="#slip-body">{% for t in &teachers %}<option value="{{ t.value }}"{% if t.selected %} selected{% endif %}>{{ t.label }}</option>{% endfor %}</select>
+</label>
+{% if request_form %}
+<p class="slip-field">{{ tr.t("paper-slip-what") }}</p>
+<div class="slip-list">
+  {% for r in &requests %}<a class="slip-line" href="{{ r.href }}"><svg class="icon icon-md" aria-hidden="true"><use href="#i-{{ r.icon }}"/></svg><span><b>{{ r.label }}</b><small>{{ r.hint }}</small></span><svg class="icon icon-sm" aria-hidden="true" data-mirror="true"><use href="#i-chevron-left"/></svg></a>{% endfor %}
+</div>
+<form class="dialog-actions" method="dialog"><button type="submit" class="btn" data-variant="secondary">{{ tr.t("action-cancel") }}</button></form>
+{% else %}
+<form class="slip-slip" method="get" action="{{ compose }}">
+  {% if let Some(id) = writer %}<input type="hidden" name="written_by" value="{{ id }}">{% endif %}
+  <div data-search-list>
+    <p class="slip-field">{{ tr.t("paper-pupil") }}</p>
+    <input type="search" class="field-input pick-search" data-pick-search placeholder="{{ tr.t("paper-pick-search") }}" aria-label="{{ tr.t("paper-pick-search") }}" autocomplete="off">
+    <div class="pick-list slip-list">{% for p in &pupils %}<label class="print-opt"><input type="radio" name="students" value="{{ p.value }}" required>{{ p.label }}</label>{% endfor %}</div>
+  </div>
+  <div class="dialog-actions">
+    <button type="submit" class="btn" data-variant="secondary" formmethod="dialog" formnovalidate>{{ tr.t("action-cancel") }}</button>
+    <button type="submit" class="btn" data-variant="primary">{{ tr.t("paper-form-continue") }}</button>
+  </div>
+</form>
+{% endif %}

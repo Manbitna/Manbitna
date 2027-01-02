@@ -3,6 +3,8 @@
 (() => {
   const dialog = document.getElementById('print-dialog');
   if (location.hash === '#print' && dialog && !dialog.open) dialog.showModal();
+  // A scanned slip or request code lands on the sheets page with its dialog filled.
+  document.querySelector('#slip-dialog[data-open]')?.showModal();
 
   // Pickers: the box is ticked, unticked or half as its lines are.
   const lines = (pick) => [...pick.querySelectorAll('.pick-list input')];
@@ -30,7 +32,7 @@
   document.addEventListener('input', (event) => {
     if (!event.target.matches('[data-pick-search]')) return;
     const wanted = plain(event.target.value);
-    lines(event.target.closest('[data-pick]')).forEach((box) => {
+    lines(event.target.closest('[data-pick], [data-search-list]')).forEach((box) => {
       box.parentElement.hidden = !plain(box.parentElement.textContent).includes(wanted);
     });
   });

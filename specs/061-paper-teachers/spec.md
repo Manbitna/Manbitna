@@ -283,8 +283,8 @@ with its teacher, as not returned. Then scan one with the phone's own camera: it
   group, filters by teacher and kind, and for each sheet what is still missing (for example «بقي يوم الثلاثاء»).
 - **FR-006** *(amended 2026-12-30)*: The number on the menu entry (FR-004) is what tells the office that sheets wait.
   The office home shows no paper card.
-- **FR-007**: «إدخال ورقة» MUST open a numbered sheet from its number or code, and offer the unnumbered slips with the
-  teacher to choose.
+- **FR-007** *(amended 2027-01-02, 068)*: A numbered sheet MUST open from the list or its code; the unnumbered
+  slips and requests are offered with the teacher to choose. The web has no separate entry page (068 FR-018).
 
 **Printing**
 
@@ -385,9 +385,10 @@ with its teacher, as not returned. Then scan one with the phone's own camera: it
 - **FR-045**: Every code MUST be a link at the school's own web address. Read by any phone camera, it opens the
   app when installed and the browser otherwise, asking to sign in when needed and then going on to the same place.
   The app's scanner reads the same code.
-- **FR-046**: The office MUST be able to check sheets in by scanning them one after the other on a phone, or by
-  typing numbers on a computer, and to undo a mistake. A sheet is returned until something is entered from it,
-  or until the mistake is undone. Checking in is optional: entering never requires it.
+- **FR-046** *(amended 2027-01-02, 068)*: The office MUST be able to check sheets in by scanning them one after the
+  other on a phone, or on a computer by scanner, row action or selection on the sheets page, and to undo a
+  mistake. A sheet is returned until something is entered from it, or until the mistake is undone. Checking in is
+  optional: entering never requires it.
 - **FR-047**: Opening a sheet from its code MUST land on what is left to do: today's session if it is on the sheet
   and not sent, else the first one missing, else the first empty row.
 - **FR-048**: Opening or checking in a sheet MUST say first when it is already entered, belongs to a

@@ -467,7 +467,9 @@ async fn a_slip_is_the_teachers_note() {
     let code = app::paper::code::payload("fictional-check-in-secret", ids::SIDR, app::paper::code::Target::Form { staff: staff::STAFF_SIDR_AMINA, form: 1 });
     let opened = site.get(&format!("/p/{code}"), &director).await;
     assert_eq!(opened.header("location"), format!("{base}/form?staff={staff_id}&form=1"), "{}", opened.body);
-    let page = site.get(&format!("{base}/form?staff={staff_id}&form=1"), &director).await;
+    let landed = site.get(&format!("{base}/form?staff={staff_id}&form=1"), &director).await;
+    assert_eq!(landed.header("location"), format!("{base}?slip=1&staff={staff_id}"), "{}", landed.body);
+    let page = site.get(&format!("{base}?slip=1&staff={staff_id}"), &director).await;
     assert_eq!(page.status, StatusCode::OK, "{}", page.body);
     assert!(page.body.contains("name=\"written_by\""), "{}", page.body);
 
@@ -866,14 +868,15 @@ async fn web_photo_reading_routes_provenance_and_school_isolation() {
     let req_form = app::paper::code::payload("fictional-check-in-secret", ids::SIDR, app::paper::code::Target::Form { staff: staff::STAFF_SIDR_AMINA, form: 2 });
     assert_eq!(site.send(post_json("/s/sidr/administrator/office/sheets/resolve".into(), &admin_cookie, serde_json::json!({ "code": format!("http://localhost:8787/p/{req_form}") }))).await.status, StatusCode::OK);
 
-    // Entry page and check-in page load only tiny sheet-entry.js lazily and carry form/pile markers.
+    // Entry page and sheets page load only tiny sheet-entry.js lazily and carry form/pile markers.
     let page = site.get(&format!("{base}/{sheet}"), &director_cookie).await;
     assert_eq!(page.status, StatusCode::OK, "{}", page.body);
     assert!(page.body.contains("/js/sheet-entry.js"));
     assert!(!page.body.contains("/js/sheet-reader.js"));
     assert!(page.body.contains("name=\"from_photo\""));
 
-    let check_in_page = site.get(&format!("{base}/check-in"), &director_cookie).await;
+    assert_eq!(site.get(&format!("{base}/check-in"), &director_cookie).await.header("location"), base);
+    let check_in_page = site.get(&format!("{base}"), &director_cookie).await;
     assert_eq!(check_in_page.status, StatusCode::OK);
     assert!(check_in_page.body.contains("data-pile-checkin"));
 
@@ -973,12 +976,16 @@ async fn the_sheets_page_lists_previews_counts_and_says_who_works_on_paper() {
     assert!(!listed("?kind=term".into()).await.contains(&row));
     assert_eq!(site.get(base, &teacher).await.status, StatusCode::FORBIDDEN);
 
-    // Checking in: the count follows, and undo brings it back.
+    // Receiving: the count follows, and undo brings it back; a ticked row does as a typed number.
     let pile = format!("{base}/check-in");
-    let page = site.get(&pile, &director).await;
+    let page = site.get(base, &director).await;
     assert!(page.body.contains("max=\"1\" value=\"0\""), "{}", page.body);
     let taken = site.form(&pile, &director, &[("sheet", &number.to_string())]).await;
-    assert!(taken.body.contains("max=\"1\" value=\"1\"") && taken.body.contains("data-returned"), "{}", taken.body);
+    assert!(taken.body.contains("max=\"1\" value=\"1\"") && taken.body.contains("name=\"undo\""), "{}", taken.body);
     let undone = site.form(&pile, &director, &[("undo", &field(&taken.body, "undo"))]).await;
     assert!(undone.body.contains("max=\"1\" value=\"0\""), "{}", undone.body);
+    let sheet: Uuid = o.query_one("SELECT id FROM paper_sheets", &[]).await.unwrap().get(0);
+    let ticked = site.form(&pile, &director, &[("id", &sheet.to_string())]).await;
+    assert!(ticked.body.contains("max=\"1\" value=\"1\""), "{}", ticked.body);
+    assert_eq!(site.form(&pile, &director, &[("id", &new_id().to_string())]).await.status, StatusCode::NOT_FOUND);
 }
