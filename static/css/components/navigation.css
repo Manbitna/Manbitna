@@ -804,6 +804,17 @@ nav.tabs[data-fit="tight"] > .tab[data-selected] {
   margin-inline-start: auto;
 }
 
+.band-actions .hero-wide {
+  display: none;
+}
+@container hero (min-width: 900px) {
+  .band-actions .hero-wide {
+    display: inline-flex;
+  }
+  .band-actions .hero-narrow {
+    display: none;
+  }
+}
 .hero-responsive {
   container-type: inline-size;
   container-name: hero;
@@ -996,4 +1007,11 @@ nav.tabs[data-fit="tight"] > .tab[data-selected] {
   .spotlight-keys {
     display: none;
   }
+}
+
+/* Ending something is red on the band too, not one more outline. */
+.band-actions .header-action.header-action[data-danger] {
+  background-color: var(--mb-absent);
+  border-color: var(--mb-absent);
+  color: var(--mb-bg);
 }

@@ -128,6 +128,7 @@ test('V3 the director adds three teachers with availability and a phone number e
       const id = await addStaff(page, { name: p.name });
       ids.push(id);
       await expect(page.locator('[data-testid=staff-facts]')).toContainText(p.name);
+      await page.goto(`${STAFF}/${id}?tab=availability`);
       for (const [i, [day, from, to]] of p.windows.entries()) await setWindow(page, i, day, from, to);
       if (p.windows.length) {
         await page.getByRole('button', { name: 'حفظ أوقات التفرّغ' }).click();
@@ -136,6 +137,7 @@ test('V3 the director adds three teachers with availability and a phone number e
         await expect(page.locator('[data-testid=availability-row] select').first()).toHaveValue(p.windows[0][0]);
         await expect(page.locator('[name="win-0_from"]')).toHaveValue(p.windows[0][1]);
       }
+      await page.goto(`${STAFF}/${id}`);
       // The director holds contact_visibility: the number block is there, and the number is saved.
       await setPhone(page, p.phone);
       await expect(page.locator('[data-testid=staff-phone-number]')).toContainText(p.phone);
@@ -202,6 +204,7 @@ test('the administrator without contact_visibility sees the directory and the re
       expect(html).not.toContain('555902001');
       expect(html).not.toContain('رقم الهاتف');
       // He manages the rest: the availability grid is his, and the change form.
+      await admin.goto(`/s/sidr/administrator/office/staff/${id}?tab=availability`);
       await expect(admin.locator('.freeweek-grid')).toBeVisible();
       // A write of the number from the same origin is refused by the server, not just hidden.
       const status = await admin.evaluate(async (target) => {
@@ -277,7 +280,8 @@ test('048 the week of free times is drawn, changed and discarded on the grid; th
   const stamp = `${info.project.name.slice(0, 1)}${Date.now().toString(36)}`;
   await page.context().addCookies(await sessionCookies(browser, baseURL!, DIRECTOR));
   await withLock(port, 'staff', async () => {
-    await addStaff(page, { name: `معلمة ${stamp} أسبوع` });
+    const id = await addStaff(page, { name: `معلمة ${stamp} أسبوع` });
+    await page.goto(`${STAFF}/${id}?tab=availability`);
     const sunday = page.locator('.freeweek-col[data-day="7"]');
     await sunday.scrollIntoViewIfNeeded();
     const box = (await sunday.boundingBox())!;
@@ -304,6 +308,7 @@ test('048 the week of free times is drawn, changed and discarded on the grid; th
     await page.locator('[data-week-discard]').click();
     await expect(page.locator('.freeweek-block')).toHaveCount(2);
 
+    await page.goto(`${STAFF}/${id}`);
     await openEdit(page);
     await page.locator('input[name=change_title]').fill('معلّمة التجويد');
     await page.locator('#staff-inline-form .guardian-inline-save').click();
@@ -330,9 +335,14 @@ test('V5 ending a stint asks for a reason, shows how many sessions need a teache
     await page.goto(`${STAFF}/${id}`);
 
     // The end dialog: the confirm button waits for a reason of three characters.
-    // It is an entry of the header's menu (048 FR-005).
-    await page.getByTestId('staff-more').click();
-    await page.getByTestId('staff-end').click();
+    // A button of the header while it has room (048 FR-005); the phone keeps it in the menu.
+    const more = page.getByTestId('staff-more');
+    if (await more.isVisible()) {
+      await more.click();
+      await page.getByTestId('staff-end').click();
+    } else {
+      await page.getByTestId('staff-end-hero').click();
+    }
     const dialog = page.locator('#end-dialog[open]');
     await expect(dialog).toBeVisible();
     await expect(dialog.locator('[data-confirm]')).toBeDisabled();

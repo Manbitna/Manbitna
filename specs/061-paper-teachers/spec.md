@@ -291,7 +291,7 @@ with its teacher, as not returned. Then scan one with the phone's own camera: it
 - **FR-008**: The office MUST be able to print, in one document, the files of all or chosen paper teachers for a
   chosen week: programme, attendance, recitation, exercises, two behaviour slips and one request. Start,
   end-of-term and availability sheets are added on demand. The number of pages is shown first.
-- **FR-009**: Each teacher's sheets MUST also print from the teacher's page.
+- **FR-009**: Each teacher's sheets MUST also print from the teacher's page. *Amended 2027-01-01: on the web the print action shows only for a teacher whose way of working is «المتابعة الورقية», and opens a dialog there that asks for the week and prints with the usual choices, without going through the sheets page.*
 - **FR-010**: Sheets MUST follow 045: the school's letterhead, Arabic right to left, the school's digits and
   dates, the same access check and audit as the screens, nothing stored after printing.
 - **FR-011**: Circles MUST be empty. The heading of each column says what its position means, and long sheets

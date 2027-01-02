@@ -1272,9 +1272,19 @@ staff-detail-dates = Période de travail
 staff-detail-roles = Rôles
 staff-detail-ended-reason = Motif de fin
 staff-detail-none = –
+staff-tab-overview = Aperçu
+staff-tab-groups = Groupes
+staff-tab-availability = Disponibilités
+staff-group-current = En cours
+staff-group-ended = Terminé
+staff-group-since = Depuis le { $from }
+staff-group-range = Du { $from } au { $to }
+staff-group-pupils =
+    { $count ->
+        [one] { $count } élève
+       *[other] { $count } élèves
+    }
 staff-assignments = Affectations aux groupes
-staff-assignment-open = { $name } : depuis le { $from }
-staff-assignment-range = { $name } : du { $from } au { $to }
 staff-change = Modifier
 staff-end = Mettre fin au travail
 staff-end-title = Mettre fin au travail de ce membre du personnel ?

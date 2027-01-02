@@ -1168,9 +1168,22 @@
     <string name="staff_detail_roles">الأدوار</string>
     <string name="staff_detail_ended_reason">سبب الانتهاء</string>
     <string name="staff_detail_none">–</string>
+    <string name="staff_tab_overview">نظرة عامة</string>
+    <string name="staff_tab_groups">المجموعات</string>
+    <string name="staff_tab_availability">أوقات التفرّغ</string>
+    <string name="staff_group_current">حالي</string>
+    <string name="staff_group_ended">منتهٍ</string>
+    <string name="staff_group_since">منذ %1$s</string>
+    <string name="staff_group_range">من %1$s حتى %2$s</string>
+    <plurals name="staff_group_pupils">
+        <item quantity="zero">لا طلاب</item>
+        <item quantity="one">طالب واحد</item>
+        <item quantity="two">طالبان</item>
+        <item quantity="few">%1$d طلاب</item>
+        <item quantity="many">%1$d طالبًا</item>
+        <item quantity="other">%1$d طالب</item>
+    </plurals>
     <string name="staff_assignments">التكليف بالمجموعات</string>
-    <string name="staff_assignment_open">%1$s: منذ %2$s</string>
-    <string name="staff_assignment_range">%1$s: من %2$s حتى %3$s</string>
     <string name="staff_change">تعديل البيانات</string>
     <string name="staff_end">إنهاء العمل</string>
     <string name="staff_end_title">إنهاء عمل هذا الموظف؟</string>

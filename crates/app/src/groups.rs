@@ -306,6 +306,12 @@ pub async fn place_pick(req: &Request<'_>, now_ms: u64, student_id: Uuid, pick: 
     }
     let bad = |field: &str, key| Ok(Err(PickRefused::Invalid(vec![(field.to_string(), key)])));
     let Ok(group_id) = Uuid::parse_str(pick.group_id.trim()) else { return bad("group_id", "validation-choice-invalid") };
+    // An applicant may already be in the group being approved into.
+    let today = groups::today(req).await?;
+    let held = groups::enrolments_for_student(&req.tx, student_id).await?;
+    if held.iter().any(|e| e.group_id == group_id && e.ends_on.is_none_or(|end| end > today)) {
+        return Ok(Ok(()));
+    }
     match add_students(req, now_ms, group_id, &[student_id], "", &pick.capacity_override_reason).await {
         Ok(_) => Ok(Ok(())),
         Err(Failed::CapacityExceeded(c)) => Ok(Err(PickRefused::Full(c))),

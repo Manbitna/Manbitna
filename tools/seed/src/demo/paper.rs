@@ -42,8 +42,8 @@ pub async fn write(tx: &Transaction<'_>, data: &Data) -> Result<()> {
                        s.session_date, s.id LIMIT 1), \
          director AS (SELECT id FROM memberships WHERE school_id = $1 AND role = 'director' ORDER BY id LIMIT 1), \
          marked AS ( \
-             INSERT INTO staff_work_marks (id, school_id, person_id, on_paper, set_by) \
-             SELECT $3, $1, taught.person_id, true, director.id FROM taught, director), \
+             INSERT INTO staff_work_marks (id, school_id, person_id, on_paper, set_by, set_at) \
+             SELECT $3, $1, taught.person_id, true, director.id, ($6::date)::timestamptz FROM taught, director), \
          sheet AS ( \
              INSERT INTO paper_sheets (id, school_id, number, kind, layout, staff_id, group_id, starts_on, ends_on, content, created_by) \
              SELECT $4, $1, 1, 'attendance', 1, taught.staff_id, $2, taught.session_date, taught.session_date + 4, \

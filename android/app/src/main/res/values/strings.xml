@@ -1123,9 +1123,18 @@
     <string name="staff_detail_roles">Roles</string>
     <string name="staff_detail_ended_reason">Reason for the end</string>
     <string name="staff_detail_none">–</string>
+    <string name="staff_tab_overview">Overview</string>
+    <string name="staff_tab_groups">Groups</string>
+    <string name="staff_tab_availability">Free times</string>
+    <string name="staff_group_current">Current</string>
+    <string name="staff_group_ended">Ended</string>
+    <string name="staff_group_since">Since %1$s</string>
+    <string name="staff_group_range">From %1$s to %2$s</string>
+    <plurals name="staff_group_pupils">
+        <item quantity="one">%1$d student</item>
+        <item quantity="other">%1$d students</item>
+    </plurals>
     <string name="staff_assignments">Group assignments</string>
-    <string name="staff_assignment_open">%1$s: since %2$s</string>
-    <string name="staff_assignment_range">%1$s: from %2$s to %3$s</string>
     <string name="staff_change">Edit details</string>
     <string name="staff_end">End work</string>
     <string name="staff_end_title">End this staff member\'s work?</string>
