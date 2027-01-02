@@ -10,6 +10,10 @@
 
 ## Clarifications
 
+### Session 2027-01-01
+
+- [068 FR-027](../068-tuition/spec.md) adds one exception to the original email default. Verified payers start with tuition reminder email on. Keep explicit opt-outs. Other categories are unchanged.
+
 ### Session 2026-12-25
 
 - Q: Email only when there is no active device? → A: No. The email switch means email, whether or not a push also arrives.
@@ -47,7 +51,7 @@ A person turns on email for the categories they want, separately in each school 
 
 **Acceptance Scenarios**:
 
-1. **Given** default settings, **When** any event occurs, **Then** no notification email is sent.
+1. **Given** default settings, **When** an event occurs, **Then** only a monthly tuition reminder to an eligible verified payer generates email.
 2. **Given** email on for "Attendance" and an active phone, **When** an absence is released, **Then** the guardian gets both the push and the email.
 3. **Given** a mandatory category, **When** preferences are shown, **Then** push is locked on and email can be switched.
 4. **Given** email on in the guardian role only, **When** the same person has a teacher event, **Then** no email is sent for it.
@@ -85,7 +89,7 @@ The email shows the details and a way to open the item or change preferences.
 - **FR-001**: Every notification in the inventory below MUST be available by push and by email, to the recipients defined by the feature that owns the event. The person who acted is never notified.
 - **FR-002**: Preferences MUST show, per active school role, one push switch and one email switch for each category that reaches that role, on web, Android and iPhone.
 - **FR-003**: Push switches keep their current behaviour: on by default; the three mandatory categories (urgent presence requests, essential notices, absence and cover) locked on.
-- **FR-004**: Email switches MUST be off by default for every category, and every one can be changed.
+- **FR-004**: Email switches MUST default off except for monthly tuition reminders to verified payers (068 FR-027). Every email switch can be changed.
 - **FR-005**: Email MUST be sent according to its own switch, whatever the state of push, devices or the other role.
 - **FR-006**: Email needs a verified sign-in address. Demo workspaces use their mailbox instead.
 - **FR-007**: A person who had opted in to the earlier fallback email MUST start with email on for essential and school notices.
@@ -126,6 +130,7 @@ Example lines from the approved mockup; names and times are filled in per event.
 
 | Recipient | Event | Category | Example line |
 |---|---|---|---|
+| Verified payer | Outstanding monthly tuition on a scheduled day (068) | Tuition reminders | نرجو زيارة مكتب المالية بالمدرسة لتسديد رسوم جانفي 2027. |
 | Guardian | Urgent presence request sent or reminded | Urgent presence | طلب عاجل: نرجو حضوركم للمدرسة من أجل سلمى |
 | Guardian | Urgent presence request cancelled | Urgent presence | أُلغي طلب الحضور الخاص بسلمى، لا حاجة للمجيء |
 | Guardian | Urgent notice, correction, reminder | Essential | إعلان ضروري: إغلاق المدرسة غدًا. يُرجى تأكيد الاطلاع |
@@ -180,7 +185,7 @@ Recipients, categories, triggers and access rules of those features do not chang
 
 ## Success Criteria *(mandatory)*
 
-- **SC-001**: Every inventory row can be received by push and by email in a test school, and produces no email with default settings.
+- **SC-001**: Every inventory row can be received by push and by email in a test school. With default settings only the tuition row produces email for eligible verified payers.
 - **SC-002**: For each row, a school user can say what happened and about whom from the notification alone; at least four of five do so for ten sampled rows.
 - **SC-003**: No push or email in any test contains a reason, note or message text, mark or amount.
 - **SC-004**: Tests with two schools, unrelated guardians and ended relationships show no name or item to anyone not entitled to it.

@@ -16,6 +16,13 @@ handle", and the Arabic director brief ("مراجعة الرسوم والأجو�
 to active verified guardian memberships of `payer_guardian_id` only (never amounts on lock screen,
 never another payer). Opening the alert navigates to the guardian's `Statement`.
 
+## Amendment for the redesigned desk (068, draft 2027-01-01)
+
+[068](../068-tuition/spec.md) replaces the oldest-first desk suggestion in FR-007 with explicit
+per-charge amounts. Its director queue handles over-limit requests. Its scheduled tuition reminders
+are the sole exception to FR-014’s manual contact confirmation. Until rollout, the existing desk
+continues to follow the 2026-12-29 decisions below.
+
 ## Clarifications
 
 ### Session 2026-11-30
@@ -111,7 +118,7 @@ milestone. Until then the payment is recorded and the statement updates; scenari
    **When** the statement is viewed, **Then** 6,000 DA is outstanding and the receipt is for
    4,000 DA.
 2. **Given** a payer with two children, **When** a single payment is allocated across both
-   children's charges, **Then** one receipt lists both allocations.
+   children's charges, **Then** the receipt set opens together with one numbered receipt per child.
 3. **Given** a printed receipt, **When** it is reprinted later, **Then** it keeps the original
    receipt number and is marked as a copy.
 4. **Given** money arrives before finance knows what it is for, **When** recorded, **Then** it is
@@ -119,7 +126,7 @@ milestone. Until then the payment is recorded and the statement updates; scenari
 5. **Given** a pupil in البراعم 2 whose November 2026 tuition is paid on 3 December 2026,
    **When** finance prints the receipt for 8,500 DA, **Then** it shows
    «حقوق التمدرس لشهر نوفمبر 2026», the pupil and group, 8,500 DA in figures and words,
-   and the December payment date on one landscape A5 page.
+   and the December payment date on each copy in the shared A4 print layout.
 6. **Given** 9,000 DA received with 5,000 DA allocated to one child and 3,500 DA to a sibling,
    **When** printed, **Then** each allocation identifies its own child, group and period,
    500 DA appears as unapplied credit and the total received is 9,000 DA.
