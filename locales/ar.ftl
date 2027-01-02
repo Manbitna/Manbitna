@@ -3322,6 +3322,11 @@ profile-photo-save = حفظ الصورة
 profile-photo-remove = إزالة الصورة
 profile-photo-invalid = تعذّر استخدام هذه الصورة. اختر صورة ثابتة أخرى.
 profile-photo-unavailable = تعذّر حفظ الصورة أو عرضها الآن. حاول مرة أخرى.
+profile-photo-take = التقاط صورة
+profile-photo-choose = اختيار من المعرض
+profile-photo-camera-denied = إذن الكاميرا غير مسموح. اسمح به من الإعدادات أو اختر صورة من الجهاز.
+profile-photo-camera-unavailable = تعذّر فتح الكاميرا الآن. اختر صورة من الجهاز.
+profile-photo-capture = التقاط
 
 attendance-card-label = بطاقة التلميذ
 attendance-card-provider = منبتنا

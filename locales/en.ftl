@@ -3250,6 +3250,11 @@ profile-photo-save = Save photo
 profile-photo-remove = Remove photo
 profile-photo-invalid = This image could not be used. Choose another still photo.
 profile-photo-unavailable = The photo could not be saved or loaded right now. Try again.
+profile-photo-take = Take photo
+profile-photo-choose = Choose from library
+profile-photo-camera-denied = Camera access is denied. Allow it in settings or choose an image from your device.
+profile-photo-camera-unavailable = The camera could not be opened right now. Choose an image from your device.
+profile-photo-capture = Capture
 
 attendance-card-label = Student card
 attendance-card-provider = Manbitna

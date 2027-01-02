@@ -1,12 +1,18 @@
 package com.manbitna.app.ui.components
 
+import android.Manifest
+import android.content.ActivityNotFoundException
 import android.content.ContentResolver
+import android.content.pm.PackageManager
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import android.graphics.ImageDecoder
 import android.net.Uri
 import android.os.Build
 import android.util.Base64
+import androidx.core.content.ContextCompat
+import androidx.core.content.FileProvider
+import java.io.File
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -37,6 +43,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.Modifier
@@ -66,28 +73,94 @@ fun MbProfilePhotoPicker(
     photo: String? = null,
     saving: Boolean = false,
     onRemove: (() -> Unit)? = null,
+    hasCamera: Boolean? = null,
 ) {
     val colors = LocalMbColors.current
     val space = LocalMbSpacing.current
-    val resolver = LocalContext.current.contentResolver
+    val context = LocalContext.current
+    val resolver = context.contentResolver
     val scope = rememberCoroutineScope()
-    var invalid by remember { mutableStateOf(false) }
+    val cameraAvailable = hasCamera ?: remember(context) {
+        context.packageManager.hasSystemFeature(PackageManager.FEATURE_CAMERA_ANY)
+    }
+    var errorRes by remember { mutableStateOf<Int?>(null) }
     var choosing by remember { mutableStateOf(false) }
+    var pendingCameraPath by rememberSaveable { mutableStateOf<String?>(null) }
     val picker = rememberLauncherForActivityResult(ActivityResultContracts.PickVisualMedia()) { uri ->
         if (uri != null) {
             draft.loading = true
-            invalid = false
+            errorRes = null
             scope.launch {
                 try {
                     val jpeg = withContext(Dispatchers.IO) { runCatching { portraitJpeg(resolver, uri) }.getOrNull() }
-                    if (jpeg == null) invalid = true else draft.jpeg = jpeg
+                    if (jpeg == null) errorRes = R.string.profile_photo_invalid else draft.jpeg = jpeg
                 } finally {
                     draft.loading = false
                 }
             }
         }
     }
-    fun pick() = picker.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly))
+    val takePicture = rememberLauncherForActivityResult(ActivityResultContracts.TakePicture()) { ok ->
+        val file = pendingCameraPath?.let(::File)
+        pendingCameraPath = null
+        if (file == null) return@rememberLauncherForActivityResult
+        if (!ok) {
+            file.delete()
+            return@rememberLauncherForActivityResult
+        }
+        draft.loading = true
+        errorRes = null
+        scope.launch {
+            try {
+                val jpeg = withContext(Dispatchers.IO) {
+                    runCatching { portraitJpeg(resolver, Uri.fromFile(file)) }.getOrNull()
+                }
+                if (jpeg == null) errorRes = R.string.profile_photo_invalid else draft.jpeg = jpeg
+            } finally {
+                file.delete()
+                draft.loading = false
+            }
+        }
+    }
+    fun launchCamera() {
+        val dir = File(context.cacheDir, "camera_photos").apply { mkdirs() }
+        val file = runCatching { File.createTempFile("portrait_", ".jpg", dir) }.getOrNull()
+        if (file == null) {
+            errorRes = R.string.profile_photo_camera_unavailable
+            return
+        }
+        val uri = runCatching {
+            FileProvider.getUriForFile(context, "${context.packageName}.fileprovider", file)
+        }.getOrNull()
+        if (uri == null) {
+            file.delete()
+            errorRes = R.string.profile_photo_camera_unavailable
+            return
+        }
+        pendingCameraPath = file.absolutePath
+        try {
+            takePicture.launch(uri)
+        } catch (_: ActivityNotFoundException) {
+            pendingCameraPath = null
+            file.delete()
+            errorRes = R.string.profile_photo_camera_unavailable
+        }
+    }
+    val cameraPermission = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
+        if (granted) launchCamera() else errorRes = R.string.profile_photo_camera_denied
+    }
+    fun takePhoto() {
+        errorRes = null
+        if (ContextCompat.checkSelfPermission(context, Manifest.permission.CAMERA) == PackageManager.PERMISSION_GRANTED) {
+            launchCamera()
+        } else {
+            cameraPermission.launch(Manifest.permission.CAMERA)
+        }
+    }
+    fun pick() {
+        errorRes = null
+        picker.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly))
+    }
 
     val shown = draft.jpeg ?: photo
     val removable = draft.jpeg != null || (photo != null && onRemove != null)
@@ -95,7 +168,9 @@ fun MbProfilePhotoPicker(
     val busy = draft.loading || saving
     Row(
         modifier = Modifier
-            .clickable(enabled = !busy, role = Role.Button) { if (removable) choosing = true else pick() }
+            .clickable(enabled = !busy, role = Role.Button) {
+                if (cameraAvailable || removable) choosing = true else pick()
+            }
             .semantics(mergeDescendants = true) { contentDescription = label },
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(space.s3),
@@ -127,29 +202,40 @@ fun MbProfilePhotoPicker(
         }
         if (name.isEmpty()) BasicText(label, style = LocalMbType.current.bodyStrong.copy(color = colors.mainText))
     }
-    if (invalid) {
-        MbBanner(kind = MbBannerKind.Error, text = stringResource(R.string.profile_photo_invalid))
+    errorRes?.let {
+        MbBanner(kind = MbBannerKind.Error, text = stringResource(it))
     }
     if (choosing) {
-        MbBottomSheet(onDismiss = { choosing = false }, title = stringResource(R.string.profile_photo_change)) {
+        MbBottomSheet(onDismiss = { choosing = false }, title = label) {
             Column(Modifier.padding(start = space.s4, end = space.s4, top = space.s2, bottom = space.s4)) {
                 MbListCard {
+                    if (cameraAvailable) {
+                        MbListRow(
+                            primary = stringResource(R.string.profile_photo_take),
+                            icon = R.drawable.ic_camera,
+                            showDivider = true,
+                            onClick = { choosing = false; takePhoto() },
+                        )
+                    }
                     MbListRow(
-                        primary = stringResource(R.string.profile_photo_change),
-                        icon = R.drawable.ic_camera,
+                        primary = stringResource(R.string.profile_photo_choose),
+                        icon = R.drawable.ic_image,
+                        showDivider = removable,
                         onClick = { choosing = false; pick() },
                     )
-                    MbListRow(
-                        primary = stringResource(R.string.profile_photo_remove),
-                        icon = R.drawable.ic_trash_2,
-                        danger = true,
-                        showDivider = false,
-                        onClick = {
-                            choosing = false
-                            invalid = false
-                            if (draft.jpeg != null) draft.jpeg = null else onRemove?.invoke()
-                        },
-                    )
+                    if (removable) {
+                        MbListRow(
+                            primary = stringResource(R.string.profile_photo_remove),
+                            icon = R.drawable.ic_trash_2,
+                            danger = true,
+                            showDivider = false,
+                            onClick = {
+                                choosing = false
+                                errorRes = null
+                                if (draft.jpeg != null) draft.jpeg = null else onRemove?.invoke()
+                            },
+                        )
+                    }
                 }
             }
         }
@@ -157,7 +243,12 @@ fun MbProfilePhotoPicker(
 }
 
 @Composable
-fun MbProfilePhotoEditor(name: String, photo: String?, onSave: suspend (String?) -> Boolean) {
+fun MbProfilePhotoEditor(
+    name: String,
+    photo: String?,
+    hasCamera: Boolean? = null,
+    onSave: suspend (String?) -> Boolean,
+) {
     val draft = remember { ProfilePhotoDraft() }
     val scope = rememberCoroutineScope()
     var saving by remember { mutableStateOf(false) }
@@ -172,7 +263,7 @@ fun MbProfilePhotoEditor(name: String, photo: String?, onSave: suspend (String?)
         }
     }
     Column(verticalArrangement = Arrangement.spacedBy(LocalMbSpacing.current.s2)) {
-        MbProfilePhotoPicker(draft, name, photo, saving, onRemove = { save(null) })
+        MbProfilePhotoPicker(draft, name, photo, saving, onRemove = { save(null) }, hasCamera = hasCamera)
         if (draft.jpeg != null) {
             MbButton(
                 text = stringResource(R.string.profile_photo_save),
