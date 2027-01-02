@@ -1,0 +1,544 @@
+openapi: 3.1.0
+info:
+  title: Manbitna 068 tuition additions
+  version: 0.1.0
+  description: |
+    Additive operations alongside 006. Dates are school-local, month is the first day,
+    ranges are inclusive and amounts are integer minor units. No-store. All operations
+    recheck membership, grant, role and relationship. See surfaces.md for legacy deltas.
+servers:
+  - url: /api/v1
+security:
+  - bearerAuth: []
+paths:
+  /m/{membershipId}/tuition/payments/review:
+    post:
+      operationId: reviewDeskPayment
+      parameters:
+        - {name: membershipId, in: path, required: true, schema: {type: string, format: uuid}}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/DeskDraft'}
+      responses:
+        '200':
+          description: Authorised result
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/DeskReview'}
+        default: {$ref: '#/components/responses/DeskProblem'}
+  /m/{membershipId}/tuition/changes/review:
+    post:
+      operationId: reviewDeskChange
+      parameters:
+        - {name: membershipId, in: path, required: true, schema: {type: string, format: uuid}}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/DeskChange'}
+      responses:
+        '200':
+          description: Authorised result
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/DeskReview'}
+        default: {$ref: '#/components/responses/DeskProblem'}
+  /m/{membershipId}/tuition/credit/review:
+    post:
+      operationId: reviewDeskCredit
+      parameters:
+        - {name: membershipId, in: path, required: true, schema: {type: string, format: uuid}}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/DeskCredit'}
+      responses:
+        '200':
+          description: Authorised result
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/DeskReview'}
+        default: {$ref: '#/components/responses/DeskProblem'}
+  /m/{membershipId}/tuition/commit:
+    post:
+      operationId: confirmDeskReview
+      parameters:
+        - {name: membershipId, in: path, required: true, schema: {type: string, format: uuid}}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/DeskCommit'}
+      responses:
+        '200':
+          description: Authorised result
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/DeskResult'}
+        default: {$ref: '#/components/responses/DeskProblem'}
+  /m/{membershipId}/tuition/changes:
+    get:
+      operationId: listDeskChanges
+      parameters:
+        - {name: membershipId, in: path, required: true, schema: {type: string, format: uuid}}
+        - {name: status, in: query, required: false, schema: {type: string}}
+        - {name: cursor, in: query, required: false, schema: {type: string}}
+      responses:
+        '200':
+          description: Authorised result
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/DeskQueue'}
+        default: {$ref: '#/components/responses/DeskProblem'}
+  /m/{membershipId}/tuition/changes/{itemId}/decision:
+    post:
+      operationId: decideDeskChange
+      parameters:
+        - {name: membershipId, in: path, required: true, schema: {type: string, format: uuid}}
+        - {name: itemId, in: path, required: true, schema: {type: string, format: uuid}}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/DeskDecision'}
+      responses:
+        '200':
+          description: Authorised result
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/DeskResult'}
+        default: {$ref: '#/components/responses/DeskProblem'}
+  /m/{membershipId}/tuition/payments/{paymentId}/receipts:
+    get:
+      operationId: listDeskPaymentReceipts
+      parameters:
+        - {name: membershipId, in: path, required: true, schema: {type: string, format: uuid}}
+        - {name: paymentId, in: path, required: true, schema: {type: string, format: uuid}}
+      responses:
+        '200':
+          description: Authorised result
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/DeskReceipts'}
+        default: {$ref: '#/components/responses/DeskProblem'}
+  /m/{membershipId}/tuition/vouchers/{voucherId}/pdf:
+    get:
+      operationId: downloadRefundVoucher
+      parameters:
+        - {name: membershipId, in: path, required: true, schema: {type: string, format: uuid}}
+        - {name: voucherId, in: path, required: true, schema: {type: string, format: uuid}}
+      responses:
+        '200':
+          description: Authorised result
+          content:
+            application/pdf:
+              schema: {type: string, format: binary}
+        default: {$ref: '#/components/responses/DeskProblem'}
+  /m/{membershipId}/tuition/reminder-policy:
+    get:
+      operationId: getDeskReminderPolicy
+      parameters:
+        - {name: membershipId, in: path, required: true, schema: {type: string, format: uuid}}
+      responses:
+        '200':
+          description: Authorised result
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/DeskPolicy'}
+        default: {$ref: '#/components/responses/DeskProblem'}
+    put:
+      operationId: setDeskReminderPolicy
+      parameters:
+        - {name: membershipId, in: path, required: true, schema: {type: string, format: uuid}}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/DeskPolicy'}
+      responses:
+        '200':
+          description: Authorised result
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/DeskPolicy'}
+        default: {$ref: '#/components/responses/DeskProblem'}
+  /m/{membershipId}/tuition/reminders:
+    get:
+      operationId: listDeskReminders
+      parameters:
+        - {name: membershipId, in: path, required: true, schema: {type: string, format: uuid}}
+        - {name: month, in: query, required: true, schema: {type: string, format: date}}
+        - {name: q, in: query, required: false, schema: {type: string}}
+        - {name: groupId, in: query, required: false, schema: {type: string, format: uuid}}
+        - {name: status, in: query, required: false, schema: {type: string}}
+        - {name: cursor, in: query, required: false, schema: {type: string}}
+      responses:
+        '200':
+          description: Authorised result
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/DeskRegister'}
+        default: {$ref: '#/components/responses/DeskProblem'}
+  /m/{membershipId}/tuition/reminders/print:
+    post:
+      operationId: printDeskRegister
+      parameters:
+        - {name: membershipId, in: path, required: true, schema: {type: string, format: uuid}}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/DeskScope'}
+      responses:
+        '200':
+          description: Authorised result
+          content:
+            application/pdf:
+              schema: {type: string, format: binary}
+        default: {$ref: '#/components/responses/DeskProblem'}
+  /m/{membershipId}/tuition/flyers:
+    post:
+      operationId: previewDeskFlyers
+      parameters:
+        - {name: membershipId, in: path, required: true, schema: {type: string, format: uuid}}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/DeskScope'}
+      responses:
+        '200':
+          description: Authorised result
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/DeskBatch'}
+        default: {$ref: '#/components/responses/DeskProblem'}
+  /m/{membershipId}/tuition/flyers/{batchId}/pdf:
+    get:
+      operationId: downloadDeskFlyers
+      parameters:
+        - {name: membershipId, in: path, required: true, schema: {type: string, format: uuid}}
+        - {name: batchId, in: path, required: true, schema: {type: string, format: uuid}}
+      responses:
+        '200':
+          description: Authorised result
+          content:
+            application/pdf:
+              schema: {type: string, format: binary}
+        default: {$ref: '#/components/responses/DeskProblem'}
+  /m/{membershipId}/tuition/flyers/{batchId}/confirm:
+    post:
+      operationId: confirmDeskFlyers
+      parameters:
+        - {name: membershipId, in: path, required: true, schema: {type: string, format: uuid}}
+        - {name: batchId, in: path, required: true, schema: {type: string, format: uuid}}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/DeskPrinted'}
+      responses:
+        '200':
+          description: Authorised result
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/DeskResult'}
+        default: {$ref: '#/components/responses/DeskProblem'}
+  /m/{membershipId}/tuition/reports:
+    get:
+      operationId: getDeskReport
+      parameters:
+        - {name: membershipId, in: path, required: true, schema: {type: string, format: uuid}}
+        - {name: from, in: query, required: true, schema: {type: string, format: date}}
+        - {name: to, in: query, required: true, schema: {type: string, format: date}}
+        - {name: q, in: query, required: false, schema: {type: string}}
+        - {name: groupId, in: query, required: false, schema: {type: string, format: uuid}}
+        - {name: payerId, in: query, required: false, schema: {type: string, format: uuid}}
+        - {name: method, in: query, required: false, schema: {type: string}}
+        - {name: kind, in: query, required: false, schema: {type: string}}
+        - {name: sort, in: query, required: false, schema: {type: string}}
+        - {name: cursor, in: query, required: false, schema: {type: string}}
+      responses:
+        '200':
+          description: Authorised result
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/DeskReport'}
+        default: {$ref: '#/components/responses/DeskProblem'}
+  /m/{membershipId}/tuition/reports/print:
+    post:
+      operationId: printDeskReport
+      parameters:
+        - {name: membershipId, in: path, required: true, schema: {type: string, format: uuid}}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/DeskScope'}
+      responses:
+        '200':
+          description: Authorised result
+          content:
+            application/pdf:
+              schema: {type: string, format: binary}
+        default: {$ref: '#/components/responses/DeskProblem'}
+components:
+  securitySchemes:
+    bearerAuth: {type: http, scheme: bearer}
+  responses:
+    DeskProblem:
+      description: Invalid authentication (401), denied role (403), unavailable object (404), stale or conflicting command (409), invalid fields (422), throttled (429) or unavailable (503).
+      content:
+        application/problem+json:
+          schema:
+            type: object
+            required: [status, code, title]
+            properties:
+              status: {type: integer}
+              code: {type: string}
+              title: {type: string}
+              errors: {type: object, additionalProperties: {type: string}}
+  schemas:
+    DeskLine:
+      type: object
+      required: [chargeId, received]
+      properties:
+        chargeId: {type: string, format: uuid}
+        instalmentId: {type: string, format: uuid}
+        received: {type: integer, format: int64, minimum: 0}
+        reduction: {type: string, enum: [discount, waiver]}
+        discount: {type: integer, format: int64, minimum: 1}
+    DeskDraft:
+      type: object
+      required: [payerId, receivedOn, method, amount, lines]
+      properties:
+        payerId: {type: string, format: uuid}
+        receivedOn: {type: string, format: date}
+        method: {type: string, enum: [cash, transfer]}
+        amount: {type: integer, format: int64, minimum: 0}
+        reference: {type: string, maxLength: 80}
+        reason: {type: string, minLength: 3}
+        replacesId: {type: string, format: uuid}
+        lines: {type: array, items: {$ref: '#/components/schemas/DeskLine'}}
+      description: Empty lines with a positive amount mean an advance. Otherwise received shares sum to amount. Reduction requires reason. Waiver is computed on the server.
+    DeskChange:
+      type: object
+      required: [kind, reason]
+      properties:
+        kind: {type: string, enum: [discount, waiver, increase, decrease, release, closedCorrection]}
+        chargeId: {type: string, format: uuid}
+        allocationId: {type: string, format: uuid}
+        sourceId: {type: string, format: uuid}
+        direction: {type: string, enum: [increase, decrease]}
+        amount: {type: integer, format: int64, minimum: 1}
+        reason: {type: string, minLength: 3}
+      description: Release targets an allocation. Closed corrections require the source, charge and direction. Other changes target charges. Amount required except for a waiver.
+    DeskCredit:
+      type: object
+      required: [payerId, kind, amount]
+      properties:
+        payerId: {type: string, format: uuid}
+        kind: {type: string, enum: [apply, refund]}
+        amount: {type: integer, format: int64, minimum: 1}
+        chargeId: {type: string, format: uuid}
+        instalmentId: {type: string, format: uuid}
+        paymentId: {type: string, format: uuid}
+        method: {type: string, enum: [cash, transfer]}
+        date: {type: string, format: date}
+        reason: {type: string, minLength: 3}
+      description: Application requires a target charge. Refund requires date, method and reason.
+    DeskReview:
+      type: object
+      required: [reviewId, expiresAt, outcome, total, credit, requiresCreditConsent, lines]
+      properties:
+        reviewId: {type: string, format: uuid}
+        expiresAt: {type: string, format: date-time}
+        outcome: {type: string, enum: [payment, adjustments, pending, creditApplied, refund]}
+        total: {type: integer, format: int64, minimum: 0}
+        credit: {type: integer, format: int64, minimum: 0}
+        requiresCreditConsent: {type: boolean}
+        limit: {type: integer, format: int64}
+        lines:
+          type: array
+          items:
+            type: object
+            required: [chargeId, before, adjustment, applied, after]
+            properties:
+              chargeId: {type: string, format: uuid}
+              instalmentId: {type: string, format: uuid}
+              before: {type: integer, format: int64}
+              adjustment: {type: integer, format: int64, description: Signed change to fee}
+              applied: {type: integer, format: int64}
+              after: {type: integer, format: int64}
+        sources:
+          type: array
+          items:
+            type: object
+            required: [paymentId, amount]
+            properties:
+              paymentId: {type: string, format: uuid}
+              amount: {type: integer, format: int64}
+    DeskCommit:
+      type: object
+      required: [requestId, reviewId, confirmed]
+      properties:
+        requestId: {type: string, format: uuid}
+        reviewId: {type: string, format: uuid}
+        confirmed: {type: boolean, enum: [true]}
+        leaveCredit: {type: boolean, default: false}
+    DeskResult:
+      type: object
+      required: [outcome, recordId, receiptIds]
+      properties:
+        outcome: {type: string, enum: [payment, adjustments, pending, approved, rejected, creditApplied, refund, printed]}
+        recordId: {type: string, format: uuid}
+        receiptIds: {type: array, items: {type: string, format: uuid}}
+        voucherId: {type: string, format: uuid}
+    DeskQueue:
+      type: object
+      required: [items]
+      properties:
+        next: {type: string}
+        items:
+          type: array
+          items:
+            type: object
+            required: [id, version, status, change, requester, submittedAt, groupTotal, before, after]
+            properties:
+              id: {type: string, format: uuid}
+              version: {type: string}
+              status: {type: string, enum: [pending, approved, rejected, stale]}
+              change: {$ref: '#/components/schemas/DeskChange'}
+              requester: {type: string}
+              submittedAt: {type: string, format: date-time}
+              groupTotal: {type: integer, format: int64}
+              before: {type: integer, format: int64}
+              after: {type: integer, format: int64}
+              decidedBy: {type: string}
+              decidedAt: {type: string, format: date-time}
+              rejectionReason: {type: string}
+    DeskDecision:
+      type: object
+      required: [requestId, version, decision]
+      properties:
+        requestId: {type: string, format: uuid}
+        version: {type: string}
+        decision: {type: string, enum: [approve, reject]}
+        reason: {type: string, minLength: 3, description: Required for rejection}
+    DeskPolicy:
+      type: object
+      required: [days, paused, version]
+      properties:
+        days: {type: array, minItems: 1, uniqueItems: true, items: {type: integer, minimum: 1, maximum: 28}}
+        paused: {type: boolean}
+        version: {type: string}
+        requestId: {type: string, format: uuid, description: Required for update}
+        nextDate: {type: string, format: date, readOnly: true}
+        message: {type: string, readOnly: true}
+    DeskRegister:
+      type: object
+      required: [month, paperCount, electronicCount, items]
+      properties:
+        month: {type: string, format: date}
+        next: {type: string}
+        paperCount: {type: integer}
+        electronicCount: {type: integer}
+        items:
+          type: array
+          items:
+            type: object
+            required: [studentId, name, group, route, state, channels]
+            properties:
+              studentId: {type: string, format: uuid}
+              name: {type: string}
+              group: {type: string}
+              route: {type: string, enum: [electronic, paper]}
+              state: {type: string, enum: [scheduled, sent, mixed, failed, skipped, pendingPrint, printed, outdated]}
+              lastAt: {type: string, format: date-time}
+              channels:
+                type: array
+                items:
+                  type: object
+                  required: [payerId, channel, state]
+                  properties:
+                    payerId: {type: string, format: uuid}
+                    channel: {type: string, enum: [inbox, email, push]}
+                    state: {type: string, enum: [scheduled, sent, failed, skipped, unknown, expired]}
+                    reasonCode: {type: string}
+    DeskScope:
+      type: object
+      required: [from, to]
+      properties:
+        from: {type: string, format: date}
+        to: {type: string, format: date}
+        view: {type: string}
+        q: {type: string}
+        filters: {type: object, additionalProperties: {type: string}}
+        sort: {type: string}
+        columns: {type: array, items: {type: string}}
+        ids: {type: array, uniqueItems: true, maxItems: 1000, items: {type: string, format: uuid}}
+    DeskBatch:
+      type: object
+      required: [batchId, studentIds, pages]
+      properties:
+        batchId: {type: string, format: uuid}
+        studentIds: {type: array, items: {type: string, format: uuid}}
+        pages: {type: integer, minimum: 1}
+    DeskPrinted:
+      type: object
+      required: [requestId, studentIds]
+      properties:
+        requestId: {type: string, format: uuid}
+        studentIds: {type: array, minItems: 1, uniqueItems: true, items: {type: string, format: uuid}}
+    DeskTotals:
+      type: object
+      required: [received, refunds, reversals, net]
+      properties:
+        received: {type: integer, format: int64}
+        refunds: {type: integer, format: int64}
+        reversals: {type: integer, format: int64, description: Signed deduction. A refund reversal reduces deductions.}
+        net: {type: integer, format: int64}
+    DeskReport:
+      type: object
+      required: [from, to, totals, cash, transfer, months, movements]
+      properties:
+        from: {type: string, format: date}
+        to: {type: string, format: date}
+        next: {type: string}
+        totals: {$ref: '#/components/schemas/DeskTotals'}
+        cash: {$ref: '#/components/schemas/DeskTotals'}
+        transfer: {$ref: '#/components/schemas/DeskTotals'}
+        months:
+          type: array
+          items:
+            type: object
+            required: [month, state, cash, transfer, laterEntryIds]
+            properties:
+              month: {type: string, format: date}
+              state: {type: string, enum: [open, closed]}
+              cash: {$ref: '#/components/schemas/DeskTotals'}
+              transfer: {$ref: '#/components/schemas/DeskTotals'}
+              laterEntryIds: {type: array, items: {type: string, format: uuid}}
+        movements:
+          type: array
+          items:
+            type: object
+            required: [id, payerId, date, method, kind, amount, receiptIds]
+            properties:
+              id: {type: string, format: uuid}
+              payerId: {type: string, format: uuid}
+              date: {type: string, format: date}
+              method: {type: string, enum: [cash, transfer]}
+              kind: {type: string, enum: [payment, reversal, refund]}
+              amount: {type: integer, format: int64, description: Signed net contribution}
+              receiptIds: {type: array, items: {type: string, format: uuid}}
+              sourceId: {type: string, format: uuid}
+              voucherId: {type: string, format: uuid}
+    DeskReceipts:
+      type: object
+      required: [receiptIds]
+      properties:
+        receiptIds: {type: array, items: {type: string, format: uuid}}
