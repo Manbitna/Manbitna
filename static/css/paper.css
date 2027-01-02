@@ -91,7 +91,7 @@
 
 .pick-list {
   max-block-size: 15rem;
-  overflow-y: auto;
+  overflow: auto;
   padding-inline-start: var(--mb-space-6);
 }
 
@@ -122,7 +122,7 @@
 }
 
 .paper-teachers {
-  overflow-x: auto;
+  overflow: auto;
 }
 
 .paper-teachers table {

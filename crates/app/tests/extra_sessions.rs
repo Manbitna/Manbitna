@@ -359,9 +359,9 @@ async fn the_direction_adds_from_the_003_page_and_keeps_the_types() {
 fn the_stylesheet_carries_the_phone_and_desktop_rules() {
     let css = include_str!("../../../static/css/components.css");
     assert!(css.contains(".xs-chip[aria-current=\"true\"]") && css.contains("var(--mb-main-tint)"));
-    let sheet_desktop = css.find("@media (min-width: 600px) {\n.sheet {").expect("the sheet becomes a centred dialog from 600 px");
-    assert!(css[sheet_desktop..].contains("margin: auto;"));
-    assert!(css.contains(".xs-table tbody tr {\nblock-size: 64px;"));
+    let sheet_desktop = css.find("@media (min-width: 600px){.sheet{").expect("the sheet becomes a centred dialog from 600 px");
+    assert!(css[sheet_desktop..].contains("margin:auto"));
+    assert!(css.contains(".xs-table tbody tr{block-size:64px"));
 }
 
 /// T072: what the teacher types (reason, note) and the names never reach a request's log line.
