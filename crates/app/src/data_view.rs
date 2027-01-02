@@ -549,6 +549,8 @@ pub struct DataView {
     pub next_href: Option<String>,
     /// Where the print form posts; empty for a role that may not print.
     pub print: String,
+    /// `print` only takes the selected rows to the bulk actions: nothing is printed from the list.
+    pub select_only: bool,
     pub bulk: Vec<Bulk>,
     pub empty: Empty,
     /// The rows could not be loaded: the list keeps its bar and offers to try again.
@@ -660,6 +662,7 @@ mod tests {
         ("ops/push.html", "operator console push reachability and funnel aggregates"),
         ("ops/usage.html", "the days of one school"),
         ("paper/extras.html", "a form"),
+        ("paper/list.html", "the way each teacher works, a setting a row; the sheets are a data view"),
         ("paper/sheet.html", "a form"),
         ("progress/exercises.html", "a form"),
         ("progress/report.html", "a document"),

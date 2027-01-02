@@ -1,0 +1,242 @@
+/* ---- Paper sheets (068) ---- */
+.print-form {
+  accent-color: var(--mb-main);
+}
+
+.print-group {
+  display: grid;
+  min-inline-size: 0;
+  margin: 0;
+  padding: 0 var(--mb-space-3);
+  border: var(--mb-hair) solid var(--mb-line);
+  border-radius: var(--mb-radius-card);
+}
+
+.print-group > legend {
+  padding-inline: var(--mb-space-1);
+}
+
+.print-group > * + * {
+  border-block-start: var(--mb-hair) solid var(--mb-line);
+}
+
+.print-group > legend + * {
+  border-block-start: 0;
+}
+
+.print-opt {
+  display: flex;
+  align-items: center;
+  gap: var(--mb-space-3);
+  min-block-size: var(--mb-target);
+}
+
+.print-opt[hidden] {
+  display: none;
+}
+
+.print-opt small {
+  display: block;
+  color: var(--mb-fg2);
+}
+
+.pick {
+  position: relative;
+}
+
+.print-form > .pick {
+  padding-inline: var(--mb-space-3);
+  border: var(--mb-hair) solid var(--mb-line);
+  border-radius: var(--mb-radius-card);
+}
+
+/* The box sits beside the summary, not in it: two controls, two targets. */
+.pick-all {
+  position: absolute;
+  inset-block-start: calc((var(--mb-target) - 13px) / 2);
+  margin: 0;
+}
+
+.print-form > .pick > .pick-all {
+  inset-inline-start: var(--mb-space-3);
+}
+
+.pick summary {
+  display: flex;
+  align-items: center;
+  gap: var(--mb-space-2);
+  min-block-size: var(--mb-target);
+  padding-inline-start: calc(13px + var(--mb-space-3));
+  list-style: none;
+  cursor: pointer;
+}
+
+.pick summary::-webkit-details-marker {
+  display: none;
+}
+
+.pick-count {
+  margin-inline-start: auto;
+  color: var(--mb-fg2);
+}
+
+.pick details[open] summary .icon {
+  rotate: 180deg;
+}
+
+.pick-search {
+  inline-size: 100%;
+  min-block-size: var(--mb-target);
+}
+
+.pick-list {
+  max-block-size: 15rem;
+  overflow: auto;
+  padding-inline-start: var(--mb-space-6);
+}
+
+.print-week {
+  display: grid;
+  justify-items: center;
+  gap: var(--mb-space-2);
+}
+
+/* The timetables' control is links; here they are buttons. */
+.print-week button.of-week-btn {
+  border-block: 0;
+  border-inline-end: 0;
+  cursor: pointer;
+}
+
+.print-week button.of-week-btn:not([aria-current="true"]) {
+  background-color: transparent;
+}
+
+.print-week button.of-week-btn:first-child {
+  border-inline-start: 0;
+}
+
+.print-week p,
+.print-note {
+  margin: 0;
+}
+
+.slip-body,
+.slip-slip {
+  display: grid;
+  gap: var(--mb-space-3);
+}
+
+.slip-seg {
+  display: flex;
+  gap: var(--mb-space-2);
+}
+
+.slip-seg .btn {
+  flex: 1;
+}
+
+.slip-field {
+  display: grid;
+  gap: var(--mb-space-1);
+  margin: 0;
+}
+
+.slip-list {
+  padding-inline: var(--mb-space-3);
+  border: var(--mb-hair) solid var(--mb-line);
+  border-radius: var(--mb-radius-card);
+}
+
+.slip-line {
+  display: flex;
+  align-items: center;
+  gap: var(--mb-space-3);
+  min-block-size: var(--mb-target);
+  padding-block: var(--mb-space-2);
+  color: inherit;
+  text-decoration: none;
+}
+
+.slip-line + .slip-line {
+  border-block-start: var(--mb-hair) solid var(--mb-line);
+}
+
+.slip-line span {
+  flex: 1;
+}
+
+.slip-line small {
+  display: block;
+  color: var(--mb-fg2);
+}
+
+.paper-teachers {
+  overflow: auto;
+}
+
+.paper-teachers table {
+  inline-size: 100%;
+  border-collapse: collapse;
+}
+
+.paper-teachers th,
+.paper-teachers td {
+  padding: var(--mb-space-2) var(--mb-space-3);
+  border-block-end: var(--mb-hair) solid var(--mb-line);
+  text-align: start;
+}
+
+.paper-teachers td.end {
+  text-align: end;
+}
+
+.way-menu .dv-mi:not([aria-current]) .icon {
+  visibility: hidden;
+}
+
+.hero-progress {
+  position: relative;
+}
+
+.hero-line {
+  position: absolute;
+  inset-block-end: 0;
+  inset-inline: 0;
+  inline-size: 100%;
+  block-size: 4px;
+  appearance: none;
+  border: 0;
+  background-color: color-mix(in srgb, var(--mb-on-main) 20%, transparent);
+}
+
+.hero-line::-webkit-progress-bar {
+  background-color: transparent;
+}
+
+.hero-line::-webkit-progress-value {
+  background-color: var(--mb-accent);
+}
+
+.hero-line::-moz-progress-bar {
+  background-color: var(--mb-accent);
+}
+
+@media (max-width: 640px) {
+  .paper-teachers .wide {
+    display: none;
+  }
+
+  .print-week .of-week-nav {
+    justify-self: stretch;
+  }
+
+  dialog.dialog:has(.print-week),
+  #slip-dialog {
+    inline-size: 100%;
+    max-inline-size: 100%;
+    margin-block: auto 0;
+    border-end-start-radius: 0;
+    border-end-end-radius: 0;
+  }
+}

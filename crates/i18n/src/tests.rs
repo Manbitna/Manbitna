@@ -324,6 +324,7 @@ fn every_message_without_arguments_or_with_standard_ones_formats() {
         .str("day", "3")
         .str("position", "3")
         .str("total", "3")
+        .str("chosen", "3")
         // 060 sheet photo reading
         .str("choice", "3")
         .str("clear", "3")

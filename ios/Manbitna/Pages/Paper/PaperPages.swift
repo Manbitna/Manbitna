@@ -182,10 +182,9 @@ struct PaperCalls: Sendable {
         return body(["week": week, "parts": parts, "staff_ids": staffIds])
     }
 
-    func pages(week: String, staffIds: [String], memorise: Bool = false, exercises: Bool = false, term: Bool = false, availability: Bool = false) async throws -> Int {
-        struct Preview: Decodable { let pages: Int }
+    func pages(week: String, staffIds: [String], memorise: Bool = false, exercises: Bool = false, term: Bool = false, availability: Bool = false) async throws -> PaperPrintCount {
         let data = try await source.post("/paper/print/preview", json: printBody(week, staffIds, memorise, exercises, term, availability))
-        return try JSONDecoder().decode(Preview.self, from: data).pages
+        return try JSONDecoder().decode(PaperPrintCount.self, from: data)
     }
 
     func pdf(week: String, staffIds: [String], memorise: Bool = false, exercises: Bool = false, term: Bool = false, availability: Bool = false) async throws -> Data {
@@ -358,11 +357,28 @@ private struct PaperView: View {
     }
 }
 
+/// What a print would make, and the dates of its week (068 FR-010).
+struct PaperPrintCount: Decodable {
+    let pages: Int
+    var range: String?
+}
+
+/// The day a print asks for, `weeks` away from `now`.
+func paperPrintDay(weeks: Int, from now: Date = Date()) -> String {
+    let calendar = Calendar(identifier: .gregorian)
+    let format = DateFormatter()
+    format.calendar = calendar
+    format.locale = Locale(identifier: "en_US_POSIX")
+    format.dateFormat = "yyyy-MM-dd"
+    return format.string(from: calendar.date(byAdding: .day, value: 7 * weeks, to: now) ?? now)
+}
+
 /// What the week's print holds between its sheet and its footer.
 @MainActor
 @Observable
 private final class PaperPrint {
-    var week = "this"
+    var week = 0
+    var range = ""
     var who = ""
     var attendance = true
     var memorise = false
@@ -372,13 +388,7 @@ private final class PaperPrint {
     var pages: Int?
     let work = PaperWork()
 
-    var day: String {
-        let format = DateFormatter()
-        format.calendar = Calendar(identifier: .gregorian)
-        format.locale = Locale(identifier: "en_US_POSIX")
-        format.dateFormat = "yyyy-MM-dd"
-        return format.string(from: Date().addingTimeInterval(week == "next" ? 7 * 86400 : 0))
-    }
+    var day: String { paperPrintDay(weeks: week) }
 
     var staff: [String] { who.isEmpty ? [] : [who] }
 }
@@ -395,12 +405,12 @@ private struct PaperPrintFields: View {
         VStack(alignment: .leading, spacing: Tokens.Space.s3) {
             if let problem = model.work.problem { MbBanner(kind: .error, text: problem) }
             if teachers.isEmpty { MbBanner(kind: .info, text: l10n.t("paper-none-on-paper")) }
+            MbWeekNavigator(
+                days: [], monthNames: nil, showsCurrent: model.week != 0, identifier: "print-week",
+                onPrevious: { model.week -= 1 }, onCurrent: { model.week = 0 }, onNext: { model.week += 1 }
+            )
+            Text(verbatim: model.range).mbText(theme.type.small).foregroundStyle(theme.colors.fg2)
             HStack(alignment: .top, spacing: Tokens.Space.s2) {
-                MbSelect(
-                    label: l10n.t("paper-week"),
-                    options: [MbOption(id: "this", label: l10n.t("paper-this-week")), MbOption(id: "next", label: l10n.t("paper-next-week"))],
-                    selectedId: model.week
-                ) { model.week = $0 }
                 MbSelect(
                     label: l10n.t("paper-teachers"),
                     options: [MbOption(id: "", label: l10n.t("paper-all-teachers", teachers.filter(\.on_paper).count))]
@@ -418,9 +428,11 @@ private struct PaperPrintFields: View {
             }
         }
         .padding(Tokens.Space.s3)
-        .task(id: model.week + model.who + String(model.memorise) + String(model.exercises) + String(model.term) + String(model.availability)) {
+        .task(id: String(model.week) + model.who + String(model.memorise) + String(model.exercises) + String(model.term) + String(model.availability)) {
             model.pages = nil
-            model.pages = try? await calls.pages(week: model.day, staffIds: model.staff, memorise: model.memorise, exercises: model.exercises, term: model.term, availability: model.availability)
+            let count = try? await calls.pages(week: model.day, staffIds: model.staff, memorise: model.memorise, exercises: model.exercises, term: model.term, availability: model.availability)
+            model.pages = count?.pages
+            model.range = count?.range ?? model.range
         }
     }
 }

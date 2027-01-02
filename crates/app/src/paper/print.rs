@@ -19,7 +19,7 @@ use crate::web::progress::passage_text;
 use crate::web::attendance_ui::now_utc;
 
 /// One document (research R4): what renders inside the browser's own limits.
-const MAX_PAGES: usize = 30;
+pub(crate) const MAX_PAGES: usize = 30;
 
 /// One printed row: the pupil's number and name; empty rows are left for late arrivals. The last
 /// three are a recitation sheet's: blank where the pupil has no unit or nothing is owed.
@@ -142,10 +142,17 @@ fn pages_of(planned: &Planned) -> usize {
 }
 
 pub async fn count(req: &Request<'_>, config: &Config, day: NaiveDate, wanted: &[Uuid], memorise: &[Uuid], forms: &Forms) -> db::Result<usize> {
+    Ok(preview(req, config, day, wanted, memorise, forms).await?.0)
+}
+
+/// What a print would hold without making it: the pages, and the chosen teachers who get no numbered sheet.
+pub async fn preview(req: &Request<'_>, config: &Config, day: NaiveDate, wanted: &[Uuid], memorise: &[Uuid], forms: &Forms) -> db::Result<(usize, Vec<String>)> {
     let teachers = paper::teachers(&req.tx, req.actor.school.today).await?;
-    let formed = teachers.iter().filter(|t| if wanted.is_empty() { t.on_paper } else { wanted.contains(&t.staff_id) }).count();
-    let sheets: usize = plans(req, config, day, wanted, memorise, forms).await?.iter().map(|(_, p)| pages_of(p)).sum();
-    Ok(sheets + formed * (usize::from(forms.slips) + usize::from(forms.requests)))
+    let formed: Vec<_> = teachers.iter().filter(|t| if wanted.is_empty() { t.on_paper } else { wanted.contains(&t.staff_id) }).collect();
+    let planned = plans(req, config, day, wanted, memorise, forms).await?;
+    let sheets: usize = planned.iter().map(|(_, p)| pages_of(p)).sum();
+    let left_out = formed.iter().filter(|t| !planned.iter().any(|(p, _)| p.staff_id == t.staff_id)).map(|t| t.name.clone()).collect();
+    Ok((sheets + formed.len() * (usize::from(forms.slips) + usize::from(forms.requests)), left_out))
 }
 
 /// Makes the sheets and renders them; the request is committed only when the document exists.
@@ -346,6 +353,7 @@ mod tests {
         let template = std::fs::read_to_string(root.join("crates/app/templates/print/attendance.html")).expect("attendance.html");
         for needle in [
             "size:A4;margin:0",
+            ".g th,.g td{line-height:1.2}",
             "width:210mm;height:297mm",
             "width:5mm;height:5mm;background:#000",
             "top:5mm;left:5mm",

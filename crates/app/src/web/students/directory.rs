@@ -515,6 +515,7 @@ async fn view_of(req: &db::context::Request<'_>, auth: &Auth, tr: Translator, mu
         bulk.extend(listing::insurance_bulk(tr, &base));
     }
     let mut data = DataView {
+        select_only: false,
         tr,
         id: "students".into(),
         label: tr.t("students-list-label"),

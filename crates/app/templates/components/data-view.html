@@ -54,7 +54,9 @@
     <button type="button" class="dv-tool is-icon is-end dv-cbtn" popovertarget="dv-c-{{ v.id }}" aria-label="{{ v.tr.t("dv-columns") }}"{% if v.chose() %} data-on="true"{% endif %}><svg class="icon icon-md" aria-hidden="true"><use href="#i-columns"/></svg></button>
     {% endif %}
     {% if !v.print.is_empty() %}
+    {% if !v.select_only %}
     <button type="submit" class="dv-tool is-icon{% if v.fields.is_empty() %} is-end{% endif %}" form="dv-print-{{ v.id }}" aria-label="{{ v.tr.t("dv-print") }}" title="{{ v.tr.t("dv-print") }}"><svg class="icon icon-md" aria-hidden="true"><use href="#i-printer"/></svg></button>
+    {% endif %}
     <label class="dv-tool is-icon dv-picker" title="{{ v.tr.t("dv-select") }}"><input type="checkbox" class="dv-pick visually-hidden" aria-label="{{ v.tr.t("dv-select") }}"><svg class="icon icon-md" aria-hidden="true"><use href="#i-circle-check"/></svg></label>
     {% endif %}
   </form>
@@ -88,7 +90,7 @@
   </div>
   {% endif %}
   {% if !v.print.is_empty() %}
-  <script src="/js/print.js" defer></script>
+  {% if !v.select_only %}<script src="/js/print.js" defer></script>{% endif %}
   <form class="dv-bulk" id="dv-print-{{ v.id }}" method="post" action="{{ v.print }}" target="_blank">
     {% for p in v.state %}<input type="hidden" name="{{ p.0 }}" value="{{ p.1 }}">{% endfor %}
     <input type="hidden" name="all" value="">
@@ -97,9 +99,10 @@
     <button type="button" class="btn" data-variant="secondary" data-all hidden>{{ v.tr.t("dv-select-all") }} (<bdi>{{ v.total_text }}</bdi>)</button>
     <span class="dv-gap"></span>
     {% for b in v.bulk %}<button type="submit" class="btn" data-variant="secondary" formaction="{{ b.action }}"{% if b.same_tab %} formtarget="_self"{% endif %}><svg class="icon icon-md" aria-hidden="true"><use href="#i-{{ b.icon }}"/></svg><span>{{ b.label }}</span></button>{% endfor %}
-    <button type="submit" class="dv-tool is-icon" aria-label="{{ v.tr.t("dv-print-selected") }}" title="{{ v.tr.t("dv-print-selected") }}"><svg class="icon icon-md" aria-hidden="true"><use href="#i-printer"/></svg></button>
+    {% if !v.select_only %}<button type="submit" class="dv-tool is-icon" aria-label="{{ v.tr.t("dv-print-selected") }}" title="{{ v.tr.t("dv-print-selected") }}"><svg class="icon icon-md" aria-hidden="true"><use href="#i-printer"/></svg></button>{% endif %}
     <button type="button" class="dv-tool is-icon" data-unselect aria-label="{{ v.tr.t("dv-unselect") }}" title="{{ v.tr.t("dv-unselect") }}"><svg class="icon icon-md" aria-hidden="true"><use href="#i-x"/></svg></button>
   </form>
+  {% if !v.select_only %}
   {# 056 FR-019: the script asks for the title first; without it the input stays empty and the usual one prints. #}
   <dialog class="dialog dv-title-dlg" data-usual="{{ v.label }}" aria-labelledby="dv-t-{{ v.id }}">
     <div class="dialog-form">
@@ -111,6 +114,7 @@
     </div>
     </div>
   </dialog>
+  {% endif %}
   {% endif %}
   {% if v.no_rows() %}{% if !v.failed %}
   <div class="dv-empty">

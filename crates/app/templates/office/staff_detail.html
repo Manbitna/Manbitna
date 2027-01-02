@@ -13,7 +13,7 @@
 {% import "components/profile_photo.html" as portrait %}
 {% import "components/insurance.html" as insure %}
 {% import "components/invite.html" as invite %}
-{% block page_head %}<script src="/js/toast.js" defer></script><script src="/js/invite.js" defer></script><script src="/js/date-picker.js" defer></script><script src="/js/data-view.js" defer></script>{% if manage %}<script src="/js/guardian-inline.js" defer></script><script src="/js/profile-photo.js" defer></script><script src="/js/availability.js" defer></script>{% endif %}{% endblock %}
+{% block page_head %}{% if paper.is_some() %}<link rel="stylesheet" href="/css/paper.css"><script src="/js/paper-sheets.js" defer></script>{% endif %}<script src="/js/toast.js" defer></script><script src="/js/invite.js" defer></script><script src="/js/date-picker.js" defer></script><script src="/js/data-view.js" defer></script>{% if manage %}<script src="/js/guardian-inline.js" defer></script><script src="/js/profile-photo.js" defer></script><script src="/js/availability.js" defer></script>{% endif %}{% endblock %}
 {% block page %}
 <header class="page-header band lattice hero-responsive">
   <a class="hdr-btn" href="{{ back_href }}" aria-label="{{ tr.t("action-back") }}"><svg class="icon icon-lg" aria-hidden="true" data-mirror="true"><use href="#i-arrow-left"/></svg></a>
@@ -191,20 +191,7 @@
 {% endif %}
 
 {% if let Some(p) = &paper %}{% if p.on_paper %}
-<dialog class="dialog" id="print-dialog" aria-labelledby="print-dialog-title">
-  <form class="dialog-form form-body" method="post" action="{{ p.print_action }}" target="_blank" data-testid="staff-print-form">
-    <h2 class="dialog-title t-title" id="print-dialog-title">{{ tr.t("paper-print-title") }}</h2>
-    <input type="hidden" name="teacher" value="{{ p.staff }}">
-    {% for class in &p.memorise %}<input type="hidden" name="memorise" value="{{ class }}">{% endfor %}
-    <input type="hidden" name="slips" value="1">
-    <input type="hidden" name="requests" value="1">
-    {% call dates::date("week", tr.t("paper-week-of"), date_cfg, p.week, false, "", "", "", true) %}{% endcall %}
-    <div class="dialog-actions">
-      <button type="submit" class="btn" data-variant="secondary" formmethod="dialog" formnovalidate value="cancel">{{ tr.t("action-cancel") }}</button>
-      <button type="submit" class="btn" data-variant="primary">{{ tr.t("paper-print") }}</button>
-    </div>
-  </form>
-</dialog>
+{% let d = &p.dialog %}{% include "paper/_print_dialog.html" %}
 {% endif %}{% endif %}
 {% if tab == "groups" %}
 <section class="stack" aria-labelledby="assignments-h" data-testid="staff-assignments">

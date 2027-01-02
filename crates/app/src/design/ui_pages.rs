@@ -739,6 +739,7 @@ fn sample_list(id: &str, label: &str) -> DataView {
         .collect();
     let view = |label: &str, count: &str, selected: bool| ViewTab { label: s(label), count: s(count), href: s("#"), selected };
     DataView {
+        select_only: false,
         tr,
         id: s(id),
         label: s(label),

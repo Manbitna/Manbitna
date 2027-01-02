@@ -1,0 +1,12 @@
+{# One picker (068 FR-006): the box ticks every line, the line opens them. `p` is a `paper::web::Pick`;
+   static/js/paper-sheets.js keeps the box and the count. #}
+<div class="pick" data-pick data-pattern="{{ p.pattern }}" data-digits="{{ p.digits }}">
+  <input type="checkbox" class="pick-all" data-pick-all aria-label="{{ p.title }}">
+  <details>
+    <summary><span class="pick-title">{{ p.title }}</span> <span class="pick-count t-small" data-pick-count>{{ p.count }}</span> <svg class="icon icon-sm" aria-hidden="true"><use href="#i-chevron-down"/></svg></summary>
+    {% if p.search %}<input type="search" class="pick-search" data-pick-search autocomplete="off" aria-label="{{ tr.t("paper-pick-search") }}" placeholder="{{ tr.t("paper-pick-search") }}">{% endif %}
+    <div class="pick-list">
+      {% for i in &p.items %}<label class="print-opt"><input type="checkbox" name="{{ p.name }}" value="{{ i.value }}"{% if i.checked %} checked{% endif %}> <span><bdi>{{ i.label }}</bdi>{% if !i.sub.is_empty() %} <small><bdi>{{ i.sub }}</bdi></small>{% endif %}</span></label>{% endfor %}
+    </div>
+  </details>
+</div>

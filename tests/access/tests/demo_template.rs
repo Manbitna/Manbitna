@@ -269,6 +269,9 @@ async fn the_template_holds_the_content_of_the_data_model() {
     assert!(n("paper_sheets", "AND layout = 1").await >= 2, "two layout-1 paper sheets");
     assert!(n("registers", "AND status = 'submitted' AND sheet_id IS NOT NULL AND from_photo").await >= 1, "one photo-read submitted register");
     assert!(n("paper_sheet_events", "AND kind = 'entered' AND from_photo").await >= 1, "one photo-entered sheet event");
+    // A copy shifts times with the dates: an event left at the build's clock lands ahead of the visitor's
+    // own, and «printed» then undoes what they receive.
+    assert_eq!(n("paper_sheet_events", "AND at >= date '2026-11-29' + 7").await, 0, "sheet events are dated in the anchor week");
 }
 
 /// 019 FR-017: the demo shows every timetable view with something in it.

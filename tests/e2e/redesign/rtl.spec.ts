@@ -130,7 +130,8 @@ test.describe('012: Waha screens are right to left and mirror to French', () => 
     if (info.project.name === 'desktop') {
       const page = await as(browser, url, DIRECTOR, { width: 1280, height: 800 });
       await page.goto('/s/sidr/director/');
-      await drop(page, '.home-band .home-now, .home-band .home-date, .home-band .page-sub, .app-rail .badge');
+      // The paper entry is there only once a teacher is on paper, which the 068 suite sets.
+      await drop(page, '.home-band .home-now, .home-band .home-date, .home-band .page-sub, .app-rail .badge, .app-rail li:has(a[href$="/office/sheets"])');
       const band = page.locator('.home-band');
       // The greeting follows the hour, and its descenders reach below the mask: paint it transparent too.
       await band.locator('.page-title').evaluate((el: HTMLElement) => { el.style.color = 'transparent'; });

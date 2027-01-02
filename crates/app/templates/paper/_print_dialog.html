@@ -1,0 +1,32 @@
+{# The print dialog (068 FR-006 to FR-009). `d` is a `paper::web::PrintDialog`; `note` and `problem`
+   are empty until the preview answers. #}
+<dialog class="dialog" id="{{ d.id }}" aria-labelledby="{{ d.id }}-title">
+  <form class="dialog-form form-body print-form" method="post" action="{{ d.base }}/print" target="_blank" data-testid="{{ d.testid }}">
+    <h2 class="dialog-title t-title" id="{{ d.id }}-title">{{ tr.t("paper-print-title") }}</h2>
+    <input type="hidden" name="dialog" value="{{ d.id }}">
+    <div class="print-week" hx-post="{{ d.base }}/print/preview" hx-trigger="intersect once, change from:closest form" hx-include="closest form" hx-target="this">
+      {% include "paper/_print_week.html" %}
+    </div>
+    {% if let Some(p) = &d.teachers %}{% include "paper/_print_pick.html" %}{% endif %}
+    {% if let Some(t) = d.teacher %}<input type="hidden" name="teacher" value="{{ t }}">{% endif %}
+    <fieldset class="print-group"><legend class="field-label t-small">{{ tr.t("paper-print-every-week") }}</legend>
+      <label class="print-opt"><input type="checkbox" checked disabled> <span>{{ tr.t("paper-print-attendance-included") }}</span></label>
+      <label class="print-opt"><input type="checkbox" name="slips" value="1" checked> <span>{{ tr.t("paper-print-slips") }}</span></label>
+      <label class="print-opt"><input type="checkbox" name="requests" value="1" checked> <span>{{ tr.t("paper-print-requests") }}</span></label>
+    </fieldset>
+    {% if !d.classes.is_empty() %}
+    <fieldset class="print-group"><legend class="field-label t-small">{{ tr.t("paper-print-per-class") }}</legend>
+      {% for p in &d.classes %}{% include "paper/_print_pick.html" %}{% endfor %}
+    </fieldset>
+    {% endif %}
+    <fieldset class="print-group"><legend class="field-label t-small">{{ tr.t("paper-print-for-teacher") }}</legend>
+      <label class="print-opt"><input type="checkbox" name="availability" value="1"> <span>{{ tr.t("paper-print-availability") }}</span></label>
+    </fieldset>
+    <div id="{{ d.id }}-sum">
+      <div class="dialog-actions">
+        <button type="submit" class="btn" data-variant="secondary" formmethod="dialog" formnovalidate value="cancel">{{ tr.t("action-cancel") }}</button>
+        <button type="submit" class="btn" data-variant="primary">{{ tr.t("paper-print") }}</button>
+      </div>
+    </div>
+  </form>
+</dialog>

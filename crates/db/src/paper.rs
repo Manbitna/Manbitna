@@ -405,6 +405,25 @@ pub async fn classes(tx: &impl GenericClient, staff: &[Uuid], on: NaiveDate) -> 
     rows.iter().map(|r| Ok((r.try_get(0)?, r.try_get(1)?, r.try_get(2)?))).collect()
 }
 
+/// [`classes`] told apart by teacher, for the teachers tab and its print dialogs (068):
+/// `(staff, group, label, ticked)`, in one query however many teachers.
+pub async fn teacher_classes(tx: &impl GenericClient, staff: &[Uuid], on: NaiveDate) -> Result<Vec<(Uuid, Uuid, String, bool)>> {
+    let rows = tx
+        .query_typed(
+            "SELECT DISTINCT ta.staff_id, g.id, g.label, EXISTS (SELECT FROM group_enrolments e \
+                    WHERE e.school_id = g.school_id AND e.group_id = g.id AND e.ends_on IS NULL \
+                      AND (EXISTS (SELECT FROM progress_preferences p WHERE p.school_id = e.school_id AND p.student_id = e.student_id) \
+                        OR EXISTS (SELECT FROM progress_lessons l WHERE l.school_id = e.school_id AND l.student_id = e.student_id))) \
+               FROM teaching_assignments ta \
+               JOIN groups g ON g.school_id = ta.school_id AND g.id = ta.group_id \
+              WHERE ta.staff_id = ANY($1) AND (ta.ends_on IS NULL OR $2 < ta.ends_on) \
+              ORDER BY 3, 2",
+            &[(&staff, Type::UUID_ARRAY), (&on, Type::DATE)],
+        )
+        .await?;
+    rows.iter().map(|r| Ok((r.try_get(0)?, r.try_get(1)?, r.try_get(2)?, r.try_get(3)?))).collect()
+}
+
 /// The sessions that expect a register in a period, and whether each is a whole day's (004 FR-019).
 pub async fn expected(tx: &impl GenericClient, from: NaiveDate, to: NaiveDate) -> Result<Vec<Uuid>> {
     let rows = tx

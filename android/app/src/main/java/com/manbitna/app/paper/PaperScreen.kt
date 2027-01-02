@@ -68,6 +68,7 @@ import com.manbitna.app.reading.SUPPORTED_MAX_LAYOUT
 import com.manbitna.app.reading.SheetReader
 import com.manbitna.app.reading.SheetReading
 import com.manbitna.app.reading.SteadinessTracker
+import com.manbitna.app.schedule.WeekNavigator
 import com.manbitna.app.ui.LocalMbDigits
 import com.manbitna.app.ui.components.LocalMbShell
 import com.manbitna.app.ui.components.MbAttendanceMark
@@ -293,6 +294,9 @@ fun PaperScreen(
     if (printing) list?.let { PaperPrintSheet(api, today, it, only = printTeacher, onDismiss = { printing = false }, onPrinted = { printing = false; reload++ }) }
 }
 
+/** The day a print asks for, [weeks] away from [today] (068 FR-010). */
+internal fun printDay(today: LocalDate, weeks: Int): String = today.plusWeeks(weeks.toLong()).toString()
+
 /** The week's sheets: which week, whose, what, and how many pages before printing. */
 @Composable
 private fun PaperPrintSheet(api: PaperApi, today: LocalDate, list: PaperList, only: String?, onDismiss: () -> Unit, onPrinted: () -> Unit) {
@@ -301,7 +305,7 @@ private fun PaperPrintSheet(api: PaperApi, today: LocalDate, list: PaperList, on
     val colors = LocalMbColors.current
     val type = LocalMbType.current
     val calls = rememberCalls()
-    var week by rememberSaveable { mutableStateOf("this") }
+    var week by rememberSaveable { mutableIntStateOf(0) }
     var who by rememberSaveable { mutableStateOf(only.orEmpty()) }
     // The teacher it was opened for is offered even when they work on the app (061 FR-003).
     val onPaper = list.teachers.filter { it.onPaper || it.staffId == only }
@@ -311,12 +315,13 @@ private fun PaperPrintSheet(api: PaperApi, today: LocalDate, list: PaperList, on
     var term by rememberSaveable { mutableStateOf(false) }
     var availability by rememberSaveable { mutableStateOf(false) }
     var pages by remember { mutableStateOf<Int?>(null) }
-    val day = (if (week == "this") today else today.plusWeeks(1)).toString()
+    var range by remember { mutableStateOf("") }
+    val day = printDay(today, week)
     val staff = if (who.isEmpty()) emptyList() else listOf(who)
     val job = stringResource(R.string.paper_title)
     LaunchedEffect(day, who, memorise, exercises, term, availability) {
         pages = null
-        calls.run { pages = api.pages(day, staff, memorise, exercises, term, availability) }
+        calls.run { api.pages(day, staff, memorise, exercises, term, availability).let { pages = it.pages; range = it.range } }
     }
 
     MbBottomSheet(
@@ -337,16 +342,14 @@ private fun PaperPrintSheet(api: PaperApi, today: LocalDate, list: PaperList, on
         Column(Modifier.padding(start = space.s3, end = space.s3, bottom = space.s3), verticalArrangement = Arrangement.spacedBy(space.s3)) {
             calls.problem?.let { MbBanner(MbBannerKind.Error, it) }
             if (onPaper.isEmpty()) MbBanner(MbBannerKind.Info, stringResource(R.string.paper_none_on_paper))
-            Row(horizontalArrangement = Arrangement.spacedBy(space.s2)) {
-                MbSelect(
-                    listOf(MbOption("this", stringResource(R.string.paper_this_week)), MbOption("next", stringResource(R.string.paper_next_week))),
-                    week, { week = it }, stringResource(R.string.paper_week), Modifier.weight(1f),
-                )
-                MbSelect(
-                    listOf(MbOption("", stringResource(R.string.paper_all_teachers, list.teachers.count { it.onPaper }))) + onPaper.map { MbOption(it.staffId, it.name) },
-                    who, { who = it }, stringResource(R.string.paper_teachers), Modifier.weight(1f),
-                )
+            Column(verticalArrangement = Arrangement.spacedBy(space.s1)) {
+                WeekNavigator(isCurrent = week == 0, onPrevious = { week-- }, onNext = { week++ }, onCurrent = { week = 0 })
+                BasicText(range, style = type.small.copy(color = colors.fg2))
             }
+            MbSelect(
+                listOf(MbOption("", stringResource(R.string.paper_all_teachers, list.teachers.count { it.onPaper }))) + onPaper.map { MbOption(it.staffId, it.name) },
+                who, { who = it }, stringResource(R.string.paper_teachers), Modifier.fillMaxWidth(),
+            )
             Column {
                 MbCheckbox(attendance, { attendance = it }, stringResource(R.string.paper_kind_attendance))
                 BasicText(stringResource(R.string.paper_part_attendance_hint), style = type.caption.copy(color = colors.fg2))

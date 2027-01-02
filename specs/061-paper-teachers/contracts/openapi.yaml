@@ -43,6 +43,7 @@ paths:
                 properties:
                   pages: { type: integer }
                   batches: { type: integer }
+                  range: { type: string, description: "The dates of the chosen week, in the school's format (068 FR-007, FR-010)" }
   /paper/print:
     post:
       operationId: paperPrint

@@ -93,6 +93,9 @@ data class PaperTermRowInput(
     val goalReview: String = "",
 )
 
+/** What a print would make, and the dates of its week (068 FR-010). */
+data class PrintCount(val pages: Int, val range: String)
+
 /** Teachers on paper (061 contracts/openapi.yaml), director and administrator only. */
 interface PaperApi {
     /** [view] is waiting, not_returned, unprinted or entered. */
@@ -103,7 +106,7 @@ interface PaperApi {
     suspend fun pages(
         week: String, staffIds: List<String>, memorise: Boolean = false,
         exercises: Boolean = false, term: Boolean = false, availability: Boolean = false,
-    ): Int
+    ): PrintCount
     suspend fun setWork(staffId: String, onPaper: Boolean)
     suspend fun print(
         week: String, staffIds: List<String>, memorise: Boolean = false,
@@ -156,8 +159,9 @@ class HttpPaperApi(baseUrl: String, membershipId: String, token: String, languag
     override suspend fun pages(
         week: String, staffIds: List<String>, memorise: Boolean,
         exercises: Boolean, term: Boolean, availability: Boolean,
-    ): Int =
-        JSONObject(http.request("POST", "/paper/print/preview", printBody(week, staffIds, memorise, exercises, term, availability))).getInt("pages")
+    ): PrintCount =
+        JSONObject(http.request("POST", "/paper/print/preview", printBody(week, staffIds, memorise, exercises, term, availability)))
+            .let { PrintCount(it.getInt("pages"), it.optString("range")) }
 
     private fun printBody(
         week: String, staffIds: List<String>, memorise: Boolean,

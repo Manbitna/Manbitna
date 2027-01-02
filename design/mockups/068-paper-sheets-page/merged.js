@@ -1,0 +1,35 @@
+const ic=(n,s="icon-md")=>`<svg class="icon ${s}" aria-hidden="true"${/arrow|chevron-(left|right)/.test(n)?' data-mirror="true"':""}><use href="#i-${n}"/></svg>`;
+const act=(icon,label)=>`<a class="hdr-btn header-action">${ic(icon)}<span class="header-action-label">${label}</span></a>`;
+const icon=(i,t)=>`<a class="hdr-btn" title="${t}" aria-label="${t}">${ic(i,"icon-lg")}</a>`;
+const hero=(back,stop)=>`<header class="page-header band lattice hero-responsive p-progressed"><a class="hdr-btn">${ic("arrow-left","icon-lg")}</a><div class="page-titles band-titles"><h1 class="page-title t-title">المتابعة الورقية</h1><p class="p-sub">عادت ${back} من 15</p></div><div class="page-actions band-actions">${stop?act("x","إيقاف الكاميرا"):act("printer","طباعة الأسبوع")+act("camera","استلام بالكاميرا")}${act("plus","قسيمة أو طلب")}${icon("settings","عبارات نهاية الفصل")}${icon("upload","استلام من صورة")}</div><i class="p-line" style="--done:${back/15}" role="progressbar" aria-valuenow="${back}" aria-valuemax="15" aria-label="عادت ${back} من 15"></i></header>`;
+const tabs=`<div class="p-tabs"><span aria-current="page">الأوراق</span><span>المعلّمون على الورق</span></div>`;
+const chip=(k,l)=>`<span class="chip" data-kind="${k}"><span>${l}</span></span>`;
+const btn=(l,v="secondary",i="")=>`<button class="btn" data-variant="${v}">${i?ic(i):""}<span class="btn-label">${l}</span></button>`;
+const box=on=>`<span class="p-box"${on?" data-on":""}>${on?ic("check","icon-sm"):""}</span>`;
+const W=[["0021","أمينة بوزيد","الأولى أ","تمارين"],["0020","أمينة بوزيد","العربية للمبتدئين","تلاوة"],["0019","أمينة بوزيد","العربية للمبتدئين","البداية"],["0018","أمينة بوزيد","الأولى أ","تلاوة"],["0017","خالد بن صالح","الأولى أ","تلاوة"],["0005","خالد بن صالح","الأولى أ","حضور"]];
+const R=[["0004","أمينة بوزيد","الأولى أ","حضور"],["0003","خالد بن صالح","العربية للمبتدئين","حضور"],["0002","أمينة بوزيد","الأولى أ","تلاوة"]];
+const views=(sel,w,r,q)=>`<div class="dv-vw"><nav class="dv-views">${[["لم تُعد",w],["للإدخال",r],["مُدخلة",1],["غير مطبوعة",2]].map(([t,n],i)=>`<a class="dv-view" href="#"${i===sel?' aria-current="page"':""}>${t} <bdi>${n}</bdi></a>`).join("")}</nav></div><div class="dv-bar"><div class="dv-search">${ic("search")}<input type="search" value="${q||""}" placeholder="رقم الورقة أو المعلّم"></div><button type="button" class="dv-tool is-icon dv-fbtn" aria-label="تصفية">${ic("funnel")}</button></div>`;
+const ck=on=>`<label class="dv-ck"><input type="checkbox"${on?" checked":""}></label>`;
+const act1=(i,l)=>`<a class="dv-act" href="#">${ic(i)}<span>${l}</span></a>`;
+const more=`<button type="button" class="dv-more" aria-label="إجراءات أخرى">${ic("ellipsis")}</button>`;
+const table=(rows,{on=[],state,action,pick=true})=>`<table role="table"><colgroup>${pick?'<col class="dv-cck">':""}<col><col><col class="c-opt"><col class="c-opt"><col class="c-opt"><col class="dv-cact"></colgroup><thead><tr>${pick?`<th class="dv-ckc">${ck(0)}</th>`:""}<th>الرقم</th><th>المعلّم</th><th class="c-opt">القسم</th><th class="c-opt">النوع</th><th class="c-opt">الحالة</th><th><span class="visually-hidden">إجراءات</span></th></tr></thead><tbody>${rows.map(r=>`<tr class="dv-r">${pick?`<td class="dv-ckc">${ck(on.includes(r[0]))}</td>`:""}<td class="dv-title"><a class="dv-id" href="#">${r[0]}</a><span class="dv-second">${r[1]}</span></td><td><span class="dv-t">${r[1]}</span></td><td class="c-opt"><span class="dv-t">${r[2]}</span></td><td class="c-opt"><span class="dv-t">${r[3]}</span></td><td class="c-opt">${state}</td><td class="dv-end"><div class="dv-acts">${action}</div></td></tr>`).join("")}</tbody></table>`;
+const waiting=o=>table(o.rows||W,{on:o.on,state:chip("late","لم تُعد"),action:act1("check","استُلمت")});
+const card=h=>`<section class="dv">${h}</section>`;
+const panel=h=>`<div class="p-card">${h}</div>`;
+const page=(back,body,stop)=>hero(back,stop)+tabs+body;
+const list=page(3,card(views(0,12,3)+waiting({})));
+const bulk=page(3,card(views(0,12,3)+`<div class="dv-bulk m-bulk"><b>3 أوراق محددة</b><button type="button" class="dv-tool">${ic("check")}<span>استلام المحددة</span></button><button type="button" class="dv-tool is-icon" aria-label="إلغاء التحديد">${ic("x")}</button></div>`+waiting({on:["0020","0019","0018"]})));
+const typed=page(3,card(views(0,12,3,"0017")+waiting({rows:W.slice(4,5)})));
+const done=page(4,`<div class="banner" data-kind="success" role="status"><div class="m-row" style="padding:12px 16px">استُلمت الورقة 0021 · أمينة بوزيد ${btn("تراجع")}</div></div>`+card(views(0,11,4)+waiting({rows:W.slice(1)})));
+const entry=page(3,card(views(1,12,3)+table(R,{state:chip("present","عادت"),pick:false,action:act1("pencil","إدخال")+more})));
+const camera=page(4,panel(`<div class="m-cam"><div class="m-video">${ic("camera","icon-lg")}وجّه الكاميرا نحو الورقة</div><div class="m-read"><div><span><b>0021</b> · استُلمت · 24 علامة مقروءة</span>${btn("مراجعة","primary")}</div><div><span><b>0020</b> · استُلمت · القراءة غير واضحة</span>${btn("إدخال يدوي")}</div><p class="t-small">لا يُحفظ شيء قبل تأكيدك.</p></div></div>`)+card(views(0,10,5)+waiting({rows:W.slice(2)})),true);
+const opt=(i,t,h)=>`<div class="p-opt">${ic(i)}<span><b>${t}</b><small>${h}</small></span>${ic("chevron-left","icon-sm")}</div>`;
+const dialog=(kind,body,primary)=>list+`<div class="p-scrim"><div class="p-dialog"><h2 class="t-title">قسيمة أو طلب مكتوب باليد</h2><div class="m-seg"><span${kind?"":' aria-pressed="true"'}>قسيمة سلوك</span><span${kind?' aria-pressed="true"':""}>طلب إلى الإدارة</span></div><div><div class="p-label">المعلّم</div><span class="p-field m-wide">أمينة بوزيد${ic("chevron-down")}</span></div>${body}<div class="p-actions">${primary?btn("متابعة","primary"):""}${btn("إلغاء")}</div></div></div>`;
+const pupils=`<div><div class="p-label">التلميذ</div><span class="p-field m-wide" style="color:var(--mb-fg2)">ابحث بالاسم${ic("search")}</span><div class="p-opts" style="margin-block-start:8px">${["إلياس العمراني","آية بن عيسى","أنس مرابط"].map((n,i)=>`<div class="p-opt"><span class="p-box" style="border-radius:50%"${i?"":" data-on"}></span><span>${n}</span><small>الأولى أ</small></div>`).join("")}</div></div>`;
+const requests=`<div><div class="p-label">ما المطلوب</div><div class="p-opts m-list">${opt("calendar","غياب","يفتح تسجيل غياب باسم المعلّم")}${opt("plus","حصة إضافية","يفتح الحصص الإضافية")}${opt("x","إلغاء حصة","يفتح الجدول")}${opt("message-circle","رسالة إلى الإدارة","يفتح الرسائل")}</div></div>`;
+const SCREENS={list,bulk,typed,done,entry,camera,slip:dialog(0,pupils,true),request:dialog(1,requests,false)};
+for(const f of document.querySelectorAll("iframe[data-screen]")){
+  let head=SHELL[0].replace(/ aria-current="page"/g,"").replace("mock.css\">",'mock.css"><link rel="stylesheet" href="merged.css"><style>.p-line::after{inline-size:calc(var(--done)*100%)}</style>');
+  if(f.dataset.theme) head=head.replace('data-theme="light"',`data-theme="${f.dataset.theme}"`);
+  f.srcdoc=head+SCREENS[f.dataset.screen]+SHELL[1];
+}

@@ -1,0 +1,22 @@
+<!doctype html>
+<html lang="en" dir="ltr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Manbitna · 068 · Paper sheets page (mockup)</title>
+<style>
+body{margin:0;background:#FAF9F7;color:#1C1B19;font:16px/1.6 Figtree,system-ui,sans-serif}
+main{max-width:1330px;margin:0 auto;padding:40px 24px 100px}
+h1{font-size:32px;margin:0}h2{font-size:22px;margin:56px 0 4px}p{color:#57534C;max-width:90ch;margin:6px 0}
+iframe{display:block;border:1px solid #D8D2C6;border-radius:12px;background:#fff;max-width:none}
+.web{width:1280px;height:820px}.narrow{width:390px;height:800px;border-radius:28px}
+.row{display:flex;flex-wrap:wrap;gap:24px}.scroll{overflow-x:auto}
+</style></head><body><main>
+<h1>068 · «المتابعة الورقية», rebuilt</h1>
+<p>One job per place: the page lists sheets; printing is a dialog; who works on paper is its own tab; check-in, entry and printing are header actions. All data is fictional.</p>
+<h2>1 · Sheets (default)</h2><p>The four views the phone apps already have, with search. The print form and the three stacked buttons are gone.</p><div class="scroll"><iframe class="web" data-screen="sheets"></iframe></div>
+<h2>2 · Print the week</h2><p>Centred dialog: week (the timetable's selector; step back to past weeks or ahead, buttons work), teachers, what to print with its page count (FR-008). "تغيير" opens the per-class memorisation choice.</p><div class="scroll"><iframe class="web" data-screen="print"></iframe></div>
+<h2>3 · Teachers on paper</h2><p>Replaces the long list of buttons under the table. Same dropdown as the teacher's page; print one teacher from the row.</p><div class="scroll"><iframe class="web" data-screen="teachers"></iframe></div>
+<h2>4 · Check the pile in</h2><p>Camera and image in the header. The code carries the sheet, so typing the number is only the fallback for a torn code, behind the pencil button (a small dialog); a hand scanner works anywhere on the page. Progress is the count under the title and a line along the header's bottom edge. One table, expected sheets first.</p><div class="scroll"><iframe class="web" data-screen="checkin"></iframe></div>
+<h2>5 · Nobody on paper</h2><div class="scroll"><iframe class="web" data-screen="empty"></iframe></div>
+<h2>6 · Narrow web</h2><p>Header actions collapse to icons; the dialog becomes a bottom sheet. Android and iPhone already have this structure (tabs, header actions, print sheet) and do not change.</p>
+<div class="row"><iframe class="narrow" data-screen="sheets"></iframe><iframe class="narrow" data-screen="print"></iframe><iframe class="narrow" data-screen="checkin"></iframe></div>
+<h2>7 · Dark</h2><div class="scroll"><iframe class="web" data-screen="sheets" data-theme="dark"></iframe></div>
+</main><script src="shell.js"></script><script src="app.js"></script></body></html>

@@ -1,47 +1,81 @@
 {% extends "layouts/app.html" %}
-{# The office's paper sheets (061 FR-002, FR-015): who works on paper, this week's printing, and
-   what has not come back. #}
+{# The office's paper sheets (061 FR-002, FR-015; 068): the sheets that wait, received here by row,
+   selection, scanner, camera or image; printing and slips in dialogs; who works on paper in a second tab. #}
 {% import "components/navigation.html" as nav %}
-{% import "components/actions.html" as actions %}
+{% import "components/actions.html" as actions_ui %}
 {% import "components/feedback.html" as fb %}
-{% import "components/inputs.html" as inputs %}
 {% import "components/data-view.html" as dv %}
-{% block page_head %}<script src="/js/data-view.js" defer></script>{% endblock %}
+{% block browser_telemetry_options %} data-skip-replay{% endblock %}
+{% block page_head %}<link rel="stylesheet" href="/css/paper.css"><link rel="stylesheet" href="/css/scan.css"><script src="/js/data-view.js" defer></script><script src="/js/paper-sheets.js" defer></script><script nonce="{{ layout.nonce }}" src="/js/sheet-entry.js" defer></script>{% endblock %}
 {% block page %}
-<div class="stack">
-{{ nav::page_header(title, actions, back_href, tr.t("action-back"), "", false, true) }}
-{% include "layouts/_place_tabs.html" %}
-{% if paper.is_empty() %}
-<p>{{ tr.t("paper-none-on-paper") }}</p>
-{% else %}
-<form id="print" class="card stack" method="post" action="{{ base }}/print" target="_blank">
-  <h2 class="t-title">{{ tr.t("paper-print-week") }}</h2>
-  {% call inputs::field("week", tr.t("paper-week-of"), "date", week) %}{% endcall %}
-  {% for t in paper %}
-  <label><input type="checkbox" name="teacher" value="{{ t.staff }}" checked> <bdi>{{ t.name }}</bdi></label>
-  {% endfor %}
-  {% if !classes.is_empty() %}
-  <fieldset class="stack"><legend>{{ tr.t("paper-print-memorise") }}</legend>
-    {% for c in classes %}<label><input type="checkbox" name="memorise" value="{{ c.0 }}"{% if c.2 %} checked{% endif %}> <bdi>{{ c.1 }}</bdi></label>{% endfor %}
-  </fieldset>
-  {% endif %}
-  <label><input type="checkbox" name="exercises" value="1"> {{ tr.t("paper-print-exercises") }}</label>
-  <label><input type="checkbox" name="term" value="1"> {{ tr.t("paper-print-term") }}</label>
-  <label><input type="checkbox" name="availability" value="1"> {{ tr.t("paper-print-availability") }}</label>
-  <label><input type="checkbox" name="slips" value="1" checked> {{ tr.t("paper-print-slips") }}</label>
-  <label><input type="checkbox" name="requests" value="1" checked> {{ tr.t("paper-print-requests") }}</label>
-  <div>{% call actions::button(tr.t("paper-print"), "primary", "submit") %}{% endcall %}</div>
-</form>
+<div class="stack" data-pile-checkin data-sheets-base="{{ base }}">
+<header class="page-header band lattice hero-responsive hero-progress">
+  <a class="hdr-btn" href="{{ back_href }}" aria-label="{{ tr.t("action-back") }}"><svg class="icon icon-lg" aria-hidden="true" data-mirror="true"><use href="#i-arrow-left"/></svg></a>
+  <div class="page-titles band-titles">
+    <h1 class="page-title t-title">{{ title }}</h1>
+    {% if total_n > 0 %}<p class="page-sub t-small" tabindex="-1" {% if announce %}autofocus aria-label="{% if !said.is_empty() %}{{ said }} · {% endif %}{{ count }}"{% endif %} data-testid="check-in-count">{{ count }}</p>{% endif %}
+  </div>
+  <div class="page-actions band-actions">
+    {% if !dialogs.is_empty() %}<button type="button" class="hdr-btn header-action" command="show-modal" commandfor="print-dialog" aria-haspopup="dialog" title="{{ tr.t("paper-print-week-action") }}" data-testid="print-open"><svg class="icon icon-md" aria-hidden="true"><use href="#i-printer"/></svg><span class="header-action-label">{{ tr.t("paper-print-week-action") }}</span></button>{% endif %}
+    <button type="button" class="hdr-btn header-action" data-pile-camera title="{{ tr.t("paper-photo-check-in-camera") }}"><svg class="icon icon-md" aria-hidden="true"><use href="#i-camera"/></svg><span class="header-action-label">{{ tr.t("paper-photo-check-in-camera") }}</span></button>
+    <button type="button" class="hdr-btn header-action" data-pile-stop hidden><span>{{ tr.t("scan-stop") }}</span></button>
+    <button type="button" class="hdr-btn header-action" command="show-modal" commandfor="slip-dialog" aria-haspopup="dialog" hx-get="{{ base }}/form" hx-target="#slip-body" title="{{ tr.t("paper-slip-open") }}" data-testid="slip-open"><svg class="icon icon-md" aria-hidden="true"><use href="#i-plus"/></svg><span class="header-action-label">{{ tr.t("paper-slip-open") }}</span></button>
+    <a class="hdr-btn" href="{{ base }}/choices" aria-label="{{ tr.t("paper-choices-title") }}" title="{{ tr.t("paper-choices-title") }}"><svg class="icon icon-lg" aria-hidden="true"><use href="#i-settings"/></svg></a>
+    <label class="hdr-btn scan-file-label" title="{{ tr.t("paper-photo-image") }}"><input class="scan-file-input" type="file" accept="image/*" aria-label="{{ tr.t("paper-photo-image") }}" data-pile-file><svg class="icon icon-lg" aria-hidden="true"><use href="#i-upload"/></svg></label>
+  </div>
+  {% if total_n > 0 %}<progress class="hero-line" max="{{ total_n }}" value="{{ returned_n }}" aria-label="{{ count }}" data-testid="check-in-progress"></progress>{% endif %}
+</header>
+{% if !said.is_empty() %}
+<div class="banner" data-kind="success" role="status">
+  <svg class="icon icon-md banner-icon" aria-hidden="true"><use href="#i-check"/></svg>
+  <p class="banner-text t-small">{{ said }}</p>
+  {% if !undo.is_empty() %}<form method="post" action="{{ base }}/check-in">{% for id in &undo %}<input type="hidden" name="undo" value="{{ id }}">{% endfor %}<button type="submit" class="banner-action t-small">{{ tr.t("paper-check-in-undo") }}</button></form>{% endif %}
+  <button type="button" class="banner-close" data-dismiss=".banner" aria-label="{{ tr.t("action-close") }}"><svg class="icon icon-md" aria-hidden="true"><use href="#i-x"/></svg></button>
+</div>
 {% endif %}
-<h2 id="sheets" class="t-title">{{ tr.t("paper-sheets") }}</h2>
-<div><a class="btn" data-variant="secondary" href="{{ base }}/form">{{ tr.t("paper-enter-form") }}</a></div>
-<div><a class="btn" data-variant="secondary" href="{{ check_in }}">{{ tr.t("paper-check-in") }}</a></div>
-<div><a class="btn" data-variant="secondary" href="{{ base }}/choices">{{ tr.t("paper-choices-title") }}</a></div>
-{{ dv::data_view(list) }}
-<section class="stack">
-  <h2 class="t-title">{{ tr.t("paper-way-of-working") }}</h2>
-  {% for t in paper %}{% include "paper/_way.html" %}{% endfor %}
-  {% for t in others %}{% include "paper/_way.html" %}{% endfor %}
-</section>
+{% for w in &warnings %}{{ fb::banner("warning", w, "", "", tr.t("action-close")) }}{% endfor %}
+{% if !error.is_empty() %}{{ fb::banner("danger", error, "", "", tr.t("action-close")) }}{% endif %}
+<video class="scan-video" data-pile-video playsinline muted hidden></video>
+<div class="sr-mount" data-pile-queue aria-live="polite"></div>
+<div class="sr-mount" data-pile-review aria-live="polite"></div>
+<script type="application/json" data-sr-i18n>{{ photo_i18n|safe }}</script>
+<form method="post" action="{{ base }}/check-in" data-scan-form hidden><input type="hidden" name="sheet"></form>
+{% include "layouts/_place_tabs.html" %}
+{{ nav::tabs(title, tabs) }}
+{% if teachers_tab %}
+<div class="card paper-teachers">
+  <table>
+    <thead><tr><th scope="col">{{ tr.t("paper-teacher") }}</th><th scope="col" class="wide">{{ tr.t("paper-teacher-groups") }}</th><th scope="col">{{ tr.t("paper-way-of-working") }}</th><th><span class="visually-hidden">{{ tr.t("paper-print") }}</span></th></tr></thead>
+    <tbody>
+    {% for t in &teachers %}
+    <tr data-testid="paper-teacher-{{ t.staff }}">
+      <th scope="row"><bdi>{{ t.name }}</bdi></th>
+      <td class="wide"><bdi>{{ t.groups }}</bdi></td>
+      <td>
+        <button type="button" class="btn" data-variant="secondary" popovertarget="way-{{ t.staff }}" aria-haspopup="menu" aria-label="{{ tr.t("paper-way-of-working") }}: {{ t.name }}">{% if t.on_paper %}{{ tr.t("paper-on-paper") }}{% else %}{{ tr.t("paper-on-app") }}{% endif %}<svg class="icon icon-md" aria-hidden="true"><use href="#i-chevron-down"/></svg></button>
+        <form class="dv-menu way-menu" id="way-{{ t.staff }}" popover method="post" action="{{ base }}/work">
+          <input type="hidden" name="person" value="{{ t.person }}">
+          <button class="dv-mi" type="{% if t.on_paper %}submit{% else %}button{% endif %}" name="paper" value="0"{% if !t.on_paper %} aria-current="true" popovertarget="way-{{ t.staff }}"{% endif %}><svg class="icon icon-md" aria-hidden="true"><use href="#i-check"/></svg><span>{{ tr.t("paper-on-app") }}</span></button>
+          <button class="dv-mi" type="{% if t.on_paper %}button{% else %}submit{% endif %}" name="paper" value="1"{% if t.on_paper %} aria-current="true" popovertarget="way-{{ t.staff }}"{% endif %}><svg class="icon icon-md" aria-hidden="true"><use href="#i-check"/></svg><span>{{ tr.t("paper-on-paper") }}</span></button>
+        </form>
+      </td>
+      <td class="end">{% if t.on_paper %}<button type="button" class="icon-btn" command="show-modal" commandfor="print-{{ t.staff }}" aria-haspopup="dialog" aria-label="{{ tr.t("paper-print-title") }}: {{ t.name }}" title="{{ tr.t("paper-print-title") }}" data-testid="teacher-print"><svg class="icon icon-md" aria-hidden="true"><use href="#i-printer"/></svg></button>{% endif %}</td>
+    </tr>
+    {% endfor %}
+    </tbody>
+  </table>
+</div>
+{% else if nobody %}
+{{ fb::empty(tr.t("paper-none-on-paper"), "", tr.t("paper-choose-teachers"), teachers_href, "printer") }}
+{% else %}
+<div id="sheets">{{ dv::data_view(list) }}</div>
+{% endif %}
+{% for d in &dialogs %}{% include "paper/_print_dialog.html" %}{% endfor %}
+<dialog class="dialog" id="slip-dialog" aria-labelledby="slip-dialog-title"{% if slip.is_some() %} data-open{% endif %}>
+  <div class="dialog-form form-body">
+    <h2 class="dialog-title t-title" id="slip-dialog-title">{{ tr.t("paper-slip-title") }}</h2>
+    <div class="slip-body" id="slip-body">{% if let Some(body) = &slip %}{{ body|safe }}{% endif %}</div>
+  </div>
+</dialog>
 </div>
 {% endblock %}
