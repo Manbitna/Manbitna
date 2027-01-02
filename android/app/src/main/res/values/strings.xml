@@ -6381,4 +6381,10 @@
     <string name="paper_check_in_type">Type the number</string>
     <string name="paper_choose_teachers">Choose teachers</string>
     <string name="paper_photo_image">Choose an image</string>
+    <string name="paper_print_every_week">Every week</string>
+    <string name="paper_print_per_class">Per class</string>
+    <string name="paper_print_for_teacher">For the teacher</string>
+    <string name="paper_print_memorisation">Memorisation sheets</string>
+    <string name="paper_pick_count">%1$s of %2$s</string>
+    <string name="paper_pick_search">Search by name</string>
 </resources>

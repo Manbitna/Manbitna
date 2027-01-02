@@ -5,7 +5,7 @@
 {% import "components/actions.html" as actions %}
 {% import "components/feedback.html" as fb %}
 {% block browser_telemetry_options %} data-skip-replay{% endblock %}
-{% block page_head %}<link rel="stylesheet" href="/css/scan.css"><script nonce="{{ layout.nonce }}" src="/js/sheet-entry.js" defer></script><script src="/js/paper-sheets.js" defer></script>{% endblock %}
+{% block page_head %}<link rel="stylesheet" href="/css/paper.css"><link rel="stylesheet" href="/css/scan.css"><script nonce="{{ layout.nonce }}" src="/js/sheet-entry.js" defer></script><script src="/js/paper-sheets.js" defer></script>{% endblock %}
 {% block page %}
 <div class="stack" data-pile-checkin data-sheets-base="{{ sheets_base }}">
 <header class="page-header band lattice hero-responsive hero-progress">

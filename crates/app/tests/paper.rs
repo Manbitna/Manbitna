@@ -944,6 +944,12 @@ async fn the_sheets_page_lists_previews_counts_and_says_who_works_on_paper() {
     let finance = site.cookie_for(finance).await;
     assert_eq!(site.form(&preview, &finance, &[("week", &week)]).await.status, StatusCode::FORBIDDEN);
     assert_eq!(field(&ask("1", earlier).await.body, "week"), week);
+    // Exercises are made for the ticked classes only, and a class nobody ticked teaches is ignored.
+    let class = gid::SIDR_FIRST_A.to_string();
+    let chosen = site.form(&preview, &director, &[("week", &week), ("teacher", &staff_id), ("exercises", &class)]).await;
+    let unknown = site.form(&preview, &director, &[("week", &week), ("teacher", &staff_id), ("exercises", &new_id().to_string())]).await;
+    assert_ne!(chosen.body, now.body, "the class adds pages");
+    assert_eq!(unknown.body.contains("disabled"), false, "{}", unknown.body);
     let none = site.form(&preview, &director, &[("dialog", "print-dialog"), ("week", &week)]).await;
     assert!(none.body.contains("disabled") && none.body.contains("role=\"alert\""), "{}", none.body);
     // Another school's teacher is nobody here.

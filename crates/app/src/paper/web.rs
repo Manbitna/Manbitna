@@ -77,17 +77,70 @@ pub(crate) fn print_week(fmt: &SchoolFormat, today: NaiveDate, day: NaiveDate) -
     PrintWeek { week: day.to_string(), range: format!("{} – {}", fmt.date(from), fmt.date(to)), current: from == week_of(today).0 }
 }
 
-/// The dialog of `paper/_print_dialog.html`: with every choice on the sheets page (`full`), with only
-/// the week for one teacher (068 FR-009).
+/// A line of a picker.
+pub(crate) struct PickItem {
+    pub value: Uuid,
+    pub label: String,
+    pub sub: String,
+    pub checked: bool,
+}
+
+/// A paper's classes, or the teachers: tick them all at once, or open it and tick some (068 FR-006).
+pub(crate) struct Pick {
+    pub name: &'static str,
+    pub title: String,
+    pub items: Vec<PickItem>,
+    pub search: bool,
+    pub count: String,
+    /// The count's words with `%c` chosen and `%t` in all, and the school's digits, for the script.
+    pub pattern: String,
+    pub digits: String,
+}
+
+/// From this many lines a picker can be searched.
+const SEARCH_FROM: usize = 7;
+
+impl Pick {
+    pub fn new(tr: Translator, fmt: &SchoolFormat, name: &'static str, title: &str, items: Vec<PickItem>) -> Self {
+        let words = |chosen: String, total: String| tr.t_args("paper-pick-count", &i18n::Args::new().str("chosen", chosen).str("total", total));
+        let chosen = items.iter().filter(|i| i.checked).count();
+        Pick {
+            name,
+            title: tr.t(title),
+            search: items.len() >= SEARCH_FROM,
+            count: words(fmt.digits(&chosen.to_string()), fmt.digits(&items.len().to_string())),
+            pattern: words("%c".into(), "%t".into()),
+            digits: fmt.digits("0123456789"),
+            items,
+        }
+    }
+}
+
+/// The three papers made class by class; `classes` are `(group, label, memorisation ticked)`.
+pub(crate) fn class_picks(tr: Translator, fmt: &SchoolFormat, classes: &[(Uuid, String, bool)]) -> Vec<Pick> {
+    if classes.is_empty() {
+        return Vec::new();
+    }
+    [("memorise", "paper-print-memorisation"), ("exercises", "paper-print-exercises"), ("term", "paper-print-term")]
+        .into_iter()
+        .map(|(name, title)| {
+            let items = classes.iter().map(|c| PickItem { value: c.0, label: c.1.clone(), sub: String::new(), checked: name == "memorise" && c.2 }).collect();
+            Pick::new(tr, fmt, name, title, items)
+        })
+        .collect()
+}
+
+/// The dialog of `paper/_print_dialog.html`: for the teachers to pick on the sheets page, or for one
+/// teacher (068 FR-009).
 pub(crate) struct PrintDialog {
     pub id: String,
     pub testid: &'static str,
     /// The sheets page's address.
     pub base: String,
-    pub full: bool,
-    pub teachers: Vec<(Uuid, String)>,
-    /// `(group, label, ticked)`: the memorisation classes.
-    pub classes: Vec<(Uuid, String, bool)>,
+    /// The teachers to pick from; `None` when the dialog is for `teacher` alone.
+    pub teachers: Option<Pick>,
+    pub teacher: Option<Uuid>,
+    pub classes: Vec<Pick>,
     pub week: PrintWeek,
 }
 
@@ -418,14 +471,18 @@ async fn list(
         }
         out
     };
-    let dialog = |id: String, full: bool, who: &[&paper::Teacher]| PrintDialog {
-        id,
-        testid: "paper-print-form",
-        base: base.clone(),
-        full,
-        teachers: who.iter().map(|t| (t.staff_id, t.name.clone())).collect(),
-        classes: classes_of(&who.iter().map(|t| t.staff_id).collect::<Vec<_>>()),
-        week: print_week(&fmt, today, today),
+    let dialog = |id: String, full: bool, who: &[&paper::Teacher]| {
+        let groups_of = |staff: Uuid| taught.iter().filter(|c| c.0 == staff).map(|c| c.2.as_str()).collect::<Vec<_>>().join(" · ");
+        let items = who.iter().map(|t| PickItem { value: t.staff_id, label: t.name.clone(), sub: groups_of(t.staff_id), checked: true }).collect();
+        PrintDialog {
+            id,
+            testid: "paper-print-form",
+            base: base.clone(),
+            teachers: full.then(|| Pick::new(tr, &fmt, "teacher", "paper-teachers", items)),
+            teacher: who.first().filter(|_| !full).map(|t| t.staff_id),
+            classes: class_picks(tr, &fmt, &classes_of(&who.iter().map(|t| t.staff_id).collect::<Vec<_>>())),
+            week: print_week(&fmt, today, today),
+        }
     };
     let teachers_tab = query.get("tab").is_some_and(|t| t == "teachers");
     let mut dialogs = Vec::new();
@@ -570,11 +627,13 @@ async fn work(auth: Auth, State(config): State<Config>, Extension(db): Extension
 async fn asked(req: &Request<'_>, form: &Form, day: NaiveDate) -> db::Result<(Vec<Uuid>, Vec<Uuid>, super::print::Forms)> {
     let ids = |name: &str| form.all(name).into_iter().filter_map(|v| Uuid::parse_str(v).ok()).collect::<Vec<_>>();
     let wanted = ids("teacher");
+    // A ticked class counts only when one of the ticked teachers teaches it.
     let optional = async |name: &str| -> db::Result<Vec<Uuid>> {
-        match form.get(name) {
-            Some(_) if !wanted.is_empty() => Ok(paper::classes(&req.tx, &wanted, day).await?.into_iter().map(|c| c.0).collect()),
-            _ => Ok(Vec::new()),
+        let ticked = ids(name);
+        if ticked.is_empty() || wanted.is_empty() {
+            return Ok(Vec::new());
         }
+        Ok(paper::classes(&req.tx, &wanted, day).await?.into_iter().map(|c| c.0).filter(|c| ticked.contains(c)).collect())
     };
     let forms = super::print::Forms {
         slips: form.get("slips").is_some(),
@@ -651,7 +710,7 @@ async fn preview(auth: Auth, State(config): State<Config>, Extension(db): Extens
     }
     // Only the id and the week travel back: the choices stay as the person left them.
     let id = Some(form.text("dialog")).filter(|d| d == "print-dialog" || d.strip_prefix("print-").is_some_and(|s| Uuid::parse_str(s).is_ok())).unwrap_or_else(|| "print-dialog".into());
-    let d = PrintDialog { id, testid: "paper-print-form", base: base(&req), full: false, teachers: Vec::new(), classes: Vec::new(), week: print_week(&fmt, today, day) };
+    let d = PrintDialog { id, testid: "paper-print-form", base: base(&req), teachers: None, teacher: None, classes: Vec::new(), week: print_week(&fmt, today, day) };
     let view = PreviewView { tr, d, note, problem };
     req.commit().await.map_err(|e| auth.internal(e))?;
     Ok(no_store(render(axum::http::StatusCode::OK, &view, &HeaderMap::new())?))

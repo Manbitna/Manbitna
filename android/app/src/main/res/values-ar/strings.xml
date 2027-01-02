@@ -6573,4 +6573,10 @@
     <string name="paper_check_in_type">إدخال الرقم يدويًا</string>
     <string name="paper_choose_teachers">اختيار المعلّمين</string>
     <string name="paper_photo_image">اختيار صورة</string>
+    <string name="paper_print_every_week">كل أسبوع</string>
+    <string name="paper_print_per_class">حسب القسم</string>
+    <string name="paper_print_for_teacher">للمعلّم</string>
+    <string name="paper_print_memorisation">أوراق الحفظ</string>
+    <string name="paper_pick_count">%1$s من %2$s</string>
+    <string name="paper_pick_search">ابحث بالاسم</string>
 </resources>

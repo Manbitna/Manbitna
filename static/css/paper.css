@@ -1,51 +1,104 @@
 /* ---- Paper sheets (068) ---- */
-.print-who,
-.print-what,
-.print-classes {
+.print-form {
+  accent-color: var(--mb-main);
+}
+
+.print-group {
   display: grid;
-  gap: var(--mb-space-1);
   min-inline-size: 0;
   margin: 0;
-  padding: 0;
-  border: 0;
+  padding: 0 var(--mb-space-3);
+  border: var(--mb-hair) solid var(--mb-line);
+  border-radius: var(--mb-radius-card);
 }
 
-.print-who {
-  display: flex;
-  flex-wrap: wrap;
-  gap: var(--mb-space-2);
+.print-group > legend {
+  padding-inline: var(--mb-space-1);
 }
 
-.print-pill,
+.print-group > * + * {
+  border-block-start: var(--mb-hair) solid var(--mb-line);
+}
+
+.print-group > legend + * {
+  border-block-start: 0;
+}
+
 .print-opt {
+  display: flex;
+  align-items: center;
+  gap: var(--mb-space-3);
+  min-block-size: var(--mb-target);
+}
+
+.print-opt[hidden] {
+  display: none;
+}
+
+.print-opt small {
+  display: block;
+  color: var(--mb-fg2);
+}
+
+.pick {
+  position: relative;
+}
+
+.print-form > .pick {
+  padding-inline: var(--mb-space-3);
+  border: var(--mb-hair) solid var(--mb-line);
+  border-radius: var(--mb-radius-card);
+}
+
+/* The box sits beside the summary, not in it: two controls, two targets. */
+.pick-all {
+  position: absolute;
+  inset-block-start: calc((var(--mb-target) - 13px) / 2);
+  margin: 0;
+}
+
+.print-form > .pick > .pick-all {
+  inset-inline-start: var(--mb-space-3);
+}
+
+.pick summary {
   display: flex;
   align-items: center;
   gap: var(--mb-space-2);
   min-block-size: var(--mb-target);
+  padding-inline-start: calc(13px + var(--mb-space-3));
+  list-style: none;
+  cursor: pointer;
 }
 
-.print-pill {
-  padding-inline: var(--mb-space-3);
-  border: var(--mb-hair) solid var(--mb-line-strong);
-  border-radius: var(--mb-radius-control);
+.pick summary::-webkit-details-marker {
+  display: none;
 }
 
-.print-pill:has(input:checked) {
-  background-color: var(--mb-main-tint);
-  color: var(--mb-main-text);
+.pick-count {
+  margin-inline-start: auto;
+  color: var(--mb-fg2);
 }
 
-.print-classes {
-  padding-inline-start: var(--mb-space-5);
+.pick details[open] summary .icon {
+  rotate: 180deg;
+}
+
+.pick-search {
+  inline-size: 100%;
+  min-block-size: var(--mb-target);
+}
+
+.pick-list {
+  max-block-size: 15rem;
+  overflow-y: auto;
+  padding-inline-start: var(--mb-space-6);
 }
 
 .print-week {
   display: grid;
+  justify-items: center;
   gap: var(--mb-space-2);
-}
-
-.print-week .of-week-nav {
-  justify-self: start;
 }
 
 /* The timetables' control is links; here they are buttons. */

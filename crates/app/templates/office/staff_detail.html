@@ -13,7 +13,7 @@
 {% import "components/profile_photo.html" as portrait %}
 {% import "components/insurance.html" as insure %}
 {% import "components/invite.html" as invite %}
-{% block page_head %}<script src="/js/toast.js" defer></script><script src="/js/invite.js" defer></script><script src="/js/date-picker.js" defer></script><script src="/js/data-view.js" defer></script>{% if manage %}<script src="/js/guardian-inline.js" defer></script><script src="/js/profile-photo.js" defer></script><script src="/js/availability.js" defer></script>{% endif %}{% endblock %}
+{% block page_head %}{% if paper.is_some() %}<link rel="stylesheet" href="/css/paper.css"><script src="/js/paper-sheets.js" defer></script>{% endif %}<script src="/js/toast.js" defer></script><script src="/js/invite.js" defer></script><script src="/js/date-picker.js" defer></script><script src="/js/data-view.js" defer></script>{% if manage %}<script src="/js/guardian-inline.js" defer></script><script src="/js/profile-photo.js" defer></script><script src="/js/availability.js" defer></script>{% endif %}{% endblock %}
 {% block page %}
 <header class="page-header band lattice hero-responsive">
   <a class="hdr-btn" href="{{ back_href }}" aria-label="{{ tr.t("action-back") }}"><svg class="icon icon-lg" aria-hidden="true" data-mirror="true"><use href="#i-arrow-left"/></svg></a>

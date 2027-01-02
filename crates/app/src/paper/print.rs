@@ -353,6 +353,7 @@ mod tests {
         let template = std::fs::read_to_string(root.join("crates/app/templates/print/attendance.html")).expect("attendance.html");
         for needle in [
             "size:A4;margin:0",
+            ".g th,.g td{line-height:1.2}",
             "width:210mm;height:297mm",
             "width:5mm;height:5mm;background:#000",
             "top:5mm;left:5mm",

@@ -1101,9 +1101,9 @@ async fn build_detail(req: &Request<'_>, auth: &Auth, id: Uuid, view: &View) -> 
             dialog: crate::paper::web::PrintDialog {
                 id: "print-dialog".into(),
                 testid: "staff-print-form",
-                full: false,
-                teachers: vec![(id, String::new())],
-                classes: db::paper::classes(&req.tx, &[id], today).await.map_err(|e| auth.internal(e))?,
+                teachers: None,
+                teacher: Some(id),
+                classes: crate::paper::web::class_picks(tr, &fmt, &db::paper::classes(&req.tx, &[id], today).await.map_err(|e| auth.internal(e))?),
                 week: crate::paper::web::print_week(&fmt, today, today),
                 base,
             },

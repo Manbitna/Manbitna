@@ -109,14 +109,15 @@ The office sees every teacher with their way of working and changes it in place.
 
 **Printing**
 
-- **FR-006**: Printing MUST happen in a dialog on the current page: week, teachers, and what to print. Attendance is always
-  printed and shown as such; memorisation by class, slips and requests, exercises, end of term and availability are
-  chosen.
+- **FR-006**: Printing MUST happen in a dialog on the current page: week, teachers, and what to print, grouped as every
+  week, per class, and for the teacher. Attendance is always printed and shown as such. Memorisation, exercises and end
+  of term are each chosen for all classes at once or class by class. Teachers are chosen all at once or one by one,
+  with a search when there are many (amended 2027-01-02, founder feedback).
 - **FR-007**: The week MUST be chosen with the control the timetables use (previous, this week, next), showing the
   dates of the chosen week. Past and future weeks MUST be printable.
 - **FR-008**: The number of pages MUST be shown before printing and follow the choices (061 FR-008).
-- **FR-009**: The teacher's page MUST keep a small print dialog: the same week control and nothing else to choose, with the
-  usual choices (061 FR-009).
+- **FR-009**: The print button on a teacher's row and on the teacher's page MUST open the same dialog for that teacher:
+  the same week and paper choices, without the teacher choice (061 FR-009; amended 2027-01-02, founder feedback).
 - **FR-010**: The print sheet on Android and iPhone MUST offer the same week choice (061 FR-040).
 
 **Check-in**

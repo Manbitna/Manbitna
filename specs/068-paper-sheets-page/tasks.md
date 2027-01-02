@@ -73,3 +73,8 @@ Screens: [approved mockups](../../design/mockups/068-paper-sheets-page/). Tests 
 ## Strategy
 
 MVP is US1 plus US2: together they remove everything that made the page unusable. US3 and US4 follow, each shippable alone.
+
+## Phase 8: Founder feedback (2027-01-02)
+
+- [X] T029 One print dialog everywhere: week centred, school colour, papers grouped, teachers and classes through one picker (`templates/paper/_print_dialog.html`, `_print_pick.html`, `static/js/paper-sheets.js`) (FR-006, FR-009)
+- [X] T030 Exercises and end of term take the ticked classes on the web (`paper/web.rs`), with tests (FR-006)

@@ -34,7 +34,7 @@ test.describe('068: paper sheets', () => {
     await dialog.getByTestId('print-next').click();
     await expect(week).toHaveValue(now);
     // Nobody ticked: nothing to print.
-    await dialog.locator('input[name="teacher"]').first().uncheck();
+    await dialog.getByRole('checkbox', { name: 'المعلّمون' }).uncheck();
     await expect(dialog.getByRole('alert')).toBeVisible();
     await expect(dialog.locator('button[type="submit"][data-variant="primary"]')).toBeDisabled();
 
